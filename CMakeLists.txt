@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.13.0 LANGUAGES CXX)
+project(excgrid VERSION 0.14.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(EXCGRID_TOP_LEVEL ON)
@@ -16,18 +16,41 @@ option(EXCGRID_BUILD_TESTS "Build the excgrid test suite (gtest, FetchContent)"
 # ON by default: a gate that is off until someone opts in is not a gate.
 option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ON)
 
-add_library(excgrid
+# Three component libraries behind one umbrella.  excgrid::excgrid keeps its
+# old meaning: linking it brings all three, so existing consumers do not change.
+function(excgrid_component name)
+    add_library(excgrid-${name} ${ARGN})
+    add_library(excgrid::${name} ALIAS excgrid-${name})
+    target_include_directories(excgrid-${name} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>)
+    target_compile_features(excgrid-${name} PUBLIC cxx_std_23)
+    # TARGET-SCOPED on purpose: directory scope would also gate the fetched GoogleTest targets.
+    if (MSVC)
+        target_compile_options(excgrid-${name} PRIVATE /W4)
+        if (EXCGRID_WERROR)
+            target_compile_options(excgrid-${name} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(excgrid-${name} PRIVATE -Wall -Wextra)
+        if (EXCGRID_WERROR)
+            target_compile_options(excgrid-${name} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
+
+excgrid_component(grid
     src/angular_grid.cpp
     src/block_grid.cpp
-    src/components.cpp
-    src/d3.cpp
-    src/d4.cpp
     src/grid_derivatives.cpp
     src/grid_derivs.cpp
+    src/radial_grid.cpp)
+
+excgrid_component(xc
+    src/components.cpp
     src/kernel.cpp
     src/kernels_registry.cpp
     src/meta_gga_reference.cpp
-    src/radial_grid.cpp
     generated/becke88_exchange.cpp
     generated/lyp_correlation.cpp
     generated/mpw91_exchange.cpp
@@ -45,28 +68,15 @@ add_library(excgrid
     generated/tpss_correlation.cpp
     generated/tpss_exchange.cpp
     generated/vwn3_correlation.cpp
-    generated/vwn5_correlation.cpp
-)
+    generated/vwn5_correlation.cpp)
+
+excgrid_component(dispersion
+    src/d3.cpp
+    src/d4.cpp)
+
+add_library(excgrid INTERFACE)
 add_library(excgrid::excgrid ALIAS excgrid)
-
-target_include_directories(excgrid PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
-
-target_compile_features(excgrid PUBLIC cxx_std_23)
-
-# TARGET-SCOPED on purpose: directory scope would also gate the fetched GoogleTest targets.
-if (MSVC)
-    target_compile_options(excgrid PRIVATE /W4)
-    if (EXCGRID_WERROR)
-        target_compile_options(excgrid PRIVATE /WX)
-    endif()
-else()
-    target_compile_options(excgrid PRIVATE -Wall -Wextra)
-    if (EXCGRID_WERROR)
-        target_compile_options(excgrid PRIVATE -Werror)
-    endif()
-endif()
+target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
 
 # The kernel probe CLI the verification scripts drive (top-level builds only).
 if (EXCGRID_TOP_LEVEL)
