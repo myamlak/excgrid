@@ -151,7 +151,7 @@ Coordination CoordinationNumbers(const Geometry& geometry) {
     return result;
 }
 
-Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p) {
+Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p, D3Damping damping) {
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -189,31 +189,52 @@ Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p) {
             const std::size_t za = geometry.atoms[a].atomicNumber;
             const std::size_t zb = geometry.atoms[b].atomicNumber;
             const double r = std::sqrt(r2);
-            const double r0 = R0Pair(za, zb);
+            const double r6 = r2 * r2 * r2;
+            const double r8 = r6 * r2;
 
-            // Zero damping: damp6 = 1 / (1 + 6 (rs6 r0 / r)^alpha6).
-            const double u6 = p.rs6 * r0 / r;
-            const double damp6 = 1.0 / (1.0 + 6.0 * std::pow(u6, p.alpha6));
-            const double u8 = p.rs8 * r0 / r;
-            const double damp8 = 1.0 / (1.0 + 6.0 * std::pow(u8, p.alpha8));
+            // The damping function of the selected form, as dampN = r^N times
+            // the damping factor over r^N, and its distance derivative:
+            //   zero: dampN = 1 / (1 + 6 (rsN r0 / r)^alphaN);
+            //   Becke-Johnson: dampN = r^N / (r^N + f^N), f = a1 R0 + a2, and
+            //   R0 = sqrt(C8/C6) = sqrt(3 Q_a Q_b) is geometry-free.
+            double damp6 = 0.0;
+            double damp8 = 0.0;
+            double dDamp6dr = 0.0;
+            double dDamp8dr = 0.0;
+
+            if (damping == D3Damping::kZero)
+            {
+                const double r0 = R0Pair(za, zb);
+                const double u6 = p.rs6 * r0 / r;
+                const double u8 = p.rs8 * r0 / r;
+                damp6 = 1.0 / (1.0 + 6.0 * std::pow(u6, p.alpha6));
+                damp8 = 1.0 / (1.0 + 6.0 * std::pow(u8, p.alpha8));
+                dDamp6dr =
+                    6.0 * p.alpha6 * std::pow(u6, p.alpha6 - 1.0) * p.rs6 * r0 * damp6 * damp6 / r2;
+                dDamp8dr =
+                    6.0 * p.alpha8 * std::pow(u8, p.alpha8 - 1.0) * p.rs8 * r0 * damp8 * damp8 / r2;
+            } else
+            {
+                const double f = p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb])
+                                 + p.a2;
+                const double f6 = std::pow(f, 6.0);
+                const double f8 = f6 * f * f;
+                const double denominator6 = r6 + f6;
+                const double denominator8 = r8 + f8;
+                damp6 = r6 / denominator6;
+                damp8 = r8 / denominator8;
+                dDamp6dr = 6.0 * f6 * (r6 / r) / (denominator6 * denominator6);
+                dDamp8dr = 8.0 * f8 * (r8 / r) / (denominator8 * denominator8);
+            }
 
             const C6Pair c6 = C6Of(za, zb, coord.cn[a], coord.cn[b]);
             const double c8 = 3.0 * c6.c6 * d3tables::kR2R4[za] * d3tables::kR2R4[zb];
-
-            const double r6 = r2 * r2 * r2;
-            const double r8 = r6 * r2;
 
             // The positive pair terms; the energy is their negative sum.
             const double energy6 = p.s6 * c6.c6 * damp6 / r6;
             const double energy8 = p.s8 * c8 * damp8 / r8;
 
             energy -= energy6 + energy8;
-
-            // d damp / dr = 6 alpha u^(alpha-1) rs r0 damp^2 / r^2.
-            const double dDamp6dr =
-                6.0 * p.alpha6 * std::pow(u6, p.alpha6 - 1.0) * p.rs6 * r0 * damp6 * damp6 / r2;
-            const double dDamp8dr =
-                6.0 * p.alpha8 * std::pow(u8, p.alpha8 - 1.0) * p.rs8 * r0 * damp8 * damp8 / r2;
 
             // d energyN / dr = sN cN (dampN' r^-N - N dampN r^-(N+1)).
             const double dE6dr = p.s6 * c6.c6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r));
@@ -286,7 +307,7 @@ Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p) {
 } // namespace
 
 Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters) {
-    Result<D3Result> full = Evaluate(geometry, parameters);
+    Result<D3Result> full = Evaluate(geometry, parameters, D3Damping::kZero);
 
     if (!full)
     {
@@ -297,17 +318,17 @@ Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& para
 }
 
 Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& parameters) {
-    return Evaluate(geometry, parameters);
+    return Evaluate(geometry, parameters, D3Damping::kZero);
 }
 
-Result<D3Parameters> D3Preset(std::string_view name) {
+Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
     struct Preset {
         std::string_view name;
         D3Parameters parameters;
     };
 
     // The published zero-damping sets (s6 = 1, sr8 = 1, alpha6 = 14, alpha8 = 16).
-    constexpr Preset presets[] = {
+    constexpr Preset zeroPresets[] = {
         {"b3lyp", {1.0, 1.703, 1.261, 14.0, 1.0, 16.0}},
         {"pbe", {1.0, 0.722, 1.217, 14.0, 1.0, 16.0}},
         {"pbe0", {1.0, 0.928, 1.287, 14.0, 1.0, 16.0}},
@@ -323,15 +344,68 @@ Result<D3Parameters> D3Preset(std::string_view name) {
         {"hf", {1.0, 1.746, 1.158, 14.0, 1.0, 16.0}},
     };
 
-    for (const Preset& preset : presets)
+    // The published Becke-Johnson sets.  The per-row DOI is the publication
+    // the reference data records for the row: 10.1002/jcc.21759 is Grimme,
+    // Ehrlich, Goerigk, J. Comput. Chem. 32 (2011) 1456; 10.1039/c0cp02984j is
+    // the PBEsol dispersion paper.  s6 is unity throughout; each row is
+    // reproduced by the reference energy check.
+    constexpr Preset beckeJohnsonPresets[] = {
+        {"b3lyp", {.s8 = 1.9889, .a1 = 0.3981, .a2 = 4.4211}}, // 10.1002/jcc.21759
+        {"pbe", {.s8 = 0.7875, .a1 = 0.4289, .a2 = 4.4407}}, // 10.1002/jcc.21759
+        {"pbe0", {.s8 = 1.2177, .a1 = 0.4145, .a2 = 4.8593}}, // 10.1002/jcc.21759
+        {"bp86", {.s8 = 3.2822, .a1 = 0.3946, .a2 = 4.8516}}, // 10.1002/jcc.21759
+        {"blyp", {.s8 = 2.6996, .a1 = 0.4298, .a2 = 4.2359}}, // 10.1002/jcc.21759
+        {"revpbe", {.s8 = 2.3550, .a1 = 0.5238, .a2 = 3.5016}}, // 10.1002/jcc.21759
+        {"pbesol", {.s8 = 2.9491, .a1 = 0.4466, .a2 = 6.1742}}, // 10.1039/c0cp02984j
+        {"b97d", {.s8 = 2.2609, .a1 = 0.5545, .a2 = 3.2297}}, // 10.1002/jcc.21759
+        {"tpss", {.s8 = 1.9435, .a1 = 0.4535, .a2 = 4.4752}}, // 10.1002/jcc.21759
+        {"bpbe", {.s8 = 4.0728, .a1 = 0.4567, .a2 = 4.3908}}, // 10.1039/c0cp02984j
+        {"bhandhlyp", {.s8 = 1.0354, .a1 = 0.2793, .a2 = 4.9615}}, // 10.1039/c0cp02984j
+        {"b3pw91", {.s8 = 2.8524, .a1 = 0.4312, .a2 = 4.4693}}, // 10.1039/c0cp02984j
+        {"hf", {.s8 = 0.9171, .a1 = 0.3385, .a2 = 2.8830}}, // 10.1002/jcc.21759
+    };
+
+    const auto matches = [&name](const Preset& preset) { return name == preset.name; };
+
+    if (damping == D3Damping::kZero)
     {
-        if (name == preset.name)
+        for (const Preset& preset : zeroPresets)
+        {
+            if (matches(preset))
+            {
+                return preset.parameters;
+            }
+        }
+
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    for (const Preset& preset : beckeJohnsonPresets)
+    {
+        if (matches(preset))
         {
             return preset.parameters;
         }
     }
 
     return std::unexpected(ErrorCode::kInvalidArgument);
+}
+
+Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
+                            D3Damping damping, const D3Request& request) {
+    if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    if (request.derivativeOrder > 1)
+    {
+        // The Hessian is the tier this revision does not serve yet; it refuses
+        // by code rather than returning the gradient's data.
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+
+    return Evaluate(geometry, parameters, damping);
 }
 
 } // namespace excgrid
