@@ -292,6 +292,25 @@ def main() -> None:
                       for atom in atoms],
         })
 
+    # The S22 complexes are imported from the benchmark database by
+    # tools/oracle/import_s22.py, already in Bohr; merged here so the fixture
+    # set and its generated header carry one order.
+    s22_path = ROOT / "tests" / "data" / "s22_geometries.json"
+    s22_provenance = None
+
+    if s22_path.exists():
+        imported = json.loads(s22_path.read_text(encoding="utf-8"))
+        s22_provenance = imported["provenance"]
+
+        for molecule in imported["molecules"]:
+            molecules.append({
+                "name": molecule["name"],
+                "charge": molecule["charge"],
+                "note": f"BEGDB S22 complex {molecule['begdbId']}, "
+                        f"sha256 {molecule['sha256']}",
+                "atoms": molecule["atoms"],
+            })
+
     document = {
         "provenance": {
             "description": "Dispersion fixture geometries for finite-difference and "
@@ -300,6 +319,7 @@ def main() -> None:
             "atom_order": "each molecule lists its atoms in the fixed order every consumer uses",
             "construction": "standard experimental bond lengths and angles, named per molecule; "
                             "this file is the source of record",
+            "s22": s22_provenance,
         },
         "molecules": molecules,
     }
