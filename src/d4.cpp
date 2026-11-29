@@ -494,12 +494,20 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
     return alpha;
 }
 
+// The state one two-body pass produces: the energy, the pairs the energy sums,
+// and the charge-model intermediates a derivative request consumes.
+struct TwoBodyEvaluation {
+    double energy = 0.0; ///< The two-body energy, Hartree.
+    std::vector<D4TwoBodyPair> pairs; ///< The counted pairs, in the energy's order.
+    std::vector<double> coordinationNumbers; ///< The weight CN, one per atom.
+    std::vector<double> charges; ///< The EEQ partial charges, one per atom.
+};
+
 // The two-body dispersion energy: equations 18 to 21 over the unordered pairs, once each.
-// The sink receives every counted pair before its term accumulates, so a coefficient
-// consumer and the energy cannot disagree about which pairs the energy sums.
-template <typename PairSink>
-Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
-                             std::span<const int> counts, PairSink&& sink) {
+// The pair list is the energy's own: a consumer of the coefficients and the energy
+// cannot disagree about which pairs the energy sums.
+Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Parameters& parameters,
+                                          std::span<const int> counts, double totalCharge) {
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -515,9 +523,11 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    if (n < 2)
+    TwoBodyEvaluation result;
+
+    if (n == 0)
     {
-        return 0.0;
+        return result;
     }
 
     auto coordination = D4CoordinationNumbers(geometry);
@@ -527,9 +537,10 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
         return std::unexpected(coordination.error());
     }
 
-    const std::vector<double> charges = EeqCharges(geometry, 0.0);
+    result.coordinationNumbers = std::move(*coordination);
+    result.charges = EeqCharges(geometry, totalCharge);
 
-    if (charges.empty())
+    if (result.charges.empty())
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
@@ -538,7 +549,8 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
 
     for (std::size_t a = 0; a < n; ++a)
     {
-        auto atomAlpha = AtomPolarizabilities(geometry, a, (*coordination)[a], charges[a], counts);
+        auto atomAlpha = AtomPolarizabilities(geometry, a, result.coordinationNumbers[a],
+                                              result.charges[a], counts);
 
         if (!atomAlpha.has_value())
         {
@@ -547,7 +559,6 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
 
         alpha[a] = std::move(*atomAlpha);
     }
-
 
     double energy = 0.0;
 
@@ -590,7 +601,7 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
             const double damped6 = std::pow(damped, 6.0);
             const double damped8 = damped6 * damped * damped;
 
-            sink(a, b, *c6, c8, damped);
+            result.pairs.push_back(D4TwoBodyPair{a, b, *c6, c8, damped});
 
             energy += parameters.s6 * (*c6) / (r6 + damped6)
                       + parameters.s8 * c8 / (r8 + damped8);
@@ -598,7 +609,114 @@ Result<double> TwoBodyEnergy(const Geometry& geometry, const D4Parameters& param
     }
 
     // Equation 18 sums the unordered pairs: this is the whole energy, never doubled.
-    return -energy;
+    result.energy = -energy;
+    return result;
+}
+
+// The model's three-body cutoff: a triple is summed only when every pair
+// distance is below 40 Bohr (the reference program's default, reproduced at
+// 39.9 Bohr summed and 40.1 Bohr excluded).
+constexpr double kThreeBodyCutoffBohr = 40.0;
+
+// The Axilrod-Teller-Muto three-body term: equation 24 of the model, with the
+// geometric factor written in squared distances so no angle is computed. The
+// pair coefficients are the two-body pass's own, so the three-body term rides
+// the same coordination-number and charge chain.
+double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
+                       const std::vector<D4TwoBodyPair>& pairs) {
+    if (parameters.s9 == 0.0)
+    {
+        return 0.0;
+    }
+
+    const std::size_t n = geometry.atoms.size();
+
+    if (n < 3)
+    {
+        return 0.0;
+    }
+
+    std::vector<double> c6(n * n, 0.0);
+    std::vector<double> dampingRadius(n * n, 0.0);
+    std::vector<double> distance(n * n, 0.0);
+
+    for (const D4TwoBodyPair& pair : pairs)
+    {
+        c6[pair.first * n + pair.second] = pair.c6;
+        c6[pair.second * n + pair.first] = pair.c6;
+        dampingRadius[pair.first * n + pair.second] = pair.radius;
+        dampingRadius[pair.second * n + pair.first] = pair.radius;
+    }
+
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        for (std::size_t b = a + 1; b < n; ++b)
+        {
+            const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
+            const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
+            const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
+            const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
+            distance[a * n + b] = r;
+            distance[b * n + a] = r;
+        }
+    }
+
+    double energy = 0.0;
+
+    for (std::size_t a = 0; a + 2 < n; ++a)
+    {
+        for (std::size_t b = a + 1; b + 1 < n; ++b)
+        {
+            for (std::size_t c = b + 1; c < n; ++c)
+            {
+                const double rab = distance[a * n + b];
+                const double rbc = distance[b * n + c];
+                const double rca = distance[c * n + a];
+
+                if (!(rab < kThreeBodyCutoffBohr) || !(rbc < kThreeBodyCutoffBohr)
+                    || !(rca < kThreeBodyCutoffBohr))
+                {
+                    continue;
+                }
+
+                const double c6ab = c6[a * n + b];
+                const double c6bc = c6[b * n + c];
+                const double c6ca = c6[c * n + a];
+
+                // A pair the two-body energy does not sum has no coefficient to
+                // carry into the triple.
+                if (!(c6ab > 0.0) || !(c6bc > 0.0) || !(c6ca > 0.0))
+                {
+                    continue;
+                }
+
+                const double squaredAB = rab * rab;
+                const double squaredBC = rbc * rbc;
+                const double squaredCA = rca * rca;
+                const double product = rab * rbc * rca;
+                const double product5 = std::pow(product, 5.0);
+                const double product3 = std::pow(product, 3.0);
+
+                // (3 cos a cos b cos c + 1) / (rab rbc rca)^3, written in the
+                // three squared distances.
+                const double geometric =
+                    0.375 * (squaredAB + squaredBC - squaredCA)
+                        * (squaredAB - squaredBC + squaredCA)
+                        * (-squaredAB + squaredBC + squaredCA) / product5
+                    + 1.0 / product3;
+
+                const double c9 = std::sqrt(c6ab * c6bc * c6ca);
+                const double radii = dampingRadius[a * n + b] * dampingRadius[b * n + c]
+                                     * dampingRadius[c * n + a];
+                const double damping =
+                    1.0 / (1.0 + 6.0 * std::pow(radii / product, parameters.alp / 3.0));
+
+                energy += parameters.s9 * c9 * damping * geometric;
+            }
+        }
+    }
+
+    return energy;
 }
 
 } // namespace
@@ -831,20 +949,27 @@ Result<std::vector<double>> D4ReferenceWeights(double coordinationNumber,
 static_assert(kD4ReferenceStateCount == std::size(d4tables::kElementReference),
               "the published reference count and the table disagree");
 
-namespace {
-
-// The energy path's sink: the pairs are summed, not kept.
-void DiscardPair(std::size_t, std::size_t, double, double, double) {}
-
-} // namespace
-
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters) {
-    return TwoBodyEnergy(geometry, parameters, d4tables::kReferenceGaussianCount, DiscardPair);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount, 0.0);
+
+    if (!evaluation.has_value())
+    {
+        return std::unexpected(evaluation.error());
+    }
+
+    return evaluation->energy;
 }
 
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
                                std::span<const int> gaussianCounts) {
-    return TwoBodyEnergy(geometry, parameters, gaussianCounts, DiscardPair);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0);
+
+    if (!evaluation.has_value())
+    {
+        return std::unexpected(evaluation.error());
+    }
+
+    return evaluation->energy;
 }
 
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
@@ -855,19 +980,47 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters,
                                                   std::span<const int> gaussianCounts) {
-    std::vector<D4TwoBodyPair> pairs;
-    auto energy = TwoBodyEnergy(
-        geometry, parameters, gaussianCounts,
-        [&pairs](std::size_t first, std::size_t second, double c6, double c8, double damped) {
-            pairs.push_back(D4TwoBodyPair{first, second, c6, c8, damped});
-        });
+    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0);
 
-    if (!energy.has_value())
+    if (!evaluation.has_value())
     {
-        return std::unexpected(energy.error());
+        return std::unexpected(evaluation.error());
     }
 
-    return pairs;
+    return std::move(evaluation->pairs);
+}
+
+Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
+                            const D4Request& request) {
+    if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    // The derivative orders are the tier this revision does not serve yet: the
+    // request is refused by code, never answered with the energy alone.
+    if (request.derivativeOrder > 0)
+    {
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+
+    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
+                                      request.totalCharge);
+
+    if (!evaluation.has_value())
+    {
+        return std::unexpected(evaluation.error());
+    }
+
+    D4Result result;
+    result.twoBodyEnergy = evaluation->energy;
+    result.threeBodyEnergy = request.threeBody
+                                 ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs)
+                                 : 0.0;
+    result.energy = result.twoBodyEnergy + result.threeBodyEnergy;
+    result.charges = std::move(evaluation->charges);
+    result.coordinationNumbers = std::move(evaluation->coordinationNumbers);
+    return result;
 }
 
 Result<DispersionModel> DispersionModelFromKey(std::string_view key) {    // The two corrections this library ships.  D3 is the zero-damping
