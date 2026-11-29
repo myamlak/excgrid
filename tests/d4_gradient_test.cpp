@@ -236,14 +236,36 @@ TEST(D4GradientTest, TheFrozenChargeTierIsTheBrokenCase) {
     EXPECT_GT(excgrid::test::MaxDifference(*frozen, analytic->gradient), 1e-6);
 }
 
-TEST(D4GradientTest, TheEnergyOnlyGradientRefusesTheHessianOrder) {
+TEST(D4GradientTest, TheHessianOrderCarriesTheSameEnergyAndGradient) {
     const excgrid::Geometry geometry = Fixture("h2o");
     ASSERT_FALSE(geometry.atoms.empty());
 
     const auto parameters = excgrid::D4Preset("pbe");
     ASSERT_TRUE(parameters.has_value());
 
-    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{2, true, 0.0})
-                  .error(),
-              excgrid::ErrorCode::kUnsupported);
+    const auto gradient = excgrid::D4Evaluate(geometry, *parameters,
+                                              excgrid::D4Request{1, true, 0.0});
+    const auto hessian = excgrid::D4Evaluate(geometry, *parameters,
+                                             excgrid::D4Request{2, true, 0.0});
+    ASSERT_TRUE(gradient.has_value());
+    ASSERT_TRUE(hessian.has_value());
+
+    // The higher order refines, never replaces: the energy and the gradient
+    // are the order-1 values, entry by entry.
+    EXPECT_DOUBLE_EQ(hessian->energy, gradient->energy);
+    EXPECT_DOUBLE_EQ(hessian->twoBodyEnergy, gradient->twoBodyEnergy);
+    EXPECT_DOUBLE_EQ(hessian->threeBodyEnergy, gradient->threeBodyEnergy);
+
+    for (std::size_t atom = 0; atom < geometry.atoms.size(); ++atom)
+    {
+        for (int direction = 0; direction < 3; ++direction)
+        {
+            EXPECT_DOUBLE_EQ(hessian->gradient[atom][direction],
+                             gradient->gradient[atom][direction])
+                << atom << " " << direction;
+        }
+    }
+
+    const std::size_t dimension = 3 * geometry.atoms.size();
+    EXPECT_EQ(hessian->hessian.size(), dimension * dimension);
 }
