@@ -140,12 +140,13 @@ constexpr Preset kPresets[] = {
     {"xlyp", {1.00000000, 1.62972054, 0.11268673, 5.40786417, 1.0, 16.0}},
 };
 
-// The counting function's published constants: steepness, and the electronegativity
-// factor's scale, offset and divisor.
+// The counting function's published constants: steepness, and the
+// electronegativity factor's scale, offset and width (the paper's k0, k1, k2
+// and k3 = 2 * 11.28174^2).
 constexpr double kCnSteepness = 7.5;
-constexpr double kCnEnScale = 4.1;
-constexpr double kCnEnOffset = 19.09;
-constexpr double kCnEnExponent = 254.56;
+constexpr double kCnEnScale = 4.10451;
+constexpr double kCnEnOffset = 19.08857;
+constexpr double kCnEnExponent = 2.0 * 11.28174 * 11.28174;
 
 // Charge scaling, equation 2: exp[beta (1 - exp(k * h * (1 - z_ref/z)))], with
 // k = kChargeScalingSteepness and h the element hardness - the product, not h alone.
@@ -414,7 +415,17 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
         return std::unexpected(weights.error());
     }
 
-    const double effectiveCharge = atomicNumber + partialCharge;
+    // The charge scaling works in the effective nuclear charge: Z for the
+    // all-electron elements, Z less the ECP core beyond krypton (§1.4). The
+    // atom's own state and every reference state (its own and the neighbour
+    // share's) are scaled in that charge.
+    const auto effectiveCharge = D4EffectiveNuclearCharge(atomicNumber, partialCharge);
+
+    if (!effectiveCharge.has_value())
+    {
+        return std::unexpected(effectiveCharge.error());
+    }
+
     std::vector<double> alpha(d4tables::kFrequencies, 0.0);
 
     for (std::size_t k = 0; k < references.size(); ++k)
@@ -424,8 +435,14 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
             continue;
         }
 
-        auto scaling = D4ChargeScaling(atomicNumber, effectiveCharge,
-                                       atomicNumber + references[k].charge);
+        const auto referenceCharge = D4EffectiveNuclearCharge(atomicNumber, references[k].charge);
+
+        if (!referenceCharge.has_value())
+        {
+            return std::unexpected(referenceCharge.error());
+        }
+
+        auto scaling = D4ChargeScaling(atomicNumber, *effectiveCharge, *referenceCharge);
 
         if (!scaling.has_value())
         {
@@ -439,10 +456,23 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
         if (references[k].xElement != 0 && references[k].xCount != 0.0
             && references[k].xScale != 0.0)
         {
-            auto neighbourScaling = D4ChargeScaling(references[k].xElement,
-                                                    references[k].xElement + references[k].xCharge,
-                                                    references[k].xElement
-                                                        + references[k].xReferenceCharge);
+            const auto neighbourCharge =
+                D4EffectiveNuclearCharge(references[k].xElement, references[k].xCharge);
+            const auto neighbourReferenceCharge = D4EffectiveNuclearCharge(
+                references[k].xElement, references[k].xReferenceCharge);
+
+            if (!neighbourCharge.has_value())
+            {
+                return std::unexpected(neighbourCharge.error());
+            }
+
+            if (!neighbourReferenceCharge.has_value())
+            {
+                return std::unexpected(neighbourReferenceCharge.error());
+            }
+
+            auto neighbourScaling = D4ChargeScaling(references[k].xElement, *neighbourCharge,
+                                                    *neighbourReferenceCharge);
 
             if (!neighbourScaling.has_value())
             {

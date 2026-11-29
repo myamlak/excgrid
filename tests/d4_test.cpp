@@ -571,9 +571,14 @@ TEST(D4Test, TheGaussianCountsAreHeldAtTheModelsNeutralBaseline) {
     };
 
     // Through the shipped default: a fit moved into the table would fail here.
+    // The ratio moved from 0.997913 to 0.997625 when the counting function's
+    // published constants (4.10451, 19.08857, 2 * 11.28174^2) replaced the
+    // truncated ones; the movement is recorded here rather than absorbed by a
+    // wider tolerance. Caffeine carries no element above krypton, so the
+    // effective-nuclear-charge convention does not move this number.
     auto shippedDefault = excgrid::D4TwoBodyEnergy(geometry, parameters);
     ASSERT_TRUE(shippedDefault.has_value());
-    EXPECT_NEAR(*shippedDefault / kPublished, 0.997913, 1e-6);
+    EXPECT_NEAR(*shippedDefault / kPublished, 0.99762505531771506, 1e-6);
 
     const double shipped = ratioAt(std::vector<int>(kStates, 1));
     EXPECT_DOUBLE_EQ(shipped, *shippedDefault / kPublished);
