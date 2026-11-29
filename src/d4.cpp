@@ -9,6 +9,7 @@
 #include "d4_reference_counts.inc"
 #include "d4_tables.inc"
 #include "excgrid/d4.hpp"
+#include "excgrid/internal/d4_hessian_terms.hpp"
 #include "excgrid/internal/d4_scale.hpp"
 
 #include <algorithm>
@@ -2035,7 +2036,8 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
 // charge second-derivative sum taken through the saddle-point adjoint
 // identities of the constrained charge solve.
 Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters& parameters,
-                                   std::span<const int> counts, const D4Request& request) {
+                                   std::span<const int> counts, const D4Request& request,
+                                   const internal::D4HessianTerms& terms) {
     const std::size_t n = geometry.atoms.size();
     auto evaluation =
         EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, true);
@@ -2090,6 +2092,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
     const std::size_t variables = 2 * n;
     const std::array<double, kD4FrequencyPointCount> trapezium = TrapeziumWeights();
+    const double chargeSecond = terms.chargeSecondDerivative ? 1.0 : 0.0;
+    const double coordinationSecond = terms.coordinationCurvature ? 1.0 : 0.0;
 
     // A radial block: f'' u u^T + (f'/r) (I - u u^T), the second derivative of
     // a function of one distance in its two Cartesian triples.
@@ -2424,10 +2428,13 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         }
     }
 
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                         [&](const D4Triple& triple) {
-                             AddTripleVariableSecond(triple, n, variables, core, vv);
-                         });
+    if (terms.threeBodyCoefficientCurvature)
+    {
+        ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
+                             [&](const D4Triple& triple) {
+                                 AddTripleVariableSecond(triple, n, variables, core, vv);
+                             });
+    }
 
     // E_Rv J + (E_Rv J)^T.
     std::vector<double> mixedProduct(dimension * dimension, 0.0);
@@ -2450,12 +2457,15 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         }
     }
 
-    for (std::size_t i = 0; i < dimension; ++i)
+    if (terms.variableCoupling)
     {
-        for (std::size_t j = 0; j < dimension; ++j)
+        for (std::size_t i = 0; i < dimension; ++i)
         {
-            hessian[i * dimension + j] +=
-                mixedProduct[i * dimension + j] + mixedProduct[j * dimension + i];
+            for (std::size_t j = 0; j < dimension; ++j)
+            {
+                hessian[i * dimension + j] +=
+                    mixedProduct[i * dimension + j] + mixedProduct[j * dimension + i];
+            }
         }
     }
 
@@ -2480,20 +2490,23 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         }
     }
 
-    for (std::size_t a = 0; a < variables; ++a)
+    if (terms.variableCoupling)
     {
-        for (std::size_t i = 0; i < dimension; ++i)
+        for (std::size_t a = 0; a < variables; ++a)
         {
-            const double value = jump[a * dimension + i];
-
-            if (value == 0.0)
+            for (std::size_t i = 0; i < dimension; ++i)
             {
-                continue;
-            }
+                const double value = jump[a * dimension + i];
 
-            for (std::size_t j = 0; j < dimension; ++j)
-            {
-                hessian[i * dimension + j] += value * variableProduct[a * dimension + j];
+                if (value == 0.0)
+                {
+                    continue;
+                }
+
+                for (std::size_t j = 0; j < dimension; ++j)
+                {
+                    hessian[i * dimension + j] += value * variableProduct[a * dimension + j];
+                }
             }
         }
     }
@@ -2504,7 +2517,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = adjoints.coordination[a] + adjoints.coordination[b];
+            const double weight =
+                (adjoints.coordination[a] + adjoints.coordination[b]) * coordinationSecond;
 
             if (weight == 0.0 || !(core.distance[a * n + b] > 0.0))
             {
@@ -2532,8 +2546,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = adjoints.projected[a] * chargeCoordinationScale(a)
-                                  + adjoints.projected[b] * chargeCoordinationScale(b);
+            const double weight = (adjoints.projected[a] * chargeCoordinationScale(a)
+                                   + adjoints.projected[b] * chargeCoordinationScale(b))
+                                  * chargeSecond;
 
             if (weight == 0.0 || !(core.distance[a * n + b] > 0.0))
             {
@@ -2600,7 +2615,7 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         const double curvature =
             -d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
             / (4.0 * coordination * std::sqrt(coordination));
-        const double weight = adjoints.projected[a] * curvature;
+        const double weight = adjoints.projected[a] * curvature * chargeSecond;
 
         for (std::size_t i = 0; i < dimension; ++i)
         {
@@ -2625,8 +2640,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = adjoints.projected[a] * evaluation->charges[b]
-                                  + adjoints.projected[b] * evaluation->charges[a];
+            const double weight = (adjoints.projected[a] * evaluation->charges[b]
+                                   + adjoints.projected[b] * evaluation->charges[a])
+                                  * chargeSecond;
 
             if (weight == 0.0 || !(core.distance[a * n + b] > 0.0))
             {
@@ -2711,7 +2727,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         for (std::size_t j = 0; j < dimension; ++j)
         {
             hessian[i * dimension + j] -=
-                kernelProduct[i * dimension + j] + kernelProduct[j * dimension + i];
+                chargeSecond
+                * (kernelProduct[i * dimension + j] + kernelProduct[j * dimension + i]);
         }
     }
 
@@ -2784,6 +2801,17 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
     scale.peakBytes = scale.coreBytes + scale.tripleScratchBytes + scale.resultBytes;
 
     return scale;
+}
+
+Result<D4Result> D4HessianWithTerms(const Geometry& geometry, const D4Parameters& parameters,
+                                    const D4Request& request, const D4HessianTerms& terms) {
+    if (request.derivativeOrder != 2)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    return EvaluateD4Hessian(geometry, parameters, d4tables::kReferenceGaussianCount, request,
+                             terms);
 }
 
 } // namespace internal
@@ -3039,7 +3067,7 @@ Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parame
     if (request.derivativeOrder == 2)
     {
         return EvaluateD4Hessian(geometry, parameters, d4tables::kReferenceGaussianCount,
-                                 request);
+                                 request, internal::D4HessianTerms{});
     }
 
     auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
