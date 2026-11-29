@@ -3,6 +3,7 @@
 #include "excgrid/error.hpp"
 #include "excgrid/geometry.hpp"
 
+#include <array>
 #include <cstddef>
 #include <span>
 #include <string_view>
@@ -15,9 +16,11 @@ namespace excgrid {
 /// The DFT-D4 charge- and coordination-number-dependent London dispersion
 /// correction, geometry-only (Caldeweyher, Ehlert, Hansen, Neugebauer, Spicher,
 /// Bannwarth, Grimme, J. Chem. Phys. 150 (2019) 154122).  This group ships the
-/// two-body term and the parameter data it consumes; the Axilrod-Teller-Muto
-/// three-body term is not here.  The reference-interpolation widths are fitted
-/// to published reference energies, not transcribed from the paper.
+/// two-body term, the Axilrod-Teller-Muto three-body term through
+/// D4Evaluate, and the parameter data they consume.  The reference-weight
+/// Gaussian counts are this library's documented neutral baseline; they are
+/// derived data, not the authors' unpublished values (see
+/// THIRD_PARTY_NOTICES.md).
 /// \{
 
 /// The D4 parameters of one functional, in its "bj-eeq-atm" form.
@@ -239,6 +242,54 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters,
                                                   std::span<const int> gaussianCounts);
+
+/// A D4 evaluation request.
+/// \ingroup excgrid-d4
+struct D4Request {
+    /// 0 evaluates the energy and the intermediates; 1 adds the analytic
+    /// coordinate gradient; 2 (the Hessian) is not served by this revision and
+    /// returns kUnsupported rather than a lower-order result.
+    int derivativeOrder = 0;
+    bool threeBody = true; ///< Whether the Axilrod-Teller-Muto term is summed.
+    double totalCharge = 0.0; ///< The system's total charge, units of the elementary charge.
+};
+
+/// A D4 evaluation result.
+/// \ingroup excgrid-d4
+struct D4Result {
+    double energy = 0.0; ///< The total dispersion energy, Hartree.
+    double twoBodyEnergy = 0.0; ///< The two-body part, Hartree.
+    double threeBodyEnergy = 0.0; ///< The Axilrod-Teller-Muto part, Hartree.
+    /// One 3-vector per atom, Hartree/Bohr; empty below derivative order 1.
+    std::vector<std::array<double, 3>> gradient;
+    /// The (3N)^2 row-major second derivatives, Hartree/Bohr^2; empty below
+    /// derivative order 2.
+    std::vector<double> hessian;
+    std::vector<double> charges; ///< The electronegativity-equilibration charges, units of e.
+    std::vector<double> coordinationNumbers; ///< The weight coordination numbers, one per atom.
+};
+
+/// Evaluates the D4 model of a geometry.
+///
+/// The energy is the two-body term of D4TwoBodyEnergy plus, unless the request
+/// turns it off, the Axilrod-Teller-Muto three-body term with the parameter
+/// set's s9 and alp. The charge model is solved at the request's total charge,
+/// so a charged molecule is evaluated at its own charge rather than refused.
+/// At derivative order 1 the analytic coordinate gradient is returned: every
+/// geometry dependence of the two-body and three-body coefficients is
+/// differentiated, through the weight coordination numbers, the charge
+/// coordination numbers and the partial charges, and the charge response is
+/// one adjoint solve on the energy pass's kept factor.
+/// \param geometry The molecule, its positions in Bohr.
+/// \param parameters The functional's parameter set.
+/// \param request The derivative order, the three-body switch and the total charge.
+/// \returns The energy, its two parts and the charge-model intermediates; or
+/// kUnsupported for an element above the reference data's range or a Hessian
+/// request, and kInvalidArgument for an order outside 0 to 2 or a charge model
+/// that cannot be solved.
+/// \ingroup excgrid-d4
+Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
+                            const D4Request& request);
 
 /// The dispersion correction a method key selects.
 /// \ingroup excgrid-d4
