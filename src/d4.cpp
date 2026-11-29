@@ -9,6 +9,7 @@
 #include "d4_reference_counts.inc"
 #include "d4_tables.inc"
 #include "excgrid/d4.hpp"
+#include "excgrid/internal/d4_scale.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -2726,6 +2727,66 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 }
 
 } // namespace
+
+namespace internal {
+
+D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
+    const std::size_t n = geometry.atoms.size();
+    D4CountedScale scale;
+    scale.atoms = n;
+
+    if (n == 0)
+    {
+        return scale;
+    }
+
+    std::vector<double> distance(n * n, 0.0);
+
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        for (std::size_t b = a + 1; b < n; ++b)
+        {
+            const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
+            const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
+            const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
+            const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
+            distance[a * n + b] = r;
+            distance[b * n + a] = r;
+        }
+    }
+
+    scale.pairs = n * (n - 1) / 2;
+
+    for (std::size_t a = 0; a + 2 < n; ++a)
+    {
+        for (std::size_t b = a + 1; b + 1 < n; ++b)
+        {
+            for (std::size_t c = b + 1; c < n; ++c)
+            {
+                if (distance[a * n + b] < kThreeBodyCutoffBohr
+                    && distance[b * n + c] < kThreeBodyCutoffBohr
+                    && distance[c * n + a] < kThreeBodyCutoffBohr)
+                {
+                    ++scale.countedTriples;
+                }
+            }
+        }
+    }
+
+    scale.chargeSystemRows = n + 1;
+    scale.factorisations = 1;
+    scale.triangularSolves = derivativeOrder >= 2 ? 1 + 3 * n : 1;
+    scale.factorMultiplies = (n + 1) * (n + 1) * (n + 1) / 3;
+    scale.coreBytes =
+        9 * n * n * sizeof(double) + scale.pairs * sizeof(PairVariableDerivatives);
+    scale.tripleScratchBytes = 2 * n * n * sizeof(double);
+    scale.resultBytes = (derivativeOrder >= 2 ? 9 * n * n : 3 * n) * sizeof(double);
+    scale.peakBytes = scale.coreBytes + scale.tripleScratchBytes + scale.resultBytes;
+
+    return scale;
+}
+
+} // namespace internal
 
 Result<D4Parameters> D4Preset(std::string_view name) {
     for (const Preset& preset : kPresets)

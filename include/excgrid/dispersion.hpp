@@ -23,6 +23,9 @@ namespace excgrid {
 /// The zero-damping form reads s6, s8, rs6, alpha6, rs8 and alpha8; the
 /// Becke-Johnson form reads s6, s8, a1 and a2.  D3Preset fills the set the
 /// selected damping consumes and leaves the other fields at their defaults.
+/// A set belongs to exactly one damping: passing it to an evaluation of the
+/// other damping is kInvalidArgument (see D3DampingMatches), never a silent
+/// ignore of the fields that damping would not read.
 /// \ingroup excgrid-d3
 struct D3Parameters {
     double s6 = 1.0; ///< Global C6 scale.
@@ -58,10 +61,26 @@ struct D3Request {
 /// \ingroup excgrid-d3
 Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping = D3Damping::kZero);
 
+/// Whether a parameter set is shaped for the damping that will consume it.
+///
+/// A set is shaped for zero damping when its Becke-Johnson fields sit at their
+/// struct defaults (a1 == 0 and a2 == 0), and for Becke-Johnson damping when
+/// its zero-damping fields do (rs6 == 1, alpha6 == 14, rs8 == 1 and
+/// alpha8 == 16).  A value in the other damping's fields is a parameter set
+/// for that other damping: every D3 entry refuses it with kInvalidArgument
+/// rather than silently ignoring it.  A default-constructed set is shaped for
+/// both dampings.
+/// \param parameters The parameter set.
+/// \param damping The damping the evaluation will use.
+/// \returns True when the set is shaped for that damping.
+/// \ingroup excgrid-d3
+bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcept;
+
 /// The D3 dispersion energy of the geometry, in Hartree.
 /// \param geometry The molecule.
-/// \param parameters The functional's parameter set.
-/// \returns The energy, or kUnsupported for an element above the table's range.
+/// \param parameters The functional's parameter set (zero damping).
+/// \returns The energy, or kUnsupported for an element above the table's
+/// range, or kInvalidArgument for a set carrying Becke-Johnson fields.
 /// \ingroup excgrid-d3
 Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters);
 
@@ -79,7 +98,8 @@ struct D3Result {
 /// \param geometry The molecule.
 /// \param parameters The functional's parameter set (zero damping).
 /// \returns The energy and the gradient, or kUnsupported for an
-/// out-of-table element.
+/// out-of-table element, or kInvalidArgument for a set carrying
+/// Becke-Johnson fields.
 /// \ingroup excgrid-d3
 Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& parameters);
 
@@ -96,8 +116,9 @@ Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& paramete
 /// \param request The derivative order: 0 or 1 for the energy and gradient, 2
 /// for the Hessian.
 /// \returns The energy, the gradient and (at order 2) the Hessian, or
-/// kUnsupported for an out-of-table element and kInvalidArgument for an order
-/// outside 0 to 2.
+/// kUnsupported for an out-of-table element, and kInvalidArgument for an
+/// order outside 0 to 2 or a parameter set that carries the other damping's
+/// fields (see D3DampingMatches).
 /// \ingroup excgrid-d3
 Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
                             D3Damping damping, const D3Request& request);

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.11.0 LANGUAGES CXX)
+project(excgrid VERSION 0.12.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(EXCGRID_TOP_LEVEL ON)
@@ -73,6 +73,10 @@ if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-kernel-probe tools/kernel_probe.cpp)
     target_link_libraries(excgrid-kernel-probe PRIVATE excgrid)
     target_compile_features(excgrid-kernel-probe PRIVATE cxx_std_23)
+
+    add_executable(excgrid-scale-record tools/scale_record.cpp)
+    target_link_libraries(excgrid-scale-record PRIVATE excgrid)
+    target_compile_features(excgrid-scale-record PRIVATE cxx_std_23)
 endif()
 
 # The zero-warning Doxygen gate: WARN_AS_ERROR YES, EXTRACT_ALL NO.
@@ -102,12 +106,14 @@ if (EXCGRID_BUILD_TESTS)
         tests/block_grid_test.cpp
         tests/contract_test.cpp
         tests/d3_bj_test.cpp
+        tests/d3_damping_test.cpp
         tests/d3_hessian_test.cpp
         tests/d3_test.cpp
         tests/d4_atm_test.cpp
         tests/d4_frozen_charge_test.cpp
         tests/d4_gradient_test.cpp
         tests/d4_hessian_test.cpp
+        tests/d4_scale_test.cpp
         tests/d4_test.cpp
         tests/d4_x_t0_test.cpp
         tests/grid_derivatives_test.cpp
