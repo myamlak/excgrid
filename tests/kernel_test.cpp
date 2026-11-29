@@ -180,11 +180,11 @@ struct NamedGgaKernel {
 
 const std::array<NamedGgaKernel, 6> kGgaExchangeKernels = {{
     {"becke88", &excgrid::Becke88Exchange},
-    {"pw91", &excgrid::Pw91Exchange},
-    {"pbe", &excgrid::PbeExchange},
-    {"revpbe", &excgrid::RevPbeExchange},
-    {"mpw91", &excgrid::MPw91Exchange},
-    {"pbesol", &excgrid::PbeSolExchange},
+    {"pw91_x", &excgrid::Pw91Exchange},
+    {"pbe_x", &excgrid::PbeExchange},
+    {"revpbe_x", &excgrid::RevPbeExchange},
+    {"mpw91_x", &excgrid::MPw91Exchange},
+    {"pbesol_x", &excgrid::PbeSolExchange},
 }};
 
 /// Correlation kernels reduce the gradient to sigmaAa + 2 sigmaAb + sigmaBb.
@@ -195,17 +195,17 @@ const std::array<NamedGgaKernel, 3> kGgaCorrelationKernels = {{
 }};
 
 const std::array<NamedGgaKernel, 4> kRadicalCancelledKernels = {{
-    {"pbe", &excgrid::PbeExchange},
-    {"revpbe", &excgrid::RevPbeExchange},
-    {"rpbe", &excgrid::RpbeExchange},
-    {"pbesol", &excgrid::PbeSolExchange},
+    {"pbe_x", &excgrid::PbeExchange},
+    {"revpbe_x", &excgrid::RevPbeExchange},
+    {"rpbe_x", &excgrid::RpbeExchange},
+    {"pbesol_x", &excgrid::PbeSolExchange},
 }};
 
 /// asinh(x) / sqrt(sigma) shape: no common factor for the cancellation to remove.
 const std::array<NamedGgaKernel, 3> kAsinhShapedKernels = {{
     {"becke88", &excgrid::Becke88Exchange},
-    {"pw91", &excgrid::Pw91Exchange},
-    {"mpw91", &excgrid::MPw91Exchange},
+    {"pw91_x", &excgrid::Pw91Exchange},
+    {"mpw91_x", &excgrid::MPw91Exchange},
 }};
 
 /// The Dirac constant as the generated sources' literal prints it.
@@ -218,12 +218,12 @@ double AsinhShapedVsigmaAtZeroGradient(std::string_view name, double rho) {
         // F = beta x^2 / (1 + 6 beta x asinh(x)); dE/dsigma -> -beta / rho^(4/3).
         return -0.0042 / std::pow(rho, 4.0 / 3.0);
     }
-    if (name == "mpw91")
+    if (name == "mpw91_x")
     {
         // mPW91: x^2 coefficient 5 (36 pi)^(-5/3); dE/dsigma -> -5 (36 pi)^(-5/3) / rho^(4/3).
         return -5.0 * std::pow(36.0 * kPi, -5.0 / 3.0) / std::pow(rho, 4.0 / 3.0);
     }
-    if (name == "pw91")
+    if (name == "pw91_x")
     {
         // F = 1 + (0.2743 - 0.1508) s^2 + O(s^4); dE/dsigma -> -kCx rho^(4/3) (0.2743 - 0.1508) / radial^2.
         const double radial =

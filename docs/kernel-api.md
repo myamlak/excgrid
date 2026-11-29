@@ -59,7 +59,7 @@ composition is written in — one named field per derivative:
 | `exc` | exchange-correlation energy **density** e(r) (e_total = integral of exc d^3r) | Hartree / Bohr^3 |
 | `vrhoA`, `vrhoB` | de/d rhoA, de/d rhoB | Hartree |
 | `vsigmaAa`, `vsigmaAb`, `vsigmaBb` | de/d sigma_* | Hartree * Bohr^5 |
-| `vtauA`, `vtauB` | de/d tau_* | Hartree * Bohr^5 — zero from every shipped functional except the tau-tier entries (`tau_x`, `tpss_x`, `tpss_c`) |
+| `vtauA`, `vtauB` | de/d tau_* | Hartree * Bohr^5 — zero from every shipped functional except the tau-tier entries (`tau_x`, `tpss_x`, `tpss_c` and their combined `tpss`) |
 
 A plain aggregate (public fields, default-initialized to zero), and it supports
 the algebra `+`, `+=`, scalar `*`, `*=` — functionals compose by these operators
@@ -120,7 +120,7 @@ namespace excgrid {
   Each tier is emitted from the same symbolic definition as its order-1 kernel,
   and its contraction is taken from the materialised matrix, so the tier's two
   entry points cannot disagree. One tier's corner is still not finite:
-  `mpw91`'s two diagonal sigma-sigma entries, whose curvature its `x^3.72` term
+  `mpw91_x`'s two diagonal sigma-sigma entries, whose curvature its `x^3.72` term
   makes genuinely divergent (the emitted arithmetic is non-finite at exactly
   zero), and its two `(rho, sigma)` entries, whose limits are finite but which
   stay unguarded because the radicand shift that would close them would also
@@ -140,10 +140,10 @@ namespace excgrid {
   density, and it owes finiteness wherever its order-1 kernel is finite with a
   finite curvature. Every shipped kernel meets the cost test: the cost-gated
   tiers were generated in a one-time owner-funded run. Every removable corner
-  outside `mpw91` is answered — the correlation forms' total-gradient edge by a
-  radicand guard, `pbesol`'s sigma-sigma entries by a sum-level cancellation
+  outside `mpw91_x` is answered — the correlation forms' total-gradient edge by a
+  radicand guard, `pbesol_x`'s sigma-sigma entries by a sum-level cancellation
   (its `mu` crosses as the exact division `10/81`, so a per-factor cancellation
-  cannot reach them), and `becke88`/`pw91`'s sigma-sigma entries by a stable
+  cannot reach them), and `becke88`/`pw91_x`'s sigma-sigma entries by a stable
   closed form (the `asinh` ratios of
   `include/excgrid/internal/asinh_over_x.hpp`, exact at zero). A source that
   failed either test would emit its order-1 kernel alone — no tier function at
@@ -181,17 +181,23 @@ namespace excgrid {
 repo releases; the consumer's schema carries the string). The shipped set:
 
 LDA: `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` (= slater + vwn5), `spw92` (= slater + pw92).
-GGA exchange: `becke88`, `pw91`, `pbe`, `revpbe`, `rpbe`, `mpw91`, `pbesol`.
+GGA exchange halves: `becke88`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`,
+`mpw91_x`, `pbesol_x`.
 GGA correlation: `lyp`, `pbe_c`, `pw91_c`, `p86`.
-Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c` (TPSS exchange and correlation
-are separate entries: they are different functionals and a consumer composes
-them at its own weight).
+Full functionals (R14 — a family name means the full functional): `pbe` (= `pbe_x` + `pbe_c`),
+`pw91` (= `pw91_x` + `pw91_c`), `revpbe` (= `revpbe_x` + `pbe_c`), `rpbe`
+(= `rpbe_x` + `pbe_c`), `mpw91` (= `mpw91_x` + `pw91_c`), `pbesol`
+(= `pbesol_x` + `pbe_c`), `svwn`, `spw92`, `tpss`.
+Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c`; `tpss` is the combined TPSS
+entry (exchange + correlation at unit weight), and the halves remain entries of
+their own.
 Hybrids (composition + an exact-exchange fraction; the HF part is the CONSUMER's
 Fock-side concern — `ExchangeFraction()` states the fraction): `b3lyp`, `pbe0`,
 `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86`.
 
-**`tau_x` is the tier's first kernel and, with `tpss_x` and `tpss_c`, one of the
-three shipped entries that read the kinetic-energy densities.** `tau_x` itself
+**`tau_x` is the tier's first kernel and, with `tpss_x`, `tpss_c` and the
+combined `tpss`, one of the four shipped entries that read the kinetic-energy
+densities.** `tau_x` itself
 is the second-order gradient expansion of exchange in the iso-orbital (Pauli)
 variables, per spin channel: with
 tau_P = tau - |grad rho|^2 / (8 rho) and
@@ -211,7 +217,8 @@ registry's tests cross-check the generated kernel against.
 
 **`tpss_x` and `tpss_c` are the TPSS meta-GGA of Tao, Perdew, Staroverov and
 Scuseria (Phys. Rev. Lett. 91, 146401 (2003)), exchange and correlation as
-separate entries.** Each takes the seven collinear components, and the `tau`
+separate entries; `tpss` is their full functional.** Each takes the seven
+collinear components, and the `tau`
 inputs are Libxc's: the spin kinetic-energy density, exactly the quantity
 `tau_x` takes. The point check is Libxc 5.2.3's `mgga_x_tpss` (202) and
 `mgga_c_tpss` (231) to 1e-8 — energy density, all seven first derivatives and
@@ -244,16 +251,23 @@ pass.
 
 **VWN3/VWN5 are two separately-named kernels, never conflated.** Every hybrid
 that uses VWN states which one in its documentation — **B3LYP uses VWN5** (the
-modern majority convention).
+modern majority convention; pyscf exposes the same functional as `b3lyp5`).
 
 | Name | Recipe | ExchangeFraction |
 |---|---|---|
 | `svwn` | slater + vwn5 | 0 |
 | `spw92` | slater + pw92 | 0 |
+| `pbe` | pbe_x + pbe_c | 0 |
+| `pw91` | pw91_x + pw91_c | 0 |
+| `revpbe` | revpbe_x + pbe_c | 0 |
+| `rpbe` | rpbe_x + pbe_c | 0 |
+| `mpw91` | mpw91_x + pw91_c | 0 |
+| `pbesol` | pbesol_x + pbe_c | 0 |
+| `tpss` | tpss_x + tpss_c | 0 |
 | `b3lyp` | 0.08 slater + 0.72 becke88 + 0.19 vwn5 + 0.81 lyp | 0.20 |
-| `pbe0` | 0.75 pbe + pbe_c | 0.25 |
+| `pbe0` | 0.75 pbe_x + pbe_c | 0.25 |
 | `b3pw91` | 0.08 slater + 0.72 becke88 + 0.19 vwn5 + 0.81 pw91_c | 0.20 |
-| `mpw1pw91` | 0.75 mpw91 + pw91_c | 0.25 |
+| `mpw1pw91` | 0.75 mpw91_x + pw91_c | 0.25 |
 | `bhandhlyp` | 0.50 becke88 + 1.00 lyp | 0.50 |
 | `b3p86` | 0.08 slater + 0.72 becke88 + 0.19 vwn5 + 0.81 p86 | 0.20 |
 
@@ -302,7 +316,7 @@ is that struct, and `D3Preset(name)` returns the published set of a method
 family. An element above the table's range is `kUnsupported` — a refusal, never
 an extrapolation. The preset table follows the published parameter data, so it
 names method families the kernel registry does not ship (`blyp`, `bp86`, `bpbe`,
-`b97d`, `tpss`, `hf`, for instance): the two API surfaces are independent, and a
+`b97d`, `hf`, for instance): the two API surfaces are independent, and a
 consumer may pair D3 with a method it brings from elsewhere.
 
 ## 7. Stability promise
@@ -317,6 +331,10 @@ consumer may pair D3 with a method it brings from elsewhere.
   arrived in.
 - Aggregate field names above are API; adding fields is a minor release, changing
   semantics a major one (SemVer).
+- A shipped name's meaning is part of the contract. A change of meaning is a
+  semantic break: at 0.x it takes a MINOR bump and a line here — `pbe` became the
+  full functional at 0.11.0, its exchange half taking the name `pbe_x`; the same
+  rule holds for every family listed in section 4.
 - Kernel numerics may change only via the regeneration discipline
   ([`tools/regenerate.py`](../tools/regenerate.py); committed generated output;
   CI freshness check) and are pin-tested by the Libxc point checks via pyscf plus

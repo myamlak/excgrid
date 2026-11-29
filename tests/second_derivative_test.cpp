@@ -195,19 +195,21 @@ std::array<std::pair<excgrid::Component, double>, excgrid::kComponentCapacity> G
              {excgrid::Component::TauB, TauUniform(kRhoB)}}};
 }
 
-const std::array<std::string_view, 26> kEveryShippedName = {
-    "slater", "vwn5",   "vwn3", "pw92",   "svwn",     "spw92",     "becke88", "pw91",
-    "pbe",    "revpbe", "rpbe", "mpw91",  "pbesol",   "lyp",       "pbe_c",   "pw91_c",
-    "p86",    "b3lyp",  "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",   "tau_x",
-    "tpss_x", "tpss_c",
+const std::array<std::string_view, 33> kEveryShippedName = {
+    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
+    "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
+    "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
+    "tpss",
 };
 
-// Every shipped name carries a second-derivative tier; mpw91, and mpw1pw91 with it, is the one analytically divergent corner.
-const std::array<std::string_view, 26> kEveryTieredName = {
-    "slater", "vwn5",   "vwn3", "pw92",   "svwn",     "spw92",     "becke88", "pw91",
-    "pbe",    "revpbe", "rpbe", "mpw91",  "pbesol",   "lyp",       "pbe_c",   "pw91_c",
-    "p86",    "b3lyp",  "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",   "tau_x",
-    "tpss_x", "tpss_c",
+// Every shipped name carries a second-derivative tier; mpw91_x, and the entries built on it, is the one analytically divergent corner.
+const std::array<std::string_view, 33> kEveryTieredName = {
+    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
+    "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
+    "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
+    "tpss",
 };
 
 const std::array<std::string_view, 0> kEveryUntieredName = {};
@@ -353,12 +355,12 @@ TEST(SecondDerivativeTest, TheMatrixIsTheDerivativeOfTheKernelsOwnFirstDerivativ
 }
 
 // At an exactly zero gradient the tier must be finite wherever the kernel is, and equal the
-// limit. Pinned: mpw91's x^3.72 curvature diverges there; p86's gamma*exp(-a*sqrt(gamma)) has a
-// -3a/(4 sqrt(gamma)) curvature, so its sigma-sigma entries (9-14) diverge, while its rho-sigma
-// entries (2,3,4,6,7,8) are singular in the unguarded source but have finite limits; mpw1pw91 and
-// b3p86 inherit their component's holes.
-const std::array<std::string_view, 4> kTierHolesAtZeroGradient = {"mpw91", "mpw1pw91", "p86",
-                                                                  "b3p86"};
+// limit. Pinned: mpw91_x's x^3.72 curvature diverges there, and the mpw91 family inherits it;
+// p86's gamma*exp(-a*sqrt(gamma)) has a -3a/(4 sqrt(gamma)) curvature, so its sigma-sigma entries
+// (9-14) diverge, while its rho-sigma entries (2,3,4,6,7,8) are singular in the unguarded source
+// but have finite limits; mpw1pw91 and b3p86 inherit their component's holes.
+const std::array<std::string_view, 5> kTierHolesAtZeroGradient = {"mpw91_x", "mpw91", "mpw1pw91",
+                                                                  "p86", "b3p86"};
 
 TEST(SecondDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
     constexpr double kNearlyZeroGradient = 1e-30;
@@ -527,7 +529,7 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     // Widths are the families' own: 2 for LDA, 5 for GGA, 7 for the tau tier.
     EXPECT_EQ(excgrid::FindFunctional("slater")->SecondDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(excgrid::FindFunctional("pbe")->SecondDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(excgrid::FindFunctional("pbe_x")->SecondDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(excgrid::FindFunctional("tau_x")->SecondDerivativeMask().ActiveCount(), 7u);
 
     EXPECT_EQ(kEveryTieredName.size() + kEveryUntieredName.size(), kEveryShippedName.size());

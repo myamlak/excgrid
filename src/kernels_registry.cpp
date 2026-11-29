@@ -514,6 +514,139 @@ private:
     TauSecondDerivative _secondDerivative;
 };
 
+// A tau-tier recipe: a weighted sum of meta-GGA kernels, each with its own
+// second-derivative tier.  The combined TPSS entry is its only shipped member.
+class TauRecipeFunctional final : public XcFunctional {
+public:
+    /// One weighted kernel of the recipe, with its second-derivative tier.
+    struct Term {
+        TauKernel kernel;
+        TauSecondDerivative secondDerivative;
+        double weight;
+    };
+
+    template <std::size_t N>
+    TauRecipeFunctional(std::string_view name, const std::array<Term, N>& terms) noexcept :
+        _name(name), _terms(terms.begin(), terms.end()) {}
+
+    [[nodiscard]] bool UsesGradient() const override {
+        return true;
+    }
+
+    [[nodiscard]] double ExchangeFraction() const override {
+        return 0.0;
+    }
+
+    [[nodiscard]] ComponentMask RequiredMask() const override {
+        return ComponentMask::Collinear();
+    }
+
+    [[nodiscard]] ComponentMask SecondDerivativeMask() const noexcept override {
+        return TierMask(kTauTierComponents);
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePoint(const PointInputs& inputs,
+                                             PointResult& result) const override {
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointWithSecondDerivatives(
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
+        PointSecondDerivative& second) const override {
+        const KernelStatus coverage =
+            SecondDerivativeStatus(inputs.mask, RequiredMask(), SecondDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        const TierSlots<kTauTierComponents> slots = TierSlotsOf<kTauTierComponents>(inputs.mask);
+        const KernelStatus contracted = ContractFromMatrix<kTauTierComponents>(
+            slots, GeneratedMatrix(inputs), rightHandSide, second);
+
+        if (contracted != KernelStatus::kOk)
+        {
+            return contracted;
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointMaterialising(
+        const PointInputs& inputs,
+        PointResult& result,
+        PointSecondDerivativeMatrix& matrix) const override {
+        const KernelStatus coverage =
+            SecondDerivativeStatus(inputs.mask, RequiredMask(), SecondDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        matrix = RepackMatrix<kTauTierComponents>(
+            TierSlotsOf<kTauTierComponents>(inputs.mask), GeneratedMatrix(inputs));
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+private:
+    /// The weighted sum of the terms' kernels at the point.
+    [[nodiscard]] XcKernelValue Value(const PointInputs& inputs) const noexcept {
+        XcKernelValue value;
+
+        for (const Term& term : _terms)
+        {
+            const XcKernelValue part =
+                term.kernel(inputs.Get(Component::RhoA),
+                            inputs.Get(Component::RhoB),
+                            inputs.Get(Component::SigmaAa),
+                            inputs.Get(Component::SigmaAb),
+                            inputs.Get(Component::SigmaBb),
+                            inputs.Get(Component::TauA),
+                            inputs.Get(Component::TauB));
+            value += term.weight * part;
+        }
+
+        return value;
+    }
+
+    /// The weighted sum of the terms' generated matrices, in the tau packing.
+    [[nodiscard]] PointSecondDerivativeMatrix GeneratedMatrix(
+        const PointInputs& inputs) const noexcept {
+        PointSecondDerivativeMatrix sum;
+
+        for (const Term& term : _terms)
+        {
+            PointSecondDerivativeMatrix part;
+            term.secondDerivative(inputs.Get(Component::RhoA),
+                                  inputs.Get(Component::RhoB),
+                                  inputs.Get(Component::SigmaAa),
+                                  inputs.Get(Component::SigmaAb),
+                                  inputs.Get(Component::SigmaBb),
+                                  inputs.Get(Component::TauA),
+                                  inputs.Get(Component::TauB),
+                                  part);
+
+            for (std::size_t k = 0; k < part.upper.size(); ++k)
+            {
+                sum.upper[k] += term.weight * part.upper[k];
+            }
+        }
+
+        return sum;
+    }
+
+    std::string_view _name;
+    std::vector<Term> _terms;
+};
+
 // The folding rule, checked by the compiler for every recipe below:
 //     (LSDA-exchange weight) + (summed GGA-exchange weights) = 1 - exchangeFraction
 // on FULL kernels, so a published LSDA coefficient is folded down by the GGA one.
@@ -829,18 +962,18 @@ const HybridFunctional kSpw92("spw92", 0.0, false, kSpw92Terms);
 
 const PureFunctional kBecke88("becke88", true, nullptr, &Becke88Exchange, nullptr,
                              &Becke88ExchangeSecondDerivatives);
-const PureFunctional kPw91x("pw91", true, nullptr, &Pw91Exchange, nullptr,
+const PureFunctional kPw91X("pw91_x", true, nullptr, &Pw91Exchange, nullptr,
                             &Pw91ExchangeSecondDerivatives);
-const PureFunctional kPbe("pbe", true, nullptr, &PbeExchange, nullptr,
-                         &PbeExchangeSecondDerivatives);
-const PureFunctional kRevPbe("revpbe", true, nullptr, &RevPbeExchange, nullptr,
-                            &RevPbeExchangeSecondDerivatives);
-const PureFunctional kRpbe("rpbe", true, nullptr, &RpbeExchange, nullptr,
-                          &RpbeExchangeSecondDerivatives);
-const PureFunctional kMPw91("mpw91", true, nullptr, &MPw91Exchange, nullptr,
-                           &MPw91ExchangeSecondDerivatives);
-const PureFunctional kPbeSol("pbesol", true, nullptr, &PbeSolExchange, nullptr,
-                            &PbeSolExchangeSecondDerivatives);
+const PureFunctional kPbeX("pbe_x", true, nullptr, &PbeExchange, nullptr,
+                          &PbeExchangeSecondDerivatives);
+const PureFunctional kRevPbeX("revpbe_x", true, nullptr, &RevPbeExchange, nullptr,
+                             &RevPbeExchangeSecondDerivatives);
+const PureFunctional kRpbeX("rpbe_x", true, nullptr, &RpbeExchange, nullptr,
+                           &RpbeExchangeSecondDerivatives);
+const PureFunctional kMPw91X("mpw91_x", true, nullptr, &MPw91Exchange, nullptr,
+                            &MPw91ExchangeSecondDerivatives);
+const PureFunctional kPbeSolX("pbesol_x", true, nullptr, &PbeSolExchange, nullptr,
+                             &PbeSolExchangeSecondDerivatives);
 
 const PureFunctional kLyp("lyp", true, nullptr, &LypCorrelation, nullptr,
                          &LypCorrelationSecondDerivatives);
@@ -850,6 +983,82 @@ const PureFunctional kPw91c("pw91_c", true, nullptr, &Pw91Correlation, nullptr,
                            &Pw91CorrelationSecondDerivatives);
 const PureFunctional kP86("p86", true, nullptr, &P86Correlation, nullptr,
                          &P86CorrelationSecondDerivatives);
+
+// A functional family name means the full functional (R14).  The exchange-only
+// entries above carry the `_x` names; each family below is the full exchange
+// plus its published correlation partner at unit weight.
+constexpr std::array<HybridFunctional::Term, 2> kPbeFamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &PbeExchange, 1.0, nullptr,
+     &PbeExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
+     &PbeCorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kPbeFamilyTerms, 0.0),
+              "pbe: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kPbe("pbe", 0.0, true, kPbeFamilyTerms);
+
+constexpr std::array<HybridFunctional::Term, 2> kPw91FamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &Pw91Exchange, 1.0, nullptr,
+     &Pw91ExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
+     &Pw91CorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kPw91FamilyTerms, 0.0),
+              "pw91: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kPw91("pw91", 0.0, true, kPw91FamilyTerms);
+
+constexpr std::array<HybridFunctional::Term, 2> kRevPbeFamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &RevPbeExchange, 1.0, nullptr,
+     &RevPbeExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
+     &PbeCorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kRevPbeFamilyTerms, 0.0),
+              "revpbe: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kRevPbe("revpbe", 0.0, true, kRevPbeFamilyTerms);
+
+constexpr std::array<HybridFunctional::Term, 2> kRpbeFamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &RpbeExchange, 1.0, nullptr,
+     &RpbeExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
+     &PbeCorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kRpbeFamilyTerms, 0.0),
+              "rpbe: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kRpbe("rpbe", 0.0, true, kRpbeFamilyTerms);
+
+constexpr std::array<HybridFunctional::Term, 2> kMPw91FamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &MPw91Exchange, 1.0, nullptr,
+     &MPw91ExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
+     &Pw91CorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kMPw91FamilyTerms, 0.0),
+              "mpw91: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kMPw91("mpw91", 0.0, true, kMPw91FamilyTerms);
+
+constexpr std::array<HybridFunctional::Term, 2> kPbeSolFamilyTerms = {{
+    {TermRole::kGgaExchange, nullptr, &PbeSolExchange, 1.0, nullptr,
+     &PbeSolExchangeSecondDerivatives},
+    {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
+     &PbeCorrelationSecondDerivatives},
+}};
+static_assert(FoldingRuleHolds(kPbeSolFamilyTerms, 0.0),
+              "pbesol: the folding rule is violated - the DFT exchange weights must sum to "
+              "1 - exchangeFraction, with the LSDA weight FOLDED against the full GGA kernels");
+const HybridFunctional kPbeSol("pbesol", 0.0, true, kPbeSolFamilyTerms);
+
+// The tau-tier family: TPSS is the meta-GGA pair's full functional.
+const std::array<TauRecipeFunctional::Term, 2> kTpssTerms = {{
+    {&TpssExchange, &TpssExchangeSecondDerivatives, 1.0},
+    {&TpssCorrelation, &TpssCorrelationSecondDerivatives, 1.0},
+}};
+const TauRecipeFunctional kTpss("tpss", kTpssTerms);
 
 // 0.08, not the published 0.80: the Slater weight folded against a FULL B88 kernel.
 constexpr std::array<HybridFunctional::Term, 4> kB3LypTerms = {{
@@ -934,18 +1143,20 @@ const TauTierFunctional kTauX("tau_x", &TauXExchange, &TauXExchangeSecondDerivat
 const TauTierFunctional kTpssX("tpss_x", &TpssExchange, &TpssExchangeSecondDerivatives);
 const TauTierFunctional kTpssC("tpss_c", &TpssCorrelation, &TpssCorrelationSecondDerivatives);
 
-const std::array<const XcFunctional*, 26> kRegistry = {
-    &kSlater, &kVwn5,   &kVwn3, &kPw92,   &kSvwn,     &kSpw92,     &kBecke88, &kPw91x,
-    &kPbe,    &kRevPbe, &kRpbe, &kMPw91,  &kPbeSol,   &kLyp,       &kPbeC,    &kPw91c,
-    &kP86,    &kB3Lyp,  &kPbe0, &kB3Pw91, &kMPw1Pw91, &kBHandHLyp, &kB3P86,   &kTauX,
-    &kTpssX,  &kTpssC,
+const std::array<const XcFunctional*, 33> kRegistry = {
+    &kSlater, &kVwn5,    &kVwn3,  &kPw92,   &kSvwn,     &kSpw92,      &kBecke88, &kPw91X,
+    &kPbeX,   &kRevPbeX, &kRpbeX, &kMPw91X, &kPbeSolX,  &kLyp,        &kPbeC,    &kPw91c,
+    &kP86,    &kPbe,     &kPw91,  &kRevPbe, &kRpbe,     &kMPw91,      &kPbeSol,  &kB3Lyp,
+    &kPbe0,   &kB3Pw91,  &kMPw1Pw91, &kBHandHLyp, &kB3P86, &kTauX,    &kTpssX,   &kTpssC,
+    &kTpss,
 };
 
 const std::array<std::string_view, kRegistry.size()> kNames = {
-    "slater", "vwn5",   "vwn3", "pw92",   "svwn",     "spw92",     "becke88", "pw91",
-    "pbe",    "revpbe", "rpbe", "mpw91",  "pbesol",   "lyp",       "pbe_c",   "pw91_c",
-    "p86",    "b3lyp",  "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",   "tau_x",
-    "tpss_x", "tpss_c",
+    "slater", "vwn5",     "vwn3",  "pw92",   "svwn",     "spw92",      "becke88", "pw91_x",
+    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",       "pbe_c",   "pw91_c",
+    "p86",    "pbe",      "pw91",  "revpbe", "rpbe",     "mpw91",      "pbesol",  "b3lyp",
+    "pbe0",   "b3pw91",   "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",   "tpss_x",  "tpss_c",
+    "tpss",
 };
 
 } // namespace
