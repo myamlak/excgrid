@@ -219,19 +219,26 @@ TEST(D4AtmTest, TheChargeModelMatchesTheReferenceAtTheDocumentedOffset) {
     EXPECT_NEAR(result->charges[0], -0.5971582974583955, 3e-4);
 }
 
-TEST(D4AtmTest, TheDerivativeOrdersRefuseByName) {
+TEST(D4AtmTest, TheDerivativeOrdersAreSeparatedByName) {
     const excgrid::Geometry geometry = Fixture("h2o");
     ASSERT_FALSE(geometry.atoms.empty());
 
     const auto parameters = excgrid::D4Preset("pbe");
     ASSERT_TRUE(parameters.has_value());
 
-    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{1, true, 0.0})
-                  .error(),
-              excgrid::ErrorCode::kUnsupported);
+    // Order 1 is served: the analytic coordinate gradient.
+    const auto gradient = excgrid::D4Evaluate(geometry, *parameters,
+                                              excgrid::D4Request{1, true, 0.0});
+    ASSERT_TRUE(gradient.has_value());
+    EXPECT_EQ(gradient->gradient.size(), geometry.atoms.size());
+    EXPECT_TRUE(gradient->hessian.empty());
+
+    // Order 2 is not served by this revision and refuses by code.
     EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{2, true, 0.0})
                   .error(),
               excgrid::ErrorCode::kUnsupported);
+
+    // An order outside the documented range is an argument error.
     EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{3, true, 0.0})
                   .error(),
               excgrid::ErrorCode::kInvalidArgument);

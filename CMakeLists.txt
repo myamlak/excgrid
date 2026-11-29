@@ -104,6 +104,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d3_test.cpp
         tests/d4_atm_test.cpp
         tests/d4_frozen_charge_test.cpp
+        tests/d4_gradient_test.cpp
         tests/d4_test.cpp
         tests/d4_x_t0_test.cpp
         tests/grid_derivatives_test.cpp
