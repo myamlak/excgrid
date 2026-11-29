@@ -247,8 +247,7 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
 /// \ingroup excgrid-d4
 struct D4Request {
     /// 0 evaluates the energy and the intermediates; 1 adds the analytic
-    /// coordinate gradient; 2 (the Hessian) is not served by this revision and
-    /// returns kUnsupported rather than a lower-order result.
+    /// coordinate gradient; 2 adds the analytic coordinate Hessian.
     int derivativeOrder = 0;
     bool threeBody = true; ///< Whether the Axilrod-Teller-Muto term is summed.
     double totalCharge = 0.0; ///< The system's total charge, units of the elementary charge.
@@ -279,14 +278,20 @@ struct D4Result {
 /// geometry dependence of the two-body and three-body coefficients is
 /// differentiated, through the weight coordination numbers, the charge
 /// coordination numbers and the partial charges, and the charge response is
-/// one adjoint solve on the energy pass's kept factor.
+/// one adjoint solve on the energy pass's kept factor.  Order 2 returns the
+/// analytic coordinate Hessian of the same energy: the fixed-coefficient pair
+/// and triple second derivatives, the mixed and internal-variable blocks
+/// through the coordination numbers and the charges, the coordination-number
+/// and charge second-derivative sums, and the charge response as one
+/// constrained solve per coordinate direction on the kept factor.
 /// \param geometry The molecule, its positions in Bohr.
 /// \param parameters The functional's parameter set.
 /// \param request The derivative order, the three-body switch and the total charge.
 /// \returns The energy, its two parts and the charge-model intermediates; or
-/// kUnsupported for an element above the reference data's range or a Hessian
-/// request, and kInvalidArgument for an order outside 0 to 2 or a charge model
-/// that cannot be solved.
+/// kUnsupported for an element above the reference data's range or, above
+/// derivative order 0, a charge model that fell back to elimination, and
+/// kInvalidArgument for an order outside 0 to 2 or a charge model that cannot
+/// be solved.
 /// \ingroup excgrid-d4
 Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
                             const D4Request& request);

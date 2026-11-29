@@ -233,10 +233,12 @@ TEST(D4AtmTest, TheDerivativeOrdersAreSeparatedByName) {
     EXPECT_EQ(gradient->gradient.size(), geometry.atoms.size());
     EXPECT_TRUE(gradient->hessian.empty());
 
-    // Order 2 is not served by this revision and refuses by code.
-    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{2, true, 0.0})
-                  .error(),
-              excgrid::ErrorCode::kUnsupported);
+    // Order 2 is served: the analytic coordinate Hessian.
+    const auto hessian = excgrid::D4Evaluate(geometry, *parameters,
+                                             excgrid::D4Request{2, true, 0.0});
+    ASSERT_TRUE(hessian.has_value());
+    const std::size_t dimension = 3 * geometry.atoms.size();
+    EXPECT_EQ(hessian->hessian.size(), dimension * dimension);
 
     // An order outside the documented range is an argument error.
     EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{3, true, 0.0})
