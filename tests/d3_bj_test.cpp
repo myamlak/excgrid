@@ -128,15 +128,27 @@ TEST(D3BjTest, TheBjTableWithTheZeroFormulaIsTheBrokenCase) {
     const auto parameters = excgrid::D3Preset("b3lyp", excgrid::D3Damping::kBeckeJohnson);
     ASSERT_TRUE(parameters.has_value());
 
-    const auto wrong = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kZero,
-                                           excgrid::D3Request{0});
-    ASSERT_TRUE(wrong.has_value());
+    // The BJ row under the zero formula is a misuse, and every D3 entry
+    // refuses it by name (X-T7): a parameter set carries one damping.
+    const auto refused = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kZero,
+                                             excgrid::D3Request{0});
+    ASSERT_FALSE(refused.has_value());
+    EXPECT_EQ(refused.error(), excgrid::ErrorCode::kInvalidArgument);
 
-    // The reference BJ energy for water/b3lyp; the BJ row under the zero
-    // formula misses it by the damping difference, so the two forms are not
-    // interchangeable.
+    // The numerical broken case: the BJ row's s6/s8 as a zero-damping set (the
+    // other form's fields at their defaults) misses the reference by the
+    // damping difference, so the two forms are not interchangeable.
+    excgrid::D3Parameters wrong;
+    wrong.s6 = parameters->s6;
+    wrong.s8 = parameters->s8;
+
+    const auto zeroFormula = excgrid::D3Evaluate(geometry, wrong, excgrid::D3Damping::kZero,
+                                                 excgrid::D3Request{0});
+    ASSERT_TRUE(zeroFormula.has_value());
+
+    // The reference BJ energy for water/b3lyp.
     constexpr double kReference = -0.00057387661505912979;
-    EXPECT_GT(std::abs(wrong->energy - kReference), 1e-6);
+    EXPECT_GT(std::abs(zeroFormula->energy - kReference), 1e-6);
 }
 
 TEST(D3BjTest, TheDerivativeOrdersAreSeparatedByName) {

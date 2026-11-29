@@ -313,8 +313,13 @@ gradients are the unit any optimizer needs. Parameters are the caller's (`s6`,
 `s8`, and `rs6`/`alpha6` = a1/a2 of the R^6 damping with `rs8`/`alpha8` the same
 pair for R^8) per the DFT-D3 (Grimme 2010) zero-damping scheme; `D3Parameters`
 is that struct, and `D3Preset(name)` returns the published set of a method
-family. An element above the table's range is `kUnsupported` — a refusal, never
-an extrapolation. The preset table follows the published parameter data, so it
+family. A set belongs to exactly one damping: the fields the other form reads
+must sit at their struct defaults (`a1`/`a2` at 0 for zero damping;
+`rs6`/`rs8` at 1 and `alpha6`/`alpha8` at 14/16 for Becke-Johnson), and every
+entry refuses a set carrying the other form's values with `kInvalidArgument`
+(`D3DampingMatches` is the predicate). The default preset is the zero-damping
+set, bitwise. An element above the table's range is `kUnsupported` — a refusal,
+never an extrapolation. The preset table follows the published parameter data, so it
 names method families the kernel registry does not ship (`blyp`, `bp86`, `bpbe`,
 `b97d`, `hf`, for instance): the two API surfaces are independent, and a
 consumer may pair D3 with a method it brings from elsewhere.

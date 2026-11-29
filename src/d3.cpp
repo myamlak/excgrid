@@ -200,6 +200,11 @@ Coordination CoordinationNumbers(const Geometry& geometry) {
 }
 
 Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p, D3Damping damping) {
+    if (!D3DampingMatches(p, damping))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -683,6 +688,19 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const D3Parameters& p
 }
 
 } // namespace
+
+bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcept {
+    switch (damping)
+    {
+    case D3Damping::kZero:
+        return parameters.a1 == 0.0 && parameters.a2 == 0.0;
+    case D3Damping::kBeckeJohnson:
+        return parameters.rs6 == 1.0 && parameters.alpha6 == 14.0 && parameters.rs8 == 1.0
+               && parameters.alpha8 == 16.0;
+    }
+
+    return false;
+}
 
 Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters) {
     Result<D3Result> full = Evaluate(geometry, parameters, D3Damping::kZero);
