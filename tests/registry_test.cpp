@@ -32,13 +32,14 @@ TEST(RegistryTest, ShippedSurface) {
     const std::vector<std::string_view> names(excgrid::FunctionalNames().begin(),
                                               excgrid::FunctionalNames().end());
 
-    EXPECT_EQ(names.size(), 26);
+    EXPECT_EQ(names.size(), 33);
 
     for (const char* expected :
-         {"slater", "vwn5",   "vwn3", "pw92",   "svwn",     "spw92",     "becke88", "pw91",
-          "pbe",    "revpbe", "rpbe", "mpw91",  "pbesol",   "lyp",       "pbe_c",   "pw91_c",
-          "p86",    "b3lyp",  "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",   "tau_x",
-          "tpss_x", "tpss_c"})
+         {"slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+          "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
+          "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
+          "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
+          "tpss"})
     {
         EXPECT_NE(std::find(names.begin(), names.end(), expected), names.end()) << expected;
     }
@@ -140,12 +141,12 @@ const std::array<UniverseKernel, kKernelCount> kKernelUniverse = {{
     {"vwn3", KernelRole::LdaCorrelation, &excgrid::Vwn3Correlation, nullptr},
     {"pw92", KernelRole::LdaCorrelation, &excgrid::Pw92Correlation, nullptr},
     {"becke88", KernelRole::GgaExchange, nullptr, &excgrid::Becke88Exchange},
-    {"pw91", KernelRole::GgaExchange, nullptr, &excgrid::Pw91Exchange},
-    {"pbe", KernelRole::GgaExchange, nullptr, &excgrid::PbeExchange},
-    {"revpbe", KernelRole::GgaExchange, nullptr, &excgrid::RevPbeExchange},
-    {"rpbe", KernelRole::GgaExchange, nullptr, &excgrid::RpbeExchange},
-    {"mpw91", KernelRole::GgaExchange, nullptr, &excgrid::MPw91Exchange},
-    {"pbesol", KernelRole::GgaExchange, nullptr, &excgrid::PbeSolExchange},
+    {"pw91_x", KernelRole::GgaExchange, nullptr, &excgrid::Pw91Exchange},
+    {"pbe_x", KernelRole::GgaExchange, nullptr, &excgrid::PbeExchange},
+    {"revpbe_x", KernelRole::GgaExchange, nullptr, &excgrid::RevPbeExchange},
+    {"rpbe_x", KernelRole::GgaExchange, nullptr, &excgrid::RpbeExchange},
+    {"mpw91_x", KernelRole::GgaExchange, nullptr, &excgrid::MPw91Exchange},
+    {"pbesol_x", KernelRole::GgaExchange, nullptr, &excgrid::PbeSolExchange},
     {"lyp", KernelRole::GgaCorrelation, nullptr, &excgrid::LypCorrelation},
     {"pbe_c", KernelRole::GgaCorrelation, nullptr, &excgrid::PbeCorrelation},
     {"pw91_c", KernelRole::GgaCorrelation, nullptr, &excgrid::Pw91Correlation},
@@ -957,6 +958,73 @@ TEST(RegistryTauTier, TheNameReachesTheGeneratedKernelAndNotTheReference) {
 
     EXPECT_NEAR(throughName.exc, throughReference.exc,
                 1e-12 * std::max(std::abs(throughReference.exc), 1.0));
+}
+
+// R14: a family name is the full functional; each is exactly its two halves at
+// unit weight, at every component.
+TEST(RegistryTest, EveryFamilyIsTheSumOfItsHalves) {
+    struct Family {
+        const char* name;
+        const char* exchange;
+        const char* correlation;
+    };
+
+    const std::array<Family, 8> kFamilies = {{
+        {"pbe", "pbe_x", "pbe_c"},
+        {"pw91", "pw91_x", "pw91_c"},
+        {"revpbe", "revpbe_x", "pbe_c"},
+        {"rpbe", "rpbe_x", "pbe_c"},
+        {"mpw91", "mpw91_x", "pw91_c"},
+        {"pbesol", "pbesol_x", "pbe_c"},
+        {"svwn", "slater", "vwn5"},
+        {"spw92", "slater", "pw92"},
+    }};
+
+    excgrid::PointInputs inputs;
+    inputs.Set(excgrid::Component::RhoA, 0.31);
+    inputs.Set(excgrid::Component::RhoB, 0.29);
+    inputs.Set(excgrid::Component::SigmaAa, 0.07);
+    inputs.Set(excgrid::Component::SigmaAb, 0.05);
+    inputs.Set(excgrid::Component::SigmaBb, 0.06);
+
+    const auto Evaluate = [&](const char* name) {
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        EXPECT_NE(functional, nullptr) << name;
+        excgrid::PointResult result;
+        EXPECT_EQ(functional->EvaluatePoint(inputs, result), excgrid::KernelStatus::kOk) << name;
+        return result;
+    };
+
+    for (const Family& family : kFamilies)
+    {
+        const excgrid::PointResult whole = Evaluate(family.name);
+        const excgrid::PointResult exchange = Evaluate(family.exchange);
+        const excgrid::PointResult correlation = Evaluate(family.correlation);
+
+        EXPECT_DOUBLE_EQ(whole.exc, exchange.exc + correlation.exc) << family.name;
+
+        for (std::size_t i = 0; i < excgrid::kComponentCapacity; ++i)
+        {
+            EXPECT_DOUBLE_EQ(whole.first[i], exchange.first[i] + correlation.first[i])
+                << family.name << " component " << i;
+        }
+    }
+
+    // The tau-tier family sums its two kernels at a point that reads tau.
+    inputs.Set(excgrid::Component::TauA, 0.11);
+    inputs.Set(excgrid::Component::TauB, 0.10);
+
+    const excgrid::PointResult whole = Evaluate("tpss");
+    const excgrid::PointResult exchange = Evaluate("tpss_x");
+    const excgrid::PointResult correlation = Evaluate("tpss_c");
+
+    EXPECT_DOUBLE_EQ(whole.exc, exchange.exc + correlation.exc);
+
+    for (std::size_t i = 0; i < excgrid::kComponentCapacity; ++i)
+    {
+        EXPECT_DOUBLE_EQ(whole.first[i], exchange.first[i] + correlation.first[i])
+            << "component " << i;
+    }
 }
 
 } // namespace
