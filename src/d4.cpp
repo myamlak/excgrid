@@ -10,7 +10,9 @@
 #include "d4_tables.inc"
 #include "excgrid/d4.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <string_view>
@@ -295,12 +297,98 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
     return total;
 }
 
-// The EEQ partial charges: the (N + 1) system of equation 5, the constraint block
-// eliminated against two solves of the N-by-N kernel.
-std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
+// The kept state of the charge model: the factorisation, the constraint
+// vector and the intermediates the derivative chain reuses.
+struct EeqState {
+    std::size_t size = 0;
+    bool cholesky = true; ///< False when the factorisation fell back to elimination.
+    std::vector<double> factor; ///< The Cholesky factor (row-major lower), size * size.
+    std::vector<double> kernel; ///< The kernel A, size * size.
+    std::vector<double> rhs; ///< The right-hand side b.
+    std::vector<double> ones; ///< y = A^-1 1.
+    double onesNorm = 0.0; ///< 1^T y.
+    std::vector<double> charges; ///< q.
+    std::vector<double> coordination; ///< The EEQ coordination numbers, n_a.
+};
+
+// The Cholesky factor of a symmetric matrix (row-major, the lower triangle is
+// read); false when a pivot is not positive, which is the fallback trigger.
+bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lower,
+                    std::size_t n) {
+    lower.assign(n * n, 0.0);
+
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        for (std::size_t j = 0; j <= i; ++j)
+        {
+            double sum = matrix[i * n + j];
+
+            for (std::size_t k = 0; k < j; ++k)
+            {
+                sum -= lower[i * n + k] * lower[j * n + k];
+            }
+
+            if (i == j)
+            {
+                if (!(sum > 0.0))
+                {
+                    return false;
+                }
+
+                lower[i * n + i] = std::sqrt(sum);
+            } else
+            {
+                lower[i * n + j] = sum / lower[j * n + j];
+            }
+        }
+    }
+
+    return true;
+}
+
+// Solves L L^T x = b in place.
+void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std::size_t n) {
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        double sum = b[i];
+
+        for (std::size_t k = 0; k < i; ++k)
+        {
+            sum -= lower[i * n + k] * b[k];
+        }
+
+        b[i] = sum / lower[i * n + i];
+    }
+
+    for (std::size_t i = n; i-- > 0;)
+    {
+        double sum = b[i];
+
+        for (std::size_t k = i + 1; k < n; ++k)
+        {
+            sum -= lower[k * n + i] * b[k];
+        }
+
+        b[i] = sum / lower[i * n + i];
+    }
+}
+
+// The EEQ system of equation 5: one factorisation of the symmetric positive
+// definite kernel, the constraint block eliminated against two solves.  The
+// factor and y are kept for the derivative chain.
+Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge) {
     const std::size_t n = geometry.atoms.size();
-    std::vector<double> kernel(n * n, 0.0);
-    std::vector<double> rhs(n, 0.0);
+    EeqState state;
+    state.size = n;
+
+    if (n == 0)
+    {
+        return state;
+    }
+
+    state.kernel.assign(n * n, 0.0);
+    state.rhs.assign(n, 0.0);
+    state.coordination.assign(n, 0.0);
 
     for (std::size_t a = 0; a < n; ++a)
     {
@@ -316,8 +404,8 @@ std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
             {
                 // The zero-separation limit: erf(gamma r)/r -> 2 gamma / sqrt(pi).
                 const double width = ChargeWidth(elementA.radius, elementA.radius);
-                kernel[a * n + a] = elementA.hardness
-                                    + 2.0 * width / std::sqrt(std::numbers::pi);
+                state.kernel[a * n + a] = elementA.hardness
+                                          + 2.0 * width / std::sqrt(std::numbers::pi);
                 continue;
             }
 
@@ -326,33 +414,74 @@ std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
             const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
             const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
 
-            kernel[a * n + b] = r > 0.0
-                                    ? std::erf(ChargeWidth(elementA.radius, elementB.radius) * r)
-                                          / r
-                                    : 0.0;
+            state.kernel[a * n + b] = r > 0.0
+                                          ? std::erf(ChargeWidth(elementA.radius, elementB.radius)
+                                                     * r)
+                                                / r
+                                          : 0.0;
         }
 
-        rhs[a] = -(elementA.electronegativity
-                   - elementA.coordinationScale * std::sqrt(ChargeCoordinationNumber(geometry, a)));
+        state.coordination[a] = ChargeCoordinationNumber(geometry, a);
+        state.rhs[a] = -(elementA.electronegativity
+                         - elementA.coordinationScale * std::sqrt(state.coordination[a]));
     }
 
-    std::vector<double> ones(n, 1.0);
-    std::vector<double> solution = rhs;
-    std::vector<double> constraint = ones;
-    std::vector<double> conserved = kernel;
+    state.ones.assign(n, 1.0);
+
+    if (CholeskyFactor(state.kernel, state.factor, n))
+    {
+        std::vector<double> solution = state.rhs;
+        std::vector<double> constraint = state.ones;
+        CholeskySolve(state.factor, solution, n);
+        CholeskySolve(state.factor, constraint, n);
+
+        double norm = 0.0;
+        double shift = 0.0;
+
+        for (std::size_t a = 0; a < n; ++a)
+        {
+            norm += constraint[a];
+            shift += solution[a];
+        }
+
+        if (norm == 0.0)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        const double multiplier = (shift - totalCharge) / norm;
+        state.ones = constraint;
+        state.onesNorm = norm;
+        state.charges.resize(n);
+
+        for (std::size_t a = 0; a < n; ++a)
+        {
+            state.charges[a] = solution[a] - multiplier * constraint[a];
+        }
+
+        return state;
+    }
+
+    // The kernel was not positive definite (a hardness entry negative enough
+    // to break definiteness).  The energy path still solves by elimination;
+    // the derivative chain refuses rather than inventing a factor.
+    state.cholesky = false;
+    state.factor.clear();
+
+    std::vector<double> solution = state.rhs;
+    std::vector<double> constraint = state.ones;
+    std::vector<double> conserved = state.kernel;
 
     if (!SolveInPlace(conserved, solution, n))
     {
-        return {};
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    std::vector<double> inverted(n * n, 0.0);
-
-    conserved = kernel;
+    conserved = state.kernel;
 
     if (!SolveInPlace(conserved, constraint, n))
     {
-        return {};
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
     double norm = 0.0;
@@ -366,18 +495,33 @@ std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
 
     if (norm == 0.0)
     {
-        return {};
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
     const double multiplier = (shift - totalCharge) / norm;
+    state.ones = constraint;
+    state.onesNorm = norm;
+    state.charges.resize(n);
 
     for (std::size_t a = 0; a < n; ++a)
     {
-        solution[a] -= multiplier * constraint[a];
+        state.charges[a] = solution[a] - multiplier * constraint[a];
     }
 
+    return state;
+}
 
-    return solution;
+// The partial charges alone; the empty vector is the failure signal the older
+// entry points use.
+std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
+    const Result<EeqState> state = SolveEeq(geometry, totalCharge);
+
+    if (!state.has_value())
+    {
+        return {};
+    }
+
+    return state->charges;
 }
 
 // One element's reference states, in the table's own order.
@@ -388,11 +532,124 @@ std::span<const d4tables::ElementReference> ElementReferences(int atomicNumber) 
             static_cast<std::size_t>(d4tables::kReferenceCount[index])};
 }
 
-// One atom's dynamic polarizabilities: its element's reference states, charge-scaled
-// and weighted by the coordination-number difference of equation 8.
-Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::size_t a,
-                                                 double coordinationNumber, double partialCharge,
-                                                 std::span<const int> counts) {
+// The reference weighting of equation 8 with its coordinate-direction
+// derivative.  The exponents are shifted by their minimum over every term
+// before the exponential, so the sum cannot underflow; the shift cancels in
+// the normalisation and leaves the weights and their derivatives unchanged.
+struct ReferenceWeighting {
+    std::vector<double> weights; ///< W_k, summing to one.
+    std::vector<double> derivatives; ///< dW_k/dCN.
+};
+
+Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
+    double coordinationNumber, std::span<const double> referenceCoordinationNumbers,
+    std::span<const int> gaussianCounts) {
+    const std::size_t count = referenceCoordinationNumbers.size();
+
+    if (count == 0 || gaussianCounts.size() != count)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    double minimum = std::numeric_limits<double>::infinity();
+
+    for (std::size_t k = 0; k < count; ++k)
+    {
+        const int gaussians = gaussianCounts[k];
+
+        if (gaussians < 1)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        const double difference = coordinationNumber - referenceCoordinationNumbers[k];
+        const double base = kReferenceWeightingBeta * difference * difference;
+
+        for (int j = 1; j <= gaussians; ++j)
+        {
+            minimum = std::min(minimum, static_cast<double>(j) * base);
+        }
+    }
+
+    ReferenceWeighting result;
+    result.weights.assign(count, 0.0);
+    result.derivatives.assign(count, 0.0);
+    double total = 0.0;
+    double totalDerivative = 0.0;
+
+    for (std::size_t k = 0; k < count; ++k)
+    {
+        const double difference = coordinationNumber - referenceCoordinationNumbers[k];
+        const double base = kReferenceWeightingBeta * difference * difference;
+
+        for (int j = 1; j <= gaussianCounts[k]; ++j)
+        {
+            const double exponent = static_cast<double>(j) * base;
+            const double shifted = std::exp(-(exponent - minimum));
+            result.weights[k] += shifted;
+            // d/dCN exp(-beta j (CN - CN_k)^2) = -2 beta j (CN - CN_k) exp(...).
+            result.derivatives[k] +=
+                -2.0 * kReferenceWeightingBeta * static_cast<double>(j) * difference * shifted;
+        }
+
+        total += result.weights[k];
+        totalDerivative += result.derivatives[k];
+    }
+
+    if (!(total > 0.0))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    for (std::size_t k = 0; k < count; ++k)
+    {
+        result.derivatives[k] =
+            (result.derivatives[k] - result.weights[k] * totalDerivative) / total;
+        result.weights[k] /= total;
+    }
+
+    return result;
+}
+
+// The charge-scaling derivative with respect to the atomic charge at fixed
+// reference charge: zeta'(q) = zeta * (-beta exp(u)) * steepness * z_ref / z^2.
+Result<double> ChargeScalingDerivative(int atomicNumber, double effectiveCharge,
+                                       double referenceEffectiveCharge) {
+    if (!D4CoversElement(atomicNumber))
+    {
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+
+    if (!(effectiveCharge > 0.0) || !(referenceEffectiveCharge > 0.0))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    const double hardness = d4tables::kHardnessTable[atomicNumber - 1];
+    const double steepness = kChargeScalingSteepness * hardness;
+    const double ratio = referenceEffectiveCharge / effectiveCharge;
+    const double u = steepness * (1.0 - ratio);
+    const double scaling = std::exp(kChargeScalingBeta * (1.0 - std::exp(u)));
+
+    return scaling * (-kChargeScalingBeta * std::exp(u)) * steepness
+            * referenceEffectiveCharge / (effectiveCharge * effectiveCharge);
+}
+
+// One atom's dynamic polarizabilities and, when a derivative request asks for
+// them, their CN and charge derivatives: its element's reference states,
+// charge-scaled and weighted by the coordination-number difference of
+// equation 8.
+struct AtomPolarizabilityState {
+    std::vector<double> alpha; ///< One value per frequency.
+    std::vector<double> dAlphaDcn; ///< d alpha / d CN, one per frequency.
+    std::vector<double> dAlphaDq; ///< d alpha / d q, one per frequency.
+};
+
+Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, std::size_t a,
+                                                     double coordinationNumber,
+                                                     double partialCharge,
+                                                     std::span<const int> counts,
+                                                     bool withDerivatives) {
     const int atomicNumber = geometry.atoms[a].atomicNumber;
     const std::size_t index = static_cast<std::size_t>(atomicNumber - 1);
     const std::size_t base = static_cast<std::size_t>(d4tables::kReferenceOffset[index]);
@@ -408,11 +665,12 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
         referenceCounts[k] = counts[base + k];
     }
 
-    auto weights = D4ReferenceWeights(coordinationNumber, referenceCn, referenceCounts);
+    auto weighting = ReferenceWeightsWithDerivatives(coordinationNumber, referenceCn,
+                                                     referenceCounts);
 
-    if (!weights.has_value())
+    if (!weighting.has_value())
     {
-        return std::unexpected(weights.error());
+        return std::unexpected(weighting.error());
     }
 
     // The charge scaling works in the effective nuclear charge: Z for the
@@ -426,11 +684,21 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
         return std::unexpected(effectiveCharge.error());
     }
 
-    std::vector<double> alpha(d4tables::kFrequencies, 0.0);
+    AtomPolarizabilityState result;
+    result.alpha.assign(d4tables::kFrequencies, 0.0);
+
+    if (withDerivatives)
+    {
+        result.dAlphaDcn.assign(d4tables::kFrequencies, 0.0);
+        result.dAlphaDq.assign(d4tables::kFrequencies, 0.0);
+    }
 
     for (std::size_t k = 0; k < references.size(); ++k)
     {
-        if ((*weights)[k] == 0.0)
+        const double weight = weighting->weights[k];
+        const double weightDerivative = weighting->derivatives[k];
+
+        if (weight == 0.0 && weightDerivative == 0.0)
         {
             continue;
         }
@@ -447,6 +715,21 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
         if (!scaling.has_value())
         {
             return std::unexpected(scaling.error());
+        }
+
+        double scalingDerivative = 0.0;
+
+        if (withDerivatives)
+        {
+            auto derivative = ChargeScalingDerivative(atomicNumber, *effectiveCharge,
+                                                      *referenceCharge);
+
+            if (!derivative.has_value())
+            {
+                return std::unexpected(derivative.error());
+            }
+
+            scalingDerivative = *derivative;
         }
 
         // The reference carries its whole molecule's polarizability; take back the
@@ -487,11 +770,17 @@ Result<std::vector<double>> AtomPolarizabilities(const Geometry& geometry, std::
             const double atomAlpha =
                 (references[k].alpha[j] - neighbours * references[k].xAlpha[j])
                 * references[k].scale;
-            alpha[j] += atomAlpha * (*scaling) * (*weights)[k];
+            result.alpha[j] += atomAlpha * (*scaling) * weight;
+
+            if (withDerivatives)
+            {
+                result.dAlphaDcn[j] += atomAlpha * (*scaling) * weightDerivative;
+                result.dAlphaDq[j] += atomAlpha * scalingDerivative * weight;
+            }
         }
     }
 
-    return alpha;
+    return result;
 }
 
 // The state one two-body pass produces: the energy, the pairs the energy sums,
@@ -501,13 +790,18 @@ struct TwoBodyEvaluation {
     std::vector<D4TwoBodyPair> pairs; ///< The counted pairs, in the energy's order.
     std::vector<double> coordinationNumbers; ///< The weight CN, one per atom.
     std::vector<double> charges; ///< The EEQ partial charges, one per atom.
+    EeqState eeq; ///< The kept charge-model factorisation and its intermediates.
+    std::vector<std::vector<double>> alpha; ///< The frequency-grid polarizabilities.
+    std::vector<std::vector<double>> dAlphaDcn; ///< Their CN derivatives.
+    std::vector<std::vector<double>> dAlphaDq; ///< Their charge derivatives.
 };
 
 // The two-body dispersion energy: equations 18 to 21 over the unordered pairs, once each.
 // The pair list is the energy's own: a consumer of the coefficients and the energy
 // cannot disagree about which pairs the energy sums.
 Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Parameters& parameters,
-                                          std::span<const int> counts, double totalCharge) {
+                                          std::span<const int> counts, double totalCharge,
+                                          bool withDerivatives) {
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -538,26 +832,46 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
     }
 
     result.coordinationNumbers = std::move(*coordination);
-    result.charges = EeqCharges(geometry, totalCharge);
+    auto eeq = SolveEeq(geometry, totalCharge);
+
+    if (!eeq.has_value())
+    {
+        return std::unexpected(eeq.error());
+    }
+
+    result.eeq = std::move(*eeq);
+    result.charges = result.eeq.charges;
 
     if (result.charges.empty())
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    std::vector<std::vector<double>> alpha(n);
+    result.alpha.resize(n);
+
+    if (withDerivatives)
+    {
+        result.dAlphaDcn.resize(n);
+        result.dAlphaDq.resize(n);
+    }
 
     for (std::size_t a = 0; a < n; ++a)
     {
         auto atomAlpha = AtomPolarizabilities(geometry, a, result.coordinationNumbers[a],
-                                              result.charges[a], counts);
+                                              result.charges[a], counts, withDerivatives);
 
         if (!atomAlpha.has_value())
         {
             return std::unexpected(atomAlpha.error());
         }
 
-        alpha[a] = std::move(*atomAlpha);
+        result.alpha[a] = std::move(atomAlpha->alpha);
+
+        if (withDerivatives)
+        {
+            result.dAlphaDcn[a] = std::move(atomAlpha->dAlphaDcn);
+            result.dAlphaDq[a] = std::move(atomAlpha->dAlphaDq);
+        }
     }
 
     double energy = 0.0;
@@ -579,7 +893,7 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
                 continue;
             }
 
-            auto c6 = D4CasimirPolderC6(alpha[a], alpha[b]);
+            auto c6 = D4CasimirPolderC6(result.alpha[a], result.alpha[b]);
 
             if (!c6.has_value())
             {
@@ -900,57 +1214,22 @@ Result<double> D4CasimirPolderC6(std::span<const double> alphaA,
 Result<std::vector<double>> D4ReferenceWeights(double coordinationNumber,
                                                std::span<const double> referenceCoordinationNumbers,
                                                std::span<const int> gaussianCounts) {
-    const std::size_t count = referenceCoordinationNumbers.size();
+    const auto weighting = ReferenceWeightsWithDerivatives(
+        coordinationNumber, referenceCoordinationNumbers, gaussianCounts);
 
-    if (count == 0 || gaussianCounts.size() != count)
+    if (!weighting.has_value())
     {
-        return std::unexpected(ErrorCode::kInvalidArgument);
+        return std::unexpected(weighting.error());
     }
 
-    std::vector<double> weights(count, 0.0);
-    double total = 0.0;
-
-    for (std::size_t k = 0; k < count; ++k)
-    {
-        const int gaussians = gaussianCounts[k];
-
-        if (gaussians < 1)
-        {
-            return std::unexpected(ErrorCode::kInvalidArgument);
-        }
-
-        const double difference = coordinationNumber - referenceCoordinationNumbers[k];
-        const double square = difference * difference;
-        double sum = 0.0;
-
-        // Equation 8: sum_j exp(-beta j (CN - CN_ref)^2) over this reference's Gaussians.
-        for (int j = 1; j <= gaussians; ++j)
-        {
-            sum += std::exp(-kReferenceWeightingBeta * static_cast<double>(j) * square);
-        }
-
-        weights[k] = sum;
-        total += sum;
-    }
-
-    if (!(total > 0.0))
-    {
-        return std::unexpected(ErrorCode::kInvalidArgument);
-    }
-
-    for (double& weight : weights)
-    {
-        weight /= total;
-    }
-
-    return weights;
+    return weighting->weights;
 }
 
 static_assert(kD4ReferenceStateCount == std::size(d4tables::kElementReference),
               "the published reference count and the table disagree");
 
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters) {
-    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount, 0.0);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount, 0.0, false);
 
     if (!evaluation.has_value())
     {
@@ -962,7 +1241,7 @@ Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& par
 
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
                                std::span<const int> gaussianCounts) {
-    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0, false);
 
     if (!evaluation.has_value())
     {
@@ -980,7 +1259,7 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters,
                                                   std::span<const int> gaussianCounts) {
-    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0, false);
 
     if (!evaluation.has_value())
     {
@@ -1005,7 +1284,7 @@ Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parame
     }
 
     auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
-                                      request.totalCharge);
+                                      request.totalCharge, false);
 
     if (!evaluation.has_value())
     {

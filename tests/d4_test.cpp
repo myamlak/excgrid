@@ -435,8 +435,13 @@ TEST(D4Test, ReferenceWeightsSumToOneAndFavourTheNearestReference) {
               excgrid::ErrorCode::kInvalidArgument);
     EXPECT_EQ(excgrid::D4ReferenceWeights(1.0, references, negativeCount).error(),
               excgrid::ErrorCode::kInvalidArgument);
-    EXPECT_EQ(excgrid::D4ReferenceWeights(1e6, references, single).error(),
-              excgrid::ErrorCode::kInvalidArgument);
+    // A coordination number far from every reference no longer overflows the
+    // weight sum: the exponents are shifted by their minimum, so the nearest
+    // reference keeps the whole weight instead of the sum underflowing.
+    auto far = excgrid::D4ReferenceWeights(1e6, references, single);
+    ASSERT_TRUE(far.has_value());
+    EXPECT_NEAR((*far)[2], 1.0, 1e-12);
+    EXPECT_LT((*far)[0], 1e-12);
 }
 
 // w_k = sum_{j=1..N_k^s} exp(-beta2 j (CN - CN_k)^2); two references split in the ratio of their sums.
