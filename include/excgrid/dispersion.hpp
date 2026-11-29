@@ -45,8 +45,8 @@ enum class D3Damping : std::uint8_t {
 /// A D3 evaluation request.
 /// \ingroup excgrid-d3
 struct D3Request {
-    /// 0 and 1 return the energy and its analytic gradient; 2 (the Hessian) is
-    /// not served by this revision and returns kUnsupported.
+    /// 0 and 1 return the energy and its analytic gradient; 2 adds the analytic
+    /// coordinate Hessian.
     int derivativeOrder = 0;
 };
 
@@ -89,13 +89,15 @@ Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& paramete
 /// coordination numbers, with the zero-damping or Becke-Johnson damping
 /// function.  The coordinate gradient follows the same CN chain the
 /// zero-damping entry computes, with the damping derivative of the selected
-/// form.
+/// form; derivative order 2 returns the analytic Hessian of that energy.
 /// \param geometry The molecule.
 /// \param parameters The functional's parameter set for the damping.
 /// \param damping The damping form the parameter set was built for.
-/// \param request The derivative order; the Hessian is not served yet.
-/// \returns The energy and the gradient, or kUnsupported for an out-of-table
-/// element or an order the revision does not serve.
+/// \param request The derivative order: 0 or 1 for the energy and gradient, 2
+/// for the Hessian.
+/// \returns The energy, the gradient and (at order 2) the Hessian, or
+/// kUnsupported for an out-of-table element and kInvalidArgument for an order
+/// outside 0 to 2.
 /// \ingroup excgrid-d3
 Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
                             D3Damping damping, const D3Request& request);

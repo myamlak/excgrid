@@ -139,15 +139,21 @@ TEST(D3BjTest, TheBjTableWithTheZeroFormulaIsTheBrokenCase) {
     EXPECT_GT(std::abs(wrong->energy - kReference), 1e-6);
 }
 
-TEST(D3BjTest, TheHessianOrderRefusesByName) {
+TEST(D3BjTest, TheDerivativeOrdersAreSeparatedByName) {
     const excgrid::Geometry geometry = Fixture("h2o");
     ASSERT_FALSE(geometry.atoms.empty());
 
     const auto parameters = excgrid::D3Preset("pbe", excgrid::D3Damping::kBeckeJohnson);
     ASSERT_TRUE(parameters.has_value());
 
+    const auto hessian = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kBeckeJohnson,
+                                             excgrid::D3Request{2});
+    ASSERT_TRUE(hessian.has_value());
+    const std::size_t dimension = 3 * geometry.atoms.size();
+    EXPECT_EQ(hessian->hessian.size(), dimension * dimension);
+
     EXPECT_EQ(excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kBeckeJohnson,
-                                  excgrid::D3Request{2})
+                                  excgrid::D3Request{3})
                   .error(),
-              excgrid::ErrorCode::kUnsupported);
+              excgrid::ErrorCode::kInvalidArgument);
 }

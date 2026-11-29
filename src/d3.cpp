@@ -23,12 +23,18 @@ double R0Pair(std::size_t a, std::size_t b) {
     return d3tables::kR0Angstrom[index] / d3tables::kAngstromPerBohr;
 }
 
-// The CN-interpolated C6 of one element pair: L_ij = exp(k3 [(cn_i - CN_a)^2 +
-// (cn_j - CN_b)^2]) over the pair's reference states, nearest-reference fallback.
+// The CN-interpolated C6 of one element pair and its first and second
+// derivatives with respect to the two coordination numbers:
+// L_ij = exp(k3 [(cn_i - CN_a)^2 + (cn_j - CN_b)^2]) over the pair's reference
+// states, with the exponents shifted by their minimum so the sum cannot
+// underflow (the shift cancels in the ratio and in every derivative).
 struct C6Pair {
     double c6 = 0.0;
     double dC6dCnA = 0.0;
     double dC6dCnB = 0.0;
+    double d2C6dCnAA = 0.0;
+    double d2C6dCnBB = 0.0;
+    double d2C6dCnAB = 0.0;
 };
 
 C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
@@ -44,14 +50,40 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
         return result;
     }
 
+    double minimum = 1e300;
+
+    for (int i = 0; i < countA; ++i)
+    {
+        for (int j = 0; j < countB; ++j)
+        {
+            if (!(d3tables::kC6[base + i * countB + j] > 0.0))
+            {
+                continue;
+            }
+
+            const double da = d3tables::kRefCnFlat[a * d3tables::kMaxRef + i] - cnA;
+            const double db = d3tables::kRefCnFlat[b * d3tables::kMaxRef + j] - cnB;
+            minimum = std::min(minimum, k3 * (da * da + db * db));
+        }
+    }
+
+    if (minimum > 1e299)
+    {
+        return result;
+    }
+
     double sum = 0.0;
     double cSum = 0.0;
     double dSumA = 0.0;
-    double cDSumA = 0.0;
     double dSumB = 0.0;
+    double cDSumA = 0.0;
     double cDSumB = 0.0;
-    double nearest = -1e99;
-    double nearestDistance = 1e99;
+    double d2SumAA = 0.0;
+    double d2SumBB = 0.0;
+    double d2SumAB = 0.0;
+    double cD2SumAA = 0.0;
+    double cD2SumBB = 0.0;
+    double cD2SumAB = 0.0;
 
     for (int i = 0; i < countA; ++i)
     {
@@ -69,36 +101,46 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
             const double da = cnI - cnA;
             const double db = cnJ - cnB;
             const double dist = da * da + db * db;
-
-            if (dist < nearestDistance)
-            {
-                nearestDistance = dist;
-                nearest = c6;
-            }
-
-            const double l = std::exp(k3 * dist);
+            const double l = std::exp(k3 * dist - minimum);
             // dL/dCN_a = L * (-2 k3 (cn_i - CN_a)); likewise for b.
             const double dlDa = l * (-2.0 * k3 * da);
             const double dlDb = l * (-2.0 * k3 * db);
+            // d2L/dCN_a^2 = L (4 k3^2 da^2 + 2 k3); d2L/dCN_a dCN_b = L 4 k3^2 da db.
+            const double d2lAA = l * (4.0 * k3 * k3 * da * da + 2.0 * k3);
+            const double d2lBB = l * (4.0 * k3 * k3 * db * db + 2.0 * k3);
+            const double d2lAB = l * (4.0 * k3 * k3 * da * db);
+
             sum += l;
             cSum += l * c6;
             dSumA += dlDa;
-            cDSumA += dlDa * c6;
             dSumB += dlDb;
+            cDSumA += dlDa * c6;
             cDSumB += dlDb * c6;
+            d2SumAA += d2lAA;
+            d2SumBB += d2lBB;
+            d2SumAB += d2lAB;
+            cD2SumAA += d2lAA * c6;
+            cD2SumBB += d2lBB * c6;
+            cD2SumAB += d2lAB * c6;
         }
     }
 
-    if (sum > 1e-99)
+    if (!(sum > 0.0))
     {
-        result.c6 = cSum / sum;
-        result.dC6dCnA = (cDSumA * sum - cSum * dSumA) / (sum * sum);
-        result.dC6dCnB = (cDSumB * sum - cSum * dSumB) / (sum * sum);
-    } else
-    {
-        result.c6 = nearest;
+        return result;
     }
 
+    const double sumSquared = sum * sum;
+    result.c6 = cSum / sum;
+    result.dC6dCnA = (cDSumA * sum - cSum * dSumA) / sumSquared;
+    result.dC6dCnB = (cDSumB * sum - cSum * dSumB) / sumSquared;
+    result.d2C6dCnAA =
+        (cD2SumAA * sum - cSum * d2SumAA) / sumSquared - 2.0 * result.dC6dCnA * dSumA / sum;
+    result.d2C6dCnBB =
+        (cD2SumBB * sum - cSum * d2SumBB) / sumSquared - 2.0 * result.dC6dCnB * dSumB / sum;
+    result.d2C6dCnAB = (cD2SumAB * sum + cDSumA * dSumB - cDSumB * dSumA - cSum * d2SumAB)
+                           / sumSquared
+                       - 2.0 * result.dC6dCnA * dSumB / sum;
     return result;
 }
 
@@ -106,6 +148,7 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
 struct Coordination {
     std::vector<double> cn; // Per atom.
     std::vector<std::vector<double>> dCnDr; // [a][b] = dCN_a / d r_ab.
+    std::vector<std::vector<double>> d2CnDr2; // [a][b] = d^2 CN_a / d r_ab^2.
 };
 
 Coordination CoordinationNumbers(const Geometry& geometry) {
@@ -114,6 +157,7 @@ Coordination CoordinationNumbers(const Geometry& geometry) {
     Coordination result;
     result.cn.assign(n, 0.0);
     result.dCnDr.assign(n, std::vector<double>(n, 0.0));
+    result.d2CnDr2.assign(n, std::vector<double>(n, 0.0));
 
     for (std::size_t a = 0; a < n; ++a)
     {
@@ -141,10 +185,14 @@ Coordination CoordinationNumbers(const Geometry& geometry) {
                                d3tables::kRcov[geometry.atoms[b].atomicNumber];
             const double h = std::exp(-k1 * (cov / r - 1.0));
             const double g = 1.0 / (1.0 + h);
+            const double s = k1 * cov;
 
             result.cn[a] += g;
-            // dg/dr = -k1 cov g^2 h / r^2.
-            result.dCnDr[a][b] = -k1 * cov * g * g * h / r2;
+            // dg/dr = -s g^2 h / r^2.
+            result.dCnDr[a][b] = -s * g * g * h / r2;
+            // d^2 g/dr^2 = (s g^2 h / r^3) [2 - (s/r)(1 - 2 g h)].
+            result.d2CnDr2[a][b] = (s * g * g * h / (r2 * r))
+                                   * (2.0 - (s / r) * (1.0 - 2.0 * g * h));
         }
     }
 
@@ -304,6 +352,336 @@ Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p, D3Dam
     return result;
 }
 
+// The D3 Hessian: the exact second derivative of the energy above, with the
+// internal variables v = CN.  The blocks are
+//   E_RR  the pair second derivative at fixed C6,
+//   E_Rv  d^2E/dR dCN,  E_vv  d^2E/dCN dCN,
+//   the CN gradient J = dCN/dR, the CN second derivative sum, and the two
+//   matrix products.
+Result<D3Result> EvaluateHessian(const Geometry& geometry, const D3Parameters& p,
+                                 D3Damping damping) {
+    Result<D3Result> base = Evaluate(geometry, p, damping);
+
+    if (!base)
+    {
+        return base;
+    }
+
+    const std::size_t n = geometry.atoms.size();
+    const std::size_t dim = 3 * n;
+    std::vector<double> hessian(dim * dim, 0.0);
+
+    if (n == 0)
+    {
+        base->hessian = std::move(hessian);
+        return base;
+    }
+
+    const Coordination coord = CoordinationNumbers(geometry);
+
+    std::vector<double> jump(n * dim, 0.0); // J[a][3b+k] = dCN_a/dR_bk
+    std::vector<double> mixed(dim * n, 0.0); // E_Rv
+    std::vector<double> cnCn(n * n, 0.0); // E_vv
+    std::vector<double> dEdCn(n, 0.0);
+
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        for (std::size_t b = 0; b < n; ++b)
+        {
+            if (b == a)
+            {
+                continue;
+            }
+
+            const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
+            const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
+            const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
+            const double r2 = dx * dx + dy * dy + dz * dz;
+
+            if (r2 > kDistanceThreshold)
+            {
+                continue;
+            }
+
+            const double r = std::sqrt(r2);
+            const double slope = coord.dCnDr[a][b];
+
+            if (slope == 0.0)
+            {
+                continue;
+            }
+
+            for (int k = 0; k < 3; ++k)
+            {
+                const double unit = (geometry.atoms[a].position[k] - geometry.atoms[b].position[k]) / r;
+                jump[a * dim + 3 * b + k] -= slope * unit;
+                jump[a * dim + 3 * a + k] += slope * unit;
+            }
+        }
+    }
+
+    for (std::size_t a = 0; a + 1 < n; ++a)
+    {
+        for (std::size_t b = a + 1; b < n; ++b)
+        {
+            const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
+            const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
+            const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
+            const double r2 = dx * dx + dy * dy + dz * dz;
+
+            if (r2 > kDistanceThreshold)
+            {
+                continue;
+            }
+
+            const std::size_t za = geometry.atoms[a].atomicNumber;
+            const std::size_t zb = geometry.atoms[b].atomicNumber;
+            const double r = std::sqrt(r2);
+            const double r6 = r2 * r2 * r2;
+            const double r8 = r6 * r2;
+
+            double damp6 = 0.0;
+            double damp8 = 0.0;
+            double dDamp6dr = 0.0;
+            double dDamp8dr = 0.0;
+            double d2Damp6dr2 = 0.0;
+            double d2Damp8dr2 = 0.0;
+
+            if (damping == D3Damping::kZero)
+            {
+                const double r0 = R0Pair(za, zb);
+                const double u6 = p.rs6 * r0 / r;
+                const double u8 = p.rs8 * r0 / r;
+                damp6 = 1.0 / (1.0 + 6.0 * std::pow(u6, p.alpha6));
+                damp8 = 1.0 / (1.0 + 6.0 * std::pow(u8, p.alpha8));
+                dDamp6dr =
+                    6.0 * p.alpha6 * std::pow(u6, p.alpha6 - 1.0) * p.rs6 * r0 * damp6 * damp6 / r2;
+                dDamp8dr =
+                    6.0 * p.alpha8 * std::pow(u8, p.alpha8 - 1.0) * p.rs8 * r0 * damp8 * damp8 / r2;
+
+                const double power6 = std::pow(u6, p.alpha6);
+                const double power8 = std::pow(u8, p.alpha8);
+                d2Damp6dr2 = 6.0 * p.alpha6 * power6 * damp6 * damp6 / r2
+                             * (12.0 * p.alpha6 * power6 * damp6 - p.alpha6 - 1.0);
+                d2Damp8dr2 = 6.0 * p.alpha8 * power8 * damp8 * damp8 / r2
+                             * (12.0 * p.alpha8 * power8 * damp8 - p.alpha8 - 1.0);
+            } else
+            {
+                const double f = p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb])
+                                 + p.a2;
+                const double f6 = std::pow(f, 6.0);
+                const double f8 = f6 * f * f;
+                const double denominator6 = r6 + f6;
+                const double denominator8 = r8 + f8;
+                damp6 = r6 / denominator6;
+                damp8 = r8 / denominator8;
+                dDamp6dr = 6.0 * f6 * (r6 / r) / (denominator6 * denominator6);
+                dDamp8dr = 8.0 * f8 * (r8 / r) / (denominator8 * denominator8);
+                d2Damp6dr2 = 6.0 * f6 * (r6 / r2) * (5.0 * f6 - 7.0 * r6)
+                             / (denominator6 * denominator6 * denominator6);
+                d2Damp8dr2 = 8.0 * f8 * (r8 / r2) * (7.0 * f8 - 9.0 * r8)
+                             / (denominator8 * denominator8 * denominator8);
+            }
+
+            const C6Pair c6 = C6Of(za, zb, coord.cn[a], coord.cn[b]);
+            const double r2r4 = d3tables::kR2R4[za] * d3tables::kR2R4[zb];
+            const double c8 = 3.0 * c6.c6 * r2r4;
+
+            // The pair's f' = dE/dr and f'' = d^2E/dr^2 at fixed C6.
+            const double gScalar = p.s6 * c6.c6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r))
+                                   + p.s8 * c8 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
+            const double dGScalar =
+                p.s6 * c6.c6
+                    * (d2Damp6dr2 / r6 - 12.0 * dDamp6dr / (r6 * r) + 42.0 * damp6 / (r6 * r2))
+                + p.s8 * c8
+                      * (d2Damp8dr2 / r8 - 16.0 * dDamp8dr / (r8 * r)
+                         + 72.0 * damp8 / (r8 * r2));
+            const double derivative = -gScalar;
+            const double secondDerivative = -dGScalar;
+
+            const std::array<double, 3> unitRow{
+                (geometry.atoms[a].position[0] - geometry.atoms[b].position[0]) / r,
+                (geometry.atoms[a].position[1] - geometry.atoms[b].position[1]) / r,
+                (geometry.atoms[a].position[2] - geometry.atoms[b].position[2]) / r};
+            std::array<std::array<double, 3>, 3> block{};
+
+            for (int i = 0; i < 3; ++i)
+            {
+                for (int j = 0; j < 3; ++j)
+                {
+                    block[i][j] = secondDerivative * unitRow[i] * unitRow[j]
+                                  + (i == j ? derivative / r : 0.0)
+                                  - (derivative / r) * unitRow[i] * unitRow[j];
+                }
+            }
+
+            const auto addBlock = [&hessian, dim](std::size_t row, std::size_t column,
+                                                  const std::array<std::array<double, 3>, 3>& value,
+                                                  double sign) {
+                for (int i = 0; i < 3; ++i)
+                {
+                    for (int j = 0; j < 3; ++j)
+                    {
+                        hessian[(3 * row + static_cast<std::size_t>(i)) * dim
+                                + 3 * column + static_cast<std::size_t>(j)] += sign * value[i][j];
+                    }
+                }
+            };
+
+            addBlock(a, a, block, 1.0);
+            addBlock(b, b, block, 1.0);
+            addBlock(a, b, block, -1.0);
+            addBlock(b, a, block, -1.0);
+
+            // E_Rv: d^2E/dR dCN.
+            const double gCoefficient =
+                p.s6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r))
+                + p.s8 * 3.0 * r2r4 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
+            const double dGa = c6.dC6dCnA * gCoefficient;
+            const double dGb = c6.dC6dCnB * gCoefficient;
+
+            for (int k = 0; k < 3; ++k)
+            {
+                const double direction = unitRow[k];
+                mixed[(3 * a + k) * n + a] += -dGa * direction;
+                mixed[(3 * b + k) * n + a] += dGa * direction;
+                mixed[(3 * a + k) * n + b] += -dGb * direction;
+                mixed[(3 * b + k) * n + b] += dGb * direction;
+            }
+
+            // E_vv: d^2E/dCN dCN (the energy is linear in C6).
+            const double kCoefficient = p.s6 * damp6 / r6 + p.s8 * 3.0 * r2r4 * damp8 / r8;
+            cnCn[a * n + a] += -kCoefficient * c6.d2C6dCnAA;
+            cnCn[b * n + b] += -kCoefficient * c6.d2C6dCnBB;
+            cnCn[a * n + b] += -kCoefficient * c6.d2C6dCnAB;
+            cnCn[b * n + a] += -kCoefficient * c6.d2C6dCnAB;
+
+            // The CN chain's gradient adjoint, for the CN second-derivative sum.
+            dEdCn[a] -= p.s6 * c6.dC6dCnA * damp6 / r6
+                        + p.s8 * 3.0 * r2r4 * c6.dC6dCnA * damp8 / r8;
+            dEdCn[b] -= p.s6 * c6.dC6dCnB * damp6 / r6
+                        + p.s8 * 3.0 * r2r4 * c6.dC6dCnB * damp8 / r8;
+        }
+    }
+
+    // The CN second-derivative sum: each pair contributes E_v * g'' and the
+    // (g'/r) transverse part to its two atoms' blocks.
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        if (dEdCn[a] == 0.0)
+        {
+            continue;
+        }
+
+        for (std::size_t b = 0; b < n; ++b)
+        {
+            if (b == a)
+            {
+                continue;
+            }
+
+            const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
+            const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
+            const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
+            const double r2 = dx * dx + dy * dy + dz * dz;
+
+            if (r2 > kDistanceThreshold)
+            {
+                continue;
+            }
+
+            const double r = std::sqrt(r2);
+            const double first = coord.dCnDr[a][b];
+            const double second = coord.d2CnDr2[a][b];
+            const std::array<double, 3> unitRow{dx / r, dy / r, dz / r};
+            std::array<std::array<double, 3>, 3> block{};
+
+            for (int i = 0; i < 3; ++i)
+            {
+                for (int j = 0; j < 3; ++j)
+                {
+                    block[i][j] = dEdCn[a]
+                                  * (second * unitRow[i] * unitRow[j]
+                                     + (i == j ? first / r : 0.0)
+                                     - (first / r) * unitRow[i] * unitRow[j]);
+                }
+            }
+
+            for (int i = 0; i < 3; ++i)
+            {
+                for (int j = 0; j < 3; ++j)
+                {
+                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim
+                            + 3 * a + static_cast<std::size_t>(j)] += block[i][j];
+                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim
+                            + 3 * b + static_cast<std::size_t>(j)] += block[i][j];
+                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim
+                            + 3 * b + static_cast<std::size_t>(j)] -= block[i][j];
+                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim
+                            + 3 * a + static_cast<std::size_t>(j)] -= block[i][j];
+                }
+            }
+        }
+    }
+
+    // J^T E_vv J: T = E_vv J (n x dim), then J^T T.
+    std::vector<double> product(n * dim, 0.0);
+
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        for (std::size_t b = 0; b < n; ++b)
+        {
+            if (cnCn[a * n + b] == 0.0)
+            {
+                continue;
+            }
+
+            for (std::size_t j = 0; j < dim; ++j)
+            {
+                product[a * dim + j] += cnCn[a * n + b] * jump[b * dim + j];
+            }
+        }
+    }
+
+    for (std::size_t a = 0; a < n; ++a)
+    {
+        for (std::size_t i = 0; i < dim; ++i)
+        {
+            if (jump[a * dim + i] == 0.0)
+            {
+                continue;
+            }
+
+            for (std::size_t j = 0; j < dim; ++j)
+            {
+                hessian[i * dim + j] += jump[a * dim + i] * product[a * dim + j];
+            }
+        }
+    }
+
+    // E_Rv J + (E_Rv J)^T.
+    for (std::size_t i = 0; i < dim; ++i)
+    {
+        for (std::size_t a = 0; a < n; ++a)
+        {
+            if (mixed[i * n + a] == 0.0)
+            {
+                continue;
+            }
+
+            for (std::size_t j = 0; j < dim; ++j)
+            {
+                const double value = mixed[i * n + a] * jump[a * dim + j];
+                hessian[i * dim + j] += value;
+                hessian[j * dim + i] += value;
+            }
+        }
+    }
+
+    base->hessian = std::move(hessian);
+    return base;
+}
+
 } // namespace
 
 Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters) {
@@ -398,11 +776,9 @@ Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parame
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    if (request.derivativeOrder > 1)
+    if (request.derivativeOrder == 2)
     {
-        // The Hessian is the tier this revision does not serve yet; it refuses
-        // by code rather than returning the gradient's data.
-        return std::unexpected(ErrorCode::kUnsupported);
+        return EvaluateHessian(geometry, parameters, damping);
     }
 
     return Evaluate(geometry, parameters, damping);
