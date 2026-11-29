@@ -17,9 +17,10 @@ namespace excgrid {
 /// correction, geometry-only (Caldeweyher, Ehlert, Hansen, Neugebauer, Spicher,
 /// Bannwarth, Grimme, J. Chem. Phys. 150 (2019) 154122).  This group ships the
 /// two-body term, the Axilrod-Teller-Muto three-body term through
-/// D4Evaluate, and the parameter data they consume.  The reference-interpolation
-/// widths are fitted to published reference energies, not transcribed from the
-/// paper.
+/// D4Evaluate, and the parameter data they consume.  The reference-weight
+/// Gaussian counts are this library's documented neutral baseline; they are
+/// derived data, not the authors' unpublished values (see
+/// THIRD_PARTY_NOTICES.md).
 /// \{
 
 /// The D4 parameters of one functional, in its "bj-eeq-atm" form.
