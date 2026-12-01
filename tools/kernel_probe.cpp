@@ -2,11 +2,13 @@
 // "<name> rhoA rhoB sigmaAa sigmaAb sigmaBb [tauA tauB]" on stdin, prints one
 // line "exc vrhoA vrhoB vsigmaAa vsigmaAb vsigmaBb vtauA vtauB" per input
 // line.  The tau fields are optional: a GGA point keeps its five-value form and
-// the tau derivatives print as zero.  A line prefixed "third" selects the
-// third-derivative tier instead and prints the materialised tensor's unique
+// the tau derivatives print as zero.  A line prefixed "second" selects the
+// second-derivative tier and prints one JSON Lines record per point with the
+// materialised matrix's packed upper triangle; a line prefixed "third" selects
+// the third-derivative tier and prints the materialised tensor's unique
 // entries in the contract's packing order.  Built alongside the library (never
-// installed); consumed by tools/verify_pyscf.py and
-// tools/verify_third_derivatives.py.
+// installed); consumed by tools/verify_pyscf.py,
+// tools/verify_third_derivatives.py and the SymPy second-derivative check.
 
 #include "excgrid/kernel.hpp"
 
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -91,6 +94,57 @@ bool ReadPoint(const std::string& line,
     return true;
 }
 
+// The packed upper-triangle index over the active components, row-major:
+// entry (i, j), i <= j, at i*active - i(i-1)/2 + (j-i).
+std::size_t PackedIndex(std::size_t i, std::size_t j, std::size_t active) {
+    return i * active - i * (i - 1) / 2 + (j - i);
+}
+
+// One JSON Lines record for the materialised second-derivative matrix: the
+// contract's upper row-major packing, every entry printed (zeros included),
+// the active components named in identifier order, and max_digits10 so each
+// value round-trips.
+void PrintSecondMatrix(const std::string& name, const excgrid::ComponentMask& mask,
+                       const excgrid::PointSecondDerivativeMatrix& matrix) {
+    std::vector<std::string_view> names;
+
+    for (const excgrid::ComponentInfo& info : excgrid::ComponentTable())
+    {
+        if (mask.Test(info.id))
+        {
+            names.push_back(info.name);
+        }
+    }
+
+    const std::size_t active = names.size();
+    const std::size_t entries = active * (active + 1) / 2;
+    constexpr int kDigits = std::numeric_limits<double>::max_digits10;
+
+    std::printf("{\"schema\":\"excgrid_kernel_probe_d2_v1\",\"kernel\":\"%s\",", name.c_str());
+    std::printf("\"active_components\":[");
+
+    for (std::size_t i = 0; i < active; ++i)
+    {
+        std::printf("%s\"%.*s\"", i == 0 ? "" : ",", static_cast<int>(names[i].size()),
+                    names[i].data());
+    }
+
+    std::printf("],\"active_count\":%zu,\"layout\":\"upper_row_major_packed\",\"upper_count\":%zu,"
+                "\"upper\":[",
+                active, entries);
+
+    for (std::size_t i = 0; i < active; ++i)
+    {
+        for (std::size_t j = i; j < active; ++j)
+        {
+            std::printf("%s%.*g", (i == 0 && j == 0) ? "" : ",", kDigits,
+                        matrix.upper[PackedIndex(i, j, active)]);
+        }
+    }
+
+    std::printf("],\"status\":\"kOk\"}\n");
+}
+
 } // namespace
 
 int main() {
@@ -107,10 +161,12 @@ int main() {
         }
 
         const bool third = name == "third";
+        const bool second = name == "second";
 
-        if (third && !(fields >> name))
+        if ((third || second) && !(fields >> name))
         {
-            std::printf("malformed third-derivative point: %s\n", line.c_str());
+            std::printf("malformed %s-derivative point: %s\n", second ? "second" : "third",
+                        line.c_str());
             continue;
         }
 
@@ -126,6 +182,24 @@ int main() {
         if (functional == nullptr)
         {
             std::printf("unknown functional %s\n", name.c_str());
+            continue;
+        }
+
+        if (second)
+        {
+            excgrid::PointResult result;
+            excgrid::PointSecondDerivativeMatrix matrix;
+
+            if (functional->EvaluatePointMaterialising(inputs, result, matrix) !=
+                excgrid::KernelStatus::kOk)
+            {
+                std::printf("{\"schema\":\"excgrid_kernel_probe_d2_v1\",\"kernel\":\"%s\","
+                            "\"status\":\"refused\"}\n",
+                            name.c_str());
+                continue;
+            }
+
+            PrintSecondMatrix(name, matrix.mask, matrix);
             continue;
         }
 
