@@ -14,7 +14,13 @@ Usage:
     python tools/regenerate.py --check --kernel-timeout 0
                                            # the same gate for a tree whose
                                            # committed tiers cost more than the
-                                           # default 1800 s per kernel
+                                           # default 3600 s per kernel
+    python tools/regenerate.py --check --only pbe_correlation,tpss_exchange
+                                           # one slice of the gate, for a tree
+                                           # whose full run exceeds a job bound;
+                                           # every kernel must be covered by some
+                                           # slice, and the declaration
+                                           # cross-check still reads the whole set
 
 Yacas discovery order: --yacas, $EXCGRID_YACAS, tools/yacas/bin/yacas.exe,
 then PATH.  clang-format discovery: --clang-format, $EXCGRID_CLANG_FORMAT,
@@ -22,6 +28,7 @@ then PATH.
 """
 
 import argparse
+import concurrent.futures
 import difflib
 import os
 import re
@@ -29,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -73,10 +81,12 @@ TIER_DECLARATION_SITES = (
     ROOT / "include" / "excgrid" / "kernels.hpp",
     ROOT / "src" / "kernels_registry.cpp",
 )
-TIER_SUFFIX = "SecondDerivatives"
+TIER_SUFFIXES = ("SecondDerivatives", "ThirdDerivatives")
 
 # Stops a NON-TERMINATING expansion, not a slow healthy one; --kernel-timeout opts a long run in.
-KERNEL_TIMEOUT_SECONDS = 1800
+# Measured 2026-12-01 (serial, both tiers normalised, third tier under the merged chain map):
+# the slowest healthy kernel is tpss_correlation at 889 s, so 3600 s keeps a 4x margin.
+KERNEL_TIMEOUT_SECONDS = 3600
 
 
 def find_tool(args_path, env_var, candidates, path_name):
@@ -197,8 +207,14 @@ def generate_one(yacas, scripts_root, ey_path, out_path, clang_format=None,
                   f"stderr while producing a kernel: "
                   f"{completed.stderr.strip().splitlines()[0]}")
         temporary.write_text(completed.stdout, encoding="utf-8", newline="\n")
-        normalize_and_format(temporary, clang_format)
+        # Prune the unreachable CSE declarations BEFORE formatting: the prune is
+        # line-based and removes whole declarations, the formatted bytes of the
+        # survivors are the same either way (checked over a committed kernel),
+        # and on a raw third-tier file the formatter would otherwise see an
+        # order of magnitude more text than the kernel needs.
         prune_in_place(temporary)
+        check_statement_size(temporary, ey_path)
+        normalize_and_format(temporary, clang_format)
     except subprocess.TimeoutExpired:
         temporary.unlink(missing_ok=True)
         raise SystemExit(
@@ -225,11 +241,13 @@ def normalize_and_format(path, clang_format):
         subprocess.run([clang_format, "--style", style, "-i", str(path)], check=True)
 
 
-# One emitted CSE temporary: `const double C17 = <expr>;`.
-DECLARATION = re.compile(r"^(?P<indent>[ \t]*)const double (?P<tag>C\d+) =(?P<rest>.*)$")
+# One emitted CSE temporary: `const double C17 = <expr>;`, or a third-tier
+# chunk temporary (`C17_3`, `T4_0`) whose name is a tag plus a chunk index.
+DECLARATION = re.compile(
+    r"^(?P<indent>[ \t]*)const double (?P<tag>[CT]\d+(?:_\d+)?) =(?P<rest>.*)$")
 # The output assignment a group's declarations feed: a field or an indexed member of an output object.
 ASSIGNMENT_START = re.compile(r"^[ \t]*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[0-9]+\])* =")
-TAG = re.compile(r"\bC\d+\b")
+TAG = re.compile(r"\b[CT]\d+(?:_\d+)?\b")
 
 
 def prune_unreachable_temporaries(text):
@@ -331,22 +349,56 @@ def prune_in_place(path):
         path.write_text(pruned, encoding="utf-8", newline="\n")
 
 
-def check_tier_declarations(generated_dir):
-    """Cross-check the second-derivative tiers' declarations against their definitions.
+#: No single emitted statement may exceed this many characters.  The generator's
+#: chain rule is one partial derivative of the whole expression per mapped atom,
+#: so an expression that is expanded before differentiation produces statements
+#: quadratic in its size; a statement of hundreds of kilobytes makes
+#: clang-format consume tens of gigabytes (the first VWN5 third tier reached
+#: 20.9 GB).  The three-address normal form keeps statements small; this bound
+#: turns a regression of that property into a named failure at generation time
+#: instead of an out-of-memory kill hours later.
+MAX_STATEMENT_CHARS = 65536
+
+
+def check_statement_size(path, ey_path):
+    """Refuse a generated file holding one statement over MAX_STATEMENT_CHARS."""
+    text = path.read_text(encoding="utf-8")
+    longest = max((len(line) for line in text.splitlines()), default=0)
+    if longest > MAX_STATEMENT_CHARS:
+        raise SystemExit(
+            f"{ey_path.name}: a single emitted statement is {longest} characters "
+            f"(limit {MAX_STATEMENT_CHARS}). The expression was expanded before "
+            "differentiation instead of being put in the three-address normal form; "
+            "see 'The derivative tiers' in docs/maintainer-guide.md. The committed "
+            "kernel is untouched.")
+
+
+def check_tier_declarations(generated_dir, functionals=FUNCTIONALS):
+    """Cross-check every derivative tier's declarations against its definitions.
 
     A declaration is hand-written while its definition is generated, so a
-    disagreement would otherwise reach link time on the registry.
+    disagreement would otherwise reach link time on the registry.  In a partial
+    run (`--only`), a kernel outside the selection is read from the committed
+    generated directory, so the cross-check still reads the whole set.
 
     Returns a list of complaint strings; empty means the two sides agree.
     """
-    declaration = re.compile(rf"^void\s+(\w+{TIER_SUFFIX})\s*\(", re.MULTILINE)
     declared = set()
-    for site in TIER_DECLARATION_SITES:
-        declared.update(declaration.findall(site.read_text(encoding="utf-8")))
+    for suffix in TIER_SUFFIXES:
+        declaration = re.compile(rf"^void\s+(\w+{suffix})\s*\(", re.MULTILINE)
+        for site in TIER_DECLARATION_SITES:
+            declared.update(declaration.findall(site.read_text(encoding="utf-8")))
+
+    selected = {cpp_name for _, cpp_name in functionals}
     defined = set()
     for _, cpp_name in FUNCTIONALS:
-        text = (generated_dir / cpp_name).read_text(encoding="utf-8")
-        defined.update(declaration.findall(text))
+        if cpp_name in selected:
+            text = (generated_dir / cpp_name).read_text(encoding="utf-8")
+        else:
+            text = (GENERATED_DIR / cpp_name).read_text(encoding="utf-8")
+        for suffix in TIER_SUFFIXES:
+            declaration = re.compile(rf"^void\s+(\w+{suffix})\s*\(", re.MULTILINE)
+            defined.update(declaration.findall(text))
 
     where = " or ".join(site.relative_to(ROOT).as_posix() for site in TIER_DECLARATION_SITES)
     complaints = []
@@ -361,7 +413,7 @@ def check_tier_declarations(generated_dir):
 
 
 def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
-               kernel_timeout=KERNEL_TIMEOUT_SECONDS):
+               kernel_timeout=KERNEL_TIMEOUT_SECONDS, functionals=FUNCTIONALS, jobs=1):
     yacas = find_tool(yacas_arg, os.environ.get("EXCGRID_YACAS"),
                       [str(p) for p in YACAS_CANDIDATES], "yacas")
     clang_format = find_tool(clang_format_arg, os.environ.get("EXCGRID_CLANG_FORMAT"),
@@ -370,39 +422,92 @@ def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
     # Forward slashes throughout (yacas mangles backslashes in paths).
     scripts_root = os.pathsep.join(
         [str(DEFS_DIR).replace("\\", "/"), yacas_scripts_dir(yacas)])
-    for ey_name, cpp_name in FUNCTIONALS:
+    print_lock = threading.Lock()
+
+    def one(ey_name, cpp_name):
         ey_path = DEFS_DIR / ey_name
         out_path = output_dir / cpp_name
-        print(f"generating {cpp_name}", flush=True)
+        with print_lock:
+            print(f"generating {cpp_name}", flush=True)
         started = time.monotonic()
         try:
             generate_one(yacas, scripts_root, ey_path, out_path, clang_format,
                          kernel_timeout)
         finally:
             # Printed on the failure path too: a timed-out kernel's cost is what the next bound needs.
-            print(f"  {cpp_name}: {time.monotonic() - started:.1f}s", flush=True)
+            with print_lock:
+                print(f"  {cpp_name}: {time.monotonic() - started:.1f}s", flush=True)
+
+    if jobs <= 1:
+        for ey_name, cpp_name in functionals:
+            one(ey_name, cpp_name)
+        return
+
+    # Each kernel is an independent yacas process writing its own output file;
+    # the byte comparison after this call is unchanged.  jobs is a scheduling
+    # knob, never a change to what is generated.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(one, ey_name, cpp_name) for ey_name, cpp_name in functionals]
+        for future in concurrent.futures.as_completed(futures):
+            future.result()
+
+
+def select_functionals(only):
+    """The `--only` selection, by .ey or .cpp stem; the whole table when absent."""
+    if not only:
+        return FUNCTIONALS
+
+    wanted = {item.strip() for item in only.split(",") if item.strip()}
+    known = {ey_name[:-3] for ey_name, _ in FUNCTIONALS}
+    known |= {cpp_name[:-4] for _, cpp_name in FUNCTIONALS}
+    unknown = wanted - known
+
+    if unknown:
+        raise SystemExit(f"--only names unknown functional(s): {', '.join(sorted(unknown))}")
+
+    selected = [
+        (ey_name, cpp_name)
+        for ey_name, cpp_name in FUNCTIONALS
+        if ey_name[:-3] in wanted or cpp_name[:-4] in wanted
+    ]
+
+    if not selected:
+        raise SystemExit("--only selected no functional")
+
+    return selected
 
 
 def main():
     parser = argparse.ArgumentParser(description="excgrid Yacas codegen driver")
     parser.add_argument("--check", action="store_true",
                         help="regenerate to a temp dir and diff against the committed outputs")
+    parser.add_argument("--only", metavar="NAMES",
+                        help="restrict to comma-separated functional names (development "
+                             "and parallel-gate use; the full run is the release gate)")
     parser.add_argument("--yacas", help="path to the yacas binary")
     parser.add_argument("--clang-format", help="path to clang-format")
     parser.add_argument("--kernel-timeout", type=float, default=KERNEL_TIMEOUT_SECONDS,
                         metavar="SECONDS",
                         help="per-kernel yacas bound; 0 means no bound (default: %(default)s)")
+    parser.add_argument("--jobs", type=int, default=1, metavar="N",
+                        help="concurrent yacas processes (scheduling only; every selected "
+                             "kernel is still regenerated and compared; default: 1)")
     args = parser.parse_args()
+
+    if args.jobs < 1:
+        raise SystemExit("--jobs must be at least 1")
 
     # subprocess treats timeout=0 as "kill immediately", not "no bound".
     kernel_timeout = None if args.kernel_timeout == 0 else args.kernel_timeout
+    functionals = select_functionals(args.only)
 
     if args.check:
         with tempfile.TemporaryDirectory(prefix="excgrid-codegen-") as tmp:
             tmp_dir = Path(tmp)
-            regenerate(tmp_dir, args.yacas, args.clang_format, kernel_timeout)
+            regenerate(tmp_dir, args.yacas, args.clang_format, kernel_timeout, functionals,
+                       args.jobs)
             mismatches = []
-            for _, cpp_name in FUNCTIONALS:
+            for _, cpp_name in functionals:
                 committed = (GENERATED_DIR / cpp_name).read_text(encoding="utf-8")
                 fresh = (tmp_dir / cpp_name).read_text(encoding="utf-8")
                 if committed != fresh:
@@ -412,27 +517,35 @@ def main():
                         fromfile=f"generated/{cpp_name}", tofile="regenerated",
                         lineterm=""))
                     print(diff)
-            tier_complaints = check_tier_declarations(tmp_dir)
+            tier_complaints = check_tier_declarations(tmp_dir, functionals)
             for complaint in tier_complaints:
                 print(complaint)
             if mismatches or tier_complaints:
                 print(f"freshness check FAILED: {len(mismatches)} generated file(s) out of sync, "
                       f"{len(tier_complaints)} tier declaration(s) unaccounted for")
                 return 1
-            print("freshness check OK: every generated file matches its .ey source, and every "
+            scope = (f"{len(functionals)} selected kernel(s)"
+                     if args.only else "every generated file")
+            print(f"freshness check OK: {scope} matches its .ey source, and every "
                   "declared tier has a definition")
             return 0
 
-    regenerate(GENERATED_DIR, args.yacas, args.clang_format, kernel_timeout)
+    regenerate(GENERATED_DIR, args.yacas, args.clang_format, kernel_timeout, functionals,
+               args.jobs)
 
     # Before the manifest: a tree whose tiers do not link has not earned a blessing.
-    tier_complaints = check_tier_declarations(GENERATED_DIR)
+    tier_complaints = check_tier_declarations(GENERATED_DIR, functionals)
     for complaint in tier_complaints:
         print(complaint)
     if tier_complaints:
         print(f"regeneration wrote generated/, but {len(tier_complaints)} tier declaration(s) "
               "are unaccounted for; the manifest is NOT rewritten")
         return 1
+
+    if args.only:
+        print("partial regeneration (--only): the freshness manifest is NOT rewritten; "
+              "run the full driver to bless the tree")
+        return 0
 
     # Only the path that regenerated may bless; check_freshness.py reads this at commit time.
     blessed = check_freshness.write_manifest()

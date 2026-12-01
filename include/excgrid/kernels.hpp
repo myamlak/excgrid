@@ -310,4 +310,73 @@ void P86CorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, d
 /// \}
 /// \ingroup excgrid-kernels
 
+/// \name The third-derivative tiers
+///
+/// The 0.15.0 tranche: one per functional whose third-derivative evidence is
+/// in this release.  Each fills the contract's symmetric upper simplex over the
+/// components that kernel reads, in identifier order; every entry is assigned.
+/// A functional outside the tranche has no declaration here and publishes an
+/// empty ThirdDerivativeMask, so a request is refused by name.  These are the
+/// generated entry points under
+/// XcFunctional::EvaluatePointWithThirdDerivatives, which contracts them.
+/// \{
+/// \ingroup excgrid-kernels
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param tensor Filled with the upper simplex over (rhoA, rhoB).
+/// \ingroup excgrid-kernels
+void SlaterExchangeThirdDerivatives(double rhoA, double rhoB,
+                                    PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param tensor Filled with the upper simplex over (rhoA, rhoB).
+/// \ingroup excgrid-kernels
+void Vwn5CorrelationThirdDerivatives(double rhoA, double rhoB,
+                                     PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param tensor Filled with the upper simplex over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+void Becke88ExchangeThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                     double sigmaBb, PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param tensor Filled with the upper simplex over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+void PbeExchangeThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                 double sigmaBb, PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param tensor Filled with the upper simplex over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+void PbeCorrelationThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                    double sigmaBb, PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param tensor Filled with the upper simplex over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+void LypCorrelationThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                    double sigmaBb, PointThirdDerivativeTensor& tensor);
+
+/// \}
+/// \ingroup excgrid-kernels
+
 } // namespace excgrid

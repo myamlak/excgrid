@@ -6,8 +6,10 @@
 #include "excgrid/kernel.hpp"
 
 // The excgrid meta-GGA kernel skeleton (fresh authorship; BSD-3-Clause).  Emits the
-// order-1 kernel and the second-derivative tier, the contract's upper triangle over the
-// caller's mask; the Tiny guards keep every expression finite, so no edge branches.
+// order-1 kernel and the second-derivative tier, plus the third-derivative tier
+// when the source is in the tranche: the contract's upper triangle and symmetric
+// upper simplex over the caller's mask; the Tiny guards keep every expression
+// finite, so no edge branches.
 
 #include <cmath>
 #include <limits>
@@ -36,61 +38,67 @@ XcKernelValue TauXExchange(double rhoA,
         return result;
     }
 
-    const double C59 = rhoA + 1e-16;
-    const double C60 = rhoB + 1e-16;
-    const double C61 = 2. / 3.;
-    const double C62 = 4. / 3.;
-    const double C63 = 5. / 3.;
-    const double C64 = std::pow(Pi, 2);
-    const double C65 = 6. * C64;
-    const double C66 = std::pow(C65, C61);
-    const double C67 = 3. * C66;
+    const double C117 = rhoA + 1e-16;
+    const double C118 = rhoB + 1e-16;
+    const double C119 = 2. / 3.;
+    const double C120 = 4. / 3.;
+    const double C121 = 5. / 3.;
+    const double C122 = std::pow(Pi, 2);
+    const double C123 = 6. * C122;
+    const double C124 = std::pow(C123, C119);
+    const double C125 = 3. * C124;
 
     result.exc =
-        -(0.9305257363491 * std::pow(rhoB, C62) *
-              ((1. - 10. * (tauB - sigmaBb / (8. * C60)) / (std::pow(C60, C63) * C67)) / 12. + 1.) +
-          0.9305257363491 * std::pow(rhoA, C62) *
-              ((1. - 10. * (tauA - sigmaAa / (8. * C59)) / (std::pow(C59, C63) * C67)) / 12. + 1.));
+        -(0.9305257363491 * std::pow(rhoB, C120) *
+              ((1. - 10. * (tauB - sigmaBb / (8. * C118)) / (std::pow(C118, C121) * C125)) / 12. +
+               1.) +
+          0.9305257363491 * std::pow(rhoA, C120) *
+              ((1. - 10. * (tauA - sigmaAa / (8. * C117)) / (std::pow(C117, C121) * C125)) / 12. +
+               1.));
 
-    const double C69 = 1;
+    const double C127 = 1;
 
-    result.vrhoA = -(
-        (-0.9305257363491 * std::pow(rhoA, C62) *
-             (std::pow(C59, C63) * C67 * 80. * sigmaAa / std::pow(8. * C59, 2) -
-              10. * (tauA - sigmaAa / (8. * C59)) * C63 * std::pow(C59, C63 - 1) * C67) /
-             (12. * std::pow(std::pow(C59, C63) * C67, 2)) +
-         0.) *
-            C69 +
-        (0.9305257363491 * C62 * std::pow(rhoA, C62 - 1) *
-             ((1. - 10. * (tauA - sigmaAa / (8. * C59)) / (std::pow(C59, C63) * C67)) / 12. + 1.) +
-         0.));
+    result.vrhoA =
+        -((-0.9305257363491 * std::pow(rhoA, C120) *
+               (std::pow(C117, C121) * C125 * 80. * sigmaAa / std::pow(8. * C117, 2) -
+                10. * (tauA - sigmaAa / (8. * C117)) * C121 * std::pow(C117, C121 - 1) * C125) /
+               (12. * std::pow(std::pow(C117, C121) * C125, 2)) +
+           0.) *
+              C127 +
+          (0.9305257363491 * C120 * std::pow(rhoA, C120 - 1) *
+               ((1. - 10. * (tauA - sigmaAa / (8. * C117)) / (std::pow(C117, C121) * C125)) / 12. +
+                1.) +
+           0.));
 
-    const double C76 = 1;
+    const double C134 = 1;
 
-    result.vrhoB = -(
-        (-0.9305257363491 * std::pow(rhoB, C62) *
-             (std::pow(C60, C63) * C67 * 80. * sigmaBb / std::pow(8. * C60, 2) -
-              10. * (tauB - sigmaBb / (8. * C60)) * C63 * std::pow(C60, C63 - 1) * C67) /
-             (12. * std::pow(std::pow(C60, C63) * C67, 2)) +
-         0.) *
-            C76 +
-        (0.9305257363491 * C62 * std::pow(rhoB, C62 - 1) *
-             ((1. - 10. * (tauB - sigmaBb / (8. * C60)) / (std::pow(C60, C63) * C67)) / 12. + 1.) +
-         0.));
+    result.vrhoB =
+        -((-0.9305257363491 * std::pow(rhoB, C120) *
+               (std::pow(C118, C121) * C125 * 80. * sigmaBb / std::pow(8. * C118, 2) -
+                10. * (tauB - sigmaBb / (8. * C118)) * C121 * std::pow(C118, C121 - 1) * C125) /
+               (12. * std::pow(std::pow(C118, C121) * C125, 2)) +
+           0.) *
+              C134 +
+          (0.9305257363491 * C120 * std::pow(rhoB, C120 - 1) *
+               ((1. - 10. * (tauB - sigmaBb / (8. * C118)) / (std::pow(C118, C121) * C125)) / 12. +
+                1.) +
+           0.));
 
     result.vsigmaAa =
-        -(9.3052573634910001 * std::pow(rhoA, C62) / (96. * C59 * std::pow(C59, C63) * C67) + 0.);
+        -(9.3052573634910001 * std::pow(rhoA, C120) / (96. * C117 * std::pow(C117, C121) * C125) +
+          0.);
 
     result.vsigmaAb = 0.;
 
     result.vsigmaBb =
-        -(9.3052573634910001 * std::pow(rhoB, C62) / (96. * C60 * std::pow(C60, C63) * C67) + 0.);
+        -(9.3052573634910001 * std::pow(rhoB, C120) / (96. * C118 * std::pow(C118, C121) * C125) +
+          0.);
 
     result.vtauA =
-        -(-9.3052573634910001 * std::pow(rhoA, C62) / (12. * std::pow(C59, C63) * C67) + 0.);
+        -(-9.3052573634910001 * std::pow(rhoA, C120) / (12. * std::pow(C117, C121) * C125) + 0.);
 
     result.vtauB =
-        -(-9.3052573634910001 * std::pow(rhoB, C62) / (12. * std::pow(C60, C63) * C67) + 0.);
+        -(-9.3052573634910001 * std::pow(rhoB, C120) / (12. * std::pow(C118, C121) * C125) + 0.);
 
     return result;
 }
@@ -121,103 +129,103 @@ void TauXExchangeSecondDerivatives(double rhoA,
     const double C51 = std::pow(C50, C46);
     const double C52 = 3. * C51;
     const double C57 = 1;
-    matrix.upper[0] = -(
-        (C57 *
-             (12. * std::pow(std::pow(C44, C48) * C52, 2) * -0.9305257363491 * std::pow(rhoA, C47) *
-                  ((std::pow(8. * C44, 2) * C48 * std::pow(C44, C48 - 1) * C52 * 80. * sigmaAa -
-                    std::pow(C44, C48) * C52 * 80. * sigmaAa * 128. * C44) /
-                       std::pow(8. * C44, 4) -
-                   10. * ((tauA - sigmaAa / (8. * C44)) * C48 * (C48 - 1) * std::pow(C44, C48 - 2) *
-                              C52 +
-                          C48 * std::pow(C44, C48 - 1) * C52 * 8. * sigmaAa /
-                              std::pow(8. * C44, 2))) -
-              -0.9305257363491 * std::pow(rhoA, C47) *
-                  (std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2) -
-                   10. * (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52) *
-                  24. * C48 * std::pow(C44, C48 - 1) * C52 * std::pow(C44, C48) * C52) /
-             std::pow(12. * std::pow(std::pow(C44, C48) * C52, 2), 2) +
-         -0.9305257363491 * C47 * std::pow(rhoA, C47 - 1) *
-             (std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2) -
-              10. * (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52) /
-             (12. * std::pow(std::pow(C44, C48) * C52, 2))) *
-            C57 +
-        (C57 * -0.9305257363491 * C47 * std::pow(rhoA, C47 - 1) *
-             (std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2) -
-              10. * (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52) /
-             (12. * std::pow(std::pow(C44, C48) * C52, 2)) +
-         0.9305257363491 * C47 * (C47 - 1) * std::pow(rhoA, C47 - 2) *
-             ((1. - 10. * (tauA - sigmaAa / (8. * C44)) / (std::pow(C44, C48) * C52)) / 12. + 1.)));
+    const double C59 = C48 * std::pow(C44, C48 - 1) * C52 * 80. * sigmaAa;
+    const double C60 = std::pow(C44, C48) * C52 * 80. * sigmaAa * 128. * C44;
+    const double C61 = (std::pow(8. * C44, 2) * C59 - C60) / std::pow(8. * C44, 4);
+    const double C62 =
+        (tauA - sigmaAa / (8. * C44)) * C48 * (C48 - 1) * std::pow(C44, C48 - 2) * C52;
+    const double C63 = C48 * std::pow(C44, C48 - 1) * C52 * 8. * sigmaAa;
+    const double C64 = std::pow(rhoA, C47) * (C61 - 10. * (C62 + C63 / std::pow(8. * C44, 2)));
+    const double C65 = std::pow(std::pow(C44, C48) * C52, 2) * -0.9305257363491 * C64;
+    const double C66 = std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2);
+    const double C67 = (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52;
+    const double C68 = C48 * std::pow(C44, C48 - 1) * C52 * std::pow(C44, C48) * C52;
+    const double C69 = std::pow(rhoA, C47) * (C66 - 10. * C67) * 24. * C68;
+    const double C70 = C57 * (12. * C65 - -0.9305257363491 * C69) /
+                       std::pow(12. * std::pow(std::pow(C44, C48) * C52, 2), 2);
+    const double C71 = std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2);
+    const double C72 = (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52;
+    const double C73 = C47 * std::pow(rhoA, C47 - 1) * (C71 - 10. * C72);
+    const double C74 = -0.9305257363491 * C73 / (12. * std::pow(std::pow(C44, C48) * C52, 2));
+    const double C75 = std::pow(C44, C48) * C52 * 80. * sigmaAa / std::pow(8. * C44, 2);
+    const double C76 = (tauA - sigmaAa / (8. * C44)) * C48 * std::pow(C44, C48 - 1) * C52;
+    const double C77 = C47 * std::pow(rhoA, C47 - 1) * (C75 - 10. * C76);
+    const double C78 = C57 * -0.9305257363491 * C77 / (12. * std::pow(std::pow(C44, C48) * C52, 2));
+    const double C79 = 10. * (tauA - sigmaAa / (8. * C44)) / (std::pow(C44, C48) * C52);
+    const double C80 = C47 * (C47 - 1) * std::pow(rhoA, C47 - 2) * ((1. - C79) / 12. + 1.);
+    matrix.upper[0] = -((C70 + C74) * C57 + (C78 + 0.9305257363491 * C80));
 
     matrix.upper[1] = 0.;
 
-    matrix.upper[2] =
-        -(C57 *
-              (0. * C44 * std::pow(C44, C48) * C52 -
-               9.3052573634910001 * std::pow(rhoA, C47) * 96. *
-                   (C44 * C48 * std::pow(C44, C48 - 1) * C52 + std::pow(C44, C48) * C52)) /
-              std::pow(96. * C44 * std::pow(C44, C48) * C52, 2) +
-          9.3052573634910001 * C47 * std::pow(rhoA, C47 - 1) /
-              (96. * C44 * std::pow(C44, C48) * C52));
+    const double C81 = C44 * C48 * std::pow(C44, C48 - 1) * C52 + std::pow(C44, C48) * C52;
+    const double C82 =
+        0. * C44 * std::pow(C44, C48) * C52 - 9.3052573634910001 * std::pow(rhoA, C47) * 96. * C81;
+    const double C83 = C57 * C82 / std::pow(96. * C44 * std::pow(C44, C48) * C52, 2);
+    const double C84 =
+        9.3052573634910001 * C47 * std::pow(rhoA, C47 - 1) / (96. * C44 * std::pow(C44, C48) * C52);
+    matrix.upper[2] = -(C83 + C84);
 
     matrix.upper[3] = 0;
 
-    const double C45 = rhoB + 1e-16;
     matrix.upper[4] = 0;
 
-    matrix.upper[5] =
-        -(C57 * 0.9305257363491 * std::pow(rhoA, C47) * 10. * C48 * std::pow(C44, C48 - 1) * C52 /
-              (12. * std::pow(std::pow(C44, C48) * C52, 2)) +
-          -9.3052573634910001 * C47 * std::pow(rhoA, C47 - 1) / (12. * std::pow(C44, C48) * C52));
+    const double C85 = std::pow(rhoA, C47) * 10. * C48 * std::pow(C44, C48 - 1) * C52;
+    const double C86 = C57 * 0.9305257363491 * C85 / (12. * std::pow(std::pow(C44, C48) * C52, 2));
+    const double C87 =
+        -9.3052573634910001 * C47 * std::pow(rhoA, C47 - 1) / (12. * std::pow(C44, C48) * C52);
+    matrix.upper[5] = -(C86 + C87);
 
     matrix.upper[6] = 0.;
 
+    const double C45 = rhoB + 1e-16;
     const double C58 = 1;
-    matrix.upper[7] = -(
-        (C58 *
-             (12. * std::pow(std::pow(C45, C48) * C52, 2) * -0.9305257363491 * std::pow(rhoB, C47) *
-                  ((std::pow(8. * C45, 2) * C48 * std::pow(C45, C48 - 1) * C52 * 80. * sigmaBb -
-                    std::pow(C45, C48) * C52 * 80. * sigmaBb * 128. * C45) /
-                       std::pow(8. * C45, 4) -
-                   10. * ((tauB - sigmaBb / (8. * C45)) * C48 * (C48 - 1) * std::pow(C45, C48 - 2) *
-                              C52 +
-                          C48 * std::pow(C45, C48 - 1) * C52 * 8. * sigmaBb /
-                              std::pow(8. * C45, 2))) -
-              -0.9305257363491 * std::pow(rhoB, C47) *
-                  (std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2) -
-                   10. * (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52) *
-                  24. * C48 * std::pow(C45, C48 - 1) * C52 * std::pow(C45, C48) * C52) /
-             std::pow(12. * std::pow(std::pow(C45, C48) * C52, 2), 2) +
-         -0.9305257363491 * C47 * std::pow(rhoB, C47 - 1) *
-             (std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2) -
-              10. * (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52) /
-             (12. * std::pow(std::pow(C45, C48) * C52, 2))) *
-            C58 +
-        (C58 * -0.9305257363491 * C47 * std::pow(rhoB, C47 - 1) *
-             (std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2) -
-              10. * (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52) /
-             (12. * std::pow(std::pow(C45, C48) * C52, 2)) +
-         0.9305257363491 * C47 * (C47 - 1) * std::pow(rhoB, C47 - 2) *
-             ((1. - 10. * (tauB - sigmaBb / (8. * C45)) / (std::pow(C45, C48) * C52)) / 12. + 1.)));
+    const double C88 = C48 * std::pow(C45, C48 - 1) * C52 * 80. * sigmaBb;
+    const double C89 = std::pow(C45, C48) * C52 * 80. * sigmaBb * 128. * C45;
+    const double C90 = (std::pow(8. * C45, 2) * C88 - C89) / std::pow(8. * C45, 4);
+    const double C91 =
+        (tauB - sigmaBb / (8. * C45)) * C48 * (C48 - 1) * std::pow(C45, C48 - 2) * C52;
+    const double C92 = C48 * std::pow(C45, C48 - 1) * C52 * 8. * sigmaBb;
+    const double C93 = std::pow(rhoB, C47) * (C90 - 10. * (C91 + C92 / std::pow(8. * C45, 2)));
+    const double C94 = std::pow(std::pow(C45, C48) * C52, 2) * -0.9305257363491 * C93;
+    const double C95 = std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2);
+    const double C96 = (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52;
+    const double C97 = C48 * std::pow(C45, C48 - 1) * C52 * std::pow(C45, C48) * C52;
+    const double C98 = std::pow(rhoB, C47) * (C95 - 10. * C96) * 24. * C97;
+    const double C99 = C58 * (12. * C94 - -0.9305257363491 * C98) /
+                       std::pow(12. * std::pow(std::pow(C45, C48) * C52, 2), 2);
+    const double C100 = std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2);
+    const double C101 = (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52;
+    const double C102 = C47 * std::pow(rhoB, C47 - 1) * (C100 - 10. * C101);
+    const double C103 = -0.9305257363491 * C102 / (12. * std::pow(std::pow(C45, C48) * C52, 2));
+    const double C104 = std::pow(C45, C48) * C52 * 80. * sigmaBb / std::pow(8. * C45, 2);
+    const double C105 = (tauB - sigmaBb / (8. * C45)) * C48 * std::pow(C45, C48 - 1) * C52;
+    const double C106 = C47 * std::pow(rhoB, C47 - 1) * (C104 - 10. * C105);
+    const double C107 =
+        C58 * -0.9305257363491 * C106 / (12. * std::pow(std::pow(C45, C48) * C52, 2));
+    const double C108 = 10. * (tauB - sigmaBb / (8. * C45)) / (std::pow(C45, C48) * C52);
+    const double C109 = C47 * (C47 - 1) * std::pow(rhoB, C47 - 2) * ((1. - C108) / 12. + 1.);
+    matrix.upper[7] = -((C99 + C103) * C58 + (C107 + 0.9305257363491 * C109));
 
     matrix.upper[8] = 0;
 
     matrix.upper[9] = 0;
 
-    matrix.upper[10] =
-        -(C58 *
-              (0. * C45 * std::pow(C45, C48) * C52 -
-               9.3052573634910001 * std::pow(rhoB, C47) * 96. *
-                   (C45 * C48 * std::pow(C45, C48 - 1) * C52 + std::pow(C45, C48) * C52)) /
-              std::pow(96. * C45 * std::pow(C45, C48) * C52, 2) +
-          9.3052573634910001 * C47 * std::pow(rhoB, C47 - 1) /
-              (96. * C45 * std::pow(C45, C48) * C52));
+    const double C110 = C45 * C48 * std::pow(C45, C48 - 1) * C52 + std::pow(C45, C48) * C52;
+    const double C111 =
+        0. * C45 * std::pow(C45, C48) * C52 - 9.3052573634910001 * std::pow(rhoB, C47) * 96. * C110;
+    const double C112 = C58 * C111 / std::pow(96. * C45 * std::pow(C45, C48) * C52, 2);
+    const double C113 =
+        9.3052573634910001 * C47 * std::pow(rhoB, C47 - 1) / (96. * C45 * std::pow(C45, C48) * C52);
+    matrix.upper[10] = -(C112 + C113);
 
     matrix.upper[11] = 0.;
 
-    matrix.upper[12] =
-        -(C58 * 0.9305257363491 * std::pow(rhoB, C47) * 10. * C48 * std::pow(C45, C48 - 1) * C52 /
-              (12. * std::pow(std::pow(C45, C48) * C52, 2)) +
-          -9.3052573634910001 * C47 * std::pow(rhoB, C47 - 1) / (12. * std::pow(C45, C48) * C52));
+    const double C114 = std::pow(rhoB, C47) * 10. * C48 * std::pow(C45, C48 - 1) * C52;
+    const double C115 =
+        C58 * 0.9305257363491 * C114 / (12. * std::pow(std::pow(C45, C48) * C52, 2));
+    const double C116 =
+        -9.3052573634910001 * C47 * std::pow(rhoB, C47 - 1) / (12. * std::pow(C45, C48) * C52);
+    matrix.upper[12] = -(C115 + C116);
 
     matrix.upper[13] = 0;
 

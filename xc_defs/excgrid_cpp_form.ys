@@ -87,7 +87,8 @@ LocalSymbols(exCppFormMathFunctions) [
       {"Min", "std::min"},
       // The two stable asinh ratios a hand-supplied tier entry writes.
       {"X'AsinhOverX", "excgrid::internal::AsinhOverX"},
-      {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"}
+      {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"},
+      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"}
     };
 
     ExCppFormMathFunctions() := exCppFormMathFunctions;

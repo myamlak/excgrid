@@ -1,5 +1,6 @@
 # Build outputs
 /build/
+/build-debug/
 
 # Python caches
 __pycache__/

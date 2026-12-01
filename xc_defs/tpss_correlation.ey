@@ -21,6 +21,10 @@
     // the tier reduces Sqrt(tag)^2 to tag, so the second derivative is rational in sigma
     // and finite at an exactly zero gradient.  A shifted radicand would not do: the second
     // derivative of sqrt(u + 1e-300) at u = 0 is of order 1e449.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("TpssCorrelation", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB,
                      TierRational);
 ?>

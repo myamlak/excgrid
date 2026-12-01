@@ -218,6 +218,9 @@ jobs:
       - name: Libxc point checks (pyscf)
         if: matrix.oracle == 1
         run: python3 tools/verify_pyscf.py
+      - name: Third-derivative Libxc point checks (pyscf, deriv=3)
+        if: matrix.oracle == 1
+        run: python3 tools/verify_third_derivatives.py
 
   # -------------------------------------------------------------------------
   # ubuntu-latest, AddressSanitizer + UndefinedBehaviorSanitizer.  For code
@@ -365,17 +368,20 @@ jobs:
   # 22.1.3 + the reachability prune and came back byte-identical.  The wheel
   # exists for win_amd64 (PyPI index, 2026-09-17).
   #
-  # TIMEOUT 90 MINUTES, deliberately above the gate's own bound: the driver
-  # kills a non-terminating expansion at 1800 s per kernel and names the
-  # kernel, and the slowest HEALTHY kernel measured on this tree is
-  # pbe_correlation at about 12.5 minutes.  A job timeout below that would kill
-  # the job before the driver could say which kernel stalled, which is the one
-  # message worth having.
+  # TIMEOUT 120 MINUTES against a measured gate run of about 50 minutes: the
+  # full serial regeneration takes about 26 minutes on the development machine
+  # (2026-12-01), and the gate's --check mode regenerates into a temp directory
+  # and takes about twice that.  The derivative tiers are still the gate's long
+  # pole.  The driver keeps its default 3600 s per-kernel bound: the slowest
+  # healthy kernel measured is tpss_correlation at 889 s, so the bound stops a
+  # non-terminating expansion by name long before the job timeout, and the job
+  # timeout remains the backstop.  The timings are recorded in
+  # docs/maintainer-guide.md.
   # -------------------------------------------------------------------------
   codegen-freshness:
     name: codegen-freshness (vendored Yacas 1.8.0, clang-format 22.1.3)
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5
@@ -387,7 +393,7 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install --quiet clang-format==22.1.3
       - name: Codegen freshness (regenerate every kernel to a temp dir, then diff)
         run: |
-          .\.venv\Scripts\python.exe tools/regenerate.py --check --clang-format .venv/Scripts/clang-format.exe
+          .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
           git diff --exit-code -- generated/
 
   # -------------------------------------------------------------------------

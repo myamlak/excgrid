@@ -3,14 +3,20 @@
 // density, the spin-density derivatives, and the three sigma derivatives.
 <?  // Appended to the banner only when the source asks for a tier, so a
     // functional shipping order 1 alone carries no claim that it has one.
-    ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries))) [
-        WriteString("// It also emits the functional's SECOND-DERIVATIVE tier: one function filling" : Nl());
-        WriteString("// the contract's materialised matrix, from the same expression as the kernel." : Nl());
+    ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries) + Length(athirdDerivativeEntries))) [
+        If (Length(athirdDerivativeEntries) > 0,
+            WriteString("// It also emits the functional's SECOND- and THIRD-DERIVATIVE tiers: one" : Nl() :
+                        "// function each, filling the contract's materialised matrix and symmetric" : Nl() :
+                        "// third tensor from the same expression as the kernel." : Nl()),
+            WriteString("// It also emits the functional's SECOND-DERIVATIVE tier: one function filling" : Nl() :
+                        "// the contract's materialised matrix, from the same expression as the kernel." : Nl()));
         WriteString("// The matrix is the contract's upper triangle, row-major over the five" : Nl());
         WriteString("// components the kernel takes, in identifier order - the GGA tier's whole" : Nl());
-        WriteString("// span.  Which of them a caller's matrix is over is the caller's mask, and the" : Nl());
-        WriteString("// registry re-packs the two; the kinetic-energy-density rows and columns are" : Nl());
-        WriteString("// not emitted at all, because a GGA energy density does not read tau." : Nl());
+        WriteString("// span.  The tensor is the same span's upper simplex (i <= j <= k), grouped" : Nl());
+        WriteString("// by the largest component.  Which of them a caller's result is over is the" : Nl());
+        WriteString("// caller's mask, and the registry re-packs the two; the kinetic-energy-density" : Nl());
+        WriteString("// rows and columns are not emitted at all, because a GGA energy density does" : Nl());
+        WriteString("// not read tau." : Nl());
     ]; ?>// No spin-edge branches: the definitions' Tiny guards keep every expression
 // finite at the spin and gamma edges (the LDA skeleton's exact-limit
 // machinery is not needed for the gradient-corrected forms, whose edge
@@ -98,6 +104,40 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA,
         ForEach(entry, asecondDerivativeEntries) [
             ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
             WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("}" : Nl());
+        WriteString(Nl());
+    ];
+    ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
+        WriteString("void " : fname : "ThirdDerivatives(double rhoA," : Nl());
+        WriteString("                                              double rhoB," : Nl());
+        WriteString("                                              double sigmaAa," : Nl());
+        WriteString("                                              double sigmaAb," : Nl());
+        WriteString("                                              double sigmaBb," : Nl());
+        WriteString("                                              PointThirdDerivativeTensor& tensor)" : Nl());
+        WriteString("{" : Nl());
+        WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"}, {gab, "sigmaAb"}, {gbb, "sigmaBb"}},
+                                          ExEntryExprs(athirdDerivativeEntries),
+                                          ExEntryLists(athirdDerivativeEntries)));
+        WriteString(Nl());
+        WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
+        // The third tier differentiates the guarded radical three times, and its
+        // emitted s^4 chains underflow a 1e-300 guard to 0/0; the larger guard
+        // here is still invisible above sigma ~ 1e-29.
+        If (atierNeedsGuard, WriteString("    // The third tier differentiates the guarded radical three times; its s^4" : Nl() :
+                                         "    // chains underflow a 1e-300 guard, so this function uses a larger one," : Nl() :
+                                         "    // still invisible above sigma ~ 1e-29." : Nl()));
+        If (atierNeedsGuard, WriteString("    [[maybe_unused]] constexpr double SigmaGuard = 1e-45;" : Nl()));
+        WriteString(Nl());
+        WriteString("    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())" : Nl());
+        WriteString("    {" : Nl());
+        WriteString("        return;" : Nl());
+        WriteString("    }" : Nl());
+        WriteString(Nl());
+        ForEach(entry, athirdDerivativeEntries) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "    "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "    ");
             WriteString(Nl());
         ];
         WriteString("}" : Nl());

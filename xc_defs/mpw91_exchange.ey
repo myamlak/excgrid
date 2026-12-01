@@ -14,5 +14,9 @@
 
     e := X'MPw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
 
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("MPw91Exchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
 ?>

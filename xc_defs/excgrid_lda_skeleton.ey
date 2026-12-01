@@ -2,17 +2,21 @@
 // XcKernelValue function per LDA functional, with its spin-zero limit branches.
 <?  // Appended to the banner only when the source asks for a tier, so a
     // functional shipping order 1 alone carries no claim that it has one.
-    ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries))) [
-        WriteString("// It also emits the functional's SECOND-DERIVATIVE tier: one function filling" : Nl());
-        WriteString("// the contract's materialised matrix, from the same expression as the kernel." : Nl());
+    ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries) + Length(athirdDerivativeEntries))) [
+        If (Length(athirdDerivativeEntries) > 0,
+            WriteString("// It also emits the functional's SECOND- and THIRD-DERIVATIVE tiers: one" : Nl() :
+                        "// function each, filling the contract's materialised matrix and symmetric" : Nl() :
+                        "// third tensor from the same expression as the kernel." : Nl()),
+            WriteString("// It also emits the functional's SECOND-DERIVATIVE tier: one function filling" : Nl() :
+                        "// the contract's materialised matrix, from the same expression as the kernel." : Nl()));
         WriteString("// The matrix is the contract's upper triangle, row-major over the two" : Nl());
         WriteString("// densities in identifier order, which is the LDA tier's whole span - an LDA" : Nl());
         WriteString("// energy density reads no other component, so the gradient and" : Nl());
         WriteString("// kinetic-energy-density rows and columns are not emitted at all rather than" : Nl());
-        WriteString("// emitted as zeros.  The tier is taken from the guarded expression, not from" : Nl());
-        WriteString("// the limit branches above: the Tiny guards already keep it finite at the spin" : Nl());
-        WriteString("// edges, which is what makes it a straight-line form where the order-1 kernel" : Nl());
-        WriteString("// is not." : Nl());
+        WriteString("// emitted as zeros.  A tier is taken from the guarded expression, not from" : Nl());
+        WriteString("// the limit branches above: the Tiny guards already keep it finite at the" : Nl());
+        WriteString("// spin edges, which is what makes it a straight-line form where the order-1" : Nl());
+        WriteString("// kernel is not." : Nl());
     ]; ?>// The banner and the kernel.hpp include are emitted by the calling .ey, which
 // always precedes this skeleton, so they are not repeated here.
 
@@ -85,6 +89,28 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA, double rhoB)
         ForEach(entry, asecondDerivativeEntries) [
             ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
             WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("}" : Nl());
+        WriteString(Nl());
+    ];
+    ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
+        WriteString("void " : fname : "ThirdDerivatives(double rhoA, double rhoB," : Nl());
+        WriteString("                                              PointThirdDerivativeTensor& tensor)" : Nl());
+        WriteString("{" : Nl());
+        WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}},
+                                          ExEntryExprs(athirdDerivativeEntries),
+                                          ExEntryLists(athirdDerivativeEntries)));
+        WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
+        WriteString(Nl());
+        WriteString("    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())" : Nl());
+        WriteString("    {" : Nl());
+        WriteString("        return;" : Nl());
+        WriteString("    }" : Nl());
+        WriteString(Nl());
+        ForEach(entry, athirdDerivativeEntries) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "    "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "    ");
             WriteString(Nl());
         ];
         WriteString("}" : Nl());

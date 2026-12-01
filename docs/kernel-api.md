@@ -81,8 +81,11 @@ namespace excgrid {
     using GgaKernel = XcKernelValue (*)(double rhoA, double rhoB,
                                          double sigmaAa, double sigmaAb, double sigmaBb);
     class XcFunctional;   // abstract: RequiredMask(), UsesGradient(), ExchangeFraction(),
+                          // SecondDerivativeMask(), ThirdDerivativeMask(),
                           // EvaluatePoint(...), EvaluatePointWithSecondDerivatives(...),
-                          // EvaluatePointMaterialising(...)
+                          // EvaluatePointMaterialising(...),
+                          // EvaluatePointWithThirdDerivatives(...),
+                          // EvaluatePointMaterialisingThirdDerivatives(...)
     const XcFunctional* FindFunctional(std::string_view name);
     std::span<const std::string_view> FunctionalNames();
     SchemaVersion ContractVersion();
@@ -103,7 +106,7 @@ namespace excgrid {
   `RequiredMask()` states the components it reads, `UsesGradient()` whether the
   sigma slots are among them, and `ExchangeFraction()` the exact-exchange
   fraction the consumer routes through its own Fock path.
-- **Three derivative tiers cross the contract, and `Request` names them**:
+- **Four derivative tiers cross the contract, and `Request` names the requests**:
   `kFirstDerivatives` — the energy density and the first derivatives, in
   `PointResult`; `kSecondDerivativeContraction` — those plus
   `PointSecondDerivative`, the second-derivative matrix multiplied by the
@@ -111,63 +114,92 @@ namespace excgrid {
   right-hand side in identifier order, `rightHandSides` the count supplied);
   `kSecondDerivativeMatrix` — those plus `PointSecondDerivativeMatrix`, the
   matrix itself, upper triangle only, row-major over the active components in
-  identifier order, entry (i, j), i <= j, at `i*active - i*(i-1)/2 + (j-i)`. The
-  materialised form is a debug path. Each tier is asked for by calling its own
-  entry point; the two above the first default to
-  `kRefusedUnsupportedCapability`.
-- **Order-1 and the second-derivative tier are shipped for every functional in
-  the registry.**
-  Each tier is emitted from the same symbolic definition as its order-1 kernel,
-  and its contraction is taken from the materialised matrix, so the tier's two
-  entry points cannot disagree. One tier's corner is still not finite:
-  `mpw91_x`'s two diagonal sigma-sigma entries, whose curvature its `x^3.72` term
-  makes genuinely divergent (the emitted arithmetic is non-finite at exactly
-  zero), and its two `(rho, sigma)` entries, whose limits are finite but which
-  stay unguarded because the radicand shift that would close them would also
-  turn the divergent diagonals into large finite values. The `mpw1pw91`
-  recipe contains that kernel and inherits the same four entries through its
-  weighted sum. The tier reports the non-finite entries rather than a finite
-  substitute, and `tests/second_derivative_test.cpp` pins the names rather
-  than the numbers.
-  The third-derivative tier is planned but not funded. The seam is carried now:
-  `XcFunctional::EvaluatePointWithThirdDerivatives` is the last virtual entry
-  point and returns `kRefusedUnsupportedCapability` by default,
-  `Request::kThirdDerivativeContraction` is reserved with value 3, and
-  `KernelStatus::kRefusedThirdDerivativeCoverage` is reserved for a future tier
-  that exists but does not span the request.
-- **The refusal path remains, exercised by a stub and by any future source that
-  declines.** A tier costs a full symbolic second differentiation of the energy
-  density, and it owes finiteness wherever its order-1 kernel is finite with a
-  finite curvature. Every shipped kernel meets the cost test: the cost-gated
-  tiers were generated in a one-time owner-funded run. Every removable corner
-  outside `mpw91_x` is answered — the correlation forms' total-gradient edge by a
-  radicand guard, `pbesol_x`'s sigma-sigma entries by a sum-level cancellation
-  (its `mu` crosses as the exact division `10/81`, so a per-factor cancellation
-  cannot reach them), and `becke88`/`pw91_x`'s sigma-sigma entries by a stable
-  closed form (the `asinh` ratios of
-  `include/excgrid/internal/asinh_over_x.hpp`, exact at zero). A source that
-  failed either test would emit its order-1 kernel alone — no tier function at
-  all, not one that answers zeros — and callers would get the named refusal
-  rather than a silently empty matrix.
+  identifier order, entry (i, j), i <= j, at `i*active - i*(i-1)/2 + (j-i)`; and
+  `kThirdDerivativeContraction` — those plus the third derivatives contracted
+  twice with the caller's pair of directions. Each tier is asked for by calling
+  its own entry point; the tiers above the first default to
+  `kRefusedUnsupportedCapability`. The two materialised forms are debug paths.
+- **The third-derivative contraction is one value per active component per
+  pair.** For a point with m active components (the caller's mask intersected
+  with `ThirdDerivativeMask()`, in identifier order) and K pairs
+  (u_k, v_k), `rightHandSide` holds the pairs back to back,
+  `[u_0(m), v_0(m), ...]`, so its size is `2*K*m`, and
+  `contracted[k*m + i] = sum_{j,l} (d^3 e / dq_i dq_j dq_l) u_k[j] v_k[l]`.
+  `contracted.size()` must be at least `K*m`; the values beyond are untouched.
+  A right-hand side that is not a whole number of pairs, or a contracted span
+  shorter than `K*m`, is `kRefusedUnsupportedCombination`. TDDFT uses u = v;
+  quadratic response uses u != v.
+- **The second-derivative tier is shipped for every functional in the
+  registry; the third-derivative tier is shipped for the 0.15.0 tranche.**
+  The shipped third-tier masks are exactly `slater`, `vwn5`, `becke88`,
+  `pbe_x`, `pbe_c`, `lyp` and the composites `pbe`, `pbe0` and `b3lyp`, whose
+  every term is one of those six. Every other registry name publishes an empty
+  `ThirdDerivativeMask()` and is refused by name with
+  `kRefusedUnsupportedCapability`; a later tranche adds a name only with its
+  own evidence. Each tier is emitted from the same symbolic definition as its
+  order-1 kernel, and its contraction is taken from the materialised matrix or
+  tensor, so the two entry points of a tier cannot disagree. The second tier's
+  corner is still not finite in one family: `mpw91_x`'s two diagonal
+  sigma-sigma entries, whose curvature its `x^3.72` term makes genuinely
+  divergent (the emitted arithmetic is non-finite at exactly zero), and its two
+  `(rho, sigma)` entries, whose limits are finite but which stay unguarded
+  because the radicand shift that would close them would also turn the
+  divergent diagonals into large finite values. `p86`'s total-gradient form has
+  the same second-order divergence in its six sigma-sigma entries. The
+  `mpw1pw91`, `mpw91` and `b3p86` recipes inherit their components' holes
+  through the weighted sum. Both tiers report the non-finite entries rather
+  than a finite substitute, and `tests/second_derivative_test.cpp` and
+  `tests/third_derivative_test.cpp` pin the names rather than the numbers.
+  Every served third tier is finite at an exactly zero gradient.
 - **A tier spans the components its functional reads, and says which they are.**
-  `SecondDerivativeMask()` is the capability report: an empty mask means the
-  functional has no tier, and a non-empty one names exactly the components its
-  tier answers for. A tier is therefore narrower than the contract's capacity —
-  two components for an LDA kernel (`rhoA`, `rhoB`), five for a GGA one (those
-  plus `sigmaAa`, `sigmaAb`, `sigmaBb`), seven for a tau-tier kernel (those plus
-  `tauA`, `tauB`) — and a caller supplies its own mask, so the two need not
-  agree.
-- A second-derivative request is refused with `kRefusedUnsupportedCapability`
-  when the functional ships no tier; with `kRefusedSecondDerivativeCoverage`
-  when the request names a component the functional READS and the tier does not
-  cover, which is the only case in which the two are distinguishable and so the
-  reason the status exists; with `kRefusedUnsupportedCombination` when the
-  right-hand side is not a whole number of active-component vectors (or no
-  component is active); and with `kRefusedExhaustedCapacity` beyond
+  `SecondDerivativeMask()` and `ThirdDerivativeMask()` are the capability
+  reports: an empty mask means the functional has no tier, and a non-empty one
+  names exactly the components its tier answers for. A tier is therefore
+  narrower than the contract's capacity — two components for an LDA kernel
+  (`rhoA`, `rhoB`), five for a GGA one (those plus `sigmaAa`, `sigmaAb`,
+  `sigmaBb`), seven for a tau-tier kernel (those plus `tauA`, `tauB`) — and a
+  caller supplies its own mask, so the two need not agree.
+- **The third tensor is the symmetric upper simplex.** The materialising entry
+  point, `EvaluatePointMaterialisingThirdDerivatives`, fills
+  `PointThirdDerivativeTensor`: entries (i, j, k), i <= j <= k, over the active
+  components in identifier order, at
+  `k(k+1)(k+2)/6 + j(j+1)/2 + i` — grouped by the largest component. The index
+  depends only on the three components, so a narrower tier's tensor is a prefix
+  of a wider one's packing. The shape carries 4 (LDA), 35 (GGA) and 84
+  (meta-GGA) entries; the 0.15.0 tranche ships the 4- and 35-entry tiers, and no
+  meta-GGA functional has a third tier yet. **The materialising entry point is evidence and debug
+  only, outside the consumer guarantee surface**: the hot path is
+  `EvaluatePointWithThirdDerivatives`, and `ThirdDerivativeMask()` reports that
+  contracted tier — the materialising twin is served for exactly the same
+  components. It exists because a contraction at a non-finite corner turns
+  `inf * 0` into a NaN, so an entry-by-entry comparison needs the tensor
+  itself.
+- A derivative request is refused with `kRefusedUnsupportedCapability` when the
+  functional ships no tier; with `kRefusedSecondDerivativeCoverage` or
+  `kRefusedThirdDerivativeCoverage` when the request names a component the
+  functional READS and the tier does not cover, which is the only case in which
+  the two are distinguishable and so the reason the statuses exist; with
+  `kRefusedUnsupportedCombination` when the right-hand side is not a whole
+  number of vectors (or pairs) over a non-empty active set, or a contracted span
+  is too short; and with `kRefusedExhaustedCapacity` beyond
   `kSecondDerivativeCapacity` (16). A component the caller supplies that the
   functional does not read is not part of the request and is not a refusal.
   `UnspannedRequestComponents(requested, required, spanned)` names the
   uncovered ones.
+- **The refusal path remains, exercised by a stub and by any future source that
+  declines.** A tier costs a full symbolic differentiation of the energy
+  density — a second one for the second tier, a third for the third — and it
+  owes finiteness wherever its order-1 kernel is finite with a finite curvature.
+  Every shipped kernel meets the cost test: the cost-gated tiers were generated
+  in a one-time owner-funded run. Every removable corner outside `mpw91_x` is
+  answered — the correlation forms' total-gradient edge by a radicand guard,
+  `pbesol_x`'s sigma-sigma entries by a sum-level cancellation (its `mu` crosses
+  as the exact division `10/81`, so a per-factor cancellation cannot reach
+  them), and `becke88`/`pw91_x`'s sigma-sigma entries by a stable closed form
+  (the `asinh` ratios of `include/excgrid/internal/asinh_over_x.hpp`, exact at
+  zero). A source that failed either test would emit its order-1 kernel alone —
+  no tier functions at all, not ones that answer zeros — and callers would get
+  the named refusal rather than a silently empty matrix.
 - **`Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb)` is a temporary adapter** for
   consumers that have not moved to `EvaluatePoint`. It fills the five
   densities/gradient invariants and cannot express the tau inputs, and a refusal
@@ -194,6 +226,29 @@ their own.
 Hybrids (composition + an exact-exchange fraction; the HF part is the CONSUMER's
 Fock-side concern — `ExchangeFraction()` states the fraction): `b3lyp`, `pbe0`,
 `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86`.
+
+**Third-derivative coverage is per functional, through
+`ThirdDerivativeMask()`.** The 0.15.0 tranche ships it for exactly:
+
+| Served | Mask width |
+|---|---|
+| `slater`, `vwn5` | 2 |
+| `becke88`, `pbe_x`, `pbe_c`, `lyp` | 5 |
+| `pbe`, `pbe0`, `b3lyp` (every term covered) | 5 |
+
+Every other registry name publishes an empty mask and refuses the third tier
+with `kRefusedUnsupportedCapability`. `svwn` and `bhandhlyp` are complete
+recipes — every term is a served kernel — but their evidence rows are not in
+this release; the rest carry a kernel without a third tier: the PW91 and
+PBE-variant exchange kernels (`pw91_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
+`pbesol_x`) and their one-term recipes (`pw91`, `revpbe`, `rpbe`, `mpw91`,
+`pbesol`), `pw91_c`, `p86` and the recipes built on them (`b3pw91`,
+`mpw1pw91`, `b3p86`), the LDA correlation kernels (`vwn3`, `pw92`) and
+`spw92`, and the kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`,
+`tpss`). A later tranche adds a name only with its own finite-difference and
+Libxc rows, plus a SymPy row once the planned derivative probe exists. The second-derivative tier is unaffected: it remains shipped
+for every functional. The evidence and the release record are in
+`docs/records/xc-third-derivative-0.15.0.md`.
 
 **`tau_x` is the tier's first kernel and, with `tpss_x`, `tpss_c` and the
 combined `tpss`, one of the four shipped entries that read the kinetic-energy
@@ -328,12 +383,14 @@ consumer may pair D3 with a method it brings from elsewhere.
 
 - The value schema is versioned separately from the library. A `SchemaVersion`
   rides with every result, `ContractVersion()` reports the one this build speaks
-  (1.0 today), and two versions exchange values only while their major numbers
+  (1.1 today), and two versions exchange values only while their major numbers
   agree (`SchemaVersion::CompatibleWith`). A major change alters an identifier's
   meaning, reorders the component table, exhausts its capacity or changes the
-  composition semantics; a minor change activates a reserved identifier or adds a
-  functional over reserved ones. Identifiers `0` to `6` keep the positions they
-  arrived in.
+  composition semantics; a minor change activates a reserved identifier or
+  request, or adds a functional over reserved ones. Identifiers `0` to `6` keep
+  the positions they arrived in. The third-derivative tier is a minor change: it
+  activates `Request::kThirdDerivativeContraction` (value 3) and defines the
+  layout of the `contracted` span that was reserved with it.
 - Aggregate field names above are API; adding fields is a minor release, changing
   semantics a major one (SemVer).
 - A shipped name's meaning is part of the contract. A change of meaning is a

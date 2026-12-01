@@ -249,6 +249,12 @@ TEST(ContractTest, AnAbsentThirdDerivativeTierIsRefusedByName) {
         KernelStatus::kRefusedUnsupportedCapability);
     EXPECT_NE(KernelStatus::kRefusedThirdDerivativeCoverage,
               KernelStatus::kRefusedUnsupportedCapability);
+
+    EXPECT_EQ(functional.ThirdDerivativeMask().ActiveCount(), 0u);
+
+    excgrid::PointThirdDerivativeTensor tensor;
+    EXPECT_EQ(functional.EvaluatePointMaterialisingThirdDerivatives(inputs, result, tensor),
+              KernelStatus::kRefusedUnsupportedCapability);
 }
 
 TEST(ContractTest, EachRefusalHasItsOwnName) {

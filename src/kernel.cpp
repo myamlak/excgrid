@@ -73,6 +73,14 @@ KernelStatus XcFunctional::EvaluatePointWithThirdDerivatives(const PointInputs&,
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
+ComponentMask XcFunctional::ThirdDerivativeMask() const noexcept { return {}; }
+
+KernelStatus XcFunctional::EvaluatePointMaterialisingThirdDerivatives(const PointInputs&,
+                                                                      PointResult&,
+                                                                      PointThirdDerivativeTensor&) const {
+    return KernelStatus::kRefusedUnsupportedCapability;
+}
+
 XcKernelValue XcFunctional::Evaluate(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
                                      double sigmaBb) const noexcept {
     PointInputs inputs;

@@ -1,6 +1,8 @@
 // The excgrid meta-GGA kernel skeleton (fresh authorship; BSD-3-Clause).  Emits the
-// order-1 kernel and the second-derivative tier, the contract's upper triangle over the
-// caller's mask; the Tiny guards keep every expression finite, so no edge branches.
+// order-1 kernel and the second-derivative tier, plus the third-derivative tier
+// when the source is in the tranche: the contract's upper triangle and symmetric
+// upper simplex over the caller's mask; the Tiny guards keep every expression
+// finite, so no edge branches.
 
 #include <cmath>
 #include <limits>
@@ -92,4 +94,44 @@ void <? WriteString(fname); ?>SecondDerivatives(double rhoA,
     ]; ?>
 }
 
+<?  // A source outside the release's third-derivative tranche emits no third
+    // function at all, so the registry's empty mask and the declaration check
+    // see the same set.
+    ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
+        WriteString("void " : fname : "ThirdDerivatives(double rhoA," : Nl());
+        WriteString("                                              double rhoB," : Nl());
+        WriteString("                                              double sigmaAa," : Nl());
+        WriteString("                                              double sigmaAb," : Nl());
+        WriteString("                                              double sigmaBb," : Nl());
+        WriteString("                                              double tauA," : Nl());
+        WriteString("                                              double tauB," : Nl());
+        WriteString("                                              PointThirdDerivativeTensor& tensor)" : Nl());
+        WriteString("{" : Nl());
+        WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"},
+                                          {gab, "sigmaAb"}, {gbb, "sigmaBb"}, {ta, "tauA"},
+                                          {tb, "tauB"}},
+                                         ExEntryExprs(athirdDerivativeEntries),
+                                         ExEntryLists(athirdDerivativeEntries)));
+        WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
+        // The third tier differentiates the guarded radical three times, and its
+        // emitted s^4 chains underflow a 1e-300 guard to 0/0; the larger guard
+        // here is still invisible above sigma ~ 1e-29.
+        If (atierNeedsGuard, WriteString("    // The third tier differentiates the guarded radical three times; its s^4" : Nl() :
+                                         "    // chains underflow a 1e-300 guard, so this function uses a larger one," : Nl() :
+                                         "    // still invisible above sigma ~ 1e-29." : Nl()));
+        If (atierNeedsGuard, WriteString("    [[maybe_unused]] constexpr double SigmaGuard = 1e-45;" : Nl()));
+        WriteString(Nl());
+        WriteString("    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())" : Nl());
+        WriteString("    {" : Nl());
+        WriteString("        return;" : Nl());
+        WriteString("    }" : Nl());
+        WriteString(Nl());
+        ForEach(entry, athirdDerivativeEntries) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "    "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "    ");
+            WriteString(Nl());
+        ];
+        WriteString("}" : Nl());
+        WriteString(Nl());
+    ]; ?>
 } // namespace excgrid

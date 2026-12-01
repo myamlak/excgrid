@@ -61,5 +61,9 @@
 
     // TierGuard: the remaining entries carry asinh(x)/sqrt(sigma) and share the
     // becke88 corner, which the shifted radicand evaluates accurately.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("Pw91Exchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, TierGuard);
 ?>

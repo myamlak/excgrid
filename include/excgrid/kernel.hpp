@@ -230,11 +230,37 @@ using GgaSecondDerivative = void (*)(double rhoA,
                                      double sigmaBb,
                                      PointSecondDerivativeMatrix& matrix);
 
-/// Which of a caller's components a functional's second-derivative tier does
-/// not span: the components the functional reads and the tier leaves out.
+/// The symmetric third derivatives of one point, materialised, as the
+/// generated kernels write them.
+/// \ingroup excgrid-kernel
+struct PointThirdDerivativeTensor {
+    ComponentMask mask{}; ///< Which components the tensor is over.
+    /// The upper simplex, grouped by the largest component: entry (i, j, k),
+    /// i <= j <= k, over the active components in identifier order, at
+    /// k(k+1)(k+2)/6 + j(j+1)/2 + i.
+    std::array<double, kThirdDerivativeTensorCapacity> upper{};
+};
+
+/// LDA third-derivative tier: the upper simplex over (rhoA, rhoB).
+/// \ingroup excgrid-kernel
+using LdaThirdDerivative = void (*)(double rhoA,
+                                    double rhoB,
+                                    PointThirdDerivativeTensor& tensor);
+
+/// GGA third-derivative tier: the upper simplex over the five GGA components.
+/// \ingroup excgrid-kernel
+using GgaThirdDerivative = void (*)(double rhoA,
+                                    double rhoB,
+                                    double sigmaAa,
+                                    double sigmaAb,
+                                    double sigmaBb,
+                                    PointThirdDerivativeTensor& tensor);
+
+/// Which of a caller's components a functional's derivative tier does not
+/// span: the components the functional reads and the tier leaves out.
 /// \param requested The caller's mask.
 /// \param required The components the functional reads.
-/// \param spanned The components its second-derivative tier covers.
+/// \param spanned The components its derivative tier covers.
 /// \returns The uncovered components of the request.
 /// \ingroup excgrid-kernel
 [[nodiscard]] constexpr ComponentMask UnspannedRequestComponents(
@@ -261,6 +287,28 @@ using GgaSecondDerivative = void (*)(double rhoA,
     if (UnspannedRequestComponents(requested, required, spanned).bits != 0)
     {
         return KernelStatus::kRefusedSecondDerivativeCoverage;
+    }
+
+    return KernelStatus::kOk;
+}
+
+/// The refusal a third-derivative request earns, or kOk.
+/// \param requested The caller's mask.
+/// \param required The components the functional reads.
+/// \param spanned The components its third-derivative tier covers.
+/// \returns kOk, or the named refusal.
+/// \ingroup excgrid-kernel
+[[nodiscard]] constexpr KernelStatus ThirdDerivativeStatus(const ComponentMask& requested,
+                                                           const ComponentMask& required,
+                                                           const ComponentMask& spanned) noexcept {
+    if (spanned.bits == 0)
+    {
+        return KernelStatus::kRefusedUnsupportedCapability;
+    }
+
+    if (UnspannedRequestComponents(requested, required, spanned).bits != 0)
+    {
+        return KernelStatus::kRefusedThirdDerivativeCoverage;
     }
 
     return KernelStatus::kOk;
@@ -319,18 +367,48 @@ public:
         PointSecondDerivativeMatrix& matrix) const;
 
     /// One per-point evaluation including a third-derivative contraction; the
-    /// default refuses with kRefusedUnsupportedCapability.  No third-derivative
-    /// tier is built yet, so the layout of `contracted` is defined with the
-    /// future tier.
+    /// default refuses with kRefusedUnsupportedCapability.
+    ///
+    /// For a point with m active components (the caller's mask intersected
+    /// with ThirdDerivativeMask(), in identifier order) and K right-hand-side
+    /// pairs, `rightHandSide` holds the pairs back to back,
+    /// [u_0(m), v_0(m), u_1(m), v_1(m), ...], so its size is 2*K*m, and
+    /// `contracted[k*m + i]` is the sum over j and l of
+    /// (d^3 e / dq_i dq_j dq_l) u_k[j] v_k[l].  A right-hand side that is not
+    /// a whole number of pairs, or a contracted span shorter than K*m, is
+    /// kRefusedUnsupportedCombination.
     /// \param inputs The point's components.
-    /// \param rightHandSide The vector to contract with, by active component.
+    /// \param rightHandSide The pairs to contract with, by active component.
     /// \param result Filled on kOk; untouched otherwise.
-    /// \param contracted The contracted output; its layout is defined with the
-    /// future tier, and the default leaves it untouched.
+    /// \param contracted The contracted output, K*m values; the rest is left
+    /// untouched.
     /// \returns kOk, or a named refusal.
     [[nodiscard]] virtual KernelStatus EvaluatePointWithThirdDerivatives(
         const PointInputs& inputs, std::span<const double> rightHandSide, PointResult& result,
         std::span<double> contracted) const;
+
+    /// The components this functional's third-derivative tier covers; an empty
+    /// mask means no tier.  The default returns an empty mask.
+    /// \returns The spanned components.
+    [[nodiscard]] virtual ComponentMask ThirdDerivativeMask() const noexcept;
+
+    /// One per-point evaluation materialising the third-derivative tensor; the
+    /// evidence and debug path, outside the consumer guarantee surface.  The
+    /// hot path is EvaluatePointWithThirdDerivatives; this twin exists so the
+    /// tier's tensor can be compared entry by entry (a contraction cannot be
+    /// used at a non-finite corner, where inf * 0 poisons the sum).
+    ///
+    /// The tensor is the upper simplex over the caller's active components (its
+    /// mask intersected with ThirdDerivativeMask(), identifier order).
+    /// ThirdDerivativeMask() reports the contracted tier, and this entry point
+    /// is served for exactly the same components.  Its default refuses with
+    /// kRefusedUnsupportedCapability.
+    /// \param inputs The point's components.
+    /// \param result Filled on kOk; untouched otherwise.
+    /// \param tensor Filled on kOk; untouched otherwise.
+    /// \returns kOk, or a named refusal.
+    [[nodiscard]] virtual KernelStatus EvaluatePointMaterialisingThirdDerivatives(
+        const PointInputs& inputs, PointResult& result, PointThirdDerivativeTensor& tensor) const;
 
     /// The positional adapter for consumers not yet on EvaluatePoint: a refusal
     /// is reported as a zero-filled value with the status lost.

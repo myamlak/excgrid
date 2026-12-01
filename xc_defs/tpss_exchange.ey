@@ -15,5 +15,9 @@
     // True, not TierGuard: the exchange's only square root is rationalised in sigma, so
     // there is no sigma radical to shift and every sigma derivative is analytic at zero
     // gradient.  The guard the meta path carries is exercised by tpss_correlation.ey.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("TpssExchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, True);
 ?>

@@ -60,6 +60,10 @@
     // and in the tier so each answers the finite limit at zero gradient.  The six
     // rho-sigma pairs above are supplied verbatim; the sigma-sigma pairs stay
     // differentiated and keep their genuine divergence.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExPiecewiseKernelGenerate("P86Correlation", cond, eLow, eHigh,
                               {rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, TierGuard});
 ?>
