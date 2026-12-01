@@ -74,9 +74,15 @@ TEST(AsinhOverXTest, TheSecondDerivativeHelperIsContinuousAcrossItsSwitch) {
     constexpr double kBelow = 0.0999;  // z < 1e-2: the helper returns the series
     constexpr double kAbove = 0.1001;  // z > 1e-2: the helper returns the closed form
 
+    // The closed form loses about 1e-12 to cancellation at the switch (its own
+    // comment says so), and the size of that loss depends on the platform's libm
+    // and on FMA contraction - macOS arm64 measured it above 1e-12 while the
+    // x86-64 build measured 2e-13.  The branch comparison is therefore bounded
+    // by 1e-11: still two orders below any branch-selection or coefficient
+    // error this test exists to catch.
     EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kBelow), ClosedFormDeriv2X2(kBelow),
-                1e-12);
-    EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kAbove), SeriesDeriv2X2(kAbove), 1e-12);
+                1e-11);
+    EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kAbove), SeriesDeriv2X2(kAbove), 1e-11);
 
     const double x = 0.7;
     const double step = 1e-5;
