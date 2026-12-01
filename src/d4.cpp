@@ -1514,6 +1514,11 @@ struct D4Core {
     std::vector<std::size_t> pairIndex; ///< The pairs-list index of (a, b), or kNoPair.
     std::vector<PairVariableDerivatives> pairDerivatives; ///< The pairs' dC6/dv.
     double twoBodyEnergy = 0.0; ///< The two-body energy, Hartree.
+    /// The triple stream's observed accounting: passes and the peak number of
+    /// live records.  The loop materialises one record per pass, so the peak is
+    /// one for any geometry.
+    std::size_t triplePasses = 0;
+    std::size_t triplePeakLive = 0;
 };
 
 constexpr std::size_t kNoPair = std::numeric_limits<std::size_t>::max();
@@ -1611,10 +1616,12 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
 
 // Calls the consumer once per counted triple: its three atoms, its energy term
 // and its distance derivatives.  Nothing per-triple is stored, so a large
-// geometry pays O(n^2) memory rather than one record per counted triple.
+// geometry pays O(n^2) memory rather than one record per counted triple; the
+// core's stream counters observe a peak of one live record and one pass per
+// counted triple.
 template <typename Consumer>
 void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& parameters,
-                          const TwoBodyEvaluation& evaluation, const D4Core& core,
+                          const TwoBodyEvaluation& evaluation, D4Core& core,
                           bool threeBody, Consumer&& consumer) {
     const std::size_t n = geometry.atoms.size();
 
@@ -1625,6 +1632,7 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
 
     std::vector<double> c6(n * n, 0.0);
     std::vector<double> dampingRadius(n * n, 0.0);
+    std::size_t liveRecords = 0;
 
     for (const D4TwoBodyPair& pair : evaluation.pairs)
     {
@@ -1657,7 +1665,16 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
                 triple.third = c;
                 triple.term = term;
                 triple.firstDerivatives = TripleDerivatives(term, parameters);
+                ++core.triplePasses;
+                ++liveRecords;
+
+                if (liveRecords > core.triplePeakLive)
+                {
+                    core.triplePeakLive = liveRecords;
+                }
+
                 consumer(triple);
+                --liveRecords;
             }
         }
     }
@@ -2801,6 +2818,34 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
     scale.peakBytes = scale.coreBytes + scale.tripleScratchBytes + scale.resultBytes;
 
     return scale;
+}
+
+D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters& parameters,
+                                   double totalCharge) {
+    D4TripleStream stream;
+
+    if (geometry.atoms.size() < 3)
+    {
+        return stream;
+    }
+
+    // The same two-body evaluation and core the Hessian path builds; the
+    // consumer ignores the records, so the counters observe the stream alone.
+    const auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
+                                            totalCharge, true, true);
+
+    if (!evaluation.has_value())
+    {
+        return stream;
+    }
+
+    D4Core core = BuildD4Core(geometry, parameters, *evaluation);
+    ForEachCountedTriple(geometry, parameters, *evaluation, core, true,
+                         [](const D4Triple&) {});
+    stream.passes = core.triplePasses;
+    stream.peakLiveRecords = core.triplePeakLive;
+
+    return stream;
 }
 
 Result<D4Result> D4HessianWithTerms(const Geometry& geometry, const D4Parameters& parameters,

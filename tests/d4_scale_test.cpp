@@ -93,3 +93,21 @@ TEST(D4ScaleTest, AnEmptyGeometryCountsNothing) {
     EXPECT_EQ(scale.countedTriples, 0u);
     EXPECT_EQ(scale.peakBytes, 0u);
 }
+
+// The triple stream's invariant: one record is alive at a time whatever the
+// counted triple count, and the passes equal the counted triples (the same
+// cutoff and pair admission, so the record's counts and the stream agree).
+TEST(D4ScaleTest, TheTripleStreamIsOneRecordAtATime) {
+    const auto parameters = excgrid::D4Preset("pbe");
+    ASSERT_TRUE(parameters.has_value());
+
+    const excgrid::Geometry geometry = LineOfAtoms();
+    const excgrid::internal::D4CountedScale scale =
+        excgrid::internal::CountD4Scale(geometry, 2);
+    const excgrid::internal::D4TripleStream stream =
+        excgrid::internal::CountD4TripleStream(geometry, *parameters, 0.0);
+
+    EXPECT_GT(scale.countedTriples, 0u);
+    EXPECT_EQ(stream.peakLiveRecords, 1u);
+    EXPECT_EQ(stream.passes, scale.countedTriples);
+}

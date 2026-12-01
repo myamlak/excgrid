@@ -75,7 +75,9 @@ excgrid::Geometry Rotated(const excgrid::Geometry& geometry,
 } // namespace
 
 TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
-    constexpr double kStep = 1e-4;
+    // The FD bar is 1e-8; the ladder runs four steps so the agreement is not
+    // one step's coincidence, and every step must clear the same bar.
+    constexpr std::array<double, 4> kSteps = {8e-4, 4e-4, 2e-4, 1e-4};
 
     for (const Case& item : kCases)
     {
@@ -104,10 +106,26 @@ TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
                                  std::unexpected(value.error()));
             };
 
-            const auto finite = excgrid::test::GradientHessian(geometry, gradient, kStep);
-            ASSERT_TRUE(finite.has_value()) << item.fixture << " " << functional;
+            std::array<double, kSteps.size()> differences{};
 
-            double difference = 0.0;
+            for (std::size_t stepIndex = 0; stepIndex < kSteps.size(); ++stepIndex)
+            {
+                const auto finite =
+                    excgrid::test::GradientHessian(geometry, gradient, kSteps[stepIndex]);
+                ASSERT_TRUE(finite.has_value()) << item.fixture << " " << functional;
+
+                for (std::size_t i = 0; i < dimension; ++i)
+                {
+                    for (std::size_t j = 0; j < dimension; ++j)
+                    {
+                        differences[stepIndex] =
+                            std::max(differences[stepIndex],
+                                     std::abs(analytic->hessian[i * dimension + j]
+                                              - (*finite)[i * dimension + j]));
+                    }
+                }
+            }
+
             double asymmetry = 0.0;
             double translation = 0.0;
 
@@ -115,9 +133,6 @@ TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
             {
                 for (std::size_t j = 0; j < dimension; ++j)
                 {
-                    difference = std::max(difference,
-                                          std::abs(analytic->hessian[i * dimension + j]
-                                                   - (*finite)[i * dimension + j]));
                     asymmetry = std::max(asymmetry,
                                          std::abs(analytic->hessian[i * dimension + j]
                                                   - analytic->hessian[j * dimension + i]));
@@ -136,10 +151,14 @@ TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
                 }
             }
 
-            std::printf("d4-hessian %-16s %-5s fd %.3e asym %.3e trans %.3e\n", item.fixture,
-                        functional, difference, asymmetry, translation);
+            std::printf("d4-hessian %-16s %-5s fd %.3e %.3e %.3e %.3e asym %.3e trans %.3e\n",
+                        item.fixture, functional, differences[0], differences[1], differences[2],
+                        differences[3], asymmetry, translation);
 
-            EXPECT_LT(difference, 1e-8) << item.fixture << " " << functional;
+            for (const double difference : differences)
+            {
+                EXPECT_LT(difference, 1e-8) << item.fixture << " " << functional;
+            }
             EXPECT_LT(asymmetry, 1e-12) << item.fixture << " " << functional;
             EXPECT_LT(translation, 1e-12) << item.fixture << " " << functional;
 
@@ -203,7 +222,7 @@ TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
 }
 
 TEST(D4HessianTest, TheTwoBodyChainMatchesItsFiniteDifference) {
-    constexpr double kStep = 1e-4;
+    constexpr std::array<double, 4> kSteps = {8e-4, 4e-4, 2e-4, 1e-4};
 
     for (const char* name : {"h2o", "benzene", "csf", "au2"})
     {
@@ -229,23 +248,33 @@ TEST(D4HessianTest, TheTwoBodyChainMatchesItsFiniteDifference) {
                              std::unexpected(value.error()));
         };
 
-        const auto finite = excgrid::test::GradientHessian(geometry, gradient, kStep);
-        ASSERT_TRUE(finite.has_value()) << name;
+        std::array<double, kSteps.size()> differences{};
 
-        double difference = 0.0;
-
-        for (std::size_t i = 0; i < dimension; ++i)
+        for (std::size_t stepIndex = 0; stepIndex < kSteps.size(); ++stepIndex)
         {
-            for (std::size_t j = 0; j < dimension; ++j)
+            const auto finite =
+                excgrid::test::GradientHessian(geometry, gradient, kSteps[stepIndex]);
+            ASSERT_TRUE(finite.has_value()) << name;
+
+            for (std::size_t i = 0; i < dimension; ++i)
             {
-                difference = std::max(difference,
-                                      std::abs(analytic->hessian[i * dimension + j]
-                                               - (*finite)[i * dimension + j]));
+                for (std::size_t j = 0; j < dimension; ++j)
+                {
+                    differences[stepIndex] =
+                        std::max(differences[stepIndex],
+                                 std::abs(analytic->hessian[i * dimension + j]
+                                          - (*finite)[i * dimension + j]));
+                }
             }
         }
 
-        std::printf("d4-two-body-hessian %-8s fd %.3e\n", name, difference);
-        EXPECT_LT(difference, 1e-8) << name;
+        std::printf("d4-two-body-hessian %-8s fd %.3e %.3e %.3e %.3e\n", name, differences[0],
+                    differences[1], differences[2], differences[3]);
+
+        for (const double difference : differences)
+        {
+            EXPECT_LT(difference, 1e-8) << name;
+        }
     }
 }
 
