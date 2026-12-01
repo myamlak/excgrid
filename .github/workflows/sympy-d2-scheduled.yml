@@ -1,0 +1,36 @@
+name: SymPy D2 nightly
+
+# The advisory and nightly cost groups of the SymPy second-derivative
+# cross-check (Q-653): the expensive GGA-correlation kernels and the tau tier.
+# The PR-blocking group runs in ci.yml on every push; this workflow carries the
+# rest, off the PR budget.  A release that claims a tier's second derivatives
+# must have these green for the kernels it serves.
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sympy-d2:
+    name: SymPy D2 (advisory and nightly groups)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up Python deps (SymPy, mpmath)
+        run: python3 -m pip install --quiet -r requirements-verif.txt
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build the probe
+        run: cmake --build build --target excgrid-kernel-probe -j 4
+      - name: Advisory group (GGA correlation)
+        run: python3 tools/verify_second_derivatives_sympy.py --group advisory
+      - name: Nightly group (tau tier)
+        run: python3 tools/verify_second_derivatives_sympy.py --group nightly

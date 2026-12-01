@@ -6,3 +6,9 @@
 # step runs on the CI's linux leg only - see tools/verify_pyscf.py).
 pyscf==2.14.0
 numpy==2.5.3
+
+# The SymPy second-derivative cross-check (tools/verify_second_derivatives_sympy.py):
+# fixed in the plan (Q-653) so the symbolic results reproduce; mpmath is the
+# 40-digit evaluation backend and is pinned alongside it.
+sympy==1.14.0
+mpmath==1.3.0
