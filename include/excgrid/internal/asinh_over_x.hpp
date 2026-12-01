@@ -26,4 +26,31 @@ inline double AsinhOverXDerivX2(double x) noexcept
     return (1.0 / std::sqrt(1.0 + z) - std::asinh(x) / x) / (2.0 * z);
 }
 
+// d/d(x^2) of AsinhOverXDerivX2, exact limit 3/20 at x = 0; below x^2 = 1e-2
+// the closed form loses about 1e-12 to cancellation, so it is replaced by its
+// series
+//   3/20 - 15 x^2/56 + 35 x^4/96 - 315 x^6/704 + 3465 x^8/6656
+//   - 3003 x^10/5120 + 45045 x^12/69632 - 109395 x^14/155648.
+inline double AsinhOverXDeriv2X2(double x) noexcept
+{
+    const double z = x * x;
+    if (z < 1e-2)
+    {
+        return 3.0 / 20.0 +
+               z * (-15.0 / 56.0 +
+                    z * (35.0 / 96.0 +
+                         z * (-315.0 / 704.0 +
+                              z * (3465.0 / 6656.0 +
+                                   z * (-3003.0 / 5120.0 +
+                                        z * (45045.0 / 69632.0 - z * (109395.0 / 155648.0)))))));
+    }
+    const double root = std::sqrt(1.0 + z);
+    const double r = 1.0 / root;
+    const double a = std::asinh(x) / x;
+    const double b = AsinhOverXDerivX2(x);
+    const double rPrime = -0.5 / ((1.0 + z) * root);
+
+    return (z * (rPrime - b) - (r - a)) / (2.0 * z * z);
+}
+
 } // namespace excgrid::internal

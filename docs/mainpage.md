@@ -4,7 +4,8 @@ The grid + XC-kernel + dispersion library: molecular block-grid
 construction (Murray-Handy-Laming radial, Lebedev-Laikov angular,
 Becke/SSF partition) and the geometric derivatives of its points and
 weights; the per-point LDA/GGA/hybrid/meta-GGA kernel family (energy
-density, first derivatives, and a second-derivative tier, Yacas-code-
+density, first derivatives, a second-derivative tier for every functional
+and a third-derivative tier for a six-kernel tranche, Yacas-code-
 generated from the committed `xc_defs/*.ey` sources); and the Grimme D3
 and D4 dispersion with analytic gradients.  A component table and schema
 name what a kernel reads.  The frozen boundary contract is

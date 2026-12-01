@@ -13,5 +13,9 @@
 
     e := X'TauXExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
 
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("TauXExchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
 ?>

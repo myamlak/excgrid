@@ -30,7 +30,7 @@ struct SchemaVersion {
 
 /// The version this build speaks.
 /// \ingroup excgrid-components
-inline constexpr SchemaVersion kSchemaVersion{1, 0};
+inline constexpr SchemaVersion kSchemaVersion{1, 1};
 
 /// The number of input identifiers the schema reserves.
 /// \ingroup excgrid-components
@@ -40,6 +40,18 @@ inline constexpr std::size_t kComponentCapacity = 32;
 /// is a refusal.
 /// \ingroup excgrid-components
 inline constexpr std::size_t kSecondDerivativeCapacity = 16;
+
+/// The most components a third-derivative tensor may be over; the shipped
+/// tiers span at most seven.
+/// \ingroup excgrid-components
+inline constexpr std::size_t kThirdDerivativeCapacity = 16;
+
+/// The number of entries in a symmetric third tensor over
+/// kThirdDerivativeCapacity components: the upper simplex (i <= j <= k).
+/// \ingroup excgrid-components
+inline constexpr std::size_t kThirdDerivativeTensorCapacity =
+    kThirdDerivativeCapacity * (kThirdDerivativeCapacity + 1) *
+    (kThirdDerivativeCapacity + 2) / 6;
 
 /// A stable input identifier.
 /// \ingroup excgrid-components

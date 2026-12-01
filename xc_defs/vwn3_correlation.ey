@@ -14,5 +14,9 @@
     e := X'Vwn3Correlation(rhoA, rhoB);
 
     // The LDA class has no reduced-gradient radical, so the tier needs no guard: True.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("Vwn3Correlation", e, rhoA, rhoB, True);
 ?>

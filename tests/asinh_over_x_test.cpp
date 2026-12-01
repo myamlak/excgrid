@@ -24,6 +24,7 @@ constexpr std::size_t Packed(std::size_t i, std::size_t j, std::size_t active) {
 TEST(AsinhOverXTest, TheHelpersCarryTheirExactLimitsAtZero) {
     EXPECT_DOUBLE_EQ(excgrid::internal::AsinhOverX(0.0), 1.0);
     EXPECT_DOUBLE_EQ(excgrid::internal::AsinhOverXDerivX2(0.0), -1.0 / 6.0);
+    EXPECT_DOUBLE_EQ(excgrid::internal::AsinhOverXDeriv2X2(0.0), 3.0 / 20.0);
 
     // Continuation: at x = 1e-3 (u = 1e-6) the next omitted term of each series is
     // below 5e-20, so the truncated series above is exact to the last-place rounding
@@ -32,9 +33,61 @@ TEST(AsinhOverXTest, TheHelpersCarryTheirExactLimitsAtZero) {
     constexpr double kU = kX * kX;
     const double asinhOverXSeries = 1.0 - kU / 6.0 + 3.0 * kU * kU / 40.0;
     const double derivX2Series = -1.0 / 6.0 + 3.0 * kU / 20.0 - 15.0 * kU * kU / 112.0;
+    const double deriv2X2Series = 3.0 / 20.0 - 15.0 * kU / 56.0 + 35.0 * kU * kU / 96.0;
 
     EXPECT_NEAR(excgrid::internal::AsinhOverX(kX), asinhOverXSeries, 1e-15);
     EXPECT_NEAR(excgrid::internal::AsinhOverXDerivX2(kX), derivX2Series, 1e-15);
+    EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kX), deriv2X2Series, 1e-15);
+}
+
+// The helper's two branches, spelled out in the test so each can be checked
+// against the branch the helper does not take at the same point.
+double SeriesDeriv2X2(double x) {
+    const double z = x * x;
+    return 3.0 / 20.0 +
+           z * (-15.0 / 56.0 +
+                z * (35.0 / 96.0 +
+                     z * (-315.0 / 704.0 +
+                          z * (3465.0 / 6656.0 +
+                               z * (-3003.0 / 5120.0 +
+                                    z * (45045.0 / 69632.0 - z * (109395.0 / 155648.0)))))));
+}
+
+double ClosedFormDeriv2X2(double x) {
+    const double z = x * x;
+    const double root = std::sqrt(1.0 + z);
+    const double r = 1.0 / root;
+    const double a = excgrid::internal::AsinhOverX(x);
+    const double b = excgrid::internal::AsinhOverXDerivX2(x);
+    const double rPrime = -0.5 / ((1.0 + z) * root);
+
+    return (z * (rPrime - b) - (r - a)) / (2.0 * z * z);
+}
+
+// The series/closed-form switch is continuous: the switch is in z = x^2, so the
+// two branches are compared at the SAME point — below the switch the helper
+// returns the series and the closed form is the other side of the comparison;
+// above it the roles swap.  (Comparing the helper at two points that straddle
+// the switch tests the function's slope over the interval, not its continuity:
+// it moves 1e-5 over dx = 2e-4.)
+TEST(AsinhOverXTest, TheSecondDerivativeHelperIsContinuousAcrossItsSwitch) {
+    constexpr double kBelow = 0.0999;  // z < 1e-2: the helper returns the series
+    constexpr double kAbove = 0.1001;  // z > 1e-2: the helper returns the closed form
+
+    EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kBelow), ClosedFormDeriv2X2(kBelow),
+                1e-12);
+    EXPECT_NEAR(excgrid::internal::AsinhOverXDeriv2X2(kAbove), SeriesDeriv2X2(kAbove), 1e-12);
+
+    const double x = 0.7;
+    const double step = 1e-5;
+    const double difference =
+        (excgrid::internal::AsinhOverXDerivX2(x + step) -
+         excgrid::internal::AsinhOverXDerivX2(x - step)) /
+        (2.0 * step);
+    // d/dx = 2x * d/d(x^2).
+    const double expected = 2.0 * x * excgrid::internal::AsinhOverXDeriv2X2(x);
+
+    EXPECT_NEAR(difference, expected, 1e-9 * std::abs(expected));
 }
 
 // ---------------------------------------------------------------------------

@@ -15,5 +15,9 @@
 
     // mu crosses as the rational 10/81, so the outer sigma-sigma derivative hides a
     // Sqrt(sigma) quotient inside a numerator sum: TierCancelSum cancels there.
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("PbeSolExchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, TierCancelSum);
 ?>

@@ -75,9 +75,9 @@ what proves the other kernels were left alone.
 
 Two guards make an interrupted run safe and a hanging one loud. Generation
 builds into a sibling `<name>.cpp.partial` and renames it into place only once
-it is complete, formatted, and pruned, so an interrupted generation cannot
+it is complete, pruned of its unreachable declarations, and formatted, so an interrupted generation cannot
 leave a truncated file where a committed kernel used to be. And the child is
-killed at the per-kernel bound — `KERNEL_TIMEOUT_SECONDS` (1800) unless
+killed at the per-kernel bound — `KERNEL_TIMEOUT_SECONDS` (3600) unless
 `--kernel-timeout SECONDS` says otherwise, and `0` means no bound at all. The
 default is deliberately far above the slowest healthy ORDER-1 kernel:
 `pbe_correlation` legitimately takes **about 12.5 minutes**, `vwn5_correlation`
@@ -161,39 +161,44 @@ merely untidy:
    entry whose file does not exist yet fails the next configure hard with
    `Cannot find source file`, which reads like a broken tree rather than a step
    done out of order.
-4. `include/excgrid/kernels.hpp` — the declaration, documented like its
-   neighbours. A tau-tier kernel has none here: it is wider than the two
+4. `include/excgrid/kernels.hpp` — the declarations, documented like their
+   neighbours: the order-1 kernel, the second-derivative tier and the
+   third-derivative tier. A tau-tier kernel has none here: it is wider than the
    kernel-pointer types the header's functions return, so the registry names it
    where it is built (`src/kernels_registry.cpp`) and consumers reach it through
    the registry name like any other functional. The header publishes the
    per-point contract, not the tier's internals.
 5. `src/kernels_registry.cpp` — for a pure functional, three edits: the
-   `PureFunctional` object, the `kRegistry` array (whose size template argument
-   is written out), and `kNames`. A hybrid adds one edit before its object: the
-   terms go in a named `constexpr` array with a `TermRole` on every term and a
+   `PureFunctional` object (it carries the kernel, the second-derivative pointer
+   and the third-derivative pointer), the `kRegistry` array (whose size template
+   argument is written out), and `kNames`. A hybrid adds one edit before its
+   object: the terms go in a named `constexpr` array with a `TermRole` on every
+   term, the second- and third-tier pointers on every term, and a
    `static_assert(FoldingRuleHolds(...))` directly above the construction — the
    shape every shipped hybrid has. The roles are what the folding rule reads:
    the published LSDA coefficient against a full GGA kernel double counts the
    LSDA exchange, so the LSDA weight is the published coefficient minus the
    GGA-exchange coefficient, and the two exchange roles must sum to
    `1 - exchangeFraction`. A violation is a build failure. A tau-tier kernel is
-   the third shape: the registry declares the generated kernel and its
-   second-derivative function at namespace scope (an anonymous-namespace
-   declaration would give the definitions in `generated/tau_x.cpp` internal
-   linkage and fail at link time) and one class over them supplies the two
-   second-derivative entry points, re-packing the generated matrix onto the
-   caller's mask.
-6. `tests/kernel_test.cpp` — **two edits, not one**: the finite-difference
-   list (step 4), and, for a new kernel, the size-pinned
-   `std::array<NamedGgaKernel, 6>` (`kGgaExchangeKernels`) or
-   `std::array<NamedGgaKernel, 3>` (`kGgaCorrelationKernels`) that the list
-   iterates. Leave it and MSVC reports C2078 at the added entry.
-7. `tools/verify_pyscf.py` — its `FUNCTIONALS` table, one entry per compared
-   kernel. **A literature addition missing here has no point-check coverage
-   and nothing says so**: the run stays green for the kernels it does compare.
-   A novel functional has no Libxc id to compare against and is covered by the
-   finite-difference channel instead, which is why this item is on the
-   literature path.
+   the third shape: the registry declares the generated kernel and both of its
+   derivative tiers at namespace scope (an anonymous-namespace declaration would
+   give the definitions in `generated/tau_x.cpp` internal linkage and fail at
+   link time) and one class over them supplies the derivative entry points,
+   re-packing the generated matrix and tensor onto the caller's mask.
+6. `tests/kernel_test.cpp` and `tests/third_derivative_test.cpp` — **two edits,
+   not one, in the first**: the finite-difference list (step 4), and, for a new
+   kernel, the size-pinned `std::array<NamedGgaKernel, 6>`
+   (`kGgaExchangeKernels`) or `std::array<NamedGgaKernel, 3>`
+   (`kGgaCorrelationKernels`) that the list iterates. Leave it and MSVC reports
+   C2078 at the added entry. The third-derivative test pins the shipped name
+   list in `kEveryShippedName`; a kernel missing there has no third-tier FD,
+   coverage or corner check.
+7. `tools/verify_pyscf.py` and `tools/verify_third_derivatives.py` — their
+   `FUNCTIONALS` tables, one entry per compared kernel. **A literature addition
+   missing here has no point-check coverage and nothing says so**: the run stays
+   green for the kernels it does compare. A novel functional has no Libxc id to
+   compare against and is covered by the finite-difference channel instead,
+   which is why this item is on the literature path.
 8. `docs/kernel-api.md` §4 — the name list in the shipped set.
 9. `xc_defs/freshness.json` — rewritten by step 3; commit it.
 10. `docs/maintainer-guide.md` — this list, if the addition taught you
@@ -206,31 +211,47 @@ merely untidy:
 
 ## The derivative tiers
 
-The derivative tiers every kernel skeleton emits are the same two.
+Every kernel skeleton emits the order-1 kernel, and every source carries the
+**materialised second derivatives** beside it; a source that leaves
+`athirdTierEnabled` at its default also carries the **symmetric third tensor**.
 `xc_defs/excgrid_lda_skeleton.ey`, `xc_defs/excgrid_gga_skeleton.ey`,
 `xc_defs/excgrid_gga_piecewise_skeleton.ey` and
-`xc_defs/excgrid_meta_gga_skeleton.ey` each expand one expression into the
-functional's **materialised second derivatives** beside its order-1 kernel,
-because the contract already crosses that tier (`PointSecondDerivativeMatrix`)
-and this is the tier an analytic gradient reaches for. The order-1 tier (energy
-density + first derivatives) is what plain Vxc assembly consumes.
+`xc_defs/excgrid_meta_gga_skeleton.ey` expand one expression into all three
+tiers, because the contract crosses them (`PointSecondDerivativeMatrix` is what
+an analytic gradient reaches for, `PointThirdDerivativeTensor` what a TDDFT
+gradient reaches for). The order-1 tier (energy density + first derivatives) is
+what plain Vxc assembly consumes.
 
-**A source can decline the tier.** The second differentiation is taken
-symbolically, in full, once per upper-triangle entry, and it costs seconds for
-the exchange forms and minutes for some correlation forms; the measured
-per-kernel times are under
-[The measured cost of the tiers](#the-measured-cost-of-the-tiers). A driver
+**The third tier is per functional, not per skeleton.** The 0.15.0 tranche sets
+`athirdTierEnabled := True` (the default) in six drivers — `slater_exchange`,
+`vwn5_correlation`, `becke88_exchange`, `pbe_exchange`, `pbe_correlation`,
+`lyp_correlation` — and `False` in every other driver. A source outside the
+tranche emits no third function at all; the registry leaves its
+`ThirdDerivativeMask()` empty and the functional refuses the third tier by
+name. A later tranche flips one driver to `True`, adds its declaration, its
+registry pointer and its evidence rows; the second tier is untouched. The
+composites follow the mask: `pbe`, `pbe0` and `b3lyp` serve the third tier
+because every term they contain is in the tranche, and every other recipe stays
+empty.
+
+**A source can decline the tiers.** Each derivative is taken symbolically, in
+full, once per upper-triangle or upper-simplex entry; it costs seconds for the
+exchange forms and minutes for the correlation forms; the measured per-kernel
+times are under [The measured cost of the tiers](#the-measured-cost-of-the-tiers). A driver
 that passes `False` as the last argument of `ExKernelGenerate` — or as the last
 element of the argument list `ExPiecewiseKernelGenerate` takes — emits its
-order-1 kernel alone. The three LDA/GGA skeletons wrap their whole tier
-function in `ExTierEmissionGuard`, so a declined tier produces **no function at
-all** rather than one that would answer zeros; the cost of declining is that
-callers get the tier's own refusal, not a silently empty matrix. No shipped
-source declines any more — the owner ruling of 2026-10-19 funded the tier for
-every kernel — but the mechanism stays for a source whose differentiation is
-genuinely unaffordable. The tau-tier sources (`tau_x`, `tpss_x`,
-`tpss_c`) are not on this path — the meta-GGA generator takes no such flag and
-always emits its tier.
+order-1 kernel alone. The skeletons wrap their tier functions in
+`ExTierEmissionGuard`, so a declined tier produces **no functions at all**
+rather than ones that would answer zeros; the cost of declining is that callers
+get the tier's own refusal, not a silently empty matrix. No shipped source
+declines the second tier any more — the owner rulings of 2026-10-19 and
+2026-11-30 funded it for every kernel — but the mechanism stays for a source
+whose differentiation is genuinely unaffordable. The third tier is emitted only
+for the `athirdTierEnabled` tranche above; that is a coverage decision, not this
+affordability flag, and the second tier is emitted for every source either way.
+The tau-tier sources (`tau_x`, `tpss_x`, `tpss_c`) are not on this path — the
+meta-GGA generator takes no such flag and always emits its second tier (and its
+third only when the tranche enables it).
 
 **The tier mode chooses which repair the differentiation needs.** The last
 element of `ExKernelGenerate`'s argument list is the mode:
@@ -251,7 +272,7 @@ element of `ExKernelGenerate`'s argument list is the mode:
   crosses as the exact division `10/81` rather than as one decimal, so the
   singularity sits at the sum's level and a per-factor cancellation cannot
   reach it.
-- `False` declines the tier altogether, above.
+- `False` declines the tiers altogether, above.
 
 **Some entries are supplied rather than differentiated.** A source may write an
 entry's expression in the driver through the global `ahandDerivedEntries`, a
@@ -264,20 +285,37 @@ sigma-sigma entries: the plain second derivative cancels two terms of order
 in the answer. The closed forms are written in the drivers against
 `AsinhOverX` and `AsinhOverXDerivX2`
 (`include/excgrid/internal/asinh_over_x.hpp`), which answer their exact values
-at zero and a series below `z = 1e-4`. The emitted tier is finite at the corner
-and agrees with the true limit — `0.0229209731018569` and `0.0903626801447989` for
-the two channels at `rhoA = 0.31`, `rhoB = 0.22`. `mpw91` is not on this path
-and does not get a guard: its
-`x^3.72` term makes the sigma-sigma curvature diverge as `sigma^(-0.14)`, so
-the truth there is an infinity and a shifted radicand would report a large
-finite number where the truth is infinite. That leaves the one kernel with a
-corner hole, measured as four non-finite entries: the two divergent diagonals
-and the two `(rho, sigma)` channel entries, whose limits are finite but whose
-only repair here is that same shift; because the mode guards every
-differentiated entry of the kernel, the whole tier stays unguarded. The one
-recipe that contains it, `mpw1pw91`, inherits those four entries through the
-weighted sum, so `tests/second_derivative_test.cpp` pins both names rather
-than the entries.
+at zero and a series below `z = 1e-4`. The emitted second tier is finite at the
+corner and agrees with the true limit — `0.0229209731018569` and
+`0.0903626801447989` for the two channels at `rhoA = 0.31`, `rhoB = 0.22`.
+`mpw91` is not on this path and does not get a guard: its `x^3.72` term makes
+the sigma-sigma curvature diverge as `sigma^(-0.14)`, so the truth there is an
+infinity and a shifted radicand would report a large finite number where the
+truth is infinite. That leaves the one kernel with a corner hole, measured as
+four non-finite second-tier entries: the two divergent diagonals and the two
+`(rho, sigma)` channel entries, whose limits are finite but whose only repair
+here is that same shift; because the mode guards every differentiated entry of
+the kernel, the whole tier stays unguarded. `p86`'s total-gradient form has its
+own genuine divergence in the six sigma-sigma second entries. The recipes that
+contain those kernels inherit the holes through the weighted sum, so
+`tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` pin
+the names rather than the entries.
+
+**A hand-supplied pair seeds the third tier too.** A triple that contains a
+hand-derived second pair is one derivative of that pair's expression, not a
+third differentiation of the raw energy: differentiating the closed form keeps
+the corner behaviour the pair was written for. `becke88`, `pw91` and `p86` all
+take this path for the triples that contain their hand-derived pairs. The
+closed forms use `AsinhOverX` (whose derivative is `2 x AsinhOverXDerivX2`) and
+`pw91` additionally uses `AsinhOverXDerivX2` (whose derivative is
+`2 x AsinhOverXDeriv2X2`); yacas has no derivative rule for the opaque helper
+symbols, so `ExRewriteHelperDerivs` supplies the chain rule after the
+differentiation, and `AsinhOverXDeriv2X2` carries its own exact series below
+`z = 1e-2`. The closed form writes `x asinh(x)` as `x^2 AsinhOverX(x)`: the
+third derivative divides `asinh(x)` by `sqrt(sigma)`, and the raw form prints as
+`log(x + sqrt(1+x^2))`, which rounds to 0 below `x = 1e-16` — a finite error at
+the corner. The differentiated closed form then goes through the same
+`ExGuardSigmaRadical` walk as the generated programs.
 
 Two passes in `xc_defs/excgrid_generate.ys` close the ORDER-1 holes this tree
 has measured; both are invoked on the first-derivative expressions, and the
@@ -287,10 +325,13 @@ first is also the function the tier's `TierGuard` mode calls:
   a constant chosen so the shift rounds out of every sigma above about
   `1e-284`: the arithmetic is bit-identical there, and at the corner the
   expression answers the limit (the changed region is sigma below that scale).
-  It covers the `asinh` exchanges' channel radicals (`becke88`, `pw91`,
-  `mpw91`) and, since the owner ruling of 2026-10-19, the correlation forms'
-  total gradient (`pbe_c`, `pw91_c`, `p86`); `ExSigmaRadicalScale` states the
-  test that keeps the wider scope safe;
+  The third function declares its own, larger constant (`1e-45`, invisible
+  above sigma ~ `1e-29`): its expressions square the guarded radical, and
+  `s^4` underflows `1e-300` to 0/0. It covers the `asinh` exchanges' channel
+  radicals (`becke88`, `pw91`, `mpw91`) and, since the owner ruling of
+  2026-10-19, the correlation forms' total gradient (`pbe_c`, `pw91_c`,
+  `p86`); `ExSigmaRadicalScale` states the test that keeps the wider scope
+  safe;
 - `ExCancelDensityPower` cancels the removable `rho * (k rho)^(-2/3)` the chain
   rule leaves in a spin-density derivative (`pbe`, `revpbe`, `rpbe`, `pbesol`,
   `pw91`), by the exponent identity rather than by a guard.
@@ -322,44 +363,140 @@ Two pieces of the generator carry the second derivatives, both in
 expression over its arguments and folds the entries that are identically zero,
 and `ExUpperTriangleIndex` places each survivor in the contract's upper
 triangle over the active components in identifier order.
-`tools/regenerate.py` prunes per emitted assignment, so a
-`matrix.upper[<k>] = ...` line is a root exactly as a `result.<field> = ...`
-line is.
+`ExThirdDerivativeEntries` does the same for the upper simplex: one entry per
+triple (i, j, k), i <= j <= k, planned through a cached second-derivative
+program per ordered variable pair and one more mapped differentiation, with
+`ExThirdTensorIndex` placing it at
+`k(k+1)(k+2)/6 + j(j+1)/2 + i`. The third tensor's index depends only on the
+three components, which is why an LDA term's four entries occupy the same
+prefix of a GGA recipe's packing and no re-packing arithmetic differs between
+widths. **The third differentiation composes two chain maps.** The second
+program's expressions carry the first direction's derivative tags as value
+factors and the second direction's as substituted derivatives, so the third
+direction needs the derivatives of *both* tag sets, each obtained by
+differentiating its own program in that direction; `ExThirdDerivativeEntries`
+merges the two maps. Supplying either alone silently drops every mixed term
+whose other set's tag depends on the third variable — the pure triples still
+come out right, so only a contraction, where mixed entries contribute, exposes
+it, and the finite difference of the first tier in
+`tests/third_derivative_test.cpp` is what catches it. `tools/regenerate.py` prunes per emitted assignment before it formats, so a
+`matrix.upper[<k>] = ...` or `tensor.upper[<k>] = ...` line is a root exactly as
+a `result.<field> = ...` line is. Pruning first matters on an expanded form: the
+first VWN5 third tier was 5.8 MB raw in eight statements of over half a
+megabyte; under the normal form below there is almost nothing left for the
+prune to drop, and it stays as a guard. When a third expression's
+top-level sum exceeds 32 terms, `ExEmitThirdDeclaration` and
+`ExEmitThirdAssignment` emit a chain of named `<tag>_<k>` chunk temporaries,
+each adding the next 32-term chunk to the previous one, and the final tag (or
+the tensor assignment) references the last link. With the three-address normal
+form below, the chunker is a bound rather than the main mechanism — the
+expressions it sees are already small — but it stays as the last line of defence
+against a long sum reaching the printer.
+
+The third differentiation nests deeper than the second, and the default yacas
+evaluation stack is too shallow for the correlation forms; `excgrid_generate.ys`
+raises it with `MaxEvalDepth(10000)`. That bound guards recursion depth, not
+time or memory: the per-kernel timeout in `tools/regenerate.py` (3600 s unless
+`--kernel-timeout` says otherwise) remains what stops a runaway expansion.
+
+**Both derivative tiers are emitted from a size-bounded three-address form.**
+The chain rule the generator implements is one partial derivative of the whole
+expression per mapped atom, so differentiating an expanded expression costs
+atoms x size: the VWN5 third function grew to 5.5 MB in eight statements of over
+half a megabyte, and clang-format 22.1.3 exhausted memory on it (20.9 GB peak,
+reproduced with nothing else running). `ExThreeAddress` rewrites a pair's
+second-derivative reduced expression: any subexpression whose printed C++ form
+would exceed `athreeAddressBound` (a small printed-length bound set in
+`excgrid_generate.ys`) is named as a temporary, and everything smaller stays
+inline. The second tier is emitted from the same form, and the third tier
+differentiates the cached normal form of the pair's program.
+A compact kernel keeps its statements as they were — only the tags of
+subexpressions over the bound appear — while an expression expanded by the
+chain rule is split until every statement is small (VWN5's largest statement
+was 63 KB before; it is now small). Tag numbering may shift when the normal
+form introduces temporaries; that is cosmetic. The rewrite preserves the order
+of every operation, so no value moves. With thousands of declarations the
+generator's own bookkeeping had to become linear too: the program lists are
+Push-built and the tag sets are associations.
+`tools/regenerate.py` refuses any emitted file holding a single statement over
+`MAX_STATEMENT_CHARS` (64 KiB), so a regression of this property fails by name
+at generation time rather than as a formatter out-of-memory hours later. The
+0.15.0 release record for the third tier, including the measured generation
+cost, is `docs/records/xc-third-derivative-0.15.0.md`.
 
 A GGA skeleton passes its three sigma arguments as radical-carrying variables, and
-that is what the third parameter of `ExSecondDerivativeEntries` is for. A
-gradient invariant enters the expression through `Sqrt`, and the expansion
-squares it back — `pow(sqrt(sigma)/(2 kF rho), 2)` — so by the time the
-enhancement is written the radical is no longer a free factor and no
-factor cancellation reaches it. Each differentiation with respect to a
-radical-carrying variable therefore produces a quotient with a shared `sqrt` at
-the top of the tree, and the generator applies the same top-level cancellation
-the order-1 path applies to `vsigma` after the inner derivative and again after
-the outer one. Without it the tier's sigma entries are `NaN` at an exactly zero
+that is what the third parameter of `ExSecondDerivativeEntries` and
+`ExThirdDerivativeEntries` is for. A gradient invariant enters the expression
+through `Sqrt`, and the expansion squares it back —
+`pow(sqrt(sigma)/(2 kF rho), 2)` — so by the time the enhancement is written the
+radical is no longer a free factor and no factor cancellation reaches it. Each
+differentiation with respect to a radical-carrying variable therefore produces a
+quotient with a shared `sqrt` at the top of the tree, and the generator applies
+the same top-level cancellation the order-1 path applies to `vsigma` after every
+derivative. Without it the tiers' sigma entries are `NaN` at an exactly zero
 gradient. The mixed partials commute, so a mixed pair is differentiated with
-respect to the radical-carrying variable first; a pair with no radical variable
-is differentiated exactly as before. A kernel whose expression carries no sigma
-radical keeps its values: `tau_x` regenerates with its kernel values
-bit-identical and every tier entry within 1.4e-17, and the file changes only in
-the form of its two mixed sigma entries and the guard declaration.
+respect to the radical-carrying variable first, and a triple orders all of its
+radical-carrying variables before the rest; a pair or triple with no radical
+variable is differentiated exactly as before. A kernel whose expression carries
+no sigma radical keeps its values: `tau_x` regenerates with its kernel values
+bit-identical and every second-tier entry within 1.4e-17.
 
-Two things to know when reading that output. The skeleton emits the entries in
-the order of the components its kernel takes; which of them a caller's matrix is
-actually over is the caller's mask, and `src/kernels_registry.cpp` re-packs the
-two — an input outside the mask has no row and no column rather than a zero one.
-And the contracted tier is computed from the materialised matrix rather than
-emitted beside it, so the schema's two second-derivative entry points cannot
-disagree.
+Three things to know when reading that output. The skeleton emits the entries in
+the order of the components its kernel takes; which of them a caller's matrix or
+tensor is actually over is the caller's mask, and `src/kernels_registry.cpp`
+re-packs the two — an input outside the mask has no row, column or coordinate
+rather than a zero one. The contracted tiers are computed from the materialised
+matrix and tensor rather than emitted beside them, so each tier's two entry
+points cannot disagree. And the third tensor's entries come from the same
+program representation as the second tier's, not from a numeric differentiation
+of the emitted C++.
 
 A recipe takes a tier only when every one of its terms has one, so a hybrid
 built on a declined correlation refuses as a whole rather than returning the sum
-of the terms it happens to have. Every shipped recipe's terms all carry tiers
-now, and `tests/second_derivative_test.cpp` checks b3lyp's materialised matrix
-against the weighted sum of its four terms rather than trusting the
-composition.
+of the terms it happens to have. Every shipped recipe's terms all carry the
+second tier; only `pbe`, `pbe0` and `b3lyp` carry the third pointers, and
+`tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` check
+b3lyp's materialised matrix and tensor against the weighted sum of its four
+terms rather than trusting the composition.
 
-What is not built: the third derivative, which has no contract type to cross in
-— that addition is a schema change before it is a generator change.
+### The measured cost of the tiers
+
+The times below are one serial run of each kernel's `.ey` through
+`tools/regenerate.py` on the development machine (vendored Yacas 1.8.0,
+clang-format 22.1.3, 2026-12-01), after both tiers were put in the size-bounded
+normal form and the third tier under the merged chain map. They are the number
+a `--kernel-timeout` bound has to rest on: the default is 3600 s because the
+slowest healthy kernel is tpss_correlation at 889 s, and the whole serial run
+is about 26 minutes (about twice that in the `--check` mode the CI gate uses,
+which regenerates into a temp directory), well inside the freshness job's
+120-minute bound.
+
+| Kernel | Seconds | Third tier |
+|---|---|---|
+| tpss_correlation | 888.6 | no |
+| pbe_correlation | 231.5 | yes |
+| vwn5_correlation | 123.9 | yes |
+| p86_correlation | 77.4 | no |
+| pw91_correlation | 76.7 | no |
+| becke88_exchange | 43.7 | yes |
+| tpss_exchange | 34.1 | no |
+| lyp_correlation | 24.7 | yes |
+| pw91_exchange | 17.5 | no |
+| pw92_correlation | 11.6 | no |
+| pbe_exchange | 10.3 | yes |
+| vwn3_correlation | 9.0 | no |
+| mpw91_exchange | 6.8 | no |
+| pbesol_exchange | 2.7 | no |
+| revpbe_exchange | 2.6 | no |
+| rpbe_exchange | 2.4 | no |
+| tau_x | 0.9 | no |
+| slater_exchange | 0.3 | yes |
+
+tpss_correlation is the one kernel with no third tier over ten minutes: its
+tau-tier second-derivative expressions are the largest in the tree, and the
+normal form splits them into thousands of declarations. It is a candidate for
+a hand-derived or further-factored tier in a later change.
+
 
 ## Regenerating the angular tables
 

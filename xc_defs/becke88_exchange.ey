@@ -21,8 +21,11 @@
     hwB := X'AsinhOverX(hxB);
     hrA := 1 / Sqrt(1 + hxA^2);
     hrB := 1 / Sqrt(1 + hxB^2);
-    hDA := 1 + 6 * hBeta * hxA * X'Asinh(hxA);
-    hDB := 1 + 6 * hBeta * hxB * X'Asinh(hxB);
+    // x asinh(x) is written as x^2 AsinhOverX(x): the identity is exact, and the
+    // helper keeps its value when the third tier differentiates it into
+    // asinh(x)/sqrt(sigma) terms (raw asinh prints as log(1+x) and rounds to 0).
+    hDA := 1 + 6 * hBeta * hxA^2 * X'AsinhOverX(hxA);
+    hDB := 1 + 6 * hBeta * hxB^2 * X'AsinhOverX(hxB);
     hKA := 6 * hBeta^2 *
         (hDA * (2 + hxA^2) * hrA^3 + 3 * hDA * (hwA + hrA)
          - 12 * hBeta * hxA^2 * (hwA + hrA)^2) / hDA^3;

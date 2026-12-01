@@ -2,15 +2,96 @@
 // "<name> rhoA rhoB sigmaAa sigmaAb sigmaBb [tauA tauB]" on stdin, prints one
 // line "exc vrhoA vrhoB vsigmaAa vsigmaAb vsigmaBb vtauA vtauB" per input
 // line.  The tau fields are optional: a GGA point keeps its five-value form and
-// the tau derivatives print as zero.  Built alongside the library (never
-// installed); consumed by tools/verify_pyscf.py.
+// the tau derivatives print as zero.  A line prefixed "third" selects the
+// third-derivative tier instead and prints the materialised tensor's unique
+// entries in the contract's packing order.  Built alongside the library (never
+// installed); consumed by tools/verify_pyscf.py and
+// tools/verify_third_derivatives.py.
 
 #include "excgrid/kernel.hpp"
 
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
+
+namespace {
+
+// One value in a portable spelling: MSVC's %e prints -nan(ind), which the
+// verification scripts' float() would reject.
+void PrintValue(double value) {
+    if (std::isnan(value))
+    {
+        std::printf("%s", "nan");
+        return;
+    }
+
+    if (std::isinf(value))
+    {
+        std::printf("%s", value > 0 ? "inf" : "-inf");
+        return;
+    }
+
+    std::printf("%.16e", value);
+}
+
+// Prints one ref's unique entries, grouped by the largest component.
+void PrintThirdTensor(const excgrid::PointThirdDerivativeTensor& tensor, std::size_t active) {
+    const std::size_t entries = active * (active + 1) * (active + 2) / 6;
+
+    for (std::size_t k = 0; k < entries; ++k)
+    {
+        if (k != 0)
+        {
+            std::printf("%s", " ");
+        }
+
+        PrintValue(tensor.upper[k]);
+    }
+
+    std::printf("\n");
+}
+
+bool ReadPoint(const std::string& line,
+               std::istringstream& fields,
+               excgrid::PointInputs& inputs) {
+    std::vector<double> values;
+    double value = 0.0;
+
+    while (fields >> value)
+    {
+        values.push_back(value);
+    }
+
+    if (values.size() != 2 && values.size() != 5 && values.size() != 7)
+    {
+        std::printf("malformed functional point: %s\n", line.c_str());
+        return false;
+    }
+
+    inputs.Set(excgrid::Component::RhoA, values[0]);
+    inputs.Set(excgrid::Component::RhoB, values[1]);
+
+    if (values.size() >= 5)
+    {
+        inputs.Set(excgrid::Component::SigmaAa, values[2]);
+        inputs.Set(excgrid::Component::SigmaAb, values[3]);
+        inputs.Set(excgrid::Component::SigmaBb, values[4]);
+    }
+
+    if (values.size() == 7)
+    {
+        inputs.Set(excgrid::Component::TauA, values[5]);
+        inputs.Set(excgrid::Component::TauB, values[6]);
+    }
+
+    return true;
+}
+
+} // namespace
 
 int main() {
     std::string line;
@@ -25,22 +106,20 @@ int main() {
             continue;
         }
 
-        double rhoA = 0.0;
-        double rhoB = 0.0;
-        double sigmaAa = 0.0;
-        double sigmaAb = 0.0;
-        double sigmaBb = 0.0;
-        double tauA = 0.0;
-        double tauB = 0.0;
+        const bool third = name == "third";
 
-        if (!(fields >> rhoA >> rhoB >> sigmaAa >> sigmaAb >> sigmaBb))
+        if (third && !(fields >> name))
         {
-            std::printf("malformed functional point: %s\n", line.c_str());
+            std::printf("malformed third-derivative point: %s\n", line.c_str());
             continue;
         }
 
-        // Both or neither: half a tau pair is not a point this probe will guess at.
-        const bool withTau = static_cast<bool>(fields >> tauA >> tauB);
+        excgrid::PointInputs inputs;
+
+        if (!ReadPoint(line, fields, inputs))
+        {
+            continue;
+        }
 
         const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
 
@@ -50,17 +129,20 @@ int main() {
             continue;
         }
 
-        excgrid::PointInputs inputs;
-        inputs.Set(excgrid::Component::RhoA, rhoA);
-        inputs.Set(excgrid::Component::RhoB, rhoB);
-        inputs.Set(excgrid::Component::SigmaAa, sigmaAa);
-        inputs.Set(excgrid::Component::SigmaAb, sigmaAb);
-        inputs.Set(excgrid::Component::SigmaBb, sigmaBb);
-
-        if (withTau)
+        if (third)
         {
-            inputs.Set(excgrid::Component::TauA, tauA);
-            inputs.Set(excgrid::Component::TauB, tauB);
+            excgrid::PointResult result;
+            excgrid::PointThirdDerivativeTensor tensor;
+
+            if (functional->EvaluatePointMaterialisingThirdDerivatives(inputs, result, tensor) !=
+                excgrid::KernelStatus::kOk)
+            {
+                std::printf("refused %s\n", name.c_str());
+                continue;
+            }
+
+            PrintThirdTensor(tensor, functional->ThirdDerivativeMask().ActiveCount());
+            continue;
         }
 
         excgrid::PointResult result;
@@ -71,15 +153,27 @@ int main() {
             continue;
         }
 
-        std::printf("%.16e %.16e %.16e %.16e %.16e %.16e %.16e %.16e\n",
-                    result.exc,
-                    result.first[excgrid::IndexOf(excgrid::Component::RhoA)],
-                    result.first[excgrid::IndexOf(excgrid::Component::RhoB)],
-                    result.first[excgrid::IndexOf(excgrid::Component::SigmaAa)],
-                    result.first[excgrid::IndexOf(excgrid::Component::SigmaAb)],
-                    result.first[excgrid::IndexOf(excgrid::Component::SigmaBb)],
-                    result.first[excgrid::IndexOf(excgrid::Component::TauA)],
-                    result.first[excgrid::IndexOf(excgrid::Component::TauB)]);
+        const double values[8] = {
+            result.exc,
+            result.first[excgrid::IndexOf(excgrid::Component::RhoA)],
+            result.first[excgrid::IndexOf(excgrid::Component::RhoB)],
+            result.first[excgrid::IndexOf(excgrid::Component::SigmaAa)],
+            result.first[excgrid::IndexOf(excgrid::Component::SigmaAb)],
+            result.first[excgrid::IndexOf(excgrid::Component::SigmaBb)],
+            result.first[excgrid::IndexOf(excgrid::Component::TauA)],
+            result.first[excgrid::IndexOf(excgrid::Component::TauB)]};
+
+        for (std::size_t i = 0; i < 8; ++i)
+        {
+            if (i != 0)
+            {
+                std::printf("%s", " ");
+            }
+
+            PrintValue(values[i]);
+        }
+
+        std::printf("\n");
     }
 
     return 0;

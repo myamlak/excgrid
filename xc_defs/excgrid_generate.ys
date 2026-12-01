@@ -1,5 +1,21 @@
 // The excgrid codegen engine: symbolic differentiation, CSE and skeleton expansion,
-// emitting the order-1 kernel and the materialised second-derivative tier.
+// emitting the order-1 kernel, the materialised second-derivative tier and the
+// symmetric third-derivative tensor.
+
+// A third differentiation nests deeper than a second; the default evaluation
+// stack is too shallow for the correlation forms' third tiers.  This bounds
+// recursion depth only - the per-kernel timeout in tools/regenerate.py, not
+// this bound, is what stops a runaway expansion.
+MaxEvalDepth(10000);
+
+// The printed-length bound of the three-address normal form (see
+// ExBoundNode).  A subexpression whose C++ form would exceed this many
+// characters is named as a temporary; smaller ones stay inline, so a compact
+// kernel pays nothing and an expression expanded by the chain rule is split
+// until its declarations are small.  The bound trades declaration count
+// against differentiation cost; 512 keeps both statements and the per-atom
+// partial derivatives of a declaration modest.
+athreeAddressBound := 96;
 
 Use("excgrid_cpp_form.ys");
 
@@ -247,6 +263,9 @@ Function("ExGuardDensityPower", {e, rho, others, csl})
 // --- Guarding the sigma-edge radical the cancellation cannot reach ---------
 // asinh(x)/Sqrt(sigma) has no common factor.  The radicand is shifted by
 // SigmaGuard = 1e-300: below ~1e-284 that is the value, above it the sum rounds back.
+// The third function declares its own, larger guard (1e-45): it differentiates the
+// guarded radical three times, and the emitted s^4 chains underflow 1e-300 to 0/0
+// (becke88's zero-gradient corner).  Above ~1e-29 the larger guard rounds back too.
 Function("ExSigmaRadicalScale", {u, sigma, others})
 [
     Local(c, v);
@@ -490,6 +509,8 @@ ExPiecewiseGgaGenerate(fname, cond, eLow, eHigh, ra, rb, gaa, gab, gbb, tier) :=
     // Each list is emitted inside its own braces, so the tag namespaces stay separate.
     asecondDerivativeEntries1 := {};
     asecondDerivativeEntries2 := {};
+    athirdDerivativeEntries1 := {};
+    athirdDerivativeEntries2 := {};
     atierNeedsGuard := (tier = TierGuard);
     If (Not (tier = False), asecondDerivativeEntries1 := ExSecondDerivativeEntries(eLow, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
     If (Not (tier = False), asecondDerivativeEntries2 := ExSecondDerivativeEntries(eHigh, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
@@ -521,6 +542,16 @@ ExPiecewiseGgaGenerate(fname, cond, eLow, eHigh, ra, rb, gaa, gab, gbb, tier) :=
     adeGabcsl2 := b2[10];
     deGbb2 := b2[11];
     adeGbbcsl2 := b2[12];
+
+    // The third entries are built after the order-1 tags so a regeneration
+    // renames nothing that was already emitted.
+    If (athirdTierEnabled And Not (tier = False),
+        [
+            athirdDerivativeEntries1 :=
+                ExThirdDerivativeEntries(eLow, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier);
+            athirdDerivativeEntries2 :=
+                ExThirdDerivativeEntries(eHigh, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier);
+        ]);
 
     pwCond := cond;
 
@@ -704,20 +735,25 @@ Function("ExProgramNodes", {csl, reduced})
 // the rest could hit an interior singularity that cancels out of the result.
 Function("ExProgramNeeded", {csl, reduced})
 [
-    Local(need, out, as, a);
-    need := ExAtomWalk(reduced, {});
+    Local(need, out, as, a, seed);
+    // An association, not a list: a three-address program reaches thousands of
+    // tags and a Contains scan per tag would be quadratic.
+    need := Association'Create();
+    ForEach(seed, ExAtomWalk(reduced, {})) [ Association'Set(need, seed, True); ];
     out := {};
     ForEach(as, Reverse(csl))
     [
-        If (Contains(need, as[1]),
+        If (Association'Contains(need, as[1]),
             [
-                out := Concat(out, {as});
+                Push(out, as);
                 ForEach(a, ExAtomWalk(as[2], {}))
-                    [ If (Not Contains(need, a), need := Concat(need, {a})); ];
+                    [ If (Not Association'Contains(need, a),
+                          Association'Set(need, a, True)); ];
             ]
         );
     ];
-    Reverse(out);
+    // Push prepends, so `out` is already in the dependency order the callers read.
+    out;
 ];
 
 // Numeric value of a program at a point: each needed assignment is evaluated to a number
@@ -942,11 +978,14 @@ Function("ExProgramDerivMapped", {csl, reduced, v, extMap})
             Association'Set(dmap, as[1], 0),
             [
                 dt := UniqueConstant();
-                out := Concat(out, {{dt, d}});
+                // Push, not Concat: a three-address program has thousands of
+                // declarations and an append per declaration is quadratic.
+                Push(out, {dt, d});
                 Association'Set(dmap, as[1], dt);
             ]
         );
     ];
+    out := Reverse(out);
     dred := ExTotalDeriv(reduced, v, dmap);
     {dred, out, Concat(csl, out), dmap};
 ];
@@ -970,6 +1009,7 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
     Local(P, Pd, ecsl, eexpr, r, etier, gp);
 
     asecondDerivativeEntries := {};
+    athirdDerivativeEntries := {};
     atierNeedsGuard := (tier = TierGuard);
     If (Not (tier = False),
         [
@@ -996,6 +1036,12 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
     r := ExFirstDerivOutput(Pd, gbb, GuardSigma, gbb, {gaa, gab}, {});
     deGbb := r[1]; adeGbbcsl := ExAssignments(r[2]);
 
+    // The third entries are built after the order-1 and second-tier tags so a
+    // regeneration renames nothing that was already emitted.
+    If (athirdTierEnabled And Not (tier = False),
+        athirdDerivativeEntries :=
+            ExThirdDerivativeEntries(etier, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
+
     e := eexpr;
     aecsl := ExAssignments(ecsl);
     PatchLoad("excgrid_gga_skeleton.ey");
@@ -1006,7 +1052,7 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
 Function("ExSecondDerivativeEntries", {e, vars, radicalVars, tierMode})
 [
     Local(n, entries, declared, cslP, P, Pd, RD, v, r, i, j, swap, first, second,
-          hand, r1, rs, r2, rr, p1out, p1red, p2out, p2red, root, needed, newl,
+          hand, r1, rs, r2, rr, p1out, p1red, p2out, p2red, p2ta, root, needed, newl,
           as, sv, d2, reduced);
     n := Length(vars);
     {e, cslP} := CSE(e);
@@ -1035,7 +1081,9 @@ Function("ExSecondDerivativeEntries", {e, vars, radicalVars, tierMode})
     ];
 
     entries := {};
-    declared := {};
+    // An association: the normal form puts thousands of declarations through
+    // this dedup, and a list scan per tag would be quadratic.
+    declared := Association'Create();
     For (i := 1, i <= n, i := i + 1)
     [
         For (j := i, j <= n, j := j + 1)
@@ -1064,18 +1112,28 @@ Function("ExSecondDerivativeEntries", {e, vars, radicalVars, tierMode})
                             rr := ExProgramRepair(p2out, p2red, CancelSum, 0, {});
                             p2out := rr[1]; p2red := rr[2];
                         ]);
+                    If (ExIsQuotientZero(p2red), p2red := 0);
+                    // The chain rule that produced this expression costs one
+                    // partial derivative of the whole expression per atom, so
+                    // it expands into a sum of products over thousands of
+                    // atoms (VWN5's largest single statement was 63 KB).  Name
+                    // every node before emission: each statement then has
+                    // atomic operands, the formatter's job stays linear, and
+                    // the order of every operation is preserved.
+                    p2ta := ExThreeAddress(p2red);
                     root := Concat(cslP, r1[2]);
                     If (Not (vars[first] = vars[second]), root := Concat(root, rs[2]));
                     root := Concat(root, p2out);
-                    needed := ExProgramNeeded(root, p2red);
+                    root := Concat(root, p2ta[2]);
+                    needed := ExProgramNeeded(root, p2ta[1]);
                     newl := {};
                     ForEach(as, needed)
-                        [ If (Not Contains(declared, as[1]),
-                              [ newl := Concat(newl, {as});
-                                declared := Concat(declared, {as[1]}); ]); ];
-                    If (ExIsQuotientZero(p2red), p2red := 0);
+                        [ If (Not Association'Contains(declared, as[1]),
+                              [ Push(newl, as);
+                                Association'Set(declared, as[1], True); ]); ];
+                    newl := Reverse(newl);
                     entries := Concat(entries,
-                        {{i - 1, j - 1, ExUpperTriangleIndex(i - 1, j - 1, n), p2red,
+                        {{i - 1, j - 1, ExUpperTriangleIndex(i - 1, j - 1, n), p2ta[1],
                           ExAssignments(newl)}});
                 ],
                 [
@@ -1087,6 +1145,486 @@ Function("ExSecondDerivativeEntries", {e, vars, radicalVars, tierMode})
                           ExAssignments(reduced[2])}});
                 ]
             );
+        ];
+    ];
+    entries;
+];
+
+// --- The third-derivative tier ---------------------------------------------
+//
+// One entry per unordered triple (i,j,k), i <= j <= k, in the contract's
+// symmetric third tensor.  Entry (i,j,k) sits at
+//     k (k+1)(k+2)/6 + j (j+1)/2 + i,
+// grouped by the largest component; the index depends only on the three
+// components, so a narrow tier's tensor is a prefix of a wider one's packing.
+Function("ExThirdTensorIndex", {i, j, k})
+[
+    k * (k + 1) * (k + 2) / 6 + j * (j + 1) / 2 + i;
+];
+
+// A source may supply a triple verbatim, in any order, exactly as
+// ahandDerivedEntries supplies a pair.
+ahandDerivedThirdEntries := {};
+
+// The third tier ships only for the sources whose evidence is in this release.
+// A driver that does not set this keeps its order-1 kernel and second tier
+// exactly as before and emits no third function at all; the registry then
+// publishes an empty ThirdDerivativeMask and the functional is refused by name.
+athirdTierEnabled := True;
+
+Function("ExHandDerivedThirdEntry", {first, second, third})
+[
+    Local(found);
+    found := {};
+    ForEach(h, ahandDerivedThirdEntries)
+        [ If (((h[1] = first) And (h[2] = second) And (h[3] = third))
+              Or ((h[1] = first) And (h[2] = third) And (h[3] = second))
+              Or ((h[1] = second) And (h[2] = first) And (h[3] = third))
+              Or ((h[1] = second) And (h[2] = third) And (h[3] = first))
+              Or ((h[1] = third) And (h[2] = first) And (h[3] = second))
+              Or ((h[1] = third) And (h[2] = second) And (h[3] = first)),
+              found := h[4]); ];
+    found;
+];
+
+// The first pair of a triple that carries a hand-derived second entry, with the
+// remaining variable last: a triple's third derivative is one derivative of
+// that second entry, which keeps the pair's corner behaviour instead of
+// differentiating the raw expression through it.
+Function("ExHandPairForTriple", {a, b, c})
+[
+    Local(found);
+    found := {};
+    If (Not (ExHandDerivedEntry(a, b) = {}), found := {a, b, c});
+    If ((found = {}) And Not (ExHandDerivedEntry(a, c) = {}), found := {a, c, b});
+    If ((found = {}) And Not (ExHandDerivedEntry(b, c) = {}), found := {b, c, a});
+    found;
+];
+
+// yacas carries no derivative rule for the stable asinh ratios a hand-supplied
+// entry writes (they are opaque symbols that the C++ printer maps to exact
+// helpers).  Deriv leaves them as unevaluated Deriv nodes; this walk supplies
+// the chain rule: A(x) = asinh(x)/x has A'(x) = 2 x AsinhOverXDerivX2(x) and
+// AsinhOverXDerivX2 has its own first derivative, AsinhOverXDeriv2X2.
+Function("ExRewriteHelperDerivNode", {v, a})
+[
+    Local(la, w);
+    If (IsAtom(a),
+        UnList({Deriv, v, a}),
+        [
+            la := Listify(a);
+            If ((Length(la) = 2) And (la[1] = X'AsinhOverX),
+                [
+                    w := la[2];
+                    2*w*X'AsinhOverXDeriv(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                ],
+                If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv),
+                    [
+                        w := la[2];
+                        2*w*X'AsinhOverXDeriv2(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                    ],
+                    UnList({Deriv, v, ExRewriteHelperDerivs(a)})
+                )
+            );
+        ]
+    );
+];
+
+Function("ExRewriteHelperDerivs", {e})
+[
+    Local(l, i, args);
+    If (IsAtom(e), e,
+    [
+        l := Listify(e);
+        If ((Length(l) = 3) And (l[1] = Deriv),
+            ExRewriteHelperDerivNode(l[2], l[3]),
+            [
+                args := {};
+                For (i := 1, i <= Length(l), i := i + 1)
+                    [ args := Concat(args, {ExRewriteHelperDerivs(l[i])}); ];
+                UnList(args);
+            ]
+        );
+    ]);
+];
+
+// --- Streaming the third-tier arithmetic --------------------------------
+// A third entry's expression can be a sum of tens of thousands of terms.  A
+// single ExCppForm() call over it is quadratic in the printed length, and the
+// whole skeleton is otherwise built as one in-memory string; on the
+// correlation forms that cost gigabytes.  These helpers print a top-level sum
+// in bounded chunks, so every ExCppForm() call is small and the output stream
+// stays linear.  Only the third-tier skeletons use them: order-1 and the
+// second tier keep their existing bytes.
+
+// Rewrite an expression so every non-atomic node is a named temporary, its
+// operands the temporaries of its children.  The sum branch walks the
+// binary-nested chain iteratively (as ExSumTerms does) so a reduced
+// expression with thousands of additive terms does not recurse thousands deep.
+// Children are pushed before their parent, so Reverse restores dependency
+// order.
+// Approximate printed length of an expression's C++ form, and the size-bounded
+// three-address rewrite: a subexpression is named as a temporary only when its
+// printed form would exceed `athreeAddressBound`, so a small kernel keeps its
+// compact statements (and pays no tags), while an expression expanded by the
+// chain rule is split until every declaration is small.  Children are pushed
+// before their parent, so Reverse restores dependency order.
+Function("ExBoundNode", {e})
+[
+    Local(l, op, args, sizes, i, r, rebuilt, t, terms, root, rootSize, newSize);
+    If (IsAtom(e),
+        {e, Length(String(e))},
+        [
+            l := Listify(e);
+            op := l[1];
+            If (String(op) = "+",
+            [
+                terms := ExSumTerms(e);
+                r := ExBoundNode(terms[1]);
+                root := r[1];
+                rootSize := r[2];
+                For (i := 2, i <= Length(terms), i := i + 1)
+                [
+                    r := ExBoundNode(terms[i]);
+                    newSize := rootSize + r[2] + 4;
+                    If (newSize > athreeAddressBound,
+                        [
+                            t := UniqueConstant();
+                            Push(athreeAddressDecls, {t, root + r[1]});
+                            root := t;
+                            rootSize := 6;
+                        ],
+                        [
+                            root := root + r[1];
+                            rootSize := newSize;
+                        ]);
+                ];
+                {root, rootSize};
+            ],
+            [
+                args := {};
+                sizes := {};
+                For (i := 2, i <= Length(l), i := i + 1)
+                [
+                    r := ExBoundNode(l[i]);
+                    Push(args, r[1]);
+                    Push(sizes, r[2]);
+                ];
+                args := Reverse(args);
+                sizes := Reverse(sizes);
+                rebuilt := UnList(Concat({op}, args));
+                newSize := Length(String(op)) + 4;
+                For (i := 1, i <= Length(sizes), i := i + 1)
+                    [ newSize := newSize + sizes[i] + 4; ];
+                If (newSize > athreeAddressBound,
+                    [
+                        t := UniqueConstant();
+                        Push(athreeAddressDecls, {t, rebuilt});
+                        {t, 6};
+                    ],
+                    {rebuilt, newSize});
+            ]);
+        ]);
+];
+
+// The size-bounded normal form of an expression: {root, declarations}, the
+// declarations in dependency order, every one of them at most about twice
+// `athreeAddressBound` characters once printed.
+Function("ExThreeAddress", {e})
+[
+    Local(r);
+    athreeAddressDecls := {};
+    r := ExBoundNode(e);
+    {r[1], Reverse(athreeAddressDecls)};
+];
+
+Function("ExSumTerms", {e})
+[
+    Local(terms, remaining, l);
+    terms := {};
+    remaining := e;
+    // yacas nests sums as binary `+` nodes (left-associated), so flattening
+    // walks the left spine iteratively; a recursive walk would reach the
+    // evaluation-depth bound on the correlation forms' tens of thousands of
+    // terms.
+    While (Not IsAtom(remaining))
+    [
+        l := Listify(remaining);
+        If ((Length(l) >= 3) And (String(l[1]) = "+"),
+            [
+                // Prepend is O(1) and the left-spine walk reaches the terms
+                // last-to-first, so Push restores the original order.
+                Push(terms, l[3]);
+                remaining := l[2];
+            ],
+            [
+                Push(terms, remaining);
+                remaining := 0;
+            ]);
+    ];
+    If (Not (remaining = 0), Push(terms, remaining));
+    terms;
+];
+
+Function("ExEmitThirdDeclaration", {d, indent})
+[
+    Local(pair, terms, n, i, j, stopIndex, part, name, tag, previous);
+    pair := Listify(d);
+    tag := ExCppForm(pair[2]);
+    terms := ExSumTerms(pair[3]);
+    n := Length(terms);
+    If (n <= 32,
+        WriteString(indent : "const double " : tag : " = " : ExCppForm(pair[3]) : ";" : Nl()),
+        [
+            previous := "";
+            For (i := 1, i <= n, i := i + 32)
+            [
+                stopIndex := i + 31;
+                If (stopIndex > n, stopIndex := n);
+                part := terms[i];
+                For (j := i + 1, j <= stopIndex, j := j + 1)
+                    [ part := part + terms[j]; ];
+                name := tag : "_" : String((i - 1) / 32);
+                If (i = 1,
+                    WriteString(indent : "const double " : name : " = (" : ExCppForm(part) : ");" : Nl()),
+                    WriteString(indent : "const double " : name : " = " : previous : " + (" : ExCppForm(part) : ");" : Nl()));
+                previous := name;
+            ];
+            WriteString(indent : "const double " : tag : " = " : previous : ";" : Nl());
+        ]);
+];
+
+Function("ExEmitThirdAssignment", {index, expr, indent})
+[
+    Local(terms, n, i, j, stopIndex, part, name, base, previous);
+    base := "T" : String(index);
+    terms := ExSumTerms(expr);
+    n := Length(terms);
+    If (n <= 32,
+        WriteString(indent : "tensor.upper[" : String(index) : "] = " : ExCppForm(expr) : ";" : Nl()),
+        [
+            previous := "";
+            For (i := 1, i <= n, i := i + 32)
+            [
+                stopIndex := i + 31;
+                If (stopIndex > n, stopIndex := n);
+                part := terms[i];
+                For (j := i + 1, j <= stopIndex, j := j + 1)
+                    [ part := part + terms[j]; ];
+                name := base : "_" : String((i - 1) / 32);
+                If (i = 1,
+                    WriteString(indent : "const double " : name : " = (" : ExCppForm(part) : ");" : Nl()),
+                    WriteString(indent : "const double " : name : " = " : previous : " + (" : ExCppForm(part) : ");" : Nl()));
+                previous := name;
+            ];
+            WriteString(indent : "tensor.upper[" : String(index) : "] = " : previous : ";" : Nl());
+        ]);
+];
+
+// The expressions and assignment lists of tier entries, for the skeleton's
+// unused-parameter silence.
+Function("ExEntryExprs", {entries})
+[
+    Local(out);
+    out := {};
+    ForEach(entry, entries) [ out := Concat(out, {entry[5]}); ];
+    out;
+];
+
+Function("ExEntryLists", {entries})
+[
+    Local(out);
+    out := {};
+    ForEach(entry, entries) [ out := Concat(out, {entry[6]}); ];
+    out;
+];
+
+// One second-derivative program per ordered pair, shared by every triple that
+// starts with that pair.
+Function("ExSecondProgramFind", {programs, first, second})
+[
+    Local(found);
+    found := {};
+    ForEach(p, programs) [ If ((p[1] = first) And (p[2] = second), found := p); ];
+    found;
+];
+
+Function("ExThirdDerivativeEntries", {e, vars, radicalVars, tierMode})
+[
+    Local(n, entries, declared, cslP, P, Pd, RD, SD, v, r, ii, jj, kk, order,
+          first, second, third, hand, handPair, handExpr, d3, reduced, r1, rs,
+          r2, rr, p1out, p1red, p2out, p2red, p2ta, p2prog, r3o, p1v3, rs3, merged, pair, r3, p3out, p3red,
+          root, needed, newl, as, candidate, prog, sv);
+    n := Length(vars);
+    {e, cslP} := CSE(e);
+    P := {e, cslP};
+    Pd := ExProgramInlineRadicals(P);
+    If (tierMode = TierRational, Pd := ExProgramReduceTagPowers(Pd));
+
+    RD := Association'Create();
+    ForEach(v, vars)
+    [
+        r := ExProgramDeriv(Pd, v);
+        p1out := r[2];
+        p1red := r[1];
+        If (ExHas(radicalVars, v),
+            [
+                rr := ExProgramRepair(p1out, p1red, CancelRadical, v, {});
+                p1out := rr[1]; p1red := rr[2];
+            ]);
+        If (tierMode = TierGuard,
+            ForEach(sv, radicalVars)
+            [
+                rr := ExProgramRepair(p1out, p1red, GuardSigma, sv, ExWithout(radicalVars, sv));
+                p1out := rr[1]; p1red := rr[2];
+            ]);
+        Association'Set(RD, v, {p1red, p1out, r[4]});
+    ];
+
+    SD := {};
+    entries := {};
+    // An association: a three-address program puts thousands of tags through
+    // this dedup, and a list scan per tag would be quadratic.
+    declared := Association'Create();
+    For (ii := 1, ii <= n, ii := ii + 1)
+    [
+        For (jj := ii, jj <= n, jj := jj + 1)
+        [
+            For (kk := jj, kk <= n, kk := kk + 1)
+            [
+                hand := ExHandDerivedThirdEntry(vars[ii], vars[jj], vars[kk]);
+                If (hand = {},
+                [
+                    handPair := ExHandPairForTriple(vars[ii], vars[jj], vars[kk]);
+                    If (Not (handPair = {}),
+                    [
+                        handExpr := ExHandDerivedEntry(handPair[1], handPair[2]);
+                        d3 := Deriv(handPair[3]) handExpr;
+                        If (ExHas(radicalVars, handPair[3]), d3 := ExCancelRadical(d3));
+                        If (tierMode = TierCancelSum, d3 := ExCancelSumQuotients(d3));
+                        d3 := ExRewriteHelperDerivs(d3);
+                        // The derivative of a hand-supplied closed form carries
+                        // asinh(x)/sqrt(sigma) terms; the guard walk shifts their
+                        // radical exactly as it does for the generic programs.
+                        If (tierMode = TierGuard,
+                            d3 := ExGuardSigmaRadical(d3, handPair[3],
+                                                      ExWithout(radicalVars, handPair[3])));
+                        If (ExIsQuotientZero(d3), d3 := 0);
+                        reduced := CSE(d3);
+                        entries := Concat(entries,
+                            {{ii - 1, jj - 1, kk - 1,
+                              ExThirdTensorIndex(ii - 1, jj - 1, kk - 1),
+                              reduced[1], ExAssignments(reduced[2])}});
+                    ],
+                    [
+                        // Radical-carrying variables are differentiated first
+                        // (mixed partials commute); the rest keep identifier order.
+                        order := {};
+                        ForEach(candidate, {ii, jj, kk})
+                            [ If (ExHas(radicalVars, vars[candidate]),
+                                  order := Concat(order, {candidate})); ];
+                        ForEach(candidate, {ii, jj, kk})
+                            [ If (Not ExHas(radicalVars, vars[candidate]),
+                                  order := Concat(order, {candidate})); ];
+                        first := vars[order[1]];
+                        second := vars[order[2]];
+                        third := vars[order[3]];
+
+                        r1 := Association'Get(RD, first);
+                        rs := Association'Get(RD, second);
+                        prog := ExSecondProgramFind(SD, first, second);
+                        If (prog = {},
+                        [
+                            r2 := ExProgramDerivMapped(r1[2], r1[1], second, rs[3]);
+                            p2out := r2[2];
+                            p2red := r2[1];
+                            If (ExHas(radicalVars, second),
+                                [
+                                    rr := ExProgramRepair(p2out, p2red, CancelRadical,
+                                                          second, {});
+                                    p2out := rr[1]; p2red := rr[2];
+                                ]);
+                            If (tierMode = TierCancelSum,
+                                [
+                                    rr := ExProgramRepair(p2out, p2red, CancelSum, 0, {});
+                                    p2out := rr[1]; p2red := rr[2];
+                                ]);
+                            // Named once per pair and reused by every triple that
+                            // contains it: the value temporaries do not depend on
+                            // the third direction.
+                            p2ta := ExThreeAddress(p2red);
+                            SD := Concat(SD, {{first, second, p2red, p2out, p2ta[1], p2ta[2]}});
+                        ],
+                        [
+                            p2red := prog[3];
+                            p2out := prog[4];
+                            p2ta := {prog[5], prog[6]};
+                        ]);
+                        p2prog := Concat(p2out, p2ta[2]);
+
+                        r3o := Association'Get(RD, third);
+                        // The second program's expressions carry two kinds of
+                        // tag: the first direction's derivative tags (value
+                        // factors of the structural derivative) and the second
+                        // direction's (substituted by its extMap).  The third
+                        // differentiation therefore needs the derivative of
+                        // BOTH sets along `third`: the map of the first program
+                        // and the map of the second program, each differentiated
+                        // in that direction, merged.  Either map alone drops the
+                        // terms where the other set's tag depends on `third`.
+                        p1v3 := ExProgramDerivMapped(r1[2], r1[1], third, r3o[3]);
+                        rs3 := ExProgramDerivMapped(rs[2], rs[1], third, r3o[3]);
+                        merged := Association'Create();
+                        ForEach(pair, Association'ToList(rs3[4]))
+                            [ Association'Set(merged, pair[1], pair[2]); ];
+                        ForEach(pair, Association'ToList(p1v3[4]))
+                            [ Association'Set(merged, pair[1], pair[2]); ];
+                        r3 := ExProgramDerivMapped(p2prog, p2ta[1], third, merged);
+                        p3out := r3[2];
+                        p3red := r3[1];
+                        If (ExHas(radicalVars, third),
+                            [
+                                rr := ExProgramRepair(p3out, p3red, CancelRadical, third, {});
+                                p3out := rr[1]; p3red := rr[2];
+                            ]);
+                        If (tierMode = TierCancelSum,
+                            [
+                                rr := ExProgramRepair(p3out, p3red, CancelSum, 0, {});
+                                p3out := rr[1]; p3red := rr[2];
+                            ]);
+                        If (ExIsQuotientZero(p3red), p3red := 0);
+
+                        root := Concat(cslP, r1[2]);
+                        If (Not (first = second), root := Concat(root, rs[2]));
+                        root := Concat(root, r3o[2]);
+                        root := Concat(root, p1v3[2]);
+                        root := Concat(root, rs3[2]);
+                        root := Concat(root, p2out);
+                        root := Concat(root, p2ta[2]);
+                        root := Concat(root, p3out);
+                        needed := ExProgramNeeded(root, p3red);
+                        newl := {};
+                        ForEach(as, needed)
+                            [ If (Not Association'Contains(declared, as[1]),
+                                  [ Push(newl, as);
+                                    Association'Set(declared, as[1], True); ]); ];
+                        newl := Reverse(newl);
+                        entries := Concat(entries,
+                            {{ii - 1, jj - 1, kk - 1,
+                              ExThirdTensorIndex(ii - 1, jj - 1, kk - 1),
+                              p3red, ExAssignments(newl)}});
+                    ]);
+                ],
+                [
+                    d3 := hand;
+                    If (ExIsQuotientZero(d3), d3 := 0);
+                    reduced := CSE(d3);
+                    entries := Concat(entries,
+                        {{ii - 1, jj - 1, kk - 1,
+                          ExThirdTensorIndex(ii - 1, jj - 1, kk - 1),
+                          reduced[1], ExAssignments(reduced[2])}});
+                ]);
+            ];
         ];
     ];
     entries;
@@ -1113,6 +1651,7 @@ ExLdaGenerate(fname, e, ra, rb, tier) := [
     Local(P, Pd, ecsl, eexpr, leA, leB, leAcsl, leBcsl, r, rep, sub, all, kept);
 
     asecondDerivativeEntries := {};
+    athirdDerivativeEntries := {};
     atierNeedsGuard := False;
     If (Not (tier = False),
         asecondDerivativeEntries := ExSecondDerivativeEntries(e, {ra, rb}, {}, tier));
@@ -1144,6 +1683,11 @@ ExLdaGenerate(fname, e, ra, rb, tier) := [
     deDrb := sub[2];
     adeDrbcsl := ExAssignments(kept);
 
+    // The third entries are built after the order-1 tags so a regeneration
+    // renames nothing that was already emitted.
+    If (athirdTierEnabled And Not (tier = False),
+        athirdDerivativeEntries := ExThirdDerivativeEntries(e, {ra, rb}, {}, tier));
+
     e := eexpr;
     aecsl := ExAssignments(ecsl);
     aleAcsl := ExAssignments(leAcsl);
@@ -1159,6 +1703,7 @@ ExMetaGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, ta, tb, tier) := [
     Local(P, Pd, ecsl, eexpr, r, etier, gp);
 
     asecondDerivativeEntries := {};
+    athirdDerivativeEntries := {};
     atierNeedsGuard := (tier = TierGuard);
     If (Not (tier = False),
         [
@@ -1189,6 +1734,13 @@ ExMetaGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, ta, tb, tier) := [
     deDta := r[1]; adeDtacsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, tb, None, tb, {}, {});
     deDtb := r[1]; adeDtbcsl := ExAssignments(r[2]);
+
+    // The third entries are built after the order-1 tags so a regeneration
+    // renames nothing that was already emitted.
+    If (athirdTierEnabled And Not (tier = False),
+        athirdDerivativeEntries :=
+            ExThirdDerivativeEntries(etier, {ra, rb, gaa, gab, gbb, ta, tb},
+                                     {gaa, gab, gbb}, tier));
 
     e := eexpr;
     aecsl := ExAssignments(ecsl);

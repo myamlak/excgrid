@@ -13,5 +13,9 @@
 
     e := X'RpbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
 
+    // Outside the 0.15.0 third-derivative tranche: order 1 and the
+    // second tier only.
+    athirdTierEnabled := False;
+
     ExKernelGenerate("RpbeExchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
 ?>

@@ -180,6 +180,85 @@ template <std::size_t Components>
     return KernelStatus::kOk;
 }
 
+// The contract's upper-simplex index over the active components: entry
+// (i, j, k), i <= j <= k, at k(k+1)(k+2)/6 + j(j+1)/2 + i.  The index depends
+// only on the three components, so a narrow tier's tensor is a prefix of a
+// wider one's packing.
+[[nodiscard]] constexpr std::size_t ThirdTensorIndex(std::size_t a,
+                                                     std::size_t b,
+                                                     std::size_t c) noexcept {
+    const std::size_t low = a < b ? (a < c ? a : c) : (b < c ? b : c);
+    const std::size_t high = a > b ? (a > c ? a : c) : (b > c ? b : c);
+    const std::size_t middle = a + b + c - low - high;
+
+    return high * (high + 1) * (high + 2) / 6 + middle * (middle + 1) / 2 + low;
+}
+
+// How many entries a symmetric third tensor over `active` components carries.
+[[nodiscard]] constexpr std::size_t ThirdTensorEntryCount(std::size_t active) noexcept {
+    return active * (active + 1) * (active + 2) / 6;
+}
+
+// One entry of the generated tensor, read at its slot triple.
+[[nodiscard]] constexpr double GeneratedThirdEntry(const PointThirdDerivativeTensor& tensor,
+                                                   std::size_t a,
+                                                   std::size_t b,
+                                                   std::size_t c) noexcept {
+    return tensor.upper[ThirdTensorIndex(a, b, c)];
+}
+
+// The contracted entry point, taken from the materialised tensor so that the
+// two cannot disagree.  `rightHandSide` holds K pairs (u, v) back to back.
+template <std::size_t Components>
+[[nodiscard]] KernelStatus ContractFromThirdTensor(const TierSlots<Components>& slots,
+                                                   const PointThirdDerivativeTensor& generated,
+                                                   std::span<const double> rightHandSide,
+                                                   std::span<double> contracted) noexcept {
+    if (slots.active == 0)
+    {
+        return KernelStatus::kRefusedUnsupportedCombination;
+    }
+
+    const std::size_t pairWidth = 2 * slots.active;
+
+    if (rightHandSide.size() % pairWidth != 0)
+    {
+        return KernelStatus::kRefusedUnsupportedCombination;
+    }
+
+    const std::size_t pairs = rightHandSide.size() / pairWidth;
+
+    if (contracted.size() < pairs * slots.active)
+    {
+        return KernelStatus::kRefusedUnsupportedCombination;
+    }
+
+    for (std::size_t pair = 0; pair < pairs; ++pair)
+    {
+        const double* u = rightHandSide.data() + pair * pairWidth;
+        const double* v = u + slots.active;
+
+        for (std::size_t i = 0; i < slots.active; ++i)
+        {
+            double value = 0.0;
+
+            for (std::size_t j = 0; j < slots.active; ++j)
+            {
+                for (std::size_t l = 0; l < slots.active; ++l)
+                {
+                    value += GeneratedThirdEntry(generated, slots.slot[i], slots.slot[j],
+                                                 slots.slot[l]) *
+                             u[j] * v[l];
+                }
+            }
+
+            contracted[pair * slots.active + i] = value;
+        }
+    }
+
+    return KernelStatus::kOk;
+}
+
 // Re-packs the generated matrix onto the caller's mask; an entry with no value is a zero.
 template <std::size_t Components>
 [[nodiscard]] constexpr PointSecondDerivativeMatrix RepackMatrix(
@@ -198,6 +277,30 @@ template <std::size_t Components>
     }
 
     return matrix;
+}
+
+// Re-packs the generated third tensor onto the caller's mask; an entry with no
+// value is a zero.
+template <std::size_t Components>
+[[nodiscard]] PointThirdDerivativeTensor RepackThirdTensor(
+    const TierSlots<Components>& slots,
+    const PointThirdDerivativeTensor& generated) noexcept {
+    PointThirdDerivativeTensor tensor;
+    tensor.mask = slots.mask;
+
+    for (std::size_t i = 0; i < slots.active; ++i)
+    {
+        for (std::size_t j = i; j < slots.active; ++j)
+        {
+            for (std::size_t k = j; k < slots.active; ++k)
+            {
+                tensor.upper[ThirdTensorIndex(i, j, k)] =
+                    GeneratedThirdEntry(generated, slots.slot[i], slots.slot[j], slots.slot[k]);
+            }
+        }
+    }
+
+    return tensor;
 }
 
 // A two-wide LDA tier's matrix placed in the five-wide GGA packing; the rest stays zero.
@@ -226,9 +329,12 @@ public:
                    LdaKernel lda,
                    GgaKernel gga,
                    LdaSecondDerivative ldaSecondDerivative = nullptr,
-                   GgaSecondDerivative ggaSecondDerivative = nullptr) noexcept :
+                   GgaSecondDerivative ggaSecondDerivative = nullptr,
+                   LdaThirdDerivative ldaThirdDerivative = nullptr,
+                   GgaThirdDerivative ggaThirdDerivative = nullptr) noexcept :
         _name(name), _usesGradient(usesGradient), _lda(lda), _gga(gga),
-        _ldaSecondDerivative(ldaSecondDerivative), _ggaSecondDerivative(ggaSecondDerivative) {}
+        _ldaSecondDerivative(ldaSecondDerivative), _ggaSecondDerivative(ggaSecondDerivative),
+        _ldaThirdDerivative(ldaThirdDerivative), _ggaThirdDerivative(ggaThirdDerivative) {}
 
     [[nodiscard]] bool UsesGradient() const override {
         return _usesGradient;
@@ -363,6 +469,93 @@ public:
         return KernelStatus::kOk;
     }
 
+    /// The third tier spans the kernel's own components, when it carries one.
+    [[nodiscard]] ComponentMask ThirdDerivativeMask() const noexcept override {
+        if (_usesGradient ? _ggaThirdDerivative == nullptr : _ldaThirdDerivative == nullptr)
+        {
+            return {};
+        }
+
+        return TierMask(_usesGradient ? kGgaTierComponents : kLdaTierComponents);
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointWithThirdDerivatives(
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
+        std::span<double> contracted) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        PointThirdDerivativeTensor generated;
+        KernelStatus status = KernelStatus::kOk;
+
+        if (_usesGradient)
+        {
+            const TierSlots<kGgaTierComponents> slots =
+                TierSlotsOf<kGgaTierComponents>(inputs.mask);
+            _ggaThirdDerivative(inputs.Get(Component::RhoA), inputs.Get(Component::RhoB),
+                                inputs.Get(Component::SigmaAa), inputs.Get(Component::SigmaAb),
+                                inputs.Get(Component::SigmaBb), generated);
+            status = ContractFromThirdTensor<kGgaTierComponents>(slots, generated, rightHandSide,
+                                                                 contracted);
+        } else
+        {
+            const TierSlots<kLdaTierComponents> slots =
+                TierSlotsOf<kLdaTierComponents>(inputs.mask);
+            _ldaThirdDerivative(inputs.Get(Component::RhoA), inputs.Get(Component::RhoB),
+                                generated);
+            status = ContractFromThirdTensor<kLdaTierComponents>(slots, generated, rightHandSide,
+                                                                 contracted);
+        }
+
+        if (status != KernelStatus::kOk)
+        {
+            return status;
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointMaterialisingThirdDerivatives(
+        const PointInputs& inputs,
+        PointResult& result,
+        PointThirdDerivativeTensor& tensor) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        PointThirdDerivativeTensor generated;
+
+        if (_usesGradient)
+        {
+            _ggaThirdDerivative(inputs.Get(Component::RhoA), inputs.Get(Component::RhoB),
+                                inputs.Get(Component::SigmaAa), inputs.Get(Component::SigmaAb),
+                                inputs.Get(Component::SigmaBb), generated);
+            tensor = RepackThirdTensor<kGgaTierComponents>(
+                TierSlotsOf<kGgaTierComponents>(inputs.mask), generated);
+        } else
+        {
+            _ldaThirdDerivative(inputs.Get(Component::RhoA), inputs.Get(Component::RhoB),
+                                generated);
+            tensor = RepackThirdTensor<kLdaTierComponents>(
+                TierSlotsOf<kLdaTierComponents>(inputs.mask), generated);
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
 private:
     /// The generated kernel's value at the point.
     [[nodiscard]] XcKernelValue Value(const PointInputs& inputs) const noexcept {
@@ -382,6 +575,8 @@ private:
     GgaKernel _gga;
     LdaSecondDerivative _ldaSecondDerivative;
     GgaSecondDerivative _ggaSecondDerivative;
+    LdaThirdDerivative _ldaThirdDerivative;
+    GgaThirdDerivative _ggaThirdDerivative;
 };
 
 // The tau tier: one generated meta-GGA kernel and its second-derivative tier, packed
@@ -402,13 +597,23 @@ using TauSecondDerivative = void (*)(double rhoA,
                                      double tauA,
                                      double tauB,
                                      PointSecondDerivativeMatrix& matrix);
+using TauThirdDerivative = void (*)(double rhoA,
+                                    double rhoB,
+                                    double sigmaAa,
+                                    double sigmaAb,
+                                    double sigmaBb,
+                                    double tauA,
+                                    double tauB,
+                                    PointThirdDerivativeTensor& tensor);
 
 class TauTierFunctional final : public XcFunctional {
 public:
     constexpr TauTierFunctional(std::string_view name,
                                 TauKernel kernel,
-                                TauSecondDerivative secondDerivative) noexcept :
-        _name(name), _kernel(kernel), _secondDerivative(secondDerivative) {}
+                                TauSecondDerivative secondDerivative,
+                                TauThirdDerivative thirdDerivative) noexcept :
+        _name(name), _kernel(kernel), _secondDerivative(secondDerivative),
+        _thirdDerivative(thirdDerivative) {}
 
     [[nodiscard]] bool UsesGradient() const override {
         return true;
@@ -484,6 +689,62 @@ public:
         return KernelStatus::kOk;
     }
 
+    [[nodiscard]] ComponentMask ThirdDerivativeMask() const noexcept override {
+        return _thirdDerivative == nullptr ? ComponentMask{} : TierMask(kTauTierComponents);
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointWithThirdDerivatives(
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
+        std::span<double> contracted) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        const TierSlots<kTauTierComponents> slots = TierSlotsOf<kTauTierComponents>(inputs.mask);
+
+        PointThirdDerivativeTensor generated;
+        FillGeneratedTensor(inputs, generated);
+
+        const KernelStatus status = ContractFromThirdTensor<kTauTierComponents>(
+            slots, generated, rightHandSide, contracted);
+
+        if (status != KernelStatus::kOk)
+        {
+            return status;
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointMaterialisingThirdDerivatives(
+        const PointInputs& inputs,
+        PointResult& result,
+        PointThirdDerivativeTensor& tensor) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        PointThirdDerivativeTensor generated;
+        FillGeneratedTensor(inputs, generated);
+
+        tensor = RepackThirdTensor<kTauTierComponents>(
+            TierSlotsOf<kTauTierComponents>(inputs.mask), generated);
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
 private:
     /// The generated kernel's value at the point.
     [[nodiscard]] XcKernelValue Value(const PointInputs& inputs) const noexcept {
@@ -509,19 +770,34 @@ private:
                           matrix);
     }
 
+    /// The generated tensor, in the generated tier's own packing.
+    void FillGeneratedTensor(const PointInputs& inputs,
+                             PointThirdDerivativeTensor& tensor) const noexcept {
+        _thirdDerivative(inputs.Get(Component::RhoA),
+                         inputs.Get(Component::RhoB),
+                         inputs.Get(Component::SigmaAa),
+                         inputs.Get(Component::SigmaAb),
+                         inputs.Get(Component::SigmaBb),
+                         inputs.Get(Component::TauA),
+                         inputs.Get(Component::TauB),
+                         tensor);
+    }
+
     std::string_view _name;
     TauKernel _kernel;
     TauSecondDerivative _secondDerivative;
+    TauThirdDerivative _thirdDerivative;
 };
 
 // A tau-tier recipe: a weighted sum of meta-GGA kernels, each with its own
 // second-derivative tier.  The combined TPSS entry is its only shipped member.
 class TauRecipeFunctional final : public XcFunctional {
 public:
-    /// One weighted kernel of the recipe, with its second-derivative tier.
+    /// One weighted kernel of the recipe, with its second- and third-derivative tiers.
     struct Term {
         TauKernel kernel;
         TauSecondDerivative secondDerivative;
+        TauThirdDerivative thirdDerivative;
         double weight;
     };
 
@@ -596,7 +872,74 @@ public:
         return KernelStatus::kOk;
     }
 
+    [[nodiscard]] ComponentMask ThirdDerivativeMask() const noexcept override {
+        if (!ThirdTierIsComplete())
+        {
+            return {};
+        }
+
+        return TierMask(kTauTierComponents);
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointWithThirdDerivatives(
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
+        std::span<double> contracted) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        const KernelStatus status = ContractFromThirdTensor<kTauTierComponents>(
+            TierSlotsOf<kTauTierComponents>(inputs.mask), GeneratedTensor(inputs), rightHandSide,
+            contracted);
+
+        if (status != KernelStatus::kOk)
+        {
+            return status;
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointMaterialisingThirdDerivatives(
+        const PointInputs& inputs,
+        PointResult& result,
+        PointThirdDerivativeTensor& tensor) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        tensor = RepackThirdTensor<kTauTierComponents>(
+            TierSlotsOf<kTauTierComponents>(inputs.mask), GeneratedTensor(inputs));
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
 private:
+    /// Whether every term carries a third-derivative tier.
+    [[nodiscard]] bool ThirdTierIsComplete() const noexcept {
+        for (const Term& term : _terms)
+        {
+            if (term.thirdDerivative == nullptr)
+            {
+                return false;
+            }
+        }
+
+        return !_terms.empty();
+    }
+
     /// The weighted sum of the terms' kernels at the point.
     [[nodiscard]] XcKernelValue Value(const PointInputs& inputs) const noexcept {
         XcKernelValue value;
@@ -635,6 +978,33 @@ private:
                                   part);
 
             for (std::size_t k = 0; k < part.upper.size(); ++k)
+            {
+                sum.upper[k] += term.weight * part.upper[k];
+            }
+        }
+
+        return sum;
+    }
+
+    /// The weighted sum of the terms' generated tensors, in the tau packing.
+    [[nodiscard]] PointThirdDerivativeTensor GeneratedTensor(
+        const PointInputs& inputs) const noexcept {
+        PointThirdDerivativeTensor sum;
+        const std::size_t entries = ThirdTensorEntryCount(kTauTierComponents);
+
+        for (const Term& term : _terms)
+        {
+            PointThirdDerivativeTensor part;
+            term.thirdDerivative(inputs.Get(Component::RhoA),
+                                 inputs.Get(Component::RhoB),
+                                 inputs.Get(Component::SigmaAa),
+                                 inputs.Get(Component::SigmaAb),
+                                 inputs.Get(Component::SigmaBb),
+                                 inputs.Get(Component::TauA),
+                                 inputs.Get(Component::TauB),
+                                 part);
+
+            for (std::size_t k = 0; k < entries; ++k)
             {
                 sum.upper[k] += term.weight * part.upper[k];
             }
@@ -722,6 +1092,8 @@ public:
         double weight;
         LdaSecondDerivative ldaSecondDerivative = nullptr;
         GgaSecondDerivative ggaSecondDerivative = nullptr;
+        LdaThirdDerivative ldaThirdDerivative = nullptr;
+        GgaThirdDerivative ggaThirdDerivative = nullptr;
     };
 
     template <std::size_t N>
@@ -846,7 +1218,91 @@ public:
         return KernelStatus::kOk;
     }
 
+    /// The weighted sum of the terms' third tiers, spanning the recipe only
+    /// when every term has one.
+    [[nodiscard]] ComponentMask ThirdDerivativeMask() const noexcept override {
+        if (!ThirdTierIsComplete())
+        {
+            return {};
+        }
+
+        return TierMask(Width());
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointWithThirdDerivatives(
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
+        std::span<double> contracted) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        const PointThirdDerivativeTensor generated = FillGeneratedTensor(inputs);
+
+        const KernelStatus status =
+            Width() == kGgaTierComponents
+                ? ContractFromThirdTensor<kGgaTierComponents>(
+                      TierSlotsOf<kGgaTierComponents>(inputs.mask), generated, rightHandSide,
+                      contracted)
+                : ContractFromThirdTensor<kLdaTierComponents>(
+                      TierSlotsOf<kLdaTierComponents>(inputs.mask), generated, rightHandSide,
+                      contracted);
+
+        if (status != KernelStatus::kOk)
+        {
+            return status;
+        }
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    [[nodiscard]] KernelStatus EvaluatePointMaterialisingThirdDerivatives(
+        const PointInputs& inputs,
+        PointResult& result,
+        PointThirdDerivativeTensor& tensor) const override {
+        const KernelStatus coverage =
+            ThirdDerivativeStatus(inputs.mask, RequiredMask(), ThirdDerivativeMask());
+
+        if (coverage != KernelStatus::kOk)
+        {
+            return coverage;
+        }
+
+        const PointThirdDerivativeTensor generated = FillGeneratedTensor(inputs);
+
+        tensor = Width() == kGgaTierComponents
+                     ? RepackThirdTensor<kGgaTierComponents>(
+                           TierSlotsOf<kGgaTierComponents>(inputs.mask), generated)
+                     : RepackThirdTensor<kLdaTierComponents>(
+                           TierSlotsOf<kLdaTierComponents>(inputs.mask), generated);
+
+        FoldIntoResult(Value(inputs), inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
 private:
+    /// Whether every term carries the third tier its width needs.
+    [[nodiscard]] bool ThirdTierIsComplete() const noexcept {
+        for (const Term& term : _terms)
+        {
+            const bool absent = term.gga != nullptr ? term.ggaThirdDerivative == nullptr
+                                                    : term.ldaThirdDerivative == nullptr;
+
+            if (absent)
+            {
+                return false;
+            }
+        }
+
+        return !_terms.empty();
+    }
+
     /// The packing width: five for a GGA recipe, two for an LDA one.
     [[nodiscard]] std::size_t Width() const noexcept {
         return _usesGradient ? kGgaTierComponents : kLdaTierComponents;
@@ -923,6 +1379,41 @@ private:
         }
     }
 
+    /// The recipe's tensor, in the width's own packing.  An LDA term's
+    /// four-entry tensor occupies the same prefix of the GGA packing, because
+    /// the tensor index depends only on the three components.
+    [[nodiscard]] PointThirdDerivativeTensor FillGeneratedTensor(
+        const PointInputs& inputs) const noexcept {
+        const double rhoA = inputs.Get(Component::RhoA);
+        const double rhoB = inputs.Get(Component::RhoB);
+        const double sigmaAa = inputs.Get(Component::SigmaAa);
+        const double sigmaAb = inputs.Get(Component::SigmaAb);
+        const double sigmaBb = inputs.Get(Component::SigmaBb);
+
+        PointThirdDerivativeTensor generated;
+        const std::size_t entries = ThirdTensorEntryCount(Width());
+
+        for (const Term& term : _terms)
+        {
+            PointThirdDerivativeTensor part;
+
+            if (term.gga != nullptr)
+            {
+                term.ggaThirdDerivative(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            } else
+            {
+                term.ldaThirdDerivative(rhoA, rhoB, part);
+            }
+
+            for (std::size_t k = 0; k < entries; ++k)
+            {
+                generated.upper[k] += term.weight * part.upper[k];
+            }
+        }
+
+        return generated;
+    }
+
     std::string_view _name;
     double _exchangeFraction;
     bool _usesGradient;
@@ -930,20 +1421,24 @@ private:
 };
 
 // The shipped registry: name string to functional.
-const PureFunctional kSlater("slater", false, &SlaterExchange, nullptr, &SlaterExchangeSecondDerivatives);
+const PureFunctional kSlater("slater", false, &SlaterExchange, nullptr,
+                             &SlaterExchangeSecondDerivatives, nullptr,
+                             &SlaterExchangeThirdDerivatives, nullptr);
 const PureFunctional kVwn5("vwn5", false, &Vwn5Correlation, nullptr,
-                           &Vwn5CorrelationSecondDerivatives);
+                           &Vwn5CorrelationSecondDerivatives, nullptr,
+                           &Vwn5CorrelationThirdDerivatives, nullptr);
 const PureFunctional kVwn3("vwn3", false, &Vwn3Correlation, nullptr,
-                           &Vwn3CorrelationSecondDerivatives);
+                           &Vwn3CorrelationSecondDerivatives, nullptr, nullptr, nullptr);
 const PureFunctional kPw92("pw92", false, &Pw92Correlation, nullptr,
-                           &Pw92CorrelationSecondDerivatives);
+                           &Pw92CorrelationSecondDerivatives, nullptr, nullptr, nullptr);
 
 // Each hybrid: a named term list, the folding static_assert on that list, and the
 // object built from it.
 constexpr std::array<HybridFunctional::Term, 2> kSvwnTerms = {{
-    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives},
+    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives,
+     nullptr, nullptr, nullptr},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 1.0,
-     &Vwn5CorrelationSecondDerivatives},
+     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kSvwnTerms, 0.0),
               "svwn: the folding rule is violated - the DFT exchange weights must sum to "
@@ -951,9 +1446,10 @@ static_assert(FoldingRuleHolds(kSvwnTerms, 0.0),
 const HybridFunctional kSvwn("svwn", 0.0, false, kSvwnTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kSpw92Terms = {{
-    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives},
+    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives,
+     nullptr, nullptr, nullptr},
     {TermRole::kCorrelation, &Pw92Correlation, nullptr, 1.0,
-     &Pw92CorrelationSecondDerivatives},
+     &Pw92CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kSpw92Terms, 0.0),
               "spw92: the folding rule is violated - the DFT exchange weights must sum to "
@@ -961,37 +1457,41 @@ static_assert(FoldingRuleHolds(kSpw92Terms, 0.0),
 const HybridFunctional kSpw92("spw92", 0.0, false, kSpw92Terms);
 
 const PureFunctional kBecke88("becke88", true, nullptr, &Becke88Exchange, nullptr,
-                             &Becke88ExchangeSecondDerivatives);
+                             &Becke88ExchangeSecondDerivatives, nullptr,
+                             &Becke88ExchangeThirdDerivatives);
 const PureFunctional kPw91X("pw91_x", true, nullptr, &Pw91Exchange, nullptr,
-                            &Pw91ExchangeSecondDerivatives);
+                            &Pw91ExchangeSecondDerivatives, nullptr, nullptr);
 const PureFunctional kPbeX("pbe_x", true, nullptr, &PbeExchange, nullptr,
-                          &PbeExchangeSecondDerivatives);
+                          &PbeExchangeSecondDerivatives, nullptr,
+                          &PbeExchangeThirdDerivatives);
 const PureFunctional kRevPbeX("revpbe_x", true, nullptr, &RevPbeExchange, nullptr,
-                             &RevPbeExchangeSecondDerivatives);
+                             &RevPbeExchangeSecondDerivatives, nullptr, nullptr);
 const PureFunctional kRpbeX("rpbe_x", true, nullptr, &RpbeExchange, nullptr,
-                           &RpbeExchangeSecondDerivatives);
+                           &RpbeExchangeSecondDerivatives, nullptr, nullptr);
 const PureFunctional kMPw91X("mpw91_x", true, nullptr, &MPw91Exchange, nullptr,
-                            &MPw91ExchangeSecondDerivatives);
+                            &MPw91ExchangeSecondDerivatives, nullptr, nullptr);
 const PureFunctional kPbeSolX("pbesol_x", true, nullptr, &PbeSolExchange, nullptr,
-                             &PbeSolExchangeSecondDerivatives);
+                             &PbeSolExchangeSecondDerivatives, nullptr, nullptr);
 
 const PureFunctional kLyp("lyp", true, nullptr, &LypCorrelation, nullptr,
-                         &LypCorrelationSecondDerivatives);
+                         &LypCorrelationSecondDerivatives, nullptr,
+                         &LypCorrelationThirdDerivatives);
 const PureFunctional kPbeC("pbe_c", true, nullptr, &PbeCorrelation, nullptr,
-                          &PbeCorrelationSecondDerivatives);
+                          &PbeCorrelationSecondDerivatives, nullptr,
+                          &PbeCorrelationThirdDerivatives);
 const PureFunctional kPw91c("pw91_c", true, nullptr, &Pw91Correlation, nullptr,
-                           &Pw91CorrelationSecondDerivatives);
+                           &Pw91CorrelationSecondDerivatives, nullptr, nullptr);
 const PureFunctional kP86("p86", true, nullptr, &P86Correlation, nullptr,
-                         &P86CorrelationSecondDerivatives);
+                         &P86CorrelationSecondDerivatives, nullptr, nullptr);
 
 // A functional family name means the full functional (R14).  The exchange-only
 // entries above carry the `_x` names; each family below is the full exchange
 // plus its published correlation partner at unit weight.
 constexpr std::array<HybridFunctional::Term, 2> kPbeFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &PbeExchange, 1.0, nullptr,
-     &PbeExchangeSecondDerivatives},
+     &PbeExchangeSecondDerivatives, nullptr, &PbeExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives},
+     &PbeCorrelationSecondDerivatives, nullptr, &PbeCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kPbeFamilyTerms, 0.0),
               "pbe: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1000,9 +1500,9 @@ const HybridFunctional kPbe("pbe", 0.0, true, kPbeFamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kPw91FamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &Pw91Exchange, 1.0, nullptr,
-     &Pw91ExchangeSecondDerivatives},
+     &Pw91ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives},
+     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kPw91FamilyTerms, 0.0),
               "pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1011,9 +1511,9 @@ const HybridFunctional kPw91("pw91", 0.0, true, kPw91FamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kRevPbeFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &RevPbeExchange, 1.0, nullptr,
-     &RevPbeExchangeSecondDerivatives},
+     &RevPbeExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives},
+     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kRevPbeFamilyTerms, 0.0),
               "revpbe: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1022,9 +1522,9 @@ const HybridFunctional kRevPbe("revpbe", 0.0, true, kRevPbeFamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kRpbeFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &RpbeExchange, 1.0, nullptr,
-     &RpbeExchangeSecondDerivatives},
+     &RpbeExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives},
+     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kRpbeFamilyTerms, 0.0),
               "rpbe: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1033,9 +1533,9 @@ const HybridFunctional kRpbe("rpbe", 0.0, true, kRpbeFamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kMPw91FamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &MPw91Exchange, 1.0, nullptr,
-     &MPw91ExchangeSecondDerivatives},
+     &MPw91ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives},
+     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kMPw91FamilyTerms, 0.0),
               "mpw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1044,9 +1544,9 @@ const HybridFunctional kMPw91("mpw91", 0.0, true, kMPw91FamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kPbeSolFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &PbeSolExchange, 1.0, nullptr,
-     &PbeSolExchangeSecondDerivatives},
+     &PbeSolExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives},
+     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kPbeSolFamilyTerms, 0.0),
               "pbesol: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1055,20 +1555,21 @@ const HybridFunctional kPbeSol("pbesol", 0.0, true, kPbeSolFamilyTerms);
 
 // The tau-tier family: TPSS is the meta-GGA pair's full functional.
 const std::array<TauRecipeFunctional::Term, 2> kTpssTerms = {{
-    {&TpssExchange, &TpssExchangeSecondDerivatives, 1.0},
-    {&TpssCorrelation, &TpssCorrelationSecondDerivatives, 1.0},
+    {&TpssExchange, &TpssExchangeSecondDerivatives, nullptr, 1.0},
+    {&TpssCorrelation, &TpssCorrelationSecondDerivatives, nullptr, 1.0},
 }};
 const TauRecipeFunctional kTpss("tpss", kTpssTerms);
 
 // 0.08, not the published 0.80: the Slater weight folded against a FULL B88 kernel.
 constexpr std::array<HybridFunctional::Term, 4> kB3LypTerms = {{
-    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives},
+    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
+     nullptr, &SlaterExchangeThirdDerivatives, nullptr},
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.72, nullptr,
-     &Becke88ExchangeSecondDerivatives},
+     &Becke88ExchangeSecondDerivatives, nullptr, &Becke88ExchangeThirdDerivatives},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 0.19,
-     &Vwn5CorrelationSecondDerivatives},
+     &Vwn5CorrelationSecondDerivatives, nullptr, &Vwn5CorrelationThirdDerivatives, nullptr},
     {TermRole::kCorrelation, nullptr, &LypCorrelation, 0.81, nullptr,
-     &LypCorrelationSecondDerivatives},
+     &LypCorrelationSecondDerivatives, nullptr, &LypCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kB3LypTerms, 0.20),
               "b3lyp: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1076,9 +1577,10 @@ static_assert(FoldingRuleHolds(kB3LypTerms, 0.20),
 const HybridFunctional kB3Lyp("b3lyp", 0.20, true, kB3LypTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kPbe0Terms = {{
-    {TermRole::kGgaExchange, nullptr, &PbeExchange, 0.75, nullptr, &PbeExchangeSecondDerivatives},
+    {TermRole::kGgaExchange, nullptr, &PbeExchange, 0.75, nullptr, &PbeExchangeSecondDerivatives,
+     nullptr, &PbeExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives},
+     &PbeCorrelationSecondDerivatives, nullptr, &PbeCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kPbe0Terms, 0.25),
               "pbe0: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1086,13 +1588,14 @@ static_assert(FoldingRuleHolds(kPbe0Terms, 0.25),
 const HybridFunctional kPbe0("pbe0", 0.25, true, kPbe0Terms);
 
 constexpr std::array<HybridFunctional::Term, 4> kB3Pw91Terms = {{
-    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives},
+    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
+     nullptr, nullptr, nullptr},
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.72, nullptr,
-     &Becke88ExchangeSecondDerivatives},
+     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 0.19,
-     &Vwn5CorrelationSecondDerivatives},
+     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 0.81, nullptr,
-     &Pw91CorrelationSecondDerivatives},
+     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kB3Pw91Terms, 0.20),
               "b3pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1101,9 +1604,9 @@ const HybridFunctional kB3Pw91("b3pw91", 0.20, true, kB3Pw91Terms);
 
 constexpr std::array<HybridFunctional::Term, 2> kMPw1Pw91Terms = {{
     {TermRole::kGgaExchange, nullptr, &MPw91Exchange, 0.75, nullptr,
-     &MPw91ExchangeSecondDerivatives},
+     &MPw91ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives},
+     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kMPw1Pw91Terms, 0.25),
               "mpw1pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1114,9 +1617,9 @@ const HybridFunctional kMPw1Pw91("mpw1pw91", 0.25, true, kMPw1Pw91Terms);
 // cancel against a FULL B88, leaving 0.50 becke88.
 constexpr std::array<HybridFunctional::Term, 2> kBHandHLypTerms = {{
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.50, nullptr,
-     &Becke88ExchangeSecondDerivatives},
+     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &LypCorrelation, 1.0, nullptr,
-     &LypCorrelationSecondDerivatives},
+     &LypCorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kBHandHLypTerms, 0.50),
               "bhandhlyp: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1124,13 +1627,14 @@ static_assert(FoldingRuleHolds(kBHandHLypTerms, 0.50),
 const HybridFunctional kBHandHLyp("bhandhlyp", 0.50, true, kBHandHLypTerms);
 
 constexpr std::array<HybridFunctional::Term, 4> kB3P86Terms = {{
-    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives},
+    {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
+     nullptr, nullptr, nullptr},
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.72, nullptr,
-     &Becke88ExchangeSecondDerivatives},
+     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 0.19,
-     &Vwn5CorrelationSecondDerivatives},
+     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
     {TermRole::kCorrelation, nullptr, &P86Correlation, 0.81, nullptr,
-     &P86CorrelationSecondDerivatives},
+     &P86CorrelationSecondDerivatives, nullptr, nullptr},
 }};
 static_assert(FoldingRuleHolds(kB3P86Terms, 0.20),
               "b3p86: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1139,9 +1643,10 @@ static_assert(FoldingRuleHolds(kB3P86Terms, 0.20),
 const HybridFunctional kB3P86("b3p86", 0.20, true, kB3P86Terms);
 
 // The tau tier: the entries here that read the kinetic-energy densities.
-const TauTierFunctional kTauX("tau_x", &TauXExchange, &TauXExchangeSecondDerivatives);
-const TauTierFunctional kTpssX("tpss_x", &TpssExchange, &TpssExchangeSecondDerivatives);
-const TauTierFunctional kTpssC("tpss_c", &TpssCorrelation, &TpssCorrelationSecondDerivatives);
+const TauTierFunctional kTauX("tau_x", &TauXExchange, &TauXExchangeSecondDerivatives, nullptr);
+const TauTierFunctional kTpssX("tpss_x", &TpssExchange, &TpssExchangeSecondDerivatives, nullptr);
+const TauTierFunctional kTpssC("tpss_c", &TpssCorrelation, &TpssCorrelationSecondDerivatives,
+                               nullptr);
 
 const std::array<const XcFunctional*, 33> kRegistry = {
     &kSlater, &kVwn5,    &kVwn3,  &kPw92,   &kSvwn,     &kSpw92,      &kBecke88, &kPw91X,

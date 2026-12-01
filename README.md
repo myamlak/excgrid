@@ -10,9 +10,10 @@ not basis sets, not density matrices, not a self-consistent field.
 - **Molecular block grids** — Murray-Handy-Laming radial quadrature,
   Lebedev-Laikov angular quadrature, Becke/SSF fuzzy-cell partition,
   weight trimming, and spatially compact block re-batching.
-- **XC kernels** — the energy density and its first derivatives, for 23
-  LDA/GGA/hybrid recipes and three meta-GGA entries that also read the
-  kinetic-energy density ([full list below](#functionals)).
+- **XC kernels** — the energy density and its first and second derivatives,
+  for 23 LDA/GGA/hybrid recipes and three meta-GGA entries that also read the
+  kinetic-energy density, plus a third-derivative contraction tier for the
+  0.15.0 tranche ([full list below](#functionals)).
 - **D3 dispersion** — the Grimme DFT-D3 zero-damping energy and analytic
   coordinate gradients.
 
@@ -145,7 +146,8 @@ Three things are checked, and they check different things:
   behaviour, D3 energies and gradients, and per-kernel accuracy against
   finite differences and exact conditions that need no external reference.
 - **Libxc point checks** (Linux leg) — every shipped kernel is compared
-  against pyscf/Libxc at sampled points.
+  against pyscf/Libxc at sampled points, first and third derivatives included
+  (the third check assembles Libxc's `eval_xc(deriv=3)` tensor).
 - **Codegen freshness** (Windows leg) — the committed `generated/*.cpp` are
   re-derived from their `xc_defs/*.ey` sources and diffed byte-for-byte, so
   committed generated code cannot drift from the sources it claims to come
