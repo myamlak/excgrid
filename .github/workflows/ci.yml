@@ -221,6 +221,15 @@ jobs:
       - name: Third-derivative Libxc point checks (pyscf, deriv=3)
         if: matrix.oracle == 1
         run: python3 tools/verify_third_derivatives.py
+      - name: SymPy second-derivative cross-check (blocking group)
+        if: matrix.oracle == 1
+        run: python3 tools/verify_second_derivatives_sympy.py --group blocking
+      # The broken-entry control: the script must FAIL when an entry is
+      # perturbed, so this step passes only when its corrupt-mode exit says the
+      # injected error was caught.
+      - name: SymPy second-derivative broken-entry control
+        if: matrix.oracle == 1
+        run: EXCGRID_TEST_CORRUPT_D2=1 python3 tools/verify_second_derivatives_sympy.py --group blocking
 
   # -------------------------------------------------------------------------
   # ubuntu-latest, AddressSanitizer + UndefinedBehaviorSanitizer.  For code
