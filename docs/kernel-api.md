@@ -248,7 +248,7 @@ PBE-variant exchange kernels (`pw91_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
 `tpss`). A later tranche adds a name only with its own finite-difference and
 Libxc rows, plus a SymPy row once the planned derivative probe exists. The second-derivative tier is unaffected: it remains shipped
 for every functional. The evidence and the release record are in
-[`docs/records/xc-third-derivative-0.15.0.md`](records/xc-third-derivative-0.15.0.md).
+`docs/records/xc-third-derivative-0.15.0.md`.
 
 **`tau_x` is the tier's first kernel and, with `tpss_x`, `tpss_c` and the
 combined `tpss`, one of the four shipped entries that read the kinetic-energy
