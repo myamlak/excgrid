@@ -1,7 +1,10 @@
 // The X-T8 dispersion scale record: counted work and memory for a 1000-atom
 // gradient and a 300-atom Hessian.  Counted, not timed; the triple count
-// follows the evaluation's own three-pair 40 Bohr cutoff.
+// follows the evaluation's own three-pair 40 Bohr cutoff, and the Hessian row
+// also reports the triple stream's observed passes and peak live records (the
+// stream materialises one record at a time).
 
+#include "excgrid/d4.hpp"
 #include "excgrid/geometry.hpp"
 #include "excgrid/internal/d4_scale.hpp"
 
@@ -37,19 +40,40 @@ void Row(const char* label, const excgrid::Geometry& geometry, int derivativeOrd
     const excgrid::internal::D4CountedScale scale =
         excgrid::internal::CountD4Scale(geometry, derivativeOrder);
 
-    std::printf("%-18s %6zu %12zu %14zu %6zu %8zu %9zu %14zu %12zu %12zu %12zu %12zu\n", label,
-                scale.atoms, scale.pairs, scale.countedTriples, scale.chargeSystemRows,
+    // The stream run is an evaluation, not a count; it is reported for the
+    // Hessian row (the X-T8 record's subject) and not for the 1000-atom one.
+    if (derivativeOrder >= 2)
+    {
+        const auto parameters = excgrid::D4Preset("pbe");
+
+        if (parameters.has_value())
+        {
+            const excgrid::internal::D4TripleStream stream =
+                excgrid::internal::CountD4TripleStream(geometry, *parameters, 0.0);
+            std::printf(
+                "%-18s %6zu %12zu %14zu %6zu %8zu %9zu %14zu %12zu %12zu %12zu %12zu %8zu %8zu\n",
+                label, scale.atoms, scale.pairs, scale.countedTriples, scale.chargeSystemRows,
                 scale.factorisations, scale.triangularSolves, scale.factorMultiplies,
-                scale.coreBytes, scale.tripleScratchBytes, scale.resultBytes, scale.peakBytes);
+                scale.coreBytes, scale.tripleScratchBytes, scale.resultBytes, scale.peakBytes,
+                stream.passes, stream.peakLiveRecords);
+            return;
+        }
+    }
+
+    std::printf("%-18s %6zu %12zu %14zu %6zu %8zu %9zu %14zu %12zu %12zu %12zu %12zu %8s %8s\n",
+                label, scale.atoms, scale.pairs, scale.countedTriples, scale.chargeSystemRows,
+                scale.factorisations, scale.triangularSolves, scale.factorMultiplies,
+                scale.coreBytes, scale.tripleScratchBytes, scale.resultBytes, scale.peakBytes, "-",
+                "-");
 }
 
 } // namespace
 
 int main() {
     std::printf("excgrid dispersion scale record (counted work, not timing)\n");
-    std::printf("%-18s %6s %12s %14s %6s %8s %9s %14s %12s %12s %12s %12s\n", "geometry", "atoms",
-                "pairs", "triples", "rows", "factors", "solves", "multiplies", "coreB",
-                "scratchB", "resultB", "peakB");
+    std::printf("%-18s %6s %12s %14s %6s %8s %9s %14s %12s %12s %12s %12s %8s %8s\n", "geometry",
+                "atoms", "pairs", "triples", "rows", "factors", "solves", "multiplies", "coreB",
+                "scratchB", "resultB", "peakB", "passes", "peakLive");
 
     // A liquid-argon-like simple cubic lattice: spacing 3.62 Bohr.
     Row("argon1000-gradient", Lattice(10, 10, 10, 3.62), 1);
