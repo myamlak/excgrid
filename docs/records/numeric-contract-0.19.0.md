@@ -53,15 +53,31 @@ source and read, never re-generated, by every leg: constructing values with
 document carries `fixture_sha256` (SHA-256 of the file's bytes), and the
 comparison refuses a mismatch.
 
-Fixture version 1: the five points of the SymPy second-derivative cross-check
-(unchanged); boundary points at, below and above the generated kernels' input
-guards (`rho + 1e-16` on each channel, the exact zero the guards exist for, and
-`|grad|^2` at `SigmaGuard = 1e-300`); six log-spaced densities with a
-consistent reduced gradient; spin-balanced, strongly polarized and
+Fixture version 2: the five points of the SymPy second-derivative
+cross-check (unchanged); boundary points at, below and above the generated
+kernels' input guards (`rho + 1e-16` on each channel, the exact zero the guards
+exist for, and `|grad|^2` at `SigmaGuard = 1e-300`); six log-spaced densities
+with a consistent reduced gradient; spin-balanced, strongly polarized and
 minority-channel sets; and an eight-point SplitMix64 extension with the fixed
-seed `0x65786367726964`. Sigma entries are built from gradient vectors and
-their dot products, so every point's sigma block is physically consistent
-(positive semidefinite).
+seed `0x65786367726964`.
+
+Two physical-consistency rules hold for every generated point, because a
+comparison at unphysical inputs measures conditioning, not the compiler:
+
+- sigma is built from gradient vectors and their dot products, so each point's
+  sigma block is positive semidefinite;
+- tau sits above the Pauli bound: `tau = tau_uniform_guess + sigma_channel /
+  (8 (rho_channel + 1e-16))`, and the generated points' reduced gradients stay
+  in [0.1, 1].
+
+Version 1 violated both: its tau ignored `sigma/(8 rho)` and its random
+extension drew gradient magnitudes independently of the density.  At the
+unphysical corners the tau-tier outputs reached 1e50 and beyond, and the
+first CI run caught it: the macOS arm64 leg disagreed with the x86-64
+reference by 4% to 108% at exactly those points (the other thirteen legs
+agreed).  The fix was the physical rule above — not a widened bar.  Fixture
+version 2 keeps the boundary and log sets' guards and re-seeds only the
+generated tau and gradient magnitudes.
 
 ## The reference leg
 
@@ -111,7 +127,7 @@ the bars of the pinned reference.
 ## Measurements
 
 The first two-leg run — MSVC x64 Release against the GCC x86-64 Release
-reference, harness version 1, 33 functionals x 33 points, contraction off on
+reference, fixture version 2, 33 functionals x 33 points, contraction off on
 both (24,387 compared values):
 
 | leg | compiler | tier 1 max rel | tier 1 max ULP | tier 2 max rel | tier 2 max ULP | violations |

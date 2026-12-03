@@ -302,15 +302,22 @@ Point MakePoint(const char* kind,
                 double rhoB,
                 const std::array<double, 3>& ga,
                 const std::array<double, 3>& gb) {
+    const double sigmaAa = ga[0] * ga[0] + ga[1] * ga[1] + ga[2] * ga[2];
+    const double sigmaBb = gb[0] * gb[0] + gb[1] * gb[1] + gb[2] * gb[2];
     Point point;
     point.kind = kind;
+
+    // tau above the Pauli bound: tau = tau_uniform-guess + sigma/(8 rho).  A
+    // tau below sigma/(8 rho) is not a physical density, and the tau-tier
+    // expressions near that regime reach 1e50 and beyond, where a relative
+    // comparison measures chaos, not the compiler.
     point.value = {rhoA,
                    rhoB,
-                   ga[0] * ga[0] + ga[1] * ga[1] + ga[2] * ga[2],
+                   sigmaAa,
                    ga[0] * gb[0] + ga[1] * gb[1] + ga[2] * gb[2],
-                   gb[0] * gb[0] + gb[1] * gb[1] + gb[2] * gb[2],
-                   TauGuess(rhoA),
-                   TauGuess(rhoB)};
+                   sigmaBb,
+                   TauGuess(rhoA) + sigmaAa / (8.0 * (rhoA + kRhoGuard)),
+                   TauGuess(rhoB) + sigmaBb / (8.0 * (rhoB + kRhoGuard))};
     return point;
 }
 
@@ -392,8 +399,12 @@ std::vector<Point> Fixtures() {
     {
         const double rhoA = std::pow(10.0, -16.0 + 18.0 * rng.Uniform());
         const double rhoB = std::pow(10.0, -16.0 + 18.0 * rng.Uniform());
-        const double magnitudeA = std::pow(10.0, -8.0 + 8.0 * rng.Uniform());
-        const double magnitudeB = std::pow(10.0, -8.0 + 8.0 * rng.Uniform());
+        // The reduced gradient |grad rho| / rho^(4/3) stays in [0.1, 1]: sigma
+        // independent of the density would put the tau tier at reduced
+        // gradients of 1e16, where the expressions reach 1e48 and a relative
+        // comparison measures their conditioning, not the compiler.
+        const double magnitudeA = std::pow(rhoA, 4.0 / 3.0) * std::pow(10.0, -1.0 + rng.Uniform());
+        const double magnitudeB = std::pow(rhoB, 4.0 / 3.0) * std::pow(10.0, -1.0 + rng.Uniform());
         const std::array<double, 3> unitA = Direction(rng);
         const std::array<double, 3> unitB = Direction(rng);
         const std::array<double, 3> ga = {unitA[0] * magnitudeA, unitA[1] * magnitudeA,
@@ -588,7 +599,7 @@ int main(int argc, char** argv) {
     const std::span<const std::string_view> names = excgrid::FunctionalNames();
 
     std::printf("{\"schema\":1,\"harness\":\"excgrid_numeric_contract_v1\",");
-    std::printf("\"fixture_version\":1,");
+    std::printf("\"fixture_version\":2,");
     std::printf("\"fixture_sha256\":\"%s\",", digest.c_str());
     std::printf("\"revision\":\"%s\",\"compiler\":\"%s\",\"target\":\"%s\",",
                 std::string(revision).c_str(), Compiler().c_str(), Target().c_str());
