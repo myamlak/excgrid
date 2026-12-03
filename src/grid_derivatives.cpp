@@ -2,6 +2,7 @@
 
 #include "block_grid_derivatives.hpp"
 #include "grid_derivs.hpp"
+#include "grid_level_internal.hpp"
 
 #include <algorithm>
 #include <array>
@@ -132,24 +133,29 @@ constexpr double kWeightTolerance = 1e-10;
 
 /// The geometry, the quadratures, the trim threshold and the work arrays.
 struct BlockGridDerivativeProvider::State {
-    State(Geometry molecule, derivs::GridBasis quadratures, double threshold,
+    State(Geometry molecule, std::vector<derivs::GridBasis> perAtomBasis, double threshold,
           derivs::DerivativeOrder depth, derivs::DerivativeScratch work) :
         geometry(std::move(molecule)),
-        basis(std::move(quadratures)),
+        basis(std::move(perAtomBasis)),
         trimWeight(threshold),
         order(depth),
         scratch(std::move(work)) {
-        nodes.resize(3U * basis.angular.Size());
-        for (std::size_t node = 0; node < basis.angular.Size(); ++node)
+        nodes.resize(basis.size());
+        for (std::size_t atom = 0; atom < basis.size(); ++atom)
         {
-            const std::array<double, 3> direction = basis.angular.Point(node);
-            std::copy(direction.begin(), direction.end(), nodes.begin() + (3U * node));
+            nodes[atom].resize(3U * basis[atom].angular.Size());
+            for (std::size_t node = 0; node < basis[atom].angular.Size(); ++node)
+            {
+                const std::array<double, 3> direction = basis[atom].angular.Point(node);
+                std::copy(direction.begin(), direction.end(),
+                          nodes[atom].begin() + (3U * node));
+            }
         }
     }
 
     Geometry geometry; ///< The molecule, as the grid was built for it.
-    derivs::GridBasis basis; ///< The quadrature half, as the grid was built with it.
-    std::vector<double> nodes; ///< The angular nodes, flat, three per node.
+    std::vector<derivs::GridBasis> basis; ///< One atom's quadrature half each.
+    std::vector<std::vector<double>> nodes; ///< Per atom, the angular nodes, flat.
     double trimWeight = 0.0; ///< The build's threshold for keeping a point.
     derivs::DerivativeOrder order = derivs::DerivativeOrder::kFirst; ///< What to compute.
 
@@ -178,8 +184,74 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Ge
         return std::unexpected(scratch.error());
     }
 
+    // Every atom carries the same quadrature half on this path.
+    std::vector<derivs::GridBasis> perAtom;
+    perAtom.reserve(geometry.atoms.size());
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        perAtom.push_back(*basis);
+    }
+
     return BlockGridDerivativeProvider(std::make_unique<State>(
-        geometry, std::move(*basis), params.trimWeight, depth, std::move(*scratch)));
+        geometry, std::move(perAtom), params.trimWeight, depth, std::move(*scratch)));
+}
+
+Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
+    const Geometry& geometry,
+    const GridParams& params,
+    const GridLevelSet& levels,
+    DerivativeOrder order) {
+    const Result<internal::ResolvedLevels> resolved = internal::ResolveLevels(geometry, levels);
+
+    if (!resolved)
+    {
+        return std::unexpected(resolved.error());
+    }
+
+    // One quadrature half per catalog entry, then one per atom.
+    std::vector<derivs::GridBasis> byLevel;
+    byLevel.reserve(resolved->catalog.size());
+
+    for (const GridLevelDefinition& level : resolved->catalog)
+    {
+        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent);
+
+        if (!radial)
+        {
+            return std::unexpected(radial.error());
+        }
+
+        auto angular = AngularGrid::Create(level.angularPoints);
+
+        if (!angular)
+        {
+            return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+        }
+
+        byLevel.push_back({std::move(*radial), std::move(*angular)});
+    }
+
+    const derivs::DerivativeOrder depth = order == DerivativeOrder::kSecond
+                                              ? derivs::DerivativeOrder::kSecond
+                                              : derivs::DerivativeOrder::kFirst;
+
+    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
+    if (!scratch)
+    {
+        return std::unexpected(scratch.error());
+    }
+
+    std::vector<derivs::GridBasis> perAtom;
+    perAtom.reserve(geometry.atoms.size());
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        perAtom.push_back(byLevel[resolved->perAtom[a]]);
+    }
+
+    return BlockGridDerivativeProvider(std::make_unique<State>(
+        geometry, std::move(perAtom), params.trimWeight, depth, std::move(*scratch)));
 }
 
 BlockGridDerivativeProvider::BlockGridDerivativeProvider(std::unique_ptr<State> state) noexcept :
@@ -236,8 +308,9 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         state.identity.resize(block.pointCount);
         for (std::size_t index = 0; index < block.pointCount; ++index)
         {
-            if (!RecoverIdentity(state.geometry, state.basis, state.nodes, block, index,
-                                 state.identity[index]))
+            const std::size_t owner = block.atomIndex[index];
+            if (!RecoverIdentity(state.geometry, state.basis[owner], state.nodes[owner], block,
+                                 index, state.identity[index]))
             {
                 return DerivativeStatus::kRefusedUndifferentiableGrid;
             }
@@ -265,8 +338,8 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
 
         if (weights)
         {
-            derivs::EvaluatePointWeight(state.geometry, state.basis, state.identity[index],
-                                        state.scratch, state.weight);
+            derivs::EvaluatePointWeight(state.geometry, state.basis[owner],
+                                        state.identity[index], state.scratch, state.weight);
             const double carried = block.weights[index];
 
             // The position check cannot see a partial move of another atom; the weight can.
@@ -302,6 +375,21 @@ Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     DerivativeOrder order) {
     Result<BlockGridDerivativeProvider> provider =
         BlockGridDerivativeProvider::Create(geometry, params, order);
+    if (!provider)
+    {
+        return std::unexpected(provider.error());
+    }
+
+    return std::make_unique<BlockGridDerivativeProvider>(std::move(*provider));
+}
+
+Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
+    const Geometry& geometry,
+    const GridParams& params,
+    const GridLevelSet& levels,
+    DerivativeOrder order) {
+    Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, params, levels, order);
     if (!provider)
     {
         return std::unexpected(provider.error());

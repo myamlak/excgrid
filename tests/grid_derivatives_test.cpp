@@ -764,3 +764,121 @@ TEST(GridDerivativeProviderTest, AnUntabulatedElementIsRefused) {
     ASSERT_FALSE(provider.has_value());
     EXPECT_EQ(provider.error(), excgrid::ErrorCode::kMissingBraggSlaterRadius);
 }
+
+// A levelled grid's provider holds one quadrature half per atom: the direct
+// computation must agree with each point's basis chosen by its atom's level.
+TEST(GridDerivativeProviderTest, ProviderWithLevelsAgreesWithTheDirectComputation) {
+    const Geometry geometry = Triatomic();
+    const GridParams params = BlockParams();
+    const std::size_t width = 3U * geometry.atoms.size();
+
+    const excgrid::GridLevelDefinition light{2, 20, 14, "light"};
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {light};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 1}, {2, 1}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params, levels);
+    ASSERT_TRUE(grid.has_value());
+
+    // The public factory, over the same level set the grid was built with.
+    const excgrid::Result<std::unique_ptr<GridDerivativeProvider>> provider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, levels, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    // The level path takes its counts from the catalog, not from params: atoms
+    // at the legacy level get kLegacyGridLevelDefinition's 75 x 302.
+    GridParams legacyParams = params;
+    legacyParams.radialPoints = excgrid::kLegacyGridLevelDefinition.radialPoints;
+    legacyParams.angularPoints = excgrid::kLegacyGridLevelDefinition.angularPoints;
+    GridParams lightParams = params;
+    lightParams.radialPoints = 20;
+    lightParams.angularPoints = 14;
+    const excgrid::Result<GridBasis> legacyBasis = MakeGridBasis(legacyParams);
+    ASSERT_TRUE(legacyBasis.has_value());
+    const excgrid::Result<GridBasis> lightBasis = MakeGridBasis(lightParams);
+    ASSERT_TRUE(lightBasis.has_value());
+    const std::vector<GridBasis> perAtom = {*lightBasis, *legacyBasis, *legacyBasis};
+
+    const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives reference;
+
+    std::size_t visited = 0;
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+        ASSERT_EQ((*provider)->Evaluate(block, request, buffers.View(block)), DerivativeStatus::kOk);
+
+        for (std::size_t index = 0; index < block.pointCount; ++index)
+        {
+            const std::size_t owner = block.atomIndex[index];
+            SCOPED_TRACE(::testing::Message() << "owner " << owner << " index " << index);
+            const PointId id = Identify(geometry, perAtom[owner], block, index);
+            EvaluatePointWeight(geometry, perAtom[owner], id, scratch, reference);
+
+            const std::size_t atomIndex = block.atomIndex[index];
+            const double* position = buffers.positionFirst.data() + index * 3U * width;
+            for (std::size_t row = 0; row < 3; ++row)
+            {
+                for (std::size_t column = 0; column < width; ++column)
+                {
+                    const double expected = (column == 3U * atomIndex + row) ? 1.0 : 0.0;
+                    EXPECT_EQ(position[row * width + column], expected)
+                        << "point " << index << " of a block";
+                }
+            }
+
+            const double* weight = buffers.weightFirst.data() + index * width;
+            for (std::size_t column = 0; column < width; ++column)
+            {
+                EXPECT_EQ(weight[column], reference.first[column])
+                    << "coordinate " << column << " of point " << index;
+            }
+
+            EXPECT_NEAR(reference.value, block.weights[index],
+                        1e-12 * (1.0 + std::abs(block.weights[index])))
+                << "point " << index;
+            ++visited;
+        }
+    }
+
+    EXPECT_EQ(visited, grid->TotalPointCount());
+}
+
+// A provider built from the common parameters alone cannot describe a grid
+// built with per-atom levels: the identity recovery fails and blocks are
+// refused, never differentiated as if they were the legacy grid.
+TEST(GridDerivativeProviderTest, AParamsProviderRefusesALevelledGrid) {
+    const Geometry geometry = Triatomic();
+    const GridParams params = BlockParams();
+
+    const excgrid::GridLevelDefinition light{2, 20, 14, "light"};
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {light};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 1}, {2, 1}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params, levels);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    const DerivativeRequest request =
+        MakeRequest(geometry, DerivativePart::kWeights, DerivativeOrder::kFirst);
+    std::size_t refusals = 0;
+
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+
+        if (provider->Evaluate(block, request, buffers.View(block)) ==
+            DerivativeStatus::kRefusedUndifferentiableGrid)
+        {
+            ++refusals;
+        }
+    }
+
+    EXPECT_GT(refusals, 0u);
+}
