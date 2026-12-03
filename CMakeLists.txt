@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.18.1 LANGUAGES CXX)
+project(excgrid VERSION 0.19.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(EXCGRID_TOP_LEVEL ON)
@@ -74,6 +74,27 @@ excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
 
+# Contraction off on the numerical targets, per target: the numeric-contract
+# harness (tools/numeric_contract.cpp plus its comparison script) is the
+# acceptance gate for this policy.  On MSVC the explicit default /fp:precise
+# is used: it emits no contraction (verified by disassembly: vmulsd+vaddsd
+# under /arch:AVX2, against vfmadd213sd under /fp:contract), and /fp:strict
+# was measured to cost up to 2.05x per-call on the hybrid recipes for no
+# additional contraction guarantee (owner decision 2026-12-03; see the
+# numeric-contract record).
+function(excgrid_set_fp_contract_off target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /fp:precise)
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (fp:precise, no contraction)")
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target} PRIVATE -ffp-contract=off)
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (-ffp-contract=off)")
+    endif()
+endfunction()
+
+excgrid_set_fp_contract_off(excgrid-xc)
+excgrid_set_fp_contract_off(excgrid-dispersion)
+
 add_library(excgrid INTERFACE)
 add_library(excgrid::excgrid ALIAS excgrid)
 target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
@@ -95,6 +116,11 @@ if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-grid-budget tools/grid_budget_probe.cpp)
     target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
     target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
+
+    add_executable(excgrid-numeric-contract tools/numeric_contract.cpp)
+    target_link_libraries(excgrid-numeric-contract PRIVATE excgrid)
+    target_compile_features(excgrid-numeric-contract PRIVATE cxx_std_23)
+    target_compile_definitions(excgrid-numeric-contract PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
 endif()
 
 # The zero-warning Doxygen gate: WARN_AS_ERROR YES, EXTRACT_ALL NO.

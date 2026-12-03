@@ -149,6 +149,26 @@ jobs:
         run: cmake --build build
       - name: Test (full suite, both configurations)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
       - name: Docs (zero-warning Doxygen gate)
         run: cmake --build build --target excgrid-docs
 
@@ -211,6 +231,26 @@ jobs:
         run: cmake --build build -j 4
       - name: Test (full suite)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
       # The oracle runs on the RELEASE entries only.  Its subject is a
       # numerical agreement, not a code path, and an -O0 build changes neither
       # the kernels' formulas nor the oracle's; what it would add is a second
@@ -260,6 +300,26 @@ jobs:
         run: cmake --build build -j 4
       - name: Test (full suite, under the sanitizers)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
 
   # -------------------------------------------------------------------------
   # ubuntu-24.04-arm, GCC.  A second libm under the same kernels, and - with
@@ -282,6 +342,26 @@ jobs:
         run: cmake --build build -j 4
       - name: Test (full suite)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
       - name: Libxc point checks (pyscf)
         run: python3 tools/verify_pyscf.py
 
@@ -313,6 +393,26 @@ jobs:
         run: cmake --build build
       - name: Test (full suite)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
 
   # -------------------------------------------------------------------------
   # macOS, AppleClang: macos-latest is Apple Silicon and macos-15-intel is the
@@ -345,6 +445,26 @@ jobs:
         run: cmake --build build -j 3
       - name: Test (full suite)
         run: ctest --test-dir build --output-on-failure
+      - name: Numeric contract (harness)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN=build/excgrid-numeric-contract
+          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
+      - name: Numeric contract (comparison against the pinned reference)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          command -v python3 >/dev/null 2>&1 || PY=python
+          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
+      - name: Upload the numeric-contract artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
+          path: numeric-contract.json
+          if-no-files-found: error
       - name: Docs (zero-warning Doxygen gate)
         run: cmake --build build --target excgrid-docs
 
