@@ -86,18 +86,27 @@ target; the harness records the policy. This removes one
 compiler/architecture-dependent source of expression-level variation; it does
 not make `pow`, `exp` or `log` identical across legs.
 
-The first policy was `/fp:strict` on MSVC. Measured against the identical tree
-with the policy calls removed, it cost up to 2.05x per call on the hybrid
-recipe (`pbe` at 1024 points: 1.79e3 -> 3.67e3 ns/point), 1.53x on `pbe_x`,
-and was neutral on `slater`; compile time was neutral (5.80 s vs 5.77 s on one
-kernel TU). The owner decided on 2026-12-03 for the explicit MSVC default
-instead: `/fp:precise` emits `vmulsd` + `vaddsd` (no contraction) under
+The first policy was `/fp:strict` on MSVC. Measured with a one-off cross-build
+probe (one fixed point evaluated 1e6 times through `FindFunctional`, the two
+builds run interleaved) against the same tree with the policy calls removed,
+it costs 1.90-1.96x per call on the hybrid recipe (`pbe`: 1.14-1.28e3 ->
+0.60-0.65e3 ns/point), 1.34-1.40x on `pbe_x`, and is unresolved on `slater`
+(the LDA kernel is dominated by dispatch overhead). Compile time was neutral
+(5.80 s vs 5.77 s on one kernel TU). The batch benchmark's cross-build
+medians were too noisy to certify (repeated sequences varied by 2-3x); its
+numbers are sequence-internal ratios, not cross-build times, and the first
+reading of the strict pair through it (2.05x on `pbe`) is superseded by the
+probe's numbers. The owner decided on 2026-12-03 for the explicit MSVC
+default instead: `/fp:precise` emits `vmulsd` + `vaddsd` (no contraction) under
 `/arch:AVX2`, against `vfmadd213sd` under `/fp:contract` — verified by
 disassembly of the generated code — and it keeps the per-call speed the
 runtime-effectiveness rule protects. GCC and Clang keep `-ffp-contract=off`,
-the leg where contraction is a real default. The harness gate is unchanged:
-whatever the policy, every leg must land within the bars of the pinned
-reference.
+the leg where contraction is a real default: measured on x86-64 it costs
+nothing (the two builds run interleaved at 1.0x on all three kernels — the
+x86-64 baseline ISA has no FMA instructions to contract, so the flag takes
+effect on the legs where contraction exists, arm64 and `/arch:AVX2`). The
+harness gate is unchanged: whatever the policy, every leg must land within
+the bars of the pinned reference.
 
 ## Measurements
 
@@ -116,11 +125,19 @@ is absorbed by the absolute floor and is not a finding. The worst entries sit
 in `vwn5`, whose expression is built from `log` and rational powers, matching
 the expected math-library ranking.
 
-Compile-time cost of the policy, measured on one kernel translation unit
-(`vwn5_correlation.cpp`, `/O2`): 5.80 s with `/fp:strict`, 5.77 s without —
-neutral. The per-call runtime cost of the policy is measured with the batch
-benchmark against the same tree with the policy calls removed (the A/B
-baseline); the result is recorded here when that run completes.
+Costs, measured on the development machine (MSVC 19.51 x64, gcc 15.2.0
+x86-64, quiet machine; the probe binaries' and both trees' flags verified in
+their ninja files):
+
+| Policy | Kernel | Per-call cost vs default |
+|---|---|---:|
+| MSVC `/fp:strict` | pbe | 1.90-1.96x |
+| MSVC `/fp:strict` | pbe_x | 1.34-1.40x |
+| MSVC `/fp:strict` | slater | ~1.0 (dispatch-dominated) |
+| MSVC `/fp:precise` (adopted) | any | 1.0 by construction (the default flags) |
+| GCC/Clang `-ffp-contract=off` | any (x86-64) | 1.0 (no FMA in the baseline ISA) |
+
+Compile time: neutral (5.80 s vs 5.77 s per kernel TU).
 
 ## CI
 
