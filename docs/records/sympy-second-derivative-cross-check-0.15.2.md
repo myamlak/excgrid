@@ -4,6 +4,10 @@ This record carries the evidence infrastructure of Q-653: an independent
 symbolic differentiation of each kernel's `.ey` energy, compared entry by entry
 with the C++ materialised second-derivative matrix. It ships with 0.15.2.
 
+> Amended 2026-12-03: the two TPSS transcriptions landed and are checked —
+> `tpss_x` symbolically, `tpss_c` on the numeric route with a measured kernel
+> bound; see "The TPSS transcriptions".
+
 ## What the check certifies
 
 For each covered kernel the script differentiates the energy transcribed from
