@@ -314,10 +314,47 @@ using GgaThirdDerivative = void (*)(double rhoA,
     return KernelStatus::kOk;
 }
 
+/// The uniform-mask SoA view of one batch's inputs: seven component arrays of
+/// equal length, shared by every point in the batch.  The mask must contain
+/// the functional's RequiredMask(); it may be a superset.
+/// \ingroup excgrid-kernel
+struct BatchPointInputs {
+    std::span<const double> rhoA;    ///< Alpha-spin density, per point.
+    std::span<const double> rhoB;    ///< Beta-spin density, per point.
+    std::span<const double> sigmaAa; ///< grad(rhoA) . grad(rhoA), per point.
+    std::span<const double> sigmaAb; ///< grad(rhoA) . grad(rhoB), per point.
+    std::span<const double> sigmaBb; ///< grad(rhoB) . grad(rhoB), per point.
+    std::span<const double> tauA;    ///< Alpha kinetic-energy density, per point.
+    std::span<const double> tauB;    ///< Beta kinetic-energy density, per point.
+    ComponentMask mask{};            ///< The request's mask, uniform for the batch.
+
+    /// \returns The batch's point count.
+    [[nodiscard]] std::size_t size() const noexcept { return rhoA.size(); }
+};
+
+/// The SoA view of one batch's outputs: eight derivative arrays and the
+/// per-point status, each of the batch's length.  A successful point has all
+/// eight values written (unused derivatives as exact zero); a refused point's
+/// slots are untouched and its status carries the refusal.
+/// \ingroup excgrid-kernel
+struct BatchPointOutputs {
+    std::span<double> exc;       ///< Energy density, per point.
+    std::span<double> vrhoA;     ///< de/d rhoA, per point.
+    std::span<double> vrhoB;     ///< de/d rhoB, per point.
+    std::span<double> vsigmaAa;  ///< de/d sigmaAa, per point.
+    std::span<double> vsigmaAb;  ///< de/d sigmaAb, per point.
+    std::span<double> vsigmaBb;  ///< de/d sigmaBb, per point.
+    std::span<double> vtauA;     ///< de/d tauA, per point.
+    std::span<double> vtauB;     ///< de/d tauB, per point.
+    std::span<KernelStatus> pointStatus; ///< The per-point outcome.
+
+    /// \returns The batch's point count.
+    [[nodiscard]] std::size_t size() const noexcept { return exc.size(); }
+};
+
 /// A named, composed XC functional.
 /// \ingroup excgrid-kernel
-class XcFunctional {
-public:
+class XcFunctional {public:
     virtual ~XcFunctional() = default;
 
     /// Whether the kernel consumes the gradient invariants.
@@ -409,6 +446,20 @@ public:
     /// \returns kOk, or a named refusal.
     [[nodiscard]] virtual KernelStatus EvaluatePointMaterialisingThirdDerivatives(
         const PointInputs& inputs, PointResult& result, PointThirdDerivativeTensor& tensor) const;
+
+    /// One batch evaluation over a uniform-mask SoA view; the default refuses
+    /// with kRefusedUnsupportedCapability.  Structural failures — span lengths
+    /// that disagree, or a mask that does not contain RequiredMask() — refuse
+    /// the whole batch before any output is written, with
+    /// kRefusedUnsupportedCombination; per-point failures are reported in
+    /// pointStatus[i] and leave that point's outputs untouched.  The point API
+    /// remains the semantic reference; an empty batch is a valid no-op.
+    /// \param inputs The batch's component arrays and mask.
+    /// \param outputs The batch's output arrays and per-point status.
+    /// \returns kOk for a structurally valid batch (per-point outcomes in
+    /// pointStatus), or a named structural refusal.
+    [[nodiscard]] virtual KernelStatus EvaluateBatch(const BatchPointInputs& inputs,
+                                                     BatchPointOutputs& outputs) const;
 
     /// The positional adapter for consumers not yet on EvaluatePoint: a refusal
     /// is reported as a zero-filled value with the status lost.

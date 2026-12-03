@@ -322,6 +322,44 @@ template <std::size_t Components>
 
 // A pure functional: one generated kernel, no exact-exchange fraction, and its
 // optional second-derivative tier.
+// The batch contract's structural check: every input and output span, and the
+// per-point status, has the batch's length, and the uniform mask contains the
+// functional's required components.  Nothing is written on a refusal.
+[[nodiscard]] KernelStatus ValidateBatchShape(const BatchPointInputs& inputs,
+                                              const BatchPointOutputs& outputs,
+                                              ComponentMask required) noexcept {
+    const std::size_t count = inputs.rhoA.size();
+    const bool lengths =
+        inputs.rhoB.size() == count && inputs.sigmaAa.size() == count
+        && inputs.sigmaAb.size() == count && inputs.sigmaBb.size() == count
+        && inputs.tauA.size() == count && inputs.tauB.size() == count
+        && outputs.exc.size() == count && outputs.vrhoA.size() == count
+        && outputs.vrhoB.size() == count && outputs.vsigmaAa.size() == count
+        && outputs.vsigmaAb.size() == count && outputs.vsigmaBb.size() == count
+        && outputs.vtauA.size() == count && outputs.vtauB.size() == count
+        && outputs.pointStatus.size() == count;
+
+    if (!lengths || (inputs.mask.bits & required.bits) != required.bits)
+    {
+        return KernelStatus::kRefusedUnsupportedCombination;
+    }
+
+    return KernelStatus::kOk;
+}
+
+// One kernel value written into the batch's eight arrays at point i.
+void WriteBatchPoint(const XcKernelValue& value, BatchPointOutputs& outputs,
+                     std::size_t i) noexcept {
+    outputs.exc[i] = value.exc;
+    outputs.vrhoA[i] = value.vrhoA;
+    outputs.vrhoB[i] = value.vrhoB;
+    outputs.vsigmaAa[i] = value.vsigmaAa;
+    outputs.vsigmaAb[i] = value.vsigmaAb;
+    outputs.vsigmaBb[i] = value.vsigmaBb;
+    outputs.vtauA[i] = value.vtauA;
+    outputs.vtauB[i] = value.vtauB;
+}
+
 class PureFunctional final : public XcFunctional {
 public:
     PureFunctional(std::string_view name,
@@ -373,6 +411,31 @@ public:
         }
 
         FoldIntoResult(value, inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    /// One batch over the uniform SoA view: the static kernel pointer is called
+    /// per point, so no virtual call sits in the loop.
+    [[nodiscard]] KernelStatus EvaluateBatch(const BatchPointInputs& inputs,
+                                             BatchPointOutputs& outputs) const override {
+        const KernelStatus validation = ValidateBatchShape(inputs, outputs, RequiredMask());
+
+        if (validation != KernelStatus::kOk)
+        {
+            return validation;
+        }
+
+        for (std::size_t i = 0; i < inputs.size(); ++i)
+        {
+            const XcKernelValue value =
+                _usesGradient
+                    ? _gga(inputs.rhoA[i], inputs.rhoB[i], inputs.sigmaAa[i],
+                           inputs.sigmaAb[i], inputs.sigmaBb[i])
+                    : _lda(inputs.rhoA[i], inputs.rhoB[i]);
+            WriteBatchPoint(value, outputs, i);
+            outputs.pointStatus[i] = KernelStatus::kOk;
+        }
+
         return KernelStatus::kOk;
     }
 
@@ -1148,6 +1211,53 @@ public:
         }
 
         FoldIntoResult(value, inputs.mask, result);
+        return KernelStatus::kOk;
+    }
+
+    /// One batch over the uniform SoA view: the terms accumulate in registry
+    /// order into per-point scratch, and a point is committed only when every
+    /// term succeeded, so a partial sum cannot leak into the outputs.
+    [[nodiscard]] KernelStatus EvaluateBatch(const BatchPointInputs& inputs,
+                                             BatchPointOutputs& outputs) const override {
+        const KernelStatus validation = ValidateBatchShape(inputs, outputs, RequiredMask());
+
+        if (validation != KernelStatus::kOk)
+        {
+            return validation;
+        }
+
+        const std::size_t count = inputs.size();
+        std::vector<XcKernelValue> scratch(count);
+        std::vector<KernelStatus> status(count, KernelStatus::kOk);
+
+        for (const Term& term : _terms)
+        {
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                if (status[i] != KernelStatus::kOk)
+                {
+                    continue;
+                }
+
+                const XcKernelValue part =
+                    term.gga != nullptr
+                        ? term.gga(inputs.rhoA[i], inputs.rhoB[i], inputs.sigmaAa[i],
+                                   inputs.sigmaAb[i], inputs.sigmaBb[i])
+                        : term.lda(inputs.rhoA[i], inputs.rhoB[i]);
+                scratch[i] += term.weight * part;
+            }
+        }
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if (status[i] == KernelStatus::kOk)
+            {
+                WriteBatchPoint(scratch[i], outputs, i);
+            }
+
+            outputs.pointStatus[i] = status[i];
+        }
+
         return KernelStatus::kOk;
     }
 

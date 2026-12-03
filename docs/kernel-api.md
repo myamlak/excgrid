@@ -207,6 +207,35 @@ namespace excgrid {
 - **Every refusal is named.** `KernelStatus` enumerates them and `DescribeStatus`
   renders one; none of them is answered with zeros, except on that adapter.
 
+## 3.1 The block-batched SoA route
+
+`EvaluateBatch` is a second execution route over the same components and the
+same generated expressions; the per-point API stays the semantic reference. A
+batch carries one **uniform mask** and seven fixed SoA input arrays
+(`BatchPointInputs`: rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB — all
+of equal length; empty batches are valid no-ops) and eight output arrays plus
+`pointStatus` (`BatchPointOutputs`).
+
+- A successful point has all eight values written (derivatives the functional
+  does not read are exact zero, as in the point result's named slots); a
+  refused point's slots are left untouched and its `pointStatus` carries the
+  refusal — the point API's "a refusal is not a zero answer", per point.
+- Structural failures — span lengths that disagree, or a mask that does not
+  contain `RequiredMask()` — refuse the whole batch with
+  `kRefusedUnsupportedCombination` **before any output is written**.
+- One virtual call per batch; inside, the registry calls the functional's
+  static kernel pointers per point, so no virtual call sits in the loop.
+  Hybrid recipes accumulate their terms in registry order into per-point
+  scratch and commit a point only when every term succeeded, keeping the
+  scalar all-or-nothing composition.
+- The tau tier's batch route is not built yet: a tau-tier functional refuses
+  with `kRefusedUnsupportedCapability` rather than falling back to a five-input
+  route (the registry's seven-argument pointer types stay private).
+- Parity with the point API is asserted bitwise in `tests/batch_test.cpp` (the
+  two routes call the same kernel functions on the same inputs), and
+  `tools/batch_bench.cpp` measures the medians at sizes 1...1024, packing
+  included; the acceptance is that the batch side is not slower.
+
 ## 4. Functional naming and coverage
 
 `FindFunctional` resolves a **name string** (never an enum — enums drift with
