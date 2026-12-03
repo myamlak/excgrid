@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.16.0 LANGUAGES CXX)
+project(excgrid VERSION 0.17.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(EXCGRID_TOP_LEVEL ON)
@@ -136,6 +136,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d4_scale_test.cpp
         tests/d4_test.cpp
         tests/d4_x_t0_test.cpp
+        tests/grid_budget_test.cpp
         tests/grid_derivatives_test.cpp
         tests/grid_level_test.cpp
         tests/grid_derivs_test.cpp

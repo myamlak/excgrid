@@ -49,4 +49,14 @@ struct GridLevelSet {
 /// \ingroup excgrid-grid
 inline constexpr GridLevelDefinition kLegacyGridLevelDefinition{1, 75, 302, "legacy"};
 
+/// The fine level: 90 radial points by 434 Lebedev angular points (the largest
+/// shipped angular rule, exact to degree 35).  Frozen by the accuracy contract
+/// of `tests/grid_budget_test.cpp` on the pre-registered integrand suite over
+/// six fixtures: this pair's worst-case smooth-function error does not exceed
+/// the legacy level's on any fixture, while every 350-angular pair and the
+/// 75-radial pair regress on benzene; the record
+/// `docs/records/grid-levels-0.17.0.md` carries the measured matrix.
+/// \ingroup excgrid-grid
+inline constexpr GridLevelDefinition kFineGridLevelDefinition{2, 90, 434, "fine"};
+
 } // namespace excgrid

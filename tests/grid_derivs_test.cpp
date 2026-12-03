@@ -314,7 +314,9 @@ void ExpectMatchesCrossDifference(double analytic,
 // One atom: the partition is 1 everywhere, so the weight is exactly 1 and derivatives exactly 0.
 TEST(GridDerivPairTest, OneAtomWeightIsOneWithZeroDerivative) {
     const excgrid::Geometry geometry = SingleAtom();
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     for (const PointCase& pointCase :
@@ -334,7 +336,9 @@ TEST(GridDerivPairTest, OneAtomWeightIsOneWithZeroDerivative) {
 
 TEST(GridDerivPairTest, WeightDerivativeMatchesCentralDifference) {
     const excgrid::Geometry geometry = HydrogenPair();
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     for (const PointCase& pointCase : PairPointCases())
@@ -349,7 +353,9 @@ TEST(GridDerivPairTest, WeightDerivativeMatchesCentralDifference) {
 // Past the switch window: one cell 1, the other 0, so every derivative is exactly zero.
 TEST(GridDerivPairTest, PlateauPointHasNoDerivative) {
     const excgrid::Geometry geometry = HydrogenPair();
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     struct PlateauCase {
@@ -381,7 +387,9 @@ TEST(GridDerivPairTest, PlateauPointHasNoDerivative) {
 // A rigid translation leaves the weight unchanged: every component sums to zero over the atoms.
 TEST(GridDerivPairTest, DerivativeSumsToZeroOverAtoms) {
     const excgrid::Geometry geometry = HydrogenPair();
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     for (const PointCase& pointCase : PairPointCases())
@@ -405,7 +413,9 @@ TEST(GridDerivPairTest, DerivativeSumsToZeroOverAtoms) {
 // Different radii: the pair radius is not twice one radius, so the radius table is exercised.
 TEST(GridDerivPairTest, WeightDerivativeMatchesCentralDifferenceForAHeteroatomPair) {
     const excgrid::Geometry geometry = CarbonOxygen();
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     for (const PointCase& pointCase : std::vector<PointCase>{
@@ -421,14 +431,18 @@ TEST(GridDerivPairTest, WeightDerivativeMatchesCentralDifferenceForAHeteroatomPa
 // The stated per-point footprint (21N + 2 doubles) must equal the actual allocation.
 TEST(GridDerivPairTest, ScratchFootprintMatchesItsFormula) {
     const excgrid::Geometry geometry = HydrogenPair();
-    const DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
 
     EXPECT_EQ(scratch.DoubleCount(), DerivativeScratch::PerPointDoubles(geometry.atoms.size()));
 
     for (const std::size_t atomCount : {1u, 3u, 8u, 32u, 128u})
     {
         const excgrid::Geometry chain = ChainOfAtoms(atomCount);
-        const DerivativeScratch built = MakeDerivativeScratch(chain, DerivativeOrder::kFirst);
+        auto builtValue = MakeDerivativeScratch(chain, DerivativeOrder::kFirst);
+        ASSERT_TRUE(builtValue.has_value());
+        const DerivativeScratch& built = *builtValue;
 
         EXPECT_EQ(built.DoubleCount(), DerivativeScratch::PerPointDoubles(atomCount))
             << "at " << atomCount << " atoms the scratch holds " << built.DoubleCount()
@@ -684,7 +698,9 @@ TEST(GridDerivPointTest, OneAtomOnePointWeightMatchesCentralDifference) {
     auto basis = MakeGridBasis(params);
     ASSERT_TRUE(basis.has_value());
 
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     for (std::size_t radial = 0; radial < basis->radial.Size(); ++radial)
@@ -721,7 +737,9 @@ TEST(GridDerivPointTest, TwoAtomOnePointWeightMatchesCentralDifference) {
     auto basis = MakeGridBasis(params);
     ASSERT_TRUE(basis.has_value());
 
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
     std::size_t checked = 0;
     double largest = 0.0;
@@ -791,7 +809,9 @@ TEST(GridDerivBlockTest, PointsAndTotalsMatchTheDisplacedBuild) {
     const GridTable base = Tabulate(geometry, *basis, *grid);
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     ASSERT_GT(base.kept, 1000u);
@@ -981,7 +1001,9 @@ void CheckOnePointHessian(const std::string& label,
                           const GridBasis& basis) {
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
     std::size_t points = 0;
     std::size_t pairs = 0;
@@ -1145,7 +1167,9 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
     const GridTable base = Tabulate(geometry, *basis, *grid);
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     ASSERT_GT(base.kept, 1000u);
@@ -1502,7 +1526,9 @@ TEST(GridDerivSecondTest, GridMotionTermMatchesEnergiesAtDisplacedGeometries) {
 
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
     std::size_t failed = 0;
 
@@ -1709,7 +1735,9 @@ TEST(GridDerivSecondTest, TrimmedGridKeepsItsIdentitySetAtTheDerivativeSteps) {
     ASSERT_TRUE(grid.has_value());
 
     const GridTable base = Tabulate(geometry, *basis, *grid);
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
 
     const std::size_t all = FlatCount(geometry, *basis);
@@ -1783,7 +1811,9 @@ TEST(GridDerivSecondTest, TheTrimCanDropAPointFarAboveItsThreshold) {
     ASSERT_TRUE(grid.has_value());
 
     const GridTable base = Tabulate(geometry, *basis, *grid);
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
     std::size_t switches = 0;
     std::size_t appeared = 0;

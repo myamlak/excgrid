@@ -49,14 +49,21 @@ struct PartitionScratch {
     double windowMargin = 0.0; // 4 max over atoms of 0.64 x radius.
 };
 
-PartitionScratch MakePartitionScratch(const Geometry& geometry) {
+Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry) {
     PartitionScratch scratch;
     const std::size_t atomCount = geometry.atoms.size();
     scratch.radius.reserve(atomCount);
 
     for (const Atom& atom : geometry.atoms)
     {
-        scratch.radius.push_back(internal::BraggSlaterRadius(atom.atomicNumber));
+        const std::optional<double> radius = internal::BraggSlaterRadius(atom.atomicNumber);
+
+        if (!radius)
+        {
+            return std::unexpected(ErrorCode::kMissingBraggSlaterRadius);
+        }
+
+        scratch.radius.push_back(*radius);
     }
 
     for (const double radius : scratch.radius)
@@ -374,7 +381,19 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& 
     const std::vector<AtomQuadrature> perAtom(geometry.atoms.size(),
                                               AtomQuadrature{&*radial, nodes, weights});
 
-    return Build(geometry, params, perAtom);
+    GridBuildRecord record;
+    record.atoms.resize(geometry.atoms.size());
+    record.usedCustomAngularRule = false;
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        record.atoms[a].atomIndex = a;
+        record.atoms[a].level = kLegacyGridLevel;
+        record.atoms[a].radialPoints = params.radialPoints;
+        record.atoms[a].angularPoints = params.angularPoints;
+    }
+
+    return Build(geometry, params, perAtom, std::move(record));
 }
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
@@ -395,7 +414,19 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     const std::vector<AtomQuadrature> perAtom(
         geometry.atoms.size(), AtomQuadrature{&*radial, rule.points, rule.weights});
 
-    return Build(geometry, params, perAtom);
+    GridBuildRecord record;
+    record.atoms.resize(geometry.atoms.size());
+    record.usedCustomAngularRule = true;
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        record.atoms[a].atomIndex = a;
+        record.atoms[a].level = kLegacyGridLevel;
+        record.atoms[a].radialPoints = params.radialPoints;
+        record.atoms[a].angularPoints = rule.points.size();
+    }
+
+    return Build(geometry, params, perAtom, std::move(record));
 }
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
@@ -451,7 +482,20 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         perAtom[a] = AtomQuadrature{&radials[index], nodes[index], weights[index]};
     }
 
-    return Build(geometry, params, perAtom);
+    GridBuildRecord record;
+    record.atoms.resize(geometry.atoms.size());
+    record.usedCustomAngularRule = false;
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        record.atoms[a].atomIndex = a;
+        const GridLevelDefinition& level = resolved->catalog[resolved->perAtom[a]];
+        record.atoms[a].level = level.id;
+        record.atoms[a].radialPoints = level.radialPoints;
+        record.atoms[a].angularPoints = level.angularPoints;
+    }
+
+    return Build(geometry, params, perAtom, std::move(record));
 }
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
@@ -515,19 +559,44 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         perAtom[a] = AtomQuadrature{&*radials[index], rule.points, rule.weights};
     }
 
-    return Build(geometry, params, perAtom);
+    GridBuildRecord record;
+    record.atoms.resize(geometry.atoms.size());
+    record.usedCustomAngularRule = true;
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        record.atoms[a].atomIndex = a;
+        const GridLevelDefinition& level = resolved->catalog[resolved->perAtom[a]];
+        record.atoms[a].level = level.id;
+        record.atoms[a].radialPoints = level.radialPoints;
+        record.atoms[a].angularPoints = level.angularPoints;
+    }
+
+    return Build(geometry, params, perAtom, std::move(record));
 }
 
 Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                                    const GridParams& params,
-                                   std::span<const AtomQuadrature> perAtom) {
+                                   std::span<const AtomQuadrature> perAtom,
+                                   GridBuildRecord record) {
     std::vector<GridPoint> kept;
-    PartitionScratch scratch = MakePartitionScratch(geometry);
+    Result<PartitionScratch> partition = MakePartitionScratch(geometry);
+
+    if (!partition)
+    {
+        return std::unexpected(partition.error());
+    }
+
+    PartitionScratch& scratch = *partition;
+    record.atoms.resize(geometry.atoms.size());
 
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
         const AtomQuadrature& quadrature = perAtom[a];
         const std::array<double, 3>& center = geometry.atoms[a].position;
+
+        record.atoms[a].atomIndex = a;
+        record.atoms[a].rawProductPoints = quadrature.radial->Size() * quadrature.nodes.size();
 
         for (std::size_t r = 0; r < quadrature.radial->Size(); ++r)
         {
@@ -548,6 +617,7 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                 if (std::abs(weight) >= params.trimWeight)
                 {
                     kept.push_back({position, weight, a, false});
+                    record.atoms[a].retainedPoints += 1;
                 }
             }
         }
@@ -640,10 +710,17 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         blocks.push_back(std::move(block));
     }
 
-    return BlockGrid(std::move(blocks), count);
+    record.blockCount = blocks.size();
+    record.totalRetainedPoints = count;
+    record.blockTarget = params.blockTarget;
+    record.trimWeight = params.trimWeight;
+
+    return BlockGrid(std::move(blocks), count, std::move(record));
 }
 
-BlockGrid::BlockGrid(std::vector<Block> blocks, std::size_t totalPoints) noexcept :
-    _blocks(std::move(blocks)), _totalPoints(totalPoints) {}
+BlockGrid::BlockGrid(std::vector<Block> blocks,
+                     std::size_t totalPoints,
+                     GridBuildRecord record) :
+    _blocks(std::move(blocks)), _totalPoints(totalPoints), _record(std::move(record)) {}
 
 } // namespace excgrid

@@ -406,14 +406,14 @@ int main(int argc, char** argv) {
                         geometry.atoms.size(), suite.size(), legacy->TotalPointCount());
             std::printf("level 1 truth error: smooth %.3e (%s), narrow %.3e\n", legacySmooth,
                         suite[legacySmoothAt].name, legacyNarrow);
-            std::printf("%9s %9s %12s %20s %12s %12s %8s\n", "candidate", "points", "smoothErr",
-                        "worst", "narrowErr", "moveWorst", "worse");
+            std::printf("%9s %9s %12s %20s %12s %12s %12s %8s\n", "candidate", "points",
+                        "smoothErr", "worst", "narrowErr", "moveRel", "moveAbs", "worse");
 
             for (const Candidate& candidate : kCandidates)
             {
-                excgrid::GridLevelDefinition definition{
-                    excgrid::GridLevelId{2}, static_cast<int>(candidate.radial),
-                    static_cast<int>(candidate.angular), "candidate"};
+                excgrid::GridLevelDefinition definition{excgrid::GridLevelId{2},
+                                                        candidate.radial, candidate.angular,
+                                                        "candidate"};
                 std::vector<excgrid::AtomGridLevel> assignments;
                 const excgrid::GridLevelSet levels = AllAt(definition, geometry, assignments);
                 const auto grid =
@@ -429,6 +429,7 @@ int main(int argc, char** argv) {
                 std::size_t smoothAt = 0;
                 double narrow = 0.0;
                 double move = 0.0;
+                double moveAbs = 0.0;
                 std::size_t worse = 0;
                 std::size_t smoothCount = 0;
 
@@ -436,7 +437,11 @@ int main(int argc, char** argv) {
                 {
                     const double current = Integral(*grid, suite[i]);
                     const double error = RelativeError(current, suite[i].truth);
-                    const double movement = RelativeError(current, reference[i]);
+
+                    // Movement is measured over every function, the interstitial
+                    // probe included: the contract reports what an upgrade moves.
+                    move = std::max(move, RelativeError(current, reference[i]));
+                    moveAbs = std::max(moveAbs, std::abs(current - reference[i]));
 
                     if (suite[i].narrow)
                     {
@@ -456,16 +461,52 @@ int main(int argc, char** argv) {
                     {
                         ++worse;
                     }
-
-                    if (movement > move)
-                    {
-                        move = movement;
-                    }
                 }
 
-                std::printf("%4zux%-4zu %9zu %12.3e %20s %12.3e %12.3e %5zu/%-2zu\n",
+                std::printf("%4zux%-4zu %9zu %12.3e %20s %12.3e %12.3e %12.3e %5zu/%-2zu\n",
                             candidate.radial, candidate.angular, grid->TotalPointCount(), smooth,
-                            suite[smoothAt].name, narrow, move, worse, smoothCount);
+                            suite[smoothAt].name, narrow, move, moveAbs, worse, smoothCount);
+            }
+
+            // The mixed case: atom 0 at the fine level, every other atom at
+            // the legacy level -- the shape qcx's block-0 decision produces.
+            {
+                std::vector<excgrid::AtomGridLevel> mixed;
+                mixed.push_back({0, excgrid::kFineGridLevelDefinition.id});
+
+                for (std::size_t a = 1; a < geometry.atoms.size(); ++a)
+                {
+                    mixed.push_back({a, excgrid::kLegacyGridLevel});
+                }
+
+                const excgrid::GridLevelSet mixedLevels{
+                    std::span<const excgrid::GridLevelDefinition>(
+                        &excgrid::kFineGridLevelDefinition, 1),
+                    mixed};
+                const auto grid =
+                    excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, mixedLevels);
+
+                if (grid)
+                {
+                    double move = 0.0;
+                    double moveAbs = 0.0;
+
+                    for (std::size_t i = 0; i < suite.size(); ++i)
+                    {
+                        const double current = Integral(*grid, suite[i]);
+                        move = std::max(move, RelativeError(current, reference[i]));
+                        moveAbs = std::max(moveAbs, std::abs(current - reference[i]));
+                    }
+
+                    std::printf("mixed (atom 0 fine): %zu points, moveRel %.3e, moveAbs %.3e\n",
+                                grid->TotalPointCount(), move, moveAbs);
+                    std::printf("  atom-wise retained:");
+                    for (const excgrid::AtomGridRecord& atom : grid->BuildRecord().atoms)
+                    {
+                        std::printf(" %zu", atom.retainedPoints);
+                    }
+                    std::printf("\n");
+                }
             }
         }
 
@@ -496,8 +537,8 @@ int main(int argc, char** argv) {
             argc > 2 ? static_cast<std::size_t>(std::strtoul(argv[2], nullptr, 10)) : 200;
         // One candidate function by function against the legacy level and a
         // finer grid, so the record can cite where a delta sits.
-        excgrid::GridLevelDefinition fineDefinition{excgrid::GridLevelId{3},
-                                                    static_cast<int>(fineRadial), 434, "fine"};
+        excgrid::GridLevelDefinition fineDefinition{excgrid::GridLevelId{3}, fineRadial, 434,
+                                                    "fine"};
         std::vector<excgrid::AtomGridLevel> fineAssignments;
         const excgrid::GridLevelSet fineLevels = AllAt(fineDefinition, geometry, fineAssignments);
         const auto fine = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, fineLevels);
@@ -545,9 +586,8 @@ int main(int argc, char** argv) {
 
     for (const Candidate& candidate : kCandidates)
     {
-        excgrid::GridLevelDefinition definition{excgrid::GridLevelId{2},
-                                                static_cast<int>(candidate.radial),
-                                                static_cast<int>(candidate.angular), "candidate"};
+        excgrid::GridLevelDefinition definition{excgrid::GridLevelId{2}, candidate.radial,
+                                                candidate.angular, "candidate"};
         std::vector<excgrid::AtomGridLevel> assignments;
         const excgrid::GridLevelSet levels = AllAt(definition, geometry, assignments);
         const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);

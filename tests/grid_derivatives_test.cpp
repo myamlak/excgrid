@@ -343,7 +343,9 @@ TEST(GridDerivativeProviderTest, FirstOrderAgreesWithTheDirectComputation) {
     EXPECT_EQ(provider->MaxOrder(), DerivativeOrder::kFirst);
 
     const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives reference;
 
     std::size_t visited = 0;
@@ -406,7 +408,9 @@ TEST(GridDerivativeProviderTest, SecondOrderAgreesWithTheDirectComputation) {
     EXPECT_EQ(provider->MaxOrder(), DerivativeOrder::kSecond);
 
     const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kSecond);
-    DerivativeScratch scratch = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kSecond);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives reference;
 
     std::size_t visited = 0;
@@ -746,4 +750,17 @@ TEST(GridDerivativeProviderTest, AConsumerBuildsOneThroughThePublicHeader) {
         excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kSecond);
     ASSERT_TRUE(deeper.has_value());
     EXPECT_EQ((*deeper)->MaxOrder(), DerivativeOrder::kSecond);
+}
+
+// The provider refuses a geometry whose element has no tabulated radius, as
+// the grid build itself does: no silent 1.0 A fallback on either path.
+TEST(GridDerivativeProviderTest, AnUntabulatedElementIsRefused) {
+    Geometry geometry;
+    geometry.atoms.push_back({47, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.0, 0.0, 3.0}});
+
+    const excgrid::Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, GridParams{}, DerivativeOrder::kFirst);
+    ASSERT_FALSE(provider.has_value());
+    EXPECT_EQ(provider.error(), excgrid::ErrorCode::kMissingBraggSlaterRadius);
 }

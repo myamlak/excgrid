@@ -149,6 +149,113 @@ TEST(GridLevelTest, AMixedLevelHonoursEachAtom) {
 
 } // namespace
 
+TEST(GridLevelTest, TheBuildRecordDescribesTheFinalGrid) {
+    const excgrid::Geometry geometry = Water();
+    const auto grid = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(grid.has_value());
+
+    const excgrid::GridBuildRecord& record = grid->BuildRecord();
+    ASSERT_EQ(record.atoms.size(), geometry.atoms.size());
+
+    std::size_t retained = 0;
+
+    for (std::size_t a = 0; a < record.atoms.size(); ++a)
+    {
+        const excgrid::AtomGridRecord& atom = record.atoms[a];
+        EXPECT_EQ(atom.atomIndex, a);
+        EXPECT_EQ(atom.level, excgrid::kLegacyGridLevel);
+        EXPECT_EQ(atom.radialPoints, 75u);
+        EXPECT_EQ(atom.angularPoints, 302u);
+        EXPECT_EQ(atom.rawProductPoints, 75u * 302u);
+        EXPECT_GT(atom.retainedPoints, 0u);
+        EXPECT_LE(atom.retainedPoints, atom.rawProductPoints);
+        retained += atom.retainedPoints;
+    }
+
+    EXPECT_EQ(retained, grid->TotalPointCount());
+    EXPECT_EQ(record.totalRetainedPoints, grid->TotalPointCount());
+    EXPECT_EQ(record.blockCount, grid->BlockCount());
+    EXPECT_EQ(record.blockTarget, excgrid::GridParams{}.blockTarget);
+    EXPECT_DOUBLE_EQ(record.trimWeight, excgrid::GridParams{}.trimWeight);
+    EXPECT_FALSE(record.usedCustomAngularRule);
+    EXPECT_TRUE(record.angularRuleName.empty());
+}
+
+TEST(GridLevelTest, TheBuildRecordCarriesEachAtomsLevel) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{{2, 60, 50, "light"}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 1}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_TRUE(grid.has_value());
+
+    const excgrid::GridBuildRecord& record = grid->BuildRecord();
+    ASSERT_EQ(record.atoms.size(), 3u);
+    EXPECT_EQ(record.atoms[0].level, 2u);
+    EXPECT_EQ(record.atoms[0].radialPoints, 60u);
+    EXPECT_EQ(record.atoms[0].angularPoints, 50u);
+    EXPECT_EQ(record.atoms[0].rawProductPoints, 60u * 50u);
+    EXPECT_EQ(record.atoms[1].level, 2u);
+    EXPECT_EQ(record.atoms[2].level, excgrid::kLegacyGridLevel);
+    EXPECT_EQ(record.atoms[2].radialPoints, 75u);
+    EXPECT_EQ(record.atoms[2].angularPoints, 302u);
+
+    std::size_t retained = 0;
+
+    for (const excgrid::AtomGridRecord& atom : record.atoms)
+    {
+        retained += atom.retainedPoints;
+    }
+
+    EXPECT_EQ(retained, grid->TotalPointCount());
+}
+
+TEST(GridLevelTest, TheCustomRuleIsRecorded) {
+    const excgrid::Geometry geometry = Water();
+    const auto ruleGrid = excgrid::AngularGrid::Create(50);
+    ASSERT_TRUE(ruleGrid.has_value());
+
+    std::vector<std::array<double, 3>> points(ruleGrid->Size());
+    std::vector<double> weights(ruleGrid->Size());
+
+    for (std::size_t i = 0; i < ruleGrid->Size(); ++i)
+    {
+        points[i] = ruleGrid->Point(i);
+        weights[i] = ruleGrid->Weight(i);
+    }
+
+    const excgrid::AngularRuleView rule{points, weights};
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule);
+    ASSERT_TRUE(grid.has_value());
+
+    const excgrid::GridBuildRecord& record = grid->BuildRecord();
+    EXPECT_TRUE(record.usedCustomAngularRule);
+    EXPECT_TRUE(record.angularRuleName.empty());
+    ASSERT_FALSE(record.atoms.empty());
+    EXPECT_EQ(record.atoms[0].angularPoints, 50u);
+}
+
+TEST(GridLevelTest, AnUntabulatedElementIsRefused) {
+    // Z = 47 has no Bragg-Slater radius in the table; the build must refuse
+    // rather than fall back to an invented 1.0 A radius.
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({47, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.0, 0.0, 3.0}});
+
+    const auto legacy = excgrid::BlockGrid::Create(geometry);
+    ASSERT_FALSE(legacy.has_value());
+    EXPECT_EQ(legacy.error(), excgrid::ErrorCode::kMissingBraggSlaterRadius);
+
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {excgrid::kFineGridLevelDefinition}};
+    const std::array<excgrid::AtomGridLevel, 2> assignments = {{{0, 2}, {1, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+    const auto levelled = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_FALSE(levelled.has_value());
+    EXPECT_EQ(levelled.error(), excgrid::ErrorCode::kMissingBraggSlaterRadius);
+}
+
 TEST(GridLevelTest, TheCustomRuleOverloadChecksTheRuleSizeExplicitly) {
     const excgrid::Geometry geometry = Water();
     const auto ruleGrid = excgrid::AngularGrid::Create(50);
