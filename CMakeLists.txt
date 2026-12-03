@@ -91,6 +91,10 @@ if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-batch-bench tools/batch_bench.cpp)
     target_link_libraries(excgrid-batch-bench PRIVATE excgrid)
     target_compile_features(excgrid-batch-bench PRIVATE cxx_std_23)
+
+    add_executable(excgrid-grid-budget tools/grid_budget_probe.cpp)
+    target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
+    target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
 endif()
 
 # The zero-warning Doxygen gate: WARN_AS_ERROR YES, EXTRACT_ALL NO.
