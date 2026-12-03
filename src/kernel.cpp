@@ -81,6 +81,10 @@ KernelStatus XcFunctional::EvaluatePointMaterialisingThirdDerivatives(const Poin
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
+KernelStatus XcFunctional::EvaluateBatch(const BatchPointInputs&, BatchPointOutputs&) const {
+    return KernelStatus::kRefusedUnsupportedCapability;
+}
+
 XcKernelValue XcFunctional::Evaluate(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
                                      double sigmaBb) const noexcept {
     PointInputs inputs;
