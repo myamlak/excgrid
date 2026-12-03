@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <utility>
 
 namespace excgrid {
@@ -470,13 +471,26 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     }
 
     const std::size_t catalog = resolved->catalog.size();
-    std::vector<RadialGrid> radials;
-    radials.reserve(catalog);
+
+    // The rule-to-level relation is explicit: every ASSIGNED level's angular
+    // count must be the supplied rule's size.  The library's legacy entry sits
+    // in the catalog unconditionally and is exempt when no atom uses it.
+    std::vector<bool> used(catalog, false);
+
+    for (const std::size_t index : resolved->perAtom)
+    {
+        used[index] = true;
+    }
+
+    std::vector<std::optional<RadialGrid>> radials(catalog);
 
     for (std::size_t i = 0; i < catalog; ++i)
     {
-        // The rule-to-level relation is explicit: every level's angular count
-        // must be the supplied rule's size.
+        if (!used[i])
+        {
+            continue;
+        }
+
         if (resolved->catalog[i].angularPoints != rule.points.size())
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
@@ -490,7 +504,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
             return std::unexpected(radial.error());
         }
 
-        radials.push_back(std::move(*radial));
+        radials[i].emplace(std::move(*radial));
     }
 
     std::vector<AtomQuadrature> perAtom(geometry.atoms.size());
@@ -498,7 +512,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
         const std::size_t index = resolved->perAtom[a];
-        perAtom[a] = AtomQuadrature{&radials[index], rule.points, rule.weights};
+        perAtom[a] = AtomQuadrature{&*radials[index], rule.points, rule.weights};
     }
 
     return Build(geometry, params, perAtom);

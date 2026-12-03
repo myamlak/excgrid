@@ -148,3 +148,37 @@ TEST(GridLevelTest, AMixedLevelHonoursEachAtom) {
 }
 
 } // namespace
+
+TEST(GridLevelTest, TheCustomRuleOverloadChecksTheRuleSizeExplicitly) {
+    const excgrid::Geometry geometry = Water();
+    const auto ruleGrid = excgrid::AngularGrid::Create(50);
+    ASSERT_TRUE(ruleGrid.has_value());
+
+    std::vector<std::array<double, 3>> points(ruleGrid->Size());
+    std::vector<double> weights(ruleGrid->Size());
+
+    for (std::size_t i = 0; i < ruleGrid->Size(); ++i)
+    {
+        points[i] = ruleGrid->Point(i);
+        weights[i] = ruleGrid->Weight(i);
+    }
+
+    const excgrid::AngularRuleView rule{points, weights};
+
+    // A level whose angular count matches the rule's size builds.
+    const std::array<excgrid::GridLevelDefinition, 1> matching = {{{2, 75, 50, "rule"}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+    const excgrid::GridLevelSet matchingSet{matching, assignments};
+    const auto built = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, matchingSet);
+    ASSERT_TRUE(built.has_value());
+    EXPECT_GT(built->TotalPointCount(), 0u);
+
+    // A level whose angular count disagrees with the rule is refused.
+    const std::array<excgrid::GridLevelDefinition, 1> mismatched = {{{3, 75, 86, "rule"}}};
+    const std::array<excgrid::AtomGridLevel, 3> mismatchAssignments = {{{0, 3}, {1, 3}, {2, 3}}};
+    const excgrid::GridLevelSet mismatchedSet{mismatched, mismatchAssignments};
+    const auto refused =
+        excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, mismatchedSet);
+    ASSERT_FALSE(refused.has_value());
+    EXPECT_EQ(refused.error(), excgrid::ErrorCode::kInvalidArgument);
+}
