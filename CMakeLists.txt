@@ -133,6 +133,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d4_test.cpp
         tests/d4_x_t0_test.cpp
         tests/grid_derivatives_test.cpp
+        tests/grid_level_test.cpp
         tests/grid_derivs_test.cpp
         tests/kernel_test.cpp
         tests/meta_gga_reference_test.cpp

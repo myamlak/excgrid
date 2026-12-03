@@ -266,6 +266,84 @@ struct GridPoint {
     bool assigned = false;
 };
 
+// A validated level set: the catalog (the library's legacy entry first, then
+// the caller's, unique ids) and each atom's index into it.
+struct ResolvedLevels {
+    std::vector<GridLevelDefinition> catalog;
+    std::vector<std::size_t> perAtom;
+};
+
+Result<ResolvedLevels> ResolveLevels(const Geometry& geometry, const GridLevelSet& levels) {
+    ResolvedLevels resolved;
+    resolved.catalog.push_back(kLegacyGridLevelDefinition);
+
+    for (const GridLevelDefinition& definition : levels.definitions)
+    {
+        for (const GridLevelDefinition& existing : resolved.catalog)
+        {
+            if (existing.id == definition.id)
+            {
+                return std::unexpected(ErrorCode::kInvalidArgument);
+            }
+        }
+
+        if (definition.radialPoints == 0 || definition.angularPoints == 0)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        resolved.catalog.push_back(definition);
+    }
+
+    const std::size_t atoms = geometry.atoms.size();
+
+    if (levels.assignments.empty())
+    {
+        resolved.perAtom.assign(atoms, 0);
+        return resolved;
+    }
+
+    if (levels.assignments.size() != atoms)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    resolved.perAtom.assign(atoms, 0);
+    std::vector<bool> seen(atoms, false);
+
+    for (const AtomGridLevel& assignment : levels.assignments)
+    {
+        if (assignment.atomIndex >= atoms || seen[assignment.atomIndex])
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        seen[assignment.atomIndex] = true;
+
+        std::size_t index = 0;
+        bool found = false;
+
+        for (std::size_t i = 0; i < resolved.catalog.size(); ++i)
+        {
+            if (resolved.catalog[i].id == assignment.level)
+            {
+                index = i;
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
+        {
+            return std::unexpected(ErrorCode::kUnknownLevel);
+        }
+
+        resolved.perAtom[assignment.atomIndex] = index;
+    }
+
+    return resolved;
+}
+
 } // namespace
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& params) {
@@ -292,7 +370,10 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& 
         weights[t] = angular->Weight(t);
     }
 
-    return Build(geometry, params, *radial, nodes, weights);
+    const std::vector<AtomQuadrature> perAtom(geometry.atoms.size(),
+                                              AtomQuadrature{&*radial, nodes, weights});
+
+    return Build(geometry, params, perAtom);
 }
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
@@ -310,35 +391,144 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    return Build(geometry, params, *radial, rule.points, rule.weights);
+    const std::vector<AtomQuadrature> perAtom(
+        geometry.atoms.size(), AtomQuadrature{&*radial, rule.points, rule.weights});
+
+    return Build(geometry, params, perAtom);
+}
+
+Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
+                                    const GridParams& params,
+                                    const GridLevelSet& levels) {
+    const Result<ResolvedLevels> resolved = ResolveLevels(geometry, levels);
+
+    if (!resolved)
+    {
+        return std::unexpected(resolved.error());
+    }
+
+    const std::size_t catalog = resolved->catalog.size();
+    std::vector<RadialGrid> radials;
+    std::vector<std::vector<std::array<double, 3>>> nodes(catalog);
+    std::vector<std::vector<double>> weights(catalog);
+    radials.reserve(catalog);
+
+    for (std::size_t i = 0; i < catalog; ++i)
+    {
+        auto radial = RadialGrid::Create(resolved->catalog[i].radialPoints, params.alpha,
+                                         params.radialExponent);
+
+        if (!radial)
+        {
+            return std::unexpected(radial.error());
+        }
+
+        auto angular = AngularGrid::Create(resolved->catalog[i].angularPoints);
+
+        if (!angular)
+        {
+            return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+        }
+
+        nodes[i].resize(angular->Size());
+        weights[i].resize(angular->Size());
+
+        for (std::size_t t = 0; t < angular->Size(); ++t)
+        {
+            nodes[i][t] = angular->Point(t);
+            weights[i][t] = angular->Weight(t);
+        }
+
+        radials.push_back(std::move(*radial));
+    }
+
+    std::vector<AtomQuadrature> perAtom(geometry.atoms.size());
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        const std::size_t index = resolved->perAtom[a];
+        perAtom[a] = AtomQuadrature{&radials[index], nodes[index], weights[index]};
+    }
+
+    return Build(geometry, params, perAtom);
+}
+
+Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
+                                    const GridParams& params,
+                                    const AngularRuleView& rule,
+                                    const GridLevelSet& levels) {
+    if (rule.points.empty() || rule.points.size() != rule.weights.size())
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    const Result<ResolvedLevels> resolved = ResolveLevels(geometry, levels);
+
+    if (!resolved)
+    {
+        return std::unexpected(resolved.error());
+    }
+
+    const std::size_t catalog = resolved->catalog.size();
+    std::vector<RadialGrid> radials;
+    radials.reserve(catalog);
+
+    for (std::size_t i = 0; i < catalog; ++i)
+    {
+        // The rule-to-level relation is explicit: every level's angular count
+        // must be the supplied rule's size.
+        if (resolved->catalog[i].angularPoints != rule.points.size())
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        auto radial = RadialGrid::Create(resolved->catalog[i].radialPoints, params.alpha,
+                                         params.radialExponent);
+
+        if (!radial)
+        {
+            return std::unexpected(radial.error());
+        }
+
+        radials.push_back(std::move(*radial));
+    }
+
+    std::vector<AtomQuadrature> perAtom(geometry.atoms.size());
+
+    for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
+    {
+        const std::size_t index = resolved->perAtom[a];
+        perAtom[a] = AtomQuadrature{&radials[index], rule.points, rule.weights};
+    }
+
+    return Build(geometry, params, perAtom);
 }
 
 Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                                    const GridParams& params,
-                                   const RadialGrid& radial,
-                                   std::span<const std::array<double, 3>> nodes,
-                                   std::span<const double> nodeWeights) {
+                                   std::span<const AtomQuadrature> perAtom) {
     std::vector<GridPoint> kept;
     PartitionScratch scratch = MakePartitionScratch(geometry);
 
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
+        const AtomQuadrature& quadrature = perAtom[a];
         const std::array<double, 3>& center = geometry.atoms[a].position;
 
-        for (std::size_t r = 0; r < radial.Size(); ++r)
+        for (std::size_t r = 0; r < quadrature.radial->Size(); ++r)
         {
-            const double radius = radial.Points()[r];
-            const double radialWeight = radial.Weights()[r] * radius * radius;
+            const double radius = quadrature.radial->Points()[r];
+            const double radialWeight = quadrature.radial->Weights()[r] * radius * radius;
 
             BuildShellWindow(geometry, a, radius, scratch.windowMargin, scratch.window);
 
-            for (std::size_t t = 0; t < nodes.size(); ++t)
+            for (std::size_t t = 0; t < quadrature.nodes.size(); ++t)
             {
-                const std::array<double, 3>& node = nodes[t];
+                const std::array<double, 3>& node = quadrature.nodes[t];
                 const std::array<double, 3> position = {center[0] + radius * node[0],
                                                         center[1] + radius * node[1],
                                                         center[2] + radius * node[2]};
-                const double weight = (radialWeight * nodeWeights[t]) *
+                const double weight = (radialWeight * quadrature.nodeWeights[t]) *
                                       OwnerPartitionWeight(position, geometry, scratch, a);
 
                 if (std::abs(weight) >= params.trimWeight)

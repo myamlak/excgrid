@@ -14,6 +14,8 @@ namespace excgrid {
 enum class ErrorCode {
     kInvalidArgument, ///< A parameter or input value is out of contract.
     kUnsupported, ///< A requested size/feature is not shipped.
+    kUnknownLevel, ///< A level assignment names a definition that is not in the set.
+    kAngularSizeUnavailable, ///< A level requests an angular count the build does not ship.
 };
 
 /// The library's result type.

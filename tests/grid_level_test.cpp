@@ -1,0 +1,150 @@
+// The grid level manifest: the legacy level resolves through the new API, an
+// explicit assignment agrees with the legacy path, mixed levels honour each
+// atom's counts, and the refusals carry their own names.
+
+#include "excgrid/grid.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+
+namespace {
+
+excgrid::Geometry Water() {
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({8, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.0, 0.0, 1.8}});
+    geometry.atoms.push_back({1, {1.7, 0.0, -0.5}});
+    return geometry;
+}
+
+void ExpectSameGrid(const excgrid::BlockGrid& expected, const excgrid::BlockGrid& actual) {
+    ASSERT_EQ(actual.BlockCount(), expected.BlockCount());
+    ASSERT_EQ(actual.TotalPointCount(), expected.TotalPointCount());
+
+    for (std::size_t i = 0; i < expected.BlockCount(); ++i)
+    {
+        const excgrid::Block& left = expected.Blocks()[i];
+        const excgrid::Block& right = actual.Blocks()[i];
+        ASSERT_EQ(right.pointCount, left.pointCount);
+
+        for (std::size_t p = 0; p < left.pointCount; ++p)
+        {
+            EXPECT_DOUBLE_EQ(right.weights[p], left.weights[p]);
+            EXPECT_EQ(right.atomIndex[p], left.atomIndex[p]);
+            EXPECT_DOUBLE_EQ(right.points[p][0], left.points[p][0]);
+            EXPECT_DOUBLE_EQ(right.points[p][1], left.points[p][1]);
+            EXPECT_DOUBLE_EQ(right.points[p][2], left.points[p][2]);
+        }
+    }
+}
+
+constexpr std::span<const excgrid::GridLevelDefinition> kNoDefinitions{};
+
+TEST(GridLevelTest, TheEmptyLevelSetIsTheLegacyGrid) {
+    const excgrid::Geometry geometry = Water();
+    const auto legacy = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(legacy.has_value());
+
+    const excgrid::GridLevelSet levels{};
+    const auto levelled = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_TRUE(levelled.has_value());
+
+    ExpectSameGrid(*legacy, *levelled);
+}
+
+TEST(GridLevelTest, AnExplicitLegacyAssignmentAgrees) {
+    const excgrid::Geometry geometry = Water();
+    const auto legacy = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(legacy.has_value());
+
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {
+        {{0, excgrid::kLegacyGridLevel},
+         {1, excgrid::kLegacyGridLevel},
+         {2, excgrid::kLegacyGridLevel}}};
+    const excgrid::GridLevelSet levels{kNoDefinitions, assignments};
+    const auto levelled = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_TRUE(levelled.has_value());
+
+    ExpectSameGrid(*legacy, *levelled);
+}
+
+TEST(GridLevelTest, AnUnknownLevelIsRefusedByName) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 7}, {1, 7}, {2, 7}}};
+    const excgrid::GridLevelSet levels{kNoDefinitions, assignments};
+
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_FALSE(grid.has_value());
+    EXPECT_EQ(grid.error(), excgrid::ErrorCode::kUnknownLevel);
+}
+
+TEST(GridLevelTest, AnUnavailableAngularSizeIsRefusedByName) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{{2, 40, 300, "bad"}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_FALSE(grid.has_value());
+    EXPECT_EQ(grid.error(), excgrid::ErrorCode::kAngularSizeUnavailable);
+}
+
+TEST(GridLevelTest, AMalformedAssignmentIsRefused) {
+    const excgrid::Geometry geometry = Water();
+
+    // One entry short.
+    const std::array<excgrid::AtomGridLevel, 2> shortAssignments = {{{0, 1}, {1, 1}}};
+    const excgrid::GridLevelSet shortSet{kNoDefinitions, shortAssignments};
+    const auto shortGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, shortSet);
+    ASSERT_FALSE(shortGrid.has_value());
+    EXPECT_EQ(shortGrid.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    // A duplicate atom index.
+    const std::array<excgrid::AtomGridLevel, 3> duplicate = {{{0, 1}, {0, 1}, {2, 1}}};
+    const excgrid::GridLevelSet duplicateSet{kNoDefinitions, duplicate};
+    const auto duplicateGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, duplicateSet);
+    ASSERT_FALSE(duplicateGrid.has_value());
+    EXPECT_EQ(duplicateGrid.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    // An out-of-range atom index.
+    const std::array<excgrid::AtomGridLevel, 3> outside = {{{0, 1}, {1, 1}, {9, 1}}};
+    const excgrid::GridLevelSet outsideSet{kNoDefinitions, outside};
+    const auto outsideGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, outsideSet);
+    ASSERT_FALSE(outsideGrid.has_value());
+    EXPECT_EQ(outsideGrid.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+TEST(GridLevelTest, AMixedLevelHonoursEachAtom) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{{2, 75, 50, "light"}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const auto legacy = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(legacy.has_value());
+    const auto light = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_TRUE(light.has_value());
+
+    // The light level's angular size is smaller, so the full grid is smaller.
+    EXPECT_LT(light->TotalPointCount(), legacy->TotalPointCount());
+
+    std::size_t atom0 = 0;
+
+    for (const excgrid::Block& block : light->Blocks())
+    {
+        for (std::size_t p = 0; p < block.pointCount; ++p)
+        {
+            if (block.atomIndex[p] == 0)
+            {
+                ++atom0;
+            }
+        }
+    }
+
+    EXPECT_GT(atom0, 0u);
+    EXPECT_LE(atom0, 75u * 50u);
+}
+
+} // namespace

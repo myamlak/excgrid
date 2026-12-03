@@ -2,6 +2,7 @@
 
 #include "excgrid/error.hpp"
 #include "excgrid/geometry.hpp"
+#include "excgrid/grid_level.hpp"
 #include "excgrid/internal/lebedev_tables.hpp"
 
 #include <array>
@@ -164,6 +165,42 @@ public:
                                     const GridParams& params,
                                     const AngularRuleView& rule);
 
+    /// Builds the grid from a resolved level set: each atom's level selects
+    /// its radial and angular point counts, the common parameters stay
+    /// GridParams'.  An empty assignment span means the legacy level for every
+    /// atom; the legacy definition is kLegacyGridLevelDefinition.  An explicit
+    /// assignment must name exactly one entry per atom with no duplicates and
+    /// no out-of-range indices.
+    ///
+    /// The existing Create overloads keep their own code path; this one shares
+    /// the same per-atom construction, trimming and re-batching, so the point
+    /// order and weights agree atom by atom.
+    /// \param geometry The molecule whose atoms center the sub-grids.
+    /// \param params The common build parameters (radialPoints and
+    ///        angularPoints are supplied per level).
+    /// \param levels The definitions and the per-atom assignments.
+    /// \returns The grid, or kUnknownLevel for an assignment without a
+    ///          definition, kAngularSizeUnavailable for a non-Lebedev angular
+    ///          count, or an invalid-assignment refusal.
+    static Result<BlockGrid> Create(const Geometry& geometry,
+                                    const GridParams& params,
+                                    const GridLevelSet& levels);
+
+    /// Builds the grid from a caller-supplied angular rule and a resolved level
+    /// set: every level's radial count is honoured, the angular rule is the
+    /// caller's for every atom, and each level's angularPoints must equal the
+    /// rule's size (the rule-to-level relation is explicit, never silent).
+    /// \param geometry The molecule whose atoms center the sub-grids.
+    /// \param params The common build parameters.
+    /// \param rule The angular nodes and weights; the spans must outlive
+    ///        the call.
+    /// \param levels The definitions and the per-atom assignments.
+    /// \returns The grid, or a named refusal.
+    static Result<BlockGrid> Create(const Geometry& geometry,
+                                    const GridParams& params,
+                                    const AngularRuleView& rule,
+                                    const GridLevelSet& levels);
+
     /// The number of blocks.
     /// \returns The block count.
     [[nodiscard]] std::size_t BlockCount() const noexcept {
@@ -187,11 +224,17 @@ private:
 
     // The build loop shared by both factories, so the radial quadrature, the
     // partition and the re-batching cannot drift between them.
+    /// One atom's resolved quadrature: the radial grid and the angular nodes
+    /// its level selected.
+    struct AtomQuadrature {
+        const RadialGrid* radial = nullptr; ///< The atom's radial grid.
+        std::span<const std::array<double, 3>> nodes; ///< Its angular nodes.
+        std::span<const double> nodeWeights;          ///< One weight per node.
+    };
+
     static Result<BlockGrid> Build(const Geometry& geometry,
                                    const GridParams& params,
-                                   const RadialGrid& radial,
-                                   std::span<const std::array<double, 3>> nodes,
-                                   std::span<const double> nodeWeights);
+                                   std::span<const AtomQuadrature> perAtom);
 
     std::vector<Block> _blocks;
     std::size_t _totalPoints;
