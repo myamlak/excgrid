@@ -44,7 +44,35 @@ tier's named refusal.
 
 | Functional | Points | Batch ns/pt | Point ns/pt | Ratio |
 |---|---:|---:|---:|---:|
-| (filled by the measured run) | | | | |
+| slater | 1 | 200.00 | 200.00 | 1.00 |
+| slater | 4 | 150.00 | 175.00 | 1.17 |
+| slater | 16 | 225.00 | 275.00 | 1.22 |
+| slater | 64 | 231.25 | 281.25 | 1.22 |
+| slater | 256 | 237.89 | 289.45 | 1.22 |
+| slater | 1024 | 232.71 | 280.27 | 1.20 |
+| pbe_x | 1 | 400.00 | 400.00 | 1.00 |
+| pbe_x | 4 | 325.00 | 400.00 | 1.23 |
+| pbe_x | 16 | 337.50 | 393.75 | 1.17 |
+| pbe_x | 64 | 298.44 | 350.00 | 1.17 |
+| pbe_x | 256 | 292.58 | 344.14 | 1.18 |
+| pbe_x | 1024 | 296.19 | 341.70 | 1.15 |
+| pbe | 1 | 1900.00 | 1600.00 | 0.84 |
+| pbe | 4 | 1650.00 | 1575.00 | 0.95 |
+| pbe | 16 | 1625.00 | 1625.00 | 1.00 |
+| pbe | 64 | 1648.44 | 1679.69 | 1.02 |
+| pbe | 256 | 1664.84 | 1726.17 | 1.04 |
+| pbe | 1024 | 1656.15 | 1666.11 | 1.01 |
+
+Measured 2026-12-03 on the development machine (MSVC Release x64, quiet
+machine, medians of at least seven walks after a warm-up walk per arm).  The
+LDA and simple-GGA kernels beat the point route at every size from four up
+(1.15-1.23).  The `pbe` hybrid recipe is at parity from 16 points (1.00-1.04)
+and below it for one and four points (0.84, 0.95): the batch route's fixed
+per-call costs — the status array, the mask and length checks, the dispatch —
+dominate when the walk is only one or four points of a three-term recipe.
+The measured reading stands: "not slower" holds for the LDA/GGA step and for
+hybrid recipes from 16 points up; the point route remains the better route at
+tiny batch sizes.
 
 ## What remains
 
