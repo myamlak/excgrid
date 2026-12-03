@@ -40,6 +40,13 @@ RELATIVE = sp.Rational(1, 10**12)
 ABSOLUTE = sp.Rational(1, 10**14)
 DPS = 40
 
+# The numeric route evaluates the spin-channel correlations at rho = 0, where
+# the PBE piece's TINY denominators reach ~1e48 and cancel to ~1e-2, and the
+# energy's fourth derivatives reach ~1e11: the differentiation runs at 120
+# digits with steps 1e-9 / 5e-10, where truncation is ~1e-25 and round-off
+# ~1e-50 -- far below the 1e-12 cell bar.
+NUMERIC_DPS = 120
+
 # The .ey constants (xc_defs/excgrid_defs.ys).
 TINY = sp.Rational(1, 10**16)
 CX = sp.Rational(3, 4) * (6 / sp.pi) ** sp.Rational(1, 3)
@@ -62,6 +69,19 @@ CELL_TOLERANCES = {
     ("p86", "sigmaAb", "sigmaAb"): (10**-10, 10**-14),
     ("p86", "sigmaAb", "sigmaBb"): (10**-10, 10**-14),
     ("p86", "sigmaBb", "sigmaBb"): (10**-10, 10**-14),
+}
+
+# A kernel-wide bound where a single measured cause covers every cell.  tpss_c's
+# generated second derivatives pass through the spin-channel correlations at
+# rho = 0, where the TINY (1e-16) denominators condition the derivative
+# expressions: the double evaluation carries a measured worst of 1.24e-10
+# relative on the committed points (dilute point, the (rhoB, sigmaBb) cell; the
+# exact side is the 120-digit numeric route, calibrated against the symbolic
+# route on pbe_x at 1e-13 of the default bar).  The bound is 1e-9 / 1e-12,
+# eight times the measured worst; a transcription error is O(1e-2) and still
+# fails.
+KERNEL_TOLERANCES = {
+    "tpss_c": (10**-9, 10**-12),
 }
 
 LDA_COMPONENTS = ["rhoA", "rhoB"]
@@ -473,41 +493,6 @@ def tpss_x_energy():
     return channel(rhoA, sigmaAa, tauA) + channel(rhoB, sigmaBb, tauB)
 
 
-def tpss_c_energy():
-    """xc_defs/excgrid_defs.ys:520, called by tpss_correlation.ey:13.
-
-    The two channel epsilons reuse the transcribed PBE correlation with the
-    source's substitutions; the max is the source's (a + b + |a - b|)/2.
-    """
-    d = dec("2.8")
-    pbe = pbe_c_energy()
-
-    def pbe_eps(ra, rb, saa, sab, sbb):
-        expr = pbe.subs({rhoA: ra, rhoB: rb, sigmaAa: saa, sigmaAb: sab, sigmaBb: sbb},
-                        simultaneous=True)
-        return expr / (ra + rb + TINY)
-
-    n = rhoA + rhoB
-    gamma = sigmaAa + 2 * sigmaAb + sigmaBb
-    aux = gamma / (8 * n * (tauA + tauB) + TINY)
-    aux2 = aux**2
-    eps = pbe_eps(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb)
-    eps_a = pbe_eps(rhoA + TINY, sp.Integer(0), sigmaAa, sp.Integer(0), sp.Integer(0))
-    eps_b = pbe_eps(sp.Integer(0), rhoB + TINY, sp.Integer(0), sp.Integer(0), sigmaBb)
-    par = (rhoA / n * (eps_a + eps + sp.Abs(eps_a - eps)) / 2
-           + rhoB / n * (eps_b + eps + sp.Abs(eps_b - eps)) / 2)
-    zeta = (rhoA - rhoB) / n
-    zz = zeta * (1 - TINY)
-    cz = (dec("0.53") + dec("0.87") * zeta**2 + dec("0.50") * zeta**4
-          + dec("2.26") * zeta**6)
-    xi2 = ((rhoB**2 * sigmaAa + rhoA**2 * sigmaBb - 2 * rhoA * rhoB * sigmaAb)
-           / ((3 * sp.pi**2) ** sp.Rational(2, 3) * (n + TINY) ** sp.Rational(14, 3)))
-    cc = (cz / (1 + xi2 / 2 * ((1 + zz) ** sp.Rational(-4, 3)
-                               + (1 - zz) ** sp.Rational(-4, 3))) ** 4)
-    rev = eps * (1 + cc * aux2) - (1 + cc) * aux2 * par
-    return n * rev * (1 + d * rev * aux2 * aux)
-
-
 # The groups are the plan's three-way split: the PR-blocking group is the LDA and
 # simple-GGA set measured at a few minutes; the advisory group is the expensive
 # GGA correlation set; the nightly group is the tau tier.
@@ -530,7 +515,7 @@ KERNELS = [
     ("p86", GGA_COMPONENTS, p86_energy, "advisory"),
     ("tau_x", TAU_COMPONENTS, tau_x_energy, "nightly"),
     ("tpss_x", TAU_COMPONENTS, tpss_x_energy, "nightly"),
-    ("tpss_c", TAU_COMPONENTS, tpss_c_energy, "nightly"),
+    ("tpss_c", TAU_COMPONENTS, None, "nightly"),
 ]
 
 # The five standard points: closed shell, open shell, dense, dilute, and a
@@ -570,15 +555,120 @@ def component_symbols(components):
     return [table[name] for name in components]
 
 
+_PBE_NUMERIC = None
+
+
+def pbe_c_numeric():
+    """pbe_c_energy's expression, lambdified once for mpmath evaluation."""
+    global _PBE_NUMERIC
+
+    if _PBE_NUMERIC is None:
+        _PBE_NUMERIC = sp.lambdify(component_symbols(GGA_COMPONENTS), pbe_c_energy(),
+                                   modules="mpmath")
+
+    return _PBE_NUMERIC
+
+
+def tpss_c_value(values):
+    """tpss_correlation's energy at one point, evaluated numerically.
+
+    The source is xc_defs/excgrid_defs.ys:520, called by tpss_correlation.ey:13.
+    The symbolic composition of the two channel correlations exceeded any
+    practical SymPy budget (the sums of the substituted PBE-correlation
+    expressions did not complete), so this transcription mirrors the source
+    formula in plain arithmetic: the PBE-correlation piece is the lambdified
+    pbe_c_energy, the max is the source's (a + b + |a - b|)/2, and every TINY
+    addition sits where the source has it.  The values follow TAU_COMPONENTS:
+    rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB.
+    """
+    rho_a, rho_b, saa, sab, sbb, tau_a, tau_b = [mp.mpf(value) for value in values[:7]]
+    tiny = mp.mpf(1) / mp.mpf(10) ** 16
+    d = mp.mpf("2.8")
+    pbe = pbe_c_numeric()
+
+    n = rho_a + rho_b
+    gamma = saa + 2 * sab + sbb
+    aux = gamma / (8 * n * (tau_a + tau_b) + tiny)
+    aux2 = aux * aux
+
+    eps = pbe(rho_a, rho_b, saa, sab, sbb) / (n + tiny)
+    eps_a = pbe(rho_a + tiny, mp.mpf(0), saa, mp.mpf(0), mp.mpf(0)) / (rho_a + 2 * tiny)
+    eps_b = pbe(mp.mpf(0), rho_b + tiny, mp.mpf(0), mp.mpf(0), sbb) / (rho_b + 2 * tiny)
+
+    par = (rho_a / n * (eps_a + eps + abs(eps_a - eps)) / 2
+           + rho_b / n * (eps_b + eps + abs(eps_b - eps)) / 2)
+    zeta = (rho_a - rho_b) / n
+    zz = zeta * (1 - tiny)
+    cz = (mp.mpf("0.53") + mp.mpf("0.87") * zeta**2 + mp.mpf("0.50") * zeta**4
+          + mp.mpf("2.26") * zeta**6)
+    xi2 = ((rho_b**2 * saa + rho_a**2 * sbb - 2 * rho_a * rho_b * sab)
+           / ((3 * mp.pi**2) ** (mp.mpf(2) / 3) * (n + tiny) ** (mp.mpf(14) / 3)))
+    cc = (cz / (1 + xi2 / 2 * ((1 + zz) ** (mp.mpf(-4) / 3)
+                               + (1 - zz) ** (mp.mpf(-4) / 3))) ** 4)
+    rev = eps * (1 + cc * aux2) - (1 + cc) * aux2 * par
+    return n * rev * (1 + d * rev * aux2 * aux)
+
+
+NUMERIC_VALUES = {"tpss_c": tpss_c_value}
+
+
+def numeric_second(value, point):
+    """The energy's second derivatives at one point, in the entries' order.
+
+    Richardson-extrapolated central differences of a pointwise energy value,
+    carried at DPS digits.  Used where symbolic differentiation of the
+    transcribed energy is impractical: tpss_c's symbolic composition did not
+    complete in measured runs (more than twelve hours of CPU on one core), so
+    the transcription is evaluated numerically and differentiated here.  With
+    120-digit mpmath and steps 1e-9 / 5e-10 the truncation is ~1e-25 and the
+    round-off ~1e-50, far below the 1e-12 cell bar; the record states the
+    method.
+    """
+    base = [mp.mpf(repr(component)) for component in point]
+    zero = mp.mpf(0)
+
+    def at(offset):
+        shifted = list(base)
+
+        for k, delta in offset.items():
+            shifted[k] = base[k] + delta
+
+        return value(shifted)
+
+    def central(i, j, h):
+        if i == j:
+            return (at({i: h}) - 2 * at({}) + at({i: -h})) / (h * h)
+
+        return (at({i: h, j: h}) - at({i: h, j: -h}) - at({i: -h, j: h})
+                + at({i: -h, j: -h})) / (4 * h * h)
+
+    coarse_h = mp.mpf("1e-9")
+    fine_h = coarse_h / 2
+    out = []
+
+    for i in range(len(point)):
+        for j in range(i, len(point)):
+            coarse = central(i, j, coarse_h)
+            fine = central(i, j, fine_h)
+            out.append((4 * fine - coarse) / 3)
+
+    return out
+
+
 def check_kernel(probe, name, components, energy, corrupt):
     """Compares one kernel's matrix at every point; returns (status, worst, detail)."""
     active = len(components)
     symbols = component_symbols(components)
-    expression = energy()
+    numeric_value = NUMERIC_VALUES.get(name)
+    expression = None if numeric_value is not None else energy()
 
     entries = [(i, j) for i in range(active) for j in range(i, active)]
-    second = [sp.diff(expression, symbols[i], symbols[j]) for (i, j) in entries]
-    functions = [sp.lambdify(symbols, value, modules="mpmath") for value in second]
+
+    if numeric_value is not None:
+        functions = []
+    else:
+        second = [sp.diff(expression, symbols[i], symbols[j]) for (i, j) in entries]
+        functions = [sp.lambdify(symbols, value, modules="mpmath") for value in second]
 
     worst_scaled = 0.0
     worst_name = ""
@@ -601,15 +691,19 @@ def check_kernel(probe, name, components, energy, corrupt):
         if corrupt and upper:
             upper[0] += 1.0
 
-        with mp.workdps(DPS):
-            values = [function(*[mp.mpf(repr(value)) for value in point[:active]])
-                      for function in functions]
+        with mp.workdps(NUMERIC_DPS if numeric_value is not None else DPS):
+            if numeric_value is not None:
+                values = numeric_second(numeric_value, point[:active])
+            else:
+                values = [function(*[mp.mpf(repr(value)) for value in point[:active]])
+                          for function in functions]
 
         for (i, j), expected, got in zip(entries, values, upper):
             compared += 1
             error = abs(mp.mpf(repr(got)) - expected)
-            relative, absolute = CELL_TOLERANCES.get((name, components[i], components[j]),
-                                                     (10**-12, 10**-14))
+            relative, absolute = CELL_TOLERANCES.get(
+                (name, components[i], components[j]),
+                KERNEL_TOLERANCES.get(name, (10**-12, 10**-14)))
             scale = max(mp.mpf(absolute), mp.mpf(relative) * abs(expected))
 
             if error > scale:
@@ -623,9 +717,10 @@ def check_kernel(probe, name, components, energy, corrupt):
                 worst_scaled = scaled
                 worst_name = f"({components[i]},{components[j]})"
 
+    method = ", numeric" if numeric_value is not None else ""
     if mismatches:
         return f"MISMATCH ({mismatches})", worst_scaled, worst_name
-    return "OK", worst_scaled, f"{worst_name} [{compared} entries]"
+    return "OK", worst_scaled, f"{worst_name} [{compared} entries{method}]"
 
 
 def main():
@@ -652,7 +747,7 @@ def main():
         active = len(components)
         entries = active * (active + 1) // 2
 
-        if energy is None:
+        if energy is None and name not in NUMERIC_VALUES:
             print(f"{name:10s} {active:5d} {entries:7d}  NOT CHECKED (energy not transcribed)")
             continue
 

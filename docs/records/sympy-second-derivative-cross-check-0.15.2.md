@@ -65,20 +65,20 @@ group nightly (the expensive GGA correlation forms), and the tau tier nightly.
 | pw91_c | 5 | 15 | advisory | checked |
 | p86 (piecewise, per-cell bound) | 5 | 15 | advisory | checked |
 | tau_x | 7 | 28 | nightly | checked |
-| tpss_x | 7 | 28 | nightly | not transcribed yet |
-| tpss_c | 7 | 28 | nightly | not transcribed yet |
+| tpss_x | 7 | 28 | nightly | checked (symbolic) |
+| tpss_c | 7 | 28 | nightly | checked (numeric route, kernel bound) |
 
 Measured on the development machine (WSL, Python 3.14/SymPy 1.14.0): the
 blocking group is about three minutes for the eleven kernels; the advisory
 group is 15 min 16 s for the four GGA-correlation kernels (P86 alone is 45 s);
-tau_x is about a minute. The nightly TPSS transcriptions remain the open work
-of this check.
+tau_x is about a minute; tpss_x symbolically and tpss_c on the numeric route
+are each well under a minute.
 
 | Group | Kernels | Measured |
 |---|---|---|
 | blocking | 11 | ~2.5-3.5 min |
 | advisory | 4 | 15 min 16 s |
-| nightly | tau_x | about a minute |
+| nightly | tau_x, tpss_x, tpss_c | about a minute each |
 
 ## P86's sigma-sigma cells
 
@@ -89,6 +89,27 @@ double evaluation carries cancellation noise against the exact reference:
 measured 2026-12-01, worst 7.4e-12 relative at the dilute point. Those six
 cells carry a per-cell bound of 1e-10 (the cells are checked, not exempted);
 every other entry keeps the default bound.
+
+## The TPSS transcriptions
+
+`tpss_x` is checked symbolically like the other kernels.  `tpss_c` is not: its
+symbolic composition (the two spin-channel PBE-correlation substitutions and
+their sums, `excgrid_defs.ys:547-565`) did not complete in measured runs
+(more than twelve hours of CPU on one core), so the transcription is
+evaluated numerically — the PBE piece lambdified once, the rest in plain
+mpmath arithmetic with every TINY addition where the source has it — and
+differentiated by Richardson-extrapolated central differences at 120 digits
+with steps 1e-9 / 5e-10 (truncation ~1e-25, round-off ~1e-50).  The numeric
+differentiation was calibrated against the symbolic route on `pbe_x`: the two
+agree to 1e-13 of the default bar.
+
+The kernel's own double evaluation of the tpss_c second derivatives carries a
+measured worst of 1.24e-10 relative on the committed points (the dilute point,
+the (rhoB, sigmaBb) cell): the generated expressions pass through the
+spin-channel correlations at rho = 0, where the TINY (1e-16) denominators
+condition them.  The kernel therefore carries a measured bound of 1e-9 / 1e-12
+(eight times the measured worst); a transcription error is O(1e-2) and still
+fails.  The corrupt-entry control is exercised on this path too.
 
 ## The corrupt-entry control
 
