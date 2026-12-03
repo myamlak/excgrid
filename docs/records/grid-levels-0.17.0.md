@@ -161,6 +161,12 @@ ctest -C Release -R GridBudgetTest      # the contract itself
 
 - qcx's end-to-end XC energy gate (the Q-655 answer's §6.7) is the consumer
   acceptance; nothing here claims an XC energy budget.
+- The derivative provider still takes the common `GridParams`: it recovers each
+  block point's product-grid identity against a basis built from those
+  parameters, so a grid built with per-atom levels needs a level-aware provider
+  overload. Handing a levelled grid to a params-based provider refuses the
+  block (`kRefusedUndifferentiableGrid`) before any value is written — never a
+  wrong derivative. qcx's gradient path will drive that follow-up.
 - Sourced Bragg-Slater radii for Z > 46 are needed before CsF and the heavier
   fixtures can be added; the refusal is the designed state until then.
 - The fine level was selected on this suite; a future suite revision is a new
