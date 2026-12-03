@@ -110,6 +110,14 @@ Three independent channels, and they cover different things:
   reference needed. They enumerate their kernels explicitly
   ([`tests/kernel_test.cpp`](../tests/kernel_test.cpp)), so a new kernel is
   silently uncovered until you add it to the matching list.
+- **The numeric-contract harness** (`tools/numeric_contract.cpp`, compared by
+  `tools/numeric_contract_compare.py` against the committed reference): every
+  registered functional is evaluated on a fixed point set at both derivative
+  tiers, and every CI leg must land within the contract bars of the pinned
+  linux-x86_64/GCC reference. It enumerates `FunctionalNames()`, so a new
+  kernel is covered the moment it is registered — but the reference must be
+  regenerated (by an explicit PR that explains the numerical movement) or the
+  new functional's records will be missing.
 - **The exact-condition identities.** Note that the UEG exact-condition and
   `VxcIntegratesToExc` identities are Slater-exchange identities only — their
   own comments say why — so they are not a channel that covers a new GGA
