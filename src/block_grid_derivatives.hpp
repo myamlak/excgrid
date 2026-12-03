@@ -24,6 +24,20 @@ public:
         const GridParams& params,
         DerivativeOrder order = DerivativeOrder::kFirst);
 
+    /// Builds the provider for a grid built with per-atom levels: each atom's
+    /// radial and angular counts come from its level, the common parameters
+    /// (alpha, radial exponent, trim threshold) from \p params.
+    /// \param levels The level set the caller's grid was built with; an empty
+    /// assignment span means the legacy level everywhere.
+    /// \param order The deepest order this provider supplies.
+    /// \returns The provider, or kUnknownLevel / kAngularSizeUnavailable /
+    /// kMissingBraggSlaterRadius by name.
+    [[nodiscard]] static Result<BlockGridDerivativeProvider> Create(
+        const Geometry& geometry,
+        const GridParams& params,
+        const GridLevelSet& levels,
+        DerivativeOrder order = DerivativeOrder::kFirst);
+
     ~BlockGridDerivativeProvider() override;
 
     BlockGridDerivativeProvider(BlockGridDerivativeProvider&& other) noexcept;

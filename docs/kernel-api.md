@@ -428,6 +428,13 @@ disagrees with a used level, and `kMissingBraggSlaterRadius` for an element
 outside the 46-entry Bragg-Slater table — there is no silent 1.0 A fallback,
 and the derivative provider refuses the same geometries.
 
+`CreateGridDerivativeProvider(geometry, params, levels, order)` builds the
+derivative provider for a levelled grid: each point's product-grid identity is
+recovered against its own atom's level quadrature, so the gradient path
+differentiates the same grid the energy was reported on. A provider built from
+`params` alone cannot describe a levelled grid and refuses a levelled block
+with `kRefusedUndifferentiableGrid` — never a wrong derivative.
+
 ## 6. D3 dispersion
 
 `excgrid::GrimmeD3` (the energy and its gradient, a `D3Result`) and

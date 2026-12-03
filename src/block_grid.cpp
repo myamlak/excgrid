@@ -1,6 +1,7 @@
 #include "excgrid/grid.hpp"
 
 #include "bragg_slater.hpp"
+#include "grid_level_internal.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -274,84 +275,6 @@ struct GridPoint {
     bool assigned = false;
 };
 
-// A validated level set: the catalog (the library's legacy entry first, then
-// the caller's, unique ids) and each atom's index into it.
-struct ResolvedLevels {
-    std::vector<GridLevelDefinition> catalog;
-    std::vector<std::size_t> perAtom;
-};
-
-Result<ResolvedLevels> ResolveLevels(const Geometry& geometry, const GridLevelSet& levels) {
-    ResolvedLevels resolved;
-    resolved.catalog.push_back(kLegacyGridLevelDefinition);
-
-    for (const GridLevelDefinition& definition : levels.definitions)
-    {
-        for (const GridLevelDefinition& existing : resolved.catalog)
-        {
-            if (existing.id == definition.id)
-            {
-                return std::unexpected(ErrorCode::kInvalidArgument);
-            }
-        }
-
-        if (definition.radialPoints == 0 || definition.angularPoints == 0)
-        {
-            return std::unexpected(ErrorCode::kInvalidArgument);
-        }
-
-        resolved.catalog.push_back(definition);
-    }
-
-    const std::size_t atoms = geometry.atoms.size();
-
-    if (levels.assignments.empty())
-    {
-        resolved.perAtom.assign(atoms, 0);
-        return resolved;
-    }
-
-    if (levels.assignments.size() != atoms)
-    {
-        return std::unexpected(ErrorCode::kInvalidArgument);
-    }
-
-    resolved.perAtom.assign(atoms, 0);
-    std::vector<bool> seen(atoms, false);
-
-    for (const AtomGridLevel& assignment : levels.assignments)
-    {
-        if (assignment.atomIndex >= atoms || seen[assignment.atomIndex])
-        {
-            return std::unexpected(ErrorCode::kInvalidArgument);
-        }
-
-        seen[assignment.atomIndex] = true;
-
-        std::size_t index = 0;
-        bool found = false;
-
-        for (std::size_t i = 0; i < resolved.catalog.size(); ++i)
-        {
-            if (resolved.catalog[i].id == assignment.level)
-            {
-                index = i;
-                found = true;
-                break;
-            }
-        }
-
-        if (!found)
-        {
-            return std::unexpected(ErrorCode::kUnknownLevel);
-        }
-
-        resolved.perAtom[assignment.atomIndex] = index;
-    }
-
-    return resolved;
-}
-
 } // namespace
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& params) {
@@ -432,7 +355,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const GridLevelSet& levels) {
-    const Result<ResolvedLevels> resolved = ResolveLevels(geometry, levels);
+    const Result<internal::ResolvedLevels> resolved =
+        internal::ResolveLevels(geometry, levels);
 
     if (!resolved)
     {
@@ -507,7 +431,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    const Result<ResolvedLevels> resolved = ResolveLevels(geometry, levels);
+    const Result<internal::ResolvedLevels> resolved =
+        internal::ResolveLevels(geometry, levels);
 
     if (!resolved)
     {

@@ -118,4 +118,19 @@ public:
     const GridParams& params,
     DerivativeOrder order = DerivativeOrder::kFirst);
 
+/// Builds the provider for a grid built with per-atom levels: the counts come
+/// from the level set, the common parameters from \p params.
+/// \param geometry The molecule the caller's grid was built for.
+/// \param params The common build parameters the caller used.
+/// \param levels The level set the caller's grid was built with.
+/// \param order The deepest order wanted.
+/// \returns The provider, or a named error (kUnknownLevel,
+/// kAngularSizeUnavailable, kMissingBraggSlaterRadius, or a quadrature's own).
+/// \ingroup excgrid-gridderivs
+[[nodiscard]] Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
+    const Geometry& geometry,
+    const GridParams& params,
+    const GridLevelSet& levels,
+    DerivativeOrder order = DerivativeOrder::kFirst);
+
 } // namespace excgrid
