@@ -81,16 +81,23 @@ max absolute, max relative, max ULP, violations).
 
 ## The contraction policy
 
-`excgrid-xc` and `excgrid-dispersion` compile with contraction explicitly
-disabled, per target (`/fp:strict` on MSVC, `-ffp-contract=off` on GCC/Clang),
-and the harness records `fp_contract`. This removes one
+`excgrid-xc` and `excgrid-dispersion` compile with contraction off, per
+target; the harness records the policy. This removes one
 compiler/architecture-dependent source of expression-level variation; it does
 not make `pow`, `exp` or `log` identical across legs.
 
-The measured cost of the policy (the same harness and the batch benchmark with
-and without it) is recorded below once measured; a measured runtime penalty
-that is not acceptable is an owner decision, not a reason to restore silent
-compiler defaults.
+The first policy was `/fp:strict` on MSVC. Measured against the identical tree
+with the policy calls removed, it cost up to 2.05x per call on the hybrid
+recipe (`pbe` at 1024 points: 1.79e3 -> 3.67e3 ns/point), 1.53x on `pbe_x`,
+and was neutral on `slater`; compile time was neutral (5.80 s vs 5.77 s on one
+kernel TU). The owner decided on 2026-12-03 for the explicit MSVC default
+instead: `/fp:precise` emits `vmulsd` + `vaddsd` (no contraction) under
+`/arch:AVX2`, against `vfmadd213sd` under `/fp:contract` — verified by
+disassembly of the generated code — and it keeps the per-call speed the
+runtime-effectiveness rule protects. GCC and Clang keep `-ffp-contract=off`,
+the leg where contraction is a real default. The harness gate is unchanged:
+whatever the policy, every leg must land within the bars of the pinned
+reference.
 
 ## Measurements
 

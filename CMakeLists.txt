@@ -74,17 +74,22 @@ excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
 
-# Contraction off on the numerical targets, explicitly and per target: the
-# numeric-contract harness (tools/numeric_contract.cpp plus its comparison
-# script) is the acceptance gate for this policy, and the policy is a project
-# property, not a directory-wide default.
+# Contraction off on the numerical targets, per target: the numeric-contract
+# harness (tools/numeric_contract.cpp plus its comparison script) is the
+# acceptance gate for this policy.  On MSVC the explicit default /fp:precise
+# is used: it emits no contraction (verified by disassembly: vmulsd+vaddsd
+# under /arch:AVX2, against vfmadd213sd under /fp:contract), and /fp:strict
+# was measured to cost up to 2.05x per-call on the hybrid recipes for no
+# additional contraction guarantee (owner decision 2026-12-03; see the
+# numeric-contract record).
 function(excgrid_set_fp_contract_off target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /fp:strict)
+        target_compile_options(${target} PRIVATE /fp:precise)
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (fp:precise, no contraction)")
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(${target} PRIVATE -ffp-contract=off)
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (-ffp-contract=off)")
     endif()
-    target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
 endfunction()
 
 excgrid_set_fp_contract_off(excgrid-xc)
