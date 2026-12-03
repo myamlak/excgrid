@@ -25,6 +25,7 @@ Usage: python3 tools/verify_second_derivatives_sympy.py [--probe PATH]
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -146,6 +147,17 @@ def ks(rho):
 def reduced_t(rho, gamma, z):
     """X'T(rho, gamma, z)."""
     return sp.Rational(1, 2) * sp.sqrt(gamma) / (phi(z) * ks(rho) * rho + TINY)
+
+
+def tau_unif(rho):
+    """X'TauUnif(rho): the spin-scaled Thomas-Fermi kinetic-energy density."""
+    return (sp.Rational(3, 10) * (6 * sp.pi**2) ** sp.Rational(2, 3)
+            * (rho + TINY) ** sp.Rational(5, 3))
+
+
+def tau_pauli(rho, sigma, tau):
+    """X'TauPauli(rho, sigma, tau)."""
+    return tau - sigma / (8 * (rho + TINY))
 
 
 def pw92_like_ec(r, z, ac_param, ecp_param, ecf_param):
@@ -432,6 +444,70 @@ def tau_x_energy():
     return channel(rhoA, sigmaAa, tauA) + channel(rhoB, sigmaBb, tauB)
 
 
+def tpss_x_energy():
+    """xc_defs/excgrid_defs.ys:500, called by tpss_exchange.ey:13."""
+    kappa = dec("0.804")
+    b = dec("0.40")
+    c = dec("1.59096")
+    e = dec("1.537")
+    mu = dec("0.21951")
+    ten81 = sp.Rational(10, 81)
+    roote = sp.sqrt(e)
+
+    def channel(rho, sigma, tau):
+        p = sigma / (4 * (6 * sp.pi**2) ** sp.Rational(2, 3)
+                     * (rho + TINY) ** sp.Rational(8, 3) + TINY)
+        z = sigma / (8 * (rho + TINY) * (tau + TINY))
+        alpha = tau_pauli(rho, sigma, tau) / tau_unif(rho)
+        qb = (sp.Rational(9, 20) * (alpha - 1)
+              / sp.sqrt(1 + b * alpha * (alpha - 1)) + sp.Rational(2, 3) * p)
+        root = sp.sqrt(sp.Rational(1, 2) * ((tau_unif(rho) / (tau + TINY)) ** 2 + 1))
+        x = ((ten81 + c * z**2 / (1 + z**2) ** 2) * p
+             + sp.Rational(146, 2025) * qb**2
+             - sp.Rational(73, 405) * qb * p * root
+             + ten81**2 / kappa * p**2
+             + 2 * roote * ten81 * sp.Rational(9, 25) * z**2
+             + e * mu * p**3) / (1 + roote * p) ** 2
+        return -CX * rho ** sp.Rational(4, 3) * (1 + kappa - kappa / (1 + x / kappa))
+
+    return channel(rhoA, sigmaAa, tauA) + channel(rhoB, sigmaBb, tauB)
+
+
+def tpss_c_energy():
+    """xc_defs/excgrid_defs.ys:520, called by tpss_correlation.ey:13.
+
+    The two channel epsilons reuse the transcribed PBE correlation with the
+    source's substitutions; the max is the source's (a + b + |a - b|)/2.
+    """
+    d = dec("2.8")
+    pbe = pbe_c_energy()
+
+    def pbe_eps(ra, rb, saa, sab, sbb):
+        expr = pbe.subs({rhoA: ra, rhoB: rb, sigmaAa: saa, sigmaAb: sab, sigmaBb: sbb},
+                        simultaneous=True)
+        return expr / (ra + rb + TINY)
+
+    n = rhoA + rhoB
+    gamma = sigmaAa + 2 * sigmaAb + sigmaBb
+    aux = gamma / (8 * n * (tauA + tauB) + TINY)
+    aux2 = aux**2
+    eps = pbe_eps(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb)
+    eps_a = pbe_eps(rhoA + TINY, sp.Integer(0), sigmaAa, sp.Integer(0), sp.Integer(0))
+    eps_b = pbe_eps(sp.Integer(0), rhoB + TINY, sp.Integer(0), sp.Integer(0), sigmaBb)
+    par = (rhoA / n * (eps_a + eps + sp.Abs(eps_a - eps)) / 2
+           + rhoB / n * (eps_b + eps + sp.Abs(eps_b - eps)) / 2)
+    zeta = (rhoA - rhoB) / n
+    zz = zeta * (1 - TINY)
+    cz = (dec("0.53") + dec("0.87") * zeta**2 + dec("0.50") * zeta**4
+          + dec("2.26") * zeta**6)
+    xi2 = ((rhoB**2 * sigmaAa + rhoA**2 * sigmaBb - 2 * rhoA * rhoB * sigmaAb)
+           / ((3 * sp.pi**2) ** sp.Rational(2, 3) * (n + TINY) ** sp.Rational(14, 3)))
+    cc = (cz / (1 + xi2 / 2 * ((1 + zz) ** sp.Rational(-4, 3)
+                               + (1 - zz) ** sp.Rational(-4, 3))) ** 4)
+    rev = eps * (1 + cc * aux2) - (1 + cc) * aux2 * par
+    return n * rev * (1 + d * rev * aux2 * aux)
+
+
 # The groups are the plan's three-way split: the PR-blocking group is the LDA and
 # simple-GGA set measured at a few minutes; the advisory group is the expensive
 # GGA correlation set; the nightly group is the tau tier.
@@ -453,8 +529,8 @@ KERNELS = [
     ("pw91_c", GGA_COMPONENTS, pw91_c_energy, "advisory"),
     ("p86", GGA_COMPONENTS, p86_energy, "advisory"),
     ("tau_x", TAU_COMPONENTS, tau_x_energy, "nightly"),
-    ("tpss_x", TAU_COMPONENTS, None, "nightly"),
-    ("tpss_c", TAU_COMPONENTS, None, "nightly"),
+    ("tpss_x", TAU_COMPONENTS, tpss_x_energy, "nightly"),
+    ("tpss_c", TAU_COMPONENTS, tpss_c_energy, "nightly"),
 ]
 
 # The five standard points: closed shell, open shell, dense, dilute, and a
@@ -462,12 +538,17 @@ KERNELS = [
 # second derivative of a GGA energy divides by sqrt(sigma); the zero-gradient
 # corner is the kernels' guarded limit, and it is covered by the C++ corner
 # tests, not by this generic-point cross-check.
+def tau_guess(rho):
+    """A physical kinetic-energy density for the tau tier: 1.1 times uniform."""
+    return 1.1 * 0.3 * (6 * math.pi ** 2) ** (2 / 3) * (rho + 1e-16) ** (5 / 3)
+
+
 POINTS = [
-    (0.31, 0.31, 0.05, 0.02, 0.05, 0.0, 0.0),
-    (0.31, 0.22, 0.05, 0.02, 0.04, 0.0, 0.0),
-    (1.00, 0.80, 0.20, 0.10, 0.15, 0.0, 0.0),
-    (0.02, 0.01, 0.001, 0.0005, 0.0008, 0.0, 0.0),
-    (0.31, 0.22, 1.00, 0.50, 0.80, 0.0, 0.0),
+    (0.31, 0.31, 0.05, 0.02, 0.05, tau_guess(0.31), tau_guess(0.31)),
+    (0.31, 0.22, 0.05, 0.02, 0.04, tau_guess(0.31), tau_guess(0.22)),
+    (1.00, 0.80, 0.20, 0.10, 0.15, tau_guess(1.00), tau_guess(0.80)),
+    (0.02, 0.01, 0.001, 0.0005, 0.0008, tau_guess(0.02), tau_guess(0.01)),
+    (0.31, 0.22, 1.00, 0.50, 0.80, tau_guess(0.31), tau_guess(0.22)),
 ]
 
 
