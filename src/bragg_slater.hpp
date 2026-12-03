@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 namespace excgrid::internal {
 
@@ -12,7 +13,7 @@ struct BraggSlaterEntry {
     double radiusAngstrom; ///< Its covalent radius, in Angstrom.
 };
 
-/// The table.
+/// The table: Z = 1-46.  Elements beyond it are refused, never defaulted.
 inline constexpr std::array<BraggSlaterEntry, 46> kBraggSlaterRadii = {{
     {1, 0.35},  {2, 1.0},   {3, 1.45},  {4, 1.05},  {5, 0.85},  {6, 0.70},  {7, 0.65},  {8, 0.60},
     {9, 0.50},  {10, 1.0},  {11, 1.80}, {12, 1.50}, {13, 1.25}, {14, 1.10}, {15, 1.00}, {16, 1.00},
@@ -22,16 +23,15 @@ inline constexpr std::array<BraggSlaterEntry, 46> kBraggSlaterRadii = {{
     {41, 1.45}, {42, 1.45}, {43, 1.35}, {44, 1.30}, {45, 1.35}, {46, 1.40},
 }};
 
-/// The radius of an element the table does not carry, in Angstrom.
-inline constexpr double kBraggSlaterFallbackAngstrom = 1.0;
-
 /// Angstrom to Bohr.
 inline constexpr double kAngstromToBohr = 1.8897261246257702;
 
 /// The Bragg-Slater covalent radius of an element, in Bohr.
-/// \returns The tabulated radius in Bohr, or the fallback for an element the
-/// table does not carry.
-[[nodiscard]] inline double BraggSlaterRadius(int atomicNumber) noexcept {
+/// \param atomicNumber The element's Z.
+/// \returns The tabulated radius in Bohr, or nothing for an element the
+/// table does not carry (the caller refuses by name; there is no silent
+/// fallback).
+[[nodiscard]] inline std::optional<double> BraggSlaterRadius(int atomicNumber) noexcept {
     for (const BraggSlaterEntry& entry : kBraggSlaterRadii)
     {
         if (entry.atomicNumber == atomicNumber)
@@ -40,7 +40,7 @@ inline constexpr double kAngstromToBohr = 1.8897261246257702;
         }
     }
 
-    return kBraggSlaterFallbackAngstrom * kAngstromToBohr;
+    return std::nullopt;
 }
 
 } // namespace excgrid::internal

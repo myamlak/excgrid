@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace excgrid::derivs {
@@ -84,7 +85,7 @@ SwitchValue SsfSwitch(double mu) noexcept {
     return out;
 }
 
-double BraggSlaterRadius(int atomicNumber) noexcept {
+std::optional<double> BraggSlaterRadius(int atomicNumber) noexcept {
     return internal::BraggSlaterRadius(atomicNumber);
 }
 
@@ -101,7 +102,7 @@ std::size_t DerivativeScratch::PerPointDoubles(std::size_t atomCount) noexcept {
     return 21 * atomCount + 2;
 }
 
-DerivativeScratch MakeDerivativeScratch(const Geometry& geometry, DerivativeOrder order) {
+Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry, DerivativeOrder order) {
     DerivativeScratch scratch;
     const std::size_t atomCount = geometry.atoms.size();
     scratch.atomCount = atomCount;
@@ -110,7 +111,14 @@ DerivativeScratch MakeDerivativeScratch(const Geometry& geometry, DerivativeOrde
 
     for (const Atom& atom : geometry.atoms)
     {
-        scratch.radius.push_back(BraggSlaterRadius(atom.atomicNumber));
+        const std::optional<double> radius = BraggSlaterRadius(atom.atomicNumber);
+
+        if (!radius)
+        {
+            return std::unexpected(ErrorCode::kMissingBraggSlaterRadius);
+        }
+
+        scratch.radius.push_back(*radius);
     }
 
     scratch.distance.assign(atomCount, 0.0);
@@ -238,7 +246,18 @@ void EvaluatePartitionWeight(const Geometry& geometry,
 
     if (scratch.atomCount != atomCount)
     {
-        scratch = MakeDerivativeScratch(geometry, scratch.order);
+        // The scratch is sized for the geometry it was built for; a different
+        // geometry is re-resolved here.  Its radii were validated when its
+        // grid was created, so a missing entry is a caller contract violation
+        // and nothing is computed.
+        Result<DerivativeScratch> rebuilt = MakeDerivativeScratch(geometry, scratch.order);
+
+        if (!rebuilt)
+        {
+            return;
+        }
+
+        scratch = std::move(*rebuilt);
     }
 
     std::vector<double>& distance = scratch.distance;

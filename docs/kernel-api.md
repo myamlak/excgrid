@@ -388,6 +388,46 @@ molecule type). Output contract ([`include/excgrid/grid.hpp`](../include/excgrid
   library's (the library has no basis set); the block's spatial compactness is
   what makes a per-block shell union useful.
 
+### 5.1 Grid levels
+
+A build may resolve a **level** per atom: `GridLevelId`,
+`GridLevelDefinition{id, radialPoints, angularPoints, name}`,
+`AtomGridLevel{atomIndex, level}` and `GridLevelSet{definitions, assignments}`
+([`include/excgrid/grid_level.hpp`](../include/excgrid/grid_level.hpp)). An
+empty assignment span means the legacy level (`kLegacyGridLevel` = 1, 75 x 302)
+for every atom; an explicit assignment must name exactly one entry per atom.
+The legacy `Create(geometry, params)` overload keeps its own code path and its
+output is bitwise unchanged.
+
+The catalog carries two levels:
+
+| ID | Definition | Points per atom |
+|---|---|---|
+| 1 | `kLegacyGridLevelDefinition` ("legacy") | 75 radial x 302 angular |
+| 2 | `kFineGridLevelDefinition` ("fine") | 90 radial x 434 angular |
+
+The fine level was frozen by an accuracy contract, not chosen: on a fixed,
+analytically integrable integrand suite over six fixtures (water, rotated
+water, ammonia, methane, benzene, palladium), its worst-case error does not
+exceed the legacy level's on any fixture, while every 350-angular pair and the
+75-radial pair regress on benzene. The suite, the measured matrix, the
+wrong-level control and the owner's 2026-12-03 decision are in
+`docs/records/grid-levels-0.17.0.md`; the contract itself is asserted by
+`tests/grid_budget_test.cpp`.
+
+`BlockGrid::BuildRecord()` states the final grid: each atom's level ID, both
+point counts, the raw radial x angular product and the retained points, plus
+the block count, total points, re-batching target, trim threshold and whether
+a caller-supplied angular rule was used. The record states the final grid,
+never a provisional one a caller evaluated before choosing its levels.
+
+Refusals are by name: `kUnknownLevel` for an assignment without a definition,
+`kAngularSizeUnavailable` for a non-Lebedev angular count,
+`kInvalidArgument` for a malformed assignment or a custom rule whose size
+disagrees with a used level, and `kMissingBraggSlaterRadius` for an element
+outside the 46-entry Bragg-Slater table — there is no silent 1.0 A fallback,
+and the derivative provider refuses the same geometries.
+
 ## 6. D3 dispersion
 
 `excgrid::GrimmeD3` (the energy and its gradient, a `D3Result`) and

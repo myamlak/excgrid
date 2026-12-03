@@ -133,12 +133,12 @@ constexpr double kWeightTolerance = 1e-10;
 /// The geometry, the quadratures, the trim threshold and the work arrays.
 struct BlockGridDerivativeProvider::State {
     State(Geometry molecule, derivs::GridBasis quadratures, double threshold,
-          derivs::DerivativeOrder depth) :
+          derivs::DerivativeOrder depth, derivs::DerivativeScratch work) :
         geometry(std::move(molecule)),
         basis(std::move(quadratures)),
         trimWeight(threshold),
         order(depth),
-        scratch(derivs::MakeDerivativeScratch(geometry, depth)) {
+        scratch(std::move(work)) {
         nodes.resize(3U * basis.angular.Size());
         for (std::size_t node = 0; node < basis.angular.Size(); ++node)
         {
@@ -172,8 +172,14 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Ge
                                               ? derivs::DerivativeOrder::kSecond
                                               : derivs::DerivativeOrder::kFirst;
 
-    return BlockGridDerivativeProvider(
-        std::make_unique<State>(geometry, std::move(*basis), params.trimWeight, depth));
+    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
+    if (!scratch)
+    {
+        return std::unexpected(scratch.error());
+    }
+
+    return BlockGridDerivativeProvider(std::make_unique<State>(
+        geometry, std::move(*basis), params.trimWeight, depth, std::move(*scratch)));
 }
 
 BlockGridDerivativeProvider::BlockGridDerivativeProvider(std::unique_ptr<State> state) noexcept :

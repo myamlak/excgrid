@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace excgrid::derivs {
@@ -34,7 +35,7 @@ struct SwitchValue {
 /// The Bragg-Slater covalent radius of an element, in Bohr.
 /// \returns The radius in Bohr, or the 1.0 A fallback for an untabulated
 /// element.
-[[nodiscard]] double BraggSlaterRadius(int atomicNumber) noexcept;
+[[nodiscard]] std::optional<double> BraggSlaterRadius(int atomicNumber) noexcept;
 
 /// How many derivative orders an evaluation produces.
 enum class DerivativeOrder {
@@ -79,8 +80,10 @@ struct DerivativeScratch {
 };
 
 /// Builds the scratch for a geometry, with the radii resolved once.
-[[nodiscard]] DerivativeScratch MakeDerivativeScratch(const Geometry& geometry,
-                                                      DerivativeOrder order);
+/// \returns The scratch, or kMissingBraggSlaterRadius for an atom the radius
+/// table does not carry.
+[[nodiscard]] Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry,
+                                                              DerivativeOrder order);
 
 /// One point's weight and its derivatives with respect to the nuclear
 /// coordinates.

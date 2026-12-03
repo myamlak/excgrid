@@ -34,7 +34,9 @@ excgrid::Geometry MixedSpecies() {
     return geometry;
 }
 
-// The library's Bragg-Slater radii (Slater 1964), in Bohr; untabulated elements take the fallback.
+// The library's Bragg-Slater radii (Slater 1964), in Bohr.  Every fixture
+// element is tabulated (Z <= 46); untabulated elements are refused, and the
+// refusal is tested in grid_level_test.cpp.
 struct SlaterEntry {
     int atomicNumber;
     double radiusAngstrom;
@@ -232,10 +234,6 @@ std::vector<Fixture> MakeFixtures() {
     excgrid::Geometry single;
     single.atoms.push_back({1, {0.0, 0.0, 0.0}});
 
-    excgrid::Geometry untabulated;
-    untabulated.atoms.push_back({94, {0.0, 0.0, 0.0}});
-    untabulated.atoms.push_back({1, {0.0, 0.0, 3.0}});
-
     // Sparse pairs reach the neighbour-window fallbacks a dense set never exercises.
     excgrid::Geometry sparsePair;
     sparsePair.atoms.push_back({6, {0.0, 0.0, 0.0}});
@@ -251,7 +249,6 @@ std::vector<Fixture> MakeFixtures() {
     fixtures.push_back({Chain(3), engine});
     fixtures.push_back({Chain(5), engine});
     fixtures.push_back({MixedSpecies(), engine});
-    fixtures.push_back({untabulated, coarse});
     fixtures.push_back({Chain(9), coarse});
     fixtures.push_back({sparsePair, engine});
     fixtures.push_back({sparseTriangle, engine});
