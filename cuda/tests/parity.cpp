@@ -77,8 +77,14 @@ void Fill(SoaBatch& batch) {
         batch.sigmaAa[i] = gx * gx + 1e-30;
         batch.sigmaAb[i] = gx * gy;
         batch.sigmaBb[i] = gy * gy + gz * gz + 1e-30;
-        batch.tauA[i] = 0.6 * batch.rhoA[i] * (1.0 + 0.1 * generator.Uniform());
-        batch.tauB[i] = 0.6 * batch.rhoB[i] * (1.0 + 0.1 * generator.Uniform());
+        // Tau stays in its physical range: the von Weizsaecker lower bound plus
+        // a positive excess, so the meta-GGA kernels see contract-shaped inputs
+        // (an unconstrained tau drives the TPSS correlation to 1e30 garbage on
+        // both sides, which measures nothing).
+        const double tauWiesA = batch.sigmaAa[i] / (8.0 * std::max(batch.rhoA[i], 1e-30));
+        const double tauWiesB = batch.sigmaBb[i] / (8.0 * std::max(batch.rhoB[i], 1e-30));
+        batch.tauA[i] = tauWiesA + 0.6 * batch.rhoA[i] * (1.0 + 0.1 * generator.Uniform());
+        batch.tauB[i] = tauWiesB + 0.6 * batch.rhoB[i] * (1.0 + 0.1 * generator.Uniform());
     }
 }
 
@@ -96,7 +102,14 @@ struct Comparison {
     std::uint64_t worstUlp = 0;
     std::size_t worstPoint = 0;
     const char* worstComponent = "exc";
+    // The first point that violated the rule, with its host and device values
+    // and its input, preserved for attribution.
     bool pass = true;
+    bool hasFailure = false;
+    std::size_t failurePoint = 0;
+    const char* failureComponent = "exc";
+    double failureHost = 0.0;
+    double failureDevice = 0.0;
 };
 
 void Compare(const std::vector<double>& host, const std::vector<double>& device,
@@ -109,6 +122,14 @@ void Compare(const std::vector<double>& host, const std::vector<double>& device,
 
         if (!(difference <= bound)) {
             comparison.pass = false;
+
+            if (!comparison.hasFailure) {
+                comparison.hasFailure = true;
+                comparison.failurePoint = i;
+                comparison.failureComponent = component;
+                comparison.failureHost = h;
+                comparison.failureDevice = d;
+            }
         }
 
         if (difference > comparison.worstAbsolute) {
@@ -177,9 +198,26 @@ int main() {
         std::printf("{\"name\":\"%s\",\"pass\":%s,\"worst_abs\":%.17g,\"worst_rel\":%.17g,",
                     owned.c_str(), comparison.pass ? "true" : "false",
                     comparison.worstAbsolute, comparison.worstRelative);
-        std::printf("\"worst_ulp\":%llu,\"point_index\":%zu,\"component\":\"%s\"}",
+        std::printf("\"worst_ulp\":%llu,\"point_index\":%zu,\"component\":\"%s\"",
                     static_cast<unsigned long long>(comparison.worstUlp),
                     comparison.worstPoint, comparison.worstComponent);
+
+        if (comparison.hasFailure) {
+            std::printf(",\"failure\":{\"point_index\":%zu,\"component\":\"%s\",",
+                        comparison.failurePoint, comparison.failureComponent);
+            std::printf("\"host\":%.17g,\"device\":%.17g,", comparison.failureHost,
+                        comparison.failureDevice);
+            std::printf("\"input\":[%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g]}",
+                        hostBatch.rhoA[comparison.failurePoint],
+                        hostBatch.rhoB[comparison.failurePoint],
+                        hostBatch.sigmaAa[comparison.failurePoint],
+                        hostBatch.sigmaAb[comparison.failurePoint],
+                        hostBatch.sigmaBb[comparison.failurePoint],
+                        hostBatch.tauA[comparison.failurePoint],
+                        hostBatch.tauB[comparison.failurePoint]);
+        }
+
+        std::printf("}");
     }
 
     std::printf("\n],\"pass\":%s}\n", allPass ? "true" : "false");
