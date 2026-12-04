@@ -163,13 +163,14 @@ TEST(D4HessianTermsTest, EveryNamedBlockIsLoadBearing) {
         });
 
         // The measured differences set the bars.  The ATM coefficient
-        // curvature contributes ~1e-9 to the Hessian on the pi systems: the
-        // 1e-6 the plan hoped for is not reachable on the shipped fixtures,
-        // but 1e-9 is five orders above the FD match noise (7.6e-15), so the
-        // control's bar is 1e-10.  The other blocks clear 1e-6 on every polar
-        // fixture.  The equilateral argon trimer's symmetric CN and charge
-        // adjoints cancel the coordination and charge blocks outright, so it
-        // is not a fixture for them.
+        // curvature is the C9 CN cross-curvature alone: the three-body model
+        // takes no charge response (its coefficients are the zero-charge C6),
+        // so the block contributes 1.3e-12 on benzene and less elsewhere,
+        // about two orders above the FD match noise (7.6e-15); its bar is
+        // 1e-13.  The other blocks clear 1e-6 on every polar fixture.  The
+        // equilateral argon trimer's symmetric CN and charge adjoints cancel
+        // the coordination and charge blocks outright, so it is not a fixture
+        // for them.
         const std::string fixture = item.fixture;
         const bool polar = fixture != "ar3_equilateral";
         const bool piSystem = fixture == "benzene" || fixture == "acetate-";
@@ -184,7 +185,7 @@ TEST(D4HessianTermsTest, EveryNamedBlockIsLoadBearing) {
 
         if (piSystem)
         {
-            EXPECT_GT(atm, 1e-10) << item.fixture;
+            EXPECT_GT(atm, 1e-13) << item.fixture;
         }
     }
 }
