@@ -570,6 +570,7 @@ is the out-of-tree consumer project, and CI runs it in static and shared builds
 unknown required component and the per-DLL export-domain check.
 
 The version file uses `SameMinorVersion` for the 0.x series: a 0.20 consumer
-accepts 0.20.x and not 0.21. All three components are always installed;
-`find_package(excgrid COMPONENTS ...)` selects what the caller requires, never
-a partial installation.
+accepts 0.20.x and not 0.21. All components, the optional-backend
+`excgrid::xc-device` included, are always installed; `find_package(excgrid
+COMPONENTS ...)` selects what the caller requires, never a partial
+installation.
