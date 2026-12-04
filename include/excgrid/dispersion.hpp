@@ -87,6 +87,13 @@ struct D3Request {
     /// 0 and 1 return the energy and its analytic gradient; 2 adds the analytic
     /// coordinate Hessian.
     int derivativeOrder = 0;
+    /// The pair cut-off as a squared distance, Bohr^2: a pair is skipped when
+    /// its squared distance exceeds it.  2000 Bohr^2 is the reference
+    /// program's D3 default (a radius of 44.72 Bohr, 23.67 angstrom).  The
+    /// operation-count records raise it above their cluster diameter so the
+    /// counted pairs are not cutoff-pruned; a raised value is a counting
+    /// policy for scale records, not a different model.
+    double pairCutoffSquaredBohr = 2000.0;
 };
 
 /// The standard D3 parameter set of one method family in the selected damping.

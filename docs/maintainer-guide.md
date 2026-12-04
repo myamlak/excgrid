@@ -118,6 +118,14 @@ Three independent channels, and they cover different things:
   kernel is covered the moment it is registered — but the reference must be
   regenerated (by an explicit PR that explains the numerical movement) or the
   new functional's records will be missing.
+- **The operation-count records** (`tools/dispersion_operation_counts.cpp`,
+  regenerating `tests/data/dispersion_counts/`): the D3/D4 counters are
+  observed at the real loop, factorisation and solve sites, and the two argon
+  records pin the full-combinatorial counts under the raised 60 angstrom
+  counting cutoffs. Regenerate them only with the pinned Release configuration
+  the data folder's README states, and read a change in visited work, solve
+  orders or peak bytes as the regression signal — never elapsed time. See
+  `docs/records/dispersion-operation-counts-0.22.0.md`.
 - **The exact-condition identities.** Note that the UEG exact-condition and
   `VxcIntegratesToExc` identities are Slater-exchange identities only — their
   own comments say why — so they are not a channel that covers a new GGA

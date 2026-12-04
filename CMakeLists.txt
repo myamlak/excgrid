@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.21.0 LANGUAGES CXX)
+project(excgrid VERSION 0.22.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -186,6 +186,13 @@ if (EXCGRID_TOP_LEVEL)
     target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
     target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
 
+    add_executable(excgrid-dispersion-counts tools/dispersion_operation_counts.cpp)
+    target_link_libraries(excgrid-dispersion-counts PRIVATE excgrid)
+    target_compile_features(excgrid-dispersion-counts PRIVATE cxx_std_23)
+    # The state string the record quotes is the one the libraries are built
+    # with, so the tool reports the same policy its counted code follows.
+    excgrid_set_fp_contract_off(excgrid-dispersion-counts)
+
     add_executable(excgrid-numeric-contract tools/numeric_contract.cpp)
     target_link_libraries(excgrid-numeric-contract PRIVATE excgrid)
     target_compile_features(excgrid-numeric-contract PRIVATE cxx_std_23)
@@ -227,6 +234,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d3_hessian_test.cpp
         tests/d3_test.cpp
         tests/d3_typed_test.cpp
+        tests/dispersion_counts_test.cpp
         tests/d4_atm_test.cpp
         tests/d4_frozen_charge_test.cpp
         tests/d4_gradient_test.cpp

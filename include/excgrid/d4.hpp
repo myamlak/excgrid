@@ -253,6 +253,13 @@ struct D4Request {
     int derivativeOrder = 0;
     bool threeBody = true; ///< Whether the Axilrod-Teller-Muto term is summed.
     double totalCharge = 0.0; ///< The system's total charge, units of the elementary charge.
+    /// The three-body cutoff, Bohr: a triple is summed only when every pair
+    /// distance is strictly below it.  40 Bohr is the reference program's
+    /// default, reproduced at 39.9 Bohr summed and 40.1 Bohr excluded.  The
+    /// operation-count records raise it above their cluster diameter so the
+    /// counted triples are not cutoff-pruned; a raised value is a counting
+    /// policy for scale records, not a different model.
+    double threeBodyCutoffBohr = 40.0;
 };
 
 /// A D4 evaluation result.
