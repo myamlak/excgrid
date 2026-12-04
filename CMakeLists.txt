@@ -173,10 +173,11 @@ add_library(excgrid::excgrid ALIAS excgrid)
 target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
 set_target_properties(excgrid PROPERTIES EXPORT_NAME excgrid)
 
-# One package, four imported targets: excgrid::grid, excgrid::xc,
-# excgrid::dispersion and the compatibility umbrella excgrid::excgrid.  All
-# three components are always installed; a component list in find_package
-# selects what the caller requires, not a partial installation.
+# One package, five imported targets: excgrid::grid, excgrid::xc,
+# excgrid::dispersion, the optional-backend excgrid::xc-device and the
+# compatibility umbrella excgrid::excgrid.  All components are always
+# installed; a component list in find_package selects what the caller
+# requires, not a partial installation.
 install(TARGETS
     excgrid-grid excgrid-xc excgrid-dispersion excgrid-xc-device excgrid
     EXPORT excgridTargets

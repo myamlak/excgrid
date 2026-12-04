@@ -550,6 +550,7 @@ compatibility umbrella:
 | Imported target | Library | Public headers that carry its symbols |
 |---|---|---|
 | `excgrid::grid` | `excgrid-grid` | `grid.hpp`, `grid_derivatives.hpp`, `grid_level.hpp` |
+| `excgrid::xc-device` | `excgrid-xc-device` | `cuda/xc_batch.hpp` (the host batch runs in every build; a CPU-only build answers `kCudaNotBuilt`) |
 | `excgrid::xc` | `excgrid-xc` | `kernel.hpp`, `kernels.hpp`, `components.hpp` |
 | `excgrid::dispersion` | `excgrid-dispersion` | `dispersion.hpp`, `d4.hpp`, `internal/d4_scale.hpp` |
 | `excgrid::excgrid` | umbrella | links all three, in that order |
