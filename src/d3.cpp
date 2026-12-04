@@ -475,6 +475,14 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
                 continue;
             }
 
+            if (operations != nullptr)
+            {
+                // The Hessian's pair pass accumulates its own second-derivative
+                // terms for every admitted pair, so the staged passes count as
+                // accumulated terms exactly as D4's staged triple passes do.
+                operations->pairTermsAccumulated += 1;
+            }
+
             const std::size_t za = geometry.atoms[a].atomicNumber;
             const std::size_t zb = geometry.atoms[b].atomicNumber;
             const double r = std::sqrt(r2);
