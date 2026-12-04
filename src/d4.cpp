@@ -9,6 +9,7 @@
 #include "d4_reference_counts.inc"
 #include "d4_tables.inc"
 #include "excgrid/d4.hpp"
+#include "excgrid/internal/dispersion_counts.hpp"
 #include "excgrid/internal/d4_hessian_terms.hpp"
 #include "excgrid/internal/d4_scale.hpp"
 
@@ -315,8 +316,13 @@ struct EeqState {
 
 // The Cholesky factor of a symmetric matrix (row-major, the lower triangle is
 // read); false when a pivot is not positive, which is the fallback trigger.
-bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lower,
-                    std::size_t n) {
+bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lower, std::size_t n,
+                    internal::DispersionOperationCounts* operations = nullptr) {
+    if (operations != nullptr)
+    {
+        operations->choleskyOrders.push_back(n);
+    }
+
     lower.assign(n * n, 0.0);
 
     for (std::size_t i = 0; i < n; ++i)
@@ -349,7 +355,14 @@ bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lowe
 }
 
 // Solves L L^T x = b in place.
-void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std::size_t n) {
+void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std::size_t n,
+                   internal::DispersionOperationCounts* operations = nullptr) {
+    if (operations != nullptr)
+    {
+        operations->triangularSolveCalls += 1;
+        operations->solveOrders.push_back(n);
+    }
+
     for (std::size_t i = 0; i < n; ++i)
     {
         double sum = b[i];
@@ -378,7 +391,8 @@ void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std
 // The EEQ system of equation 5: one factorisation of the symmetric positive
 // definite kernel, the constraint block eliminated against two solves.  The
 // factor and y are kept for the derivative chain.
-Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge) {
+Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
+                         internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
     EeqState state;
     state.size = n;
@@ -430,12 +444,12 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge) {
 
     state.ones.assign(n, 1.0);
 
-    if (CholeskyFactor(state.kernel, state.factor, n))
+    if (CholeskyFactor(state.kernel, state.factor, n, operations))
     {
         std::vector<double> solution = state.rhs;
         std::vector<double> constraint = state.ones;
-        CholeskySolve(state.factor, solution, n);
-        CholeskySolve(state.factor, constraint, n);
+        CholeskySolve(state.factor, solution, n, operations);
+        CholeskySolve(state.factor, constraint, n, operations);
 
         double norm = 0.0;
         double shift = 0.0;
@@ -516,7 +530,7 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge) {
 // The partial charges alone; the empty vector is the failure signal the older
 // entry points use.
 std::vector<double> EeqCharges(const Geometry& geometry, double totalCharge) {
-    const Result<EeqState> state = SolveEeq(geometry, totalCharge);
+    const Result<EeqState> state = SolveEeq(geometry, totalCharge, nullptr);
 
     if (!state.has_value())
     {
@@ -894,7 +908,8 @@ struct TwoBodyEvaluation {
 // cannot disagree about which pairs the energy sums.
 Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Parameters& parameters,
                                           std::span<const int> counts, double totalCharge,
-                                          bool withDerivatives, bool withSecondDerivatives) {
+                                          bool withDerivatives, bool withSecondDerivatives,
+                                        internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -925,7 +940,7 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
     }
 
     result.coordinationNumbers = std::move(*coordination);
-    auto eeq = SolveEeq(geometry, totalCharge);
+    auto eeq = SolveEeq(geometry, totalCharge, operations);
 
     if (!eeq.has_value())
     {
@@ -990,6 +1005,11 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
         for (std::size_t b = a + 1; b < n; ++b)
         {
+            if (operations != nullptr)
+            {
+                operations->pairCandidates += 1;
+            }
+
             const int elementB = geometry.atoms[b].atomicNumber;
             const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
             const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
@@ -998,6 +1018,11 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
             if (r <= 0.0)
             {
+                if (operations != nullptr)
+                {
+                    operations->pairCutoffRejects += 1;
+                }
+
                 continue;
             }
 
@@ -1027,6 +1052,12 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
             energy += parameters.s6 * (*c6) / (r6 + damped6)
                       + parameters.s8 * c8 / (r8 + damped8);
+
+            if (operations != nullptr)
+            {
+                operations->pairTermsAccumulated += 1;
+                operations->d4TwoBodyPairAccumulations += 1;
+            }
         }
     }
 
@@ -1058,9 +1089,9 @@ struct TripleContribution {
 // One triple's term, or false when the cutoff or a missing pair excludes it.
 bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc, double c6ca,
                    double radiusAb, double radiusBc, double radiusCa,
-                   const D4Parameters& parameters, TripleContribution& out) {
-    if (!(rab < kThreeBodyCutoffBohr) || !(rbc < kThreeBodyCutoffBohr)
-        || !(rca < kThreeBodyCutoffBohr))
+                   const D4Parameters& parameters, double cutoffBohr,
+                   TripleContribution& out) {
+    if (!(rab < cutoffBohr) || !(rbc < cutoffBohr) || !(rca < cutoffBohr))
     {
         return false;
     }
@@ -1110,7 +1141,9 @@ bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc,
 // pair coefficients are the two-body pass's own, so the three-body term rides
 // the same coordination-number and charge chain.
 double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
-                       const std::vector<D4TwoBodyPair>& pairs) {
+                       const std::vector<D4TwoBodyPair>& pairs,
+                       internal::DispersionOperationCounts* operations = nullptr,
+                       double cutoffBohr = kThreeBodyCutoffBohr) {
     if (parameters.s9 == 0.0)
     {
         return 0.0;
@@ -1156,15 +1189,29 @@ double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
         {
             for (std::size_t c = b + 1; c < n; ++c)
             {
+                if (operations != nullptr)
+                {
+                    operations->tripleCandidates += 1;
+                }
+
                 TripleContribution term;
 
                 if (ComputeTriple(distance[a * n + b], distance[b * n + c],
                                   distance[c * n + a], c6[a * n + b], c6[b * n + c],
                                   c6[c * n + a], dampingRadius[a * n + b],
                                   dampingRadius[b * n + c], dampingRadius[c * n + a],
-                                  parameters, term))
+                                  parameters, cutoffBohr, term))
                 {
                     energy += term.energy;
+
+                    if (operations != nullptr)
+                    {
+                        operations->tripleTermsAccumulated += 1;
+                        operations->d4AtmTripletAccumulations += 1;
+                    }
+                } else if (operations != nullptr)
+                {
+                    operations->tripleCutoffRejects += 1;
                 }
             }
         }
@@ -1621,8 +1668,10 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
 // counted triple.
 template <typename Consumer>
 void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& parameters,
-                          const TwoBodyEvaluation& evaluation, D4Core& core,
-                          bool threeBody, Consumer&& consumer) {
+                          const TwoBodyEvaluation& evaluation, D4Core& core, bool threeBody,
+                          Consumer&& consumer,
+                          internal::DispersionOperationCounts* operations = nullptr,
+                          double cutoffBohr = kThreeBodyCutoffBohr) {
     const std::size_t n = geometry.atoms.size();
 
     if (!threeBody || parameters.s9 == 0.0 || n < 3)
@@ -1648,15 +1697,31 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
         {
             for (std::size_t c = b + 1; c < n; ++c)
             {
+                if (operations != nullptr)
+                {
+                    operations->tripleCandidates += 1;
+                }
+
                 TripleContribution term;
 
                 if (!ComputeTriple(core.distance[a * n + b], core.distance[b * n + c],
                                    core.distance[c * n + a], c6[a * n + b], c6[b * n + c],
                                    c6[c * n + a], dampingRadius[a * n + b],
                                    dampingRadius[b * n + c], dampingRadius[c * n + a],
-                                   parameters, term))
+                                   parameters, cutoffBohr, term))
                 {
+                    if (operations != nullptr)
+                    {
+                        operations->tripleCutoffRejects += 1;
+                    }
+
                     continue;
+                }
+
+                if (operations != nullptr)
+                {
+                    operations->tripleTermsAccumulated += 1;
+                    operations->d4AtmTripletAccumulations += 1;
                 }
 
                 D4Triple triple;
@@ -1728,7 +1793,8 @@ struct D4Adjoints {
     std::vector<double> projected; ///< The projected charge adjoint lambda.
 };
 
-D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& core) {
+D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& core,
+                            internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = evaluation.eeq.size;
     D4Adjoints adjoints;
     adjoints.coordination.assign(n, 0.0);
@@ -1753,7 +1819,7 @@ D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& co
         return adjoints;
     }
 
-    CholeskySolve(evaluation.eeq.factor, adjoints.projected, n);
+    CholeskySolve(evaluation.eeq.factor, adjoints.projected, n, operations);
     double projection = 0.0;
 
     for (double value : adjoints.projected)
@@ -1863,9 +1929,11 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
 // charges, with the charge response taken by one adjoint solve on the energy
 // pass's kept factor.
 Result<D4Result> EvaluateD4Gradient(const Geometry& geometry, const D4Parameters& parameters,
-                                    std::span<const int> counts, const D4Request& request) {
+                                    std::span<const int> counts, const D4Request& request,
+                                    internal::DispersionOperationCounts* operations = nullptr) {
     auto evaluation =
-        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, false);
+        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, false,
+                         operations);
 
     if (!evaluation.has_value())
     {
@@ -1899,9 +1967,10 @@ Result<D4Result> EvaluateD4Gradient(const Geometry& geometry, const D4Parameters
                                              triple.firstDerivatives.rbc);
                              AddPairGradient(gradient, core, n, triple.third, triple.first,
                                              triple.firstDerivatives.rca);
-                         });
+                         },
+                         operations, request.threeBodyCutoffBohr);
 
-    const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core);
+    const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core, operations);
     AddAdjointGradient(gradient, geometry, *evaluation, core, adjoints);
 
     D4Result result;
@@ -2054,10 +2123,12 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
 // identities of the constrained charge solve.
 Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters& parameters,
                                    std::span<const int> counts, const D4Request& request,
-                                   const internal::D4HessianTerms& terms) {
+                                   const internal::D4HessianTerms& terms,
+                                   internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
     auto evaluation =
-        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, true);
+        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, true,
+                         operations);
 
     if (!evaluation.has_value())
     {
@@ -2102,9 +2173,10 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                                              triple.firstDerivatives.rbc);
                              AddPairGradient(gradient, core, n, triple.third, triple.first,
                                              triple.firstDerivatives.rca);
-                         });
+                         },
+                         operations, request.threeBodyCutoffBohr);
 
-    const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core);
+    const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core, operations);
     AddAdjointGradient(gradient, geometry, *evaluation, core, adjoints);
 
     const std::size_t variables = 2 * n;
@@ -2286,7 +2358,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             addTransposedBlock(triple.third, triple.first, blockAC);
             addBlock(triple.second, triple.third, blockBC);
             addTransposedBlock(triple.third, triple.second, blockBC);
-                         });
+                         },
+                         operations, request.threeBodyCutoffBohr);
 
     // E_Rv: d^2E/dR dv at fixed coordinates, from the pairs' mixed derivative
     // d^2E/dr dC6 and their C6 variable derivatives.
@@ -2331,7 +2404,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
                          [&](const D4Triple& triple) {
                              AddTripleMixed(triple, n, variables, core, mixed);
-                         });
+                         },
+                         operations, request.threeBodyCutoffBohr);
 
     // J: the internal variables' coordinate Jacobian.  The weight-CN rows are
     // the counting function's pair derivatives; the charge rows are the
@@ -2395,7 +2469,7 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                 rhs[b] -= kernelSlope * evaluation->charges[c] * along;
             }
 
-            CholeskySolve(evaluation->eeq.factor, rhs, n);
+            CholeskySolve(evaluation->eeq.factor, rhs, n, operations);
 
             double projection = 0.0;
 
@@ -2450,7 +2524,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
                              [&](const D4Triple& triple) {
                                  AddTripleVariableSecond(triple, n, variables, core, vv);
-                             });
+                             },
+                         operations, request.threeBodyCutoffBohr);
     }
 
     // E_Rv J + (E_Rv J)^T.
@@ -3096,8 +3171,9 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
     return std::move(evaluation->pairs);
 }
 
-Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
-                            const D4Request& request) {
+Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Parameters& parameters,
+                                      const D4Request& request,
+                                      internal::DispersionOperationCounts* operations) {
     if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
@@ -3106,17 +3182,17 @@ Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parame
     if (request.derivativeOrder == 1)
     {
         return EvaluateD4Gradient(geometry, parameters, d4tables::kReferenceGaussianCount,
-                                  request);
+                                  request, operations);
     }
 
     if (request.derivativeOrder == 2)
     {
         return EvaluateD4Hessian(geometry, parameters, d4tables::kReferenceGaussianCount,
-                                 request, internal::D4HessianTerms{});
+                                 request, internal::D4HessianTerms{}, operations);
     }
 
     auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
-                                      request.totalCharge, false, false);
+                                      request.totalCharge, false, false, operations);
 
     if (!evaluation.has_value())
     {
@@ -3125,13 +3201,27 @@ Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parame
 
     D4Result result;
     result.twoBodyEnergy = evaluation->energy;
-    result.threeBodyEnergy = request.threeBody
-                                 ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs)
-                                 : 0.0;
+    result.threeBodyEnergy =
+        request.threeBody
+            ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs, operations,
+                              request.threeBodyCutoffBohr)
+            : 0.0;
     result.energy = result.twoBodyEnergy + result.threeBodyEnergy;
     result.charges = std::move(evaluation->charges);
     result.coordinationNumbers = std::move(evaluation->coordinationNumbers);
     return result;
+}
+
+Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
+                            const D4Request& request) {
+    return D4EvaluateWithCounts(geometry, parameters, request, nullptr);
+}
+
+Result<D4Result> internal::D4EvaluateCounted(const Geometry& geometry,
+                                             const D4Parameters& parameters,
+                                             const D4Request& request,
+                                             internal::DispersionOperationCounts& counts) {
+    return D4EvaluateWithCounts(geometry, parameters, request, &counts);
 }
 
 Result<DispersionModel> DispersionModelFromKey(std::string_view key) {    // The two corrections this library ships.  D3 is the zero-damping
