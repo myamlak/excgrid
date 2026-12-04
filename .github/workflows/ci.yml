@@ -610,7 +610,7 @@ jobs:
       - name: "Static: the out-of-tree consumer matrix"
         run: |
           set -euo pipefail
-          for mode in grid xc dispersion umbrella optional-component; do
+          for mode in grid xc dispersion device umbrella optional-component; do
             cmake -S tests/package-consumer -B "consumer-static-$mode" \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
                   -DCMAKE_PREFIX_PATH="$PWD/prefix-static" -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
@@ -636,7 +636,7 @@ jobs:
         run: |
           set -euo pipefail
           export LD_LIBRARY_PATH="$PWD/prefix-shared/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          for mode in grid xc dispersion umbrella; do
+          for mode in grid xc dispersion device umbrella; do
             cmake -S tests/package-consumer -B "consumer-shared-$mode" \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
                   -DCMAKE_PREFIX_PATH="$PWD/prefix-shared" -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
@@ -667,7 +667,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$PWD/prefix-shared/bin:$PATH"
-          for mode in grid xc dispersion umbrella; do
+          for mode in grid xc dispersion device umbrella; do
             cmake -S tests/package-consumer -B "consumer-shared-$mode" -G Ninja \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/prefix-shared" \
                   -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
@@ -679,7 +679,7 @@ jobs:
         run: |
           set -euo pipefail
           prefix="$PWD/prefix-shared"
-          for dll in grid xc dispersion; do
+          for dll in grid xc dispersion xc-device; do
             test -f "$prefix/bin/excgrid-$dll.dll"
             test -f "$prefix/lib/excgrid-$dll.lib"
             dumpbin //exports "$prefix/bin/excgrid-$dll.dll" > "exports-$dll.txt"
@@ -687,6 +687,7 @@ jobs:
           grep -q "BlockGrid" exports-grid.txt
           grep -q "FindFunctional" exports-xc.txt
           grep -q "GrimmeD3" exports-dispersion.txt
+          grep -q "EvaluateBatchCuda" exports-xc-device.txt
           if grep -q "FindFunctional" exports-grid.txt; then echo "grid must not export the xc API" >&2; exit 1; fi
           if grep -q "BlockGrid" exports-xc.txt; then echo "xc must not export the grid API" >&2; exit 1; fi
           if grep -q "BlockGrid" exports-dispersion.txt; then echo "dispersion must not export the grid API" >&2; exit 1; fi
