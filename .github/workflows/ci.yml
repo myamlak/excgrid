@@ -523,7 +523,8 @@ jobs:
       - name: Codegen freshness (regenerate every kernel to a temp dir, then diff)
         run: |
           .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
-          git diff --exit-code -- generated/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code -- generated/ cuda/generated/
 
   # -------------------------------------------------------------------------
   # The zero-warning Doxygen gate, as its own blocking leg on every push and

@@ -20,12 +20,13 @@
     ]; ?>// The banner and the kernel.hpp include are emitted by the calling .ey, which
 // always precedes this skeleton, so they are not repeated here.
 
+<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl())); ?>
 #include <cmath>
 #include <limits>
 
-namespace excgrid {
+<? If(ExCppDevice = 1, WriteString("namespace excgrid::device::kernels {"), WriteString("namespace excgrid {")); ?>
 
-XcKernelValue <? WriteString(fname); ?>(double rhoA, double rhoB)
+<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA, double rhoB)
 {
     constexpr double eps = std::numeric_limits<double>::epsilon();
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -76,7 +77,7 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA, double rhoB)
     // that would answer zeros.  clang-format normalises what is written here,
     // so only the token sequence has to be right.
     ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries))) [
-        WriteString("void " : fname : "SecondDerivatives(double rhoA, double rhoB," : Nl());
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "SecondDerivatives(double rhoA, double rhoB," : Nl());
         WriteString("                                              PointSecondDerivativeMatrix& matrix)" : Nl());
         WriteString("{" : Nl());
         WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
@@ -95,7 +96,7 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA, double rhoB)
         WriteString(Nl());
     ];
     ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
-        WriteString("void " : fname : "ThirdDerivatives(double rhoA, double rhoB," : Nl());
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "ThirdDerivatives(double rhoA, double rhoB," : Nl());
         WriteString("                                              PointThirdDerivativeTensor& tensor)" : Nl());
         WriteString("{" : Nl());
         WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}},

@@ -67,6 +67,7 @@ FUNCTIONALS = [
 ROOT = Path(__file__).resolve().parent.parent
 DEFS_DIR = ROOT / "xc_defs"
 GENERATED_DIR = ROOT / "generated"
+DEVICE_GENERATED_DIR = ROOT / "cuda" / "generated"
 YACAS_CANDIDATES = [
     ROOT / "tools" / "yacas" / "bin" / "yacas.exe",
     ROOT / "tools" / "yacas" / "bin" / "yacas",
@@ -385,7 +386,12 @@ def check_tier_declarations(generated_dir, functionals=FUNCTIONALS):
     """
     declared = set()
     for suffix in TIER_SUFFIXES:
-        declaration = re.compile(rf"^void\s+(\w+{suffix})\s*\(", re.MULTILINE)
+        # The public headers annotate the tier declarations with the export
+        # macro; the generated definitions carry no macro, so the two sides
+        # need different patterns.
+        declaration = re.compile(
+            rf"^(?:EXCGRID_XC_EXPORT\s+)?void\s+(\w+{suffix})\s*\(",
+            re.MULTILINE)
         for site in TIER_DECLARATION_SITES:
             declared.update(declaration.findall(site.read_text(encoding="utf-8")))
 
@@ -413,7 +419,8 @@ def check_tier_declarations(generated_dir, functionals=FUNCTIONALS):
 
 
 def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
-               kernel_timeout=KERNEL_TIMEOUT_SECONDS, functionals=FUNCTIONALS, jobs=1):
+               kernel_timeout=KERNEL_TIMEOUT_SECONDS, functionals=FUNCTIONALS, jobs=1,
+               device_output_dir=None):
     yacas = find_tool(yacas_arg, os.environ.get("EXCGRID_YACAS"),
                       [str(p) for p in YACAS_CANDIDATES], "yacas")
     clang_format = find_tool(clang_format_arg, os.environ.get("EXCGRID_CLANG_FORMAT"),
@@ -441,15 +448,45 @@ def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
     if jobs <= 1:
         for ey_name, cpp_name in functionals:
             one(ey_name, cpp_name)
-        return
+    else:
+        # Each kernel is an independent yacas process writing its own output
+        # file; the byte comparison after this call is unchanged.  jobs is a
+        # scheduling knob, never a change to what is generated.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            futures = [pool.submit(one, ey_name, cpp_name)
+                       for ey_name, cpp_name in functionals]
+            for future in concurrent.futures.as_completed(futures):
+                future.result()
 
-    # Each kernel is an independent yacas process writing its own output file;
-    # the byte comparison after this call is unchanged.  jobs is a scheduling
-    # knob, never a change to what is generated.
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(one, ey_name, cpp_name) for ey_name, cpp_name in functionals]
-        for future in concurrent.futures.as_completed(futures):
-            future.result()
+    # The device pass: the same sources, staged with the device target set, so
+    # the host and device outputs share one formula source and one printer.
+    if device_output_dir is not None:
+        device_output_dir = Path(device_output_dir)
+        device_output_dir.mkdir(parents=True, exist_ok=True)
+
+        with tempfile.TemporaryDirectory(prefix="excgrid-codegen-device-") as staging:
+
+            def one_device(ey_name, cpp_name):
+                staged = Path(staging) / ey_name
+                staged.write_text(
+                    "<? ExCppDevice := 1; ?>\n"
+                    + (DEFS_DIR / ey_name).read_text(encoding="utf-8"),
+                    encoding="utf-8", newline="\n")
+                with print_lock:
+                    print(f"generating cuda/{Path(cpp_name).stem}.cu", flush=True)
+                generate_one(yacas, scripts_root, staged,
+                             device_output_dir / (Path(cpp_name).stem + ".cu"),
+                             clang_format, kernel_timeout)
+
+            if jobs <= 1:
+                for ey_name, cpp_name in functionals:
+                    one_device(ey_name, cpp_name)
+            else:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+                    futures = [pool.submit(one_device, ey_name, cpp_name)
+                               for ey_name, cpp_name in functionals]
+                    for future in concurrent.futures.as_completed(futures):
+                        future.result()
 
 
 def select_functionals(only):
@@ -505,17 +542,26 @@ def main():
         with tempfile.TemporaryDirectory(prefix="excgrid-codegen-") as tmp:
             tmp_dir = Path(tmp)
             regenerate(tmp_dir, args.yacas, args.clang_format, kernel_timeout, functionals,
-                       args.jobs)
+                       args.jobs, device_output_dir=tmp_dir / "device")
             mismatches = []
-            for _, cpp_name in functionals:
-                committed = (GENERATED_DIR / cpp_name).read_text(encoding="utf-8")
-                fresh = (tmp_dir / cpp_name).read_text(encoding="utf-8")
+            comparisons = [(GENERATED_DIR / cpp_name, tmp_dir / cpp_name)
+                           for _, cpp_name in functionals]
+            comparisons += [
+                (DEVICE_GENERATED_DIR / (Path(cpp_name).stem + ".cu"),
+                 tmp_dir / "device" / (Path(cpp_name).stem + ".cu"))
+                for _, cpp_name in functionals]
+            for committed_path, fresh_path in comparisons:
+                committed = (committed_path.read_text(encoding="utf-8")
+                             if committed_path.exists() else "")
+                fresh = fresh_path.read_text(encoding="utf-8")
                 if committed != fresh:
-                    mismatches.append(cpp_name)
+                    label = (str(committed_path.relative_to(ROOT))
+                             if committed_path.is_relative_to(ROOT)
+                             else str(committed_path))
+                    mismatches.append(label)
                     diff = "\n".join(difflib.unified_diff(
                         committed.splitlines(), fresh.splitlines(),
-                        fromfile=f"generated/{cpp_name}", tofile="regenerated",
-                        lineterm=""))
+                        fromfile=label, tofile="regenerated", lineterm=""))
                     print(diff)
             tier_complaints = check_tier_declarations(tmp_dir, functionals)
             for complaint in tier_complaints:
@@ -531,7 +577,7 @@ def main():
             return 0
 
     regenerate(GENERATED_DIR, args.yacas, args.clang_format, kernel_timeout, functionals,
-               args.jobs)
+               args.jobs, device_output_dir=DEVICE_GENERATED_DIR)
 
     # Before the manifest: a tree whose tiers do not link has not earned a blessing.
     tier_complaints = check_tier_declarations(GENERATED_DIR, functionals)

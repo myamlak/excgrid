@@ -7,6 +7,15 @@
 RuleBase("ExCppForm", {expression});
 RuleBase("ExCppForm", {expression, precedence});
 
+// The codegen target: 0 prints the host form (the default), 1 the device form,
+// in which the math calls route through the host/device wrappers of
+// excgrid/internal/xc_math.hpp.  A device run stages the kernel's .ey with
+// ExCppDevice set before Use()ing this file; the host emission is unchanged
+// by the flag's existence - byte-identity of the host outputs is the
+// freshness gate's condition.
+If(IsBound(ExCppDevice), True, ExCppDevice := 0);
+ExCppMathPrefix() := If(ExCppDevice = 1, "xc_math::", "std::");
+
 ExCppFormMaxPrec() := 60000;
 
 Function("ExCppFormBracketIf", {pred, string})
@@ -60,7 +69,7 @@ Function("ExCppFormBracketIf", {pred, string})
 // Powers print as std::pow; the base and exponent are never bracketed.
 100 # ExCppForm(_x ^ _y, _p) <--
     ExCppFormBracketIf(p <= OpPrecedence("^"),
-        ConcatStrings("std::pow(", ExCppForm(x, ExCppFormMaxPrec()), ", ",
+        ConcatStrings(ExCppMathPrefix(), "pow(", ExCppForm(x, ExCppFormMaxPrec()), ", ",
                       ExCppForm(y, ExCppFormMaxPrec()), ")"));
 
 // Ordering comparisons (a piecewise kernel's branch condition).  yacas parses every one
@@ -77,7 +86,7 @@ Function("ExCppFormBracketIf", {pred, string})
     ConcatStrings(ExCppForm(Listify(expr)[2], ExCppFormMaxPrec()), " = ",
                   ExCppForm(Listify(expr)[3], ExCppFormMaxPrec()));
 
-LocalSymbols(exCppFormMathFunctions) [
+LocalSymbols(exCppFormMathFunctions, exCppFormMathFunctionsDevice) [
     exCppFormMathFunctions :=
     {
       {"Sqrt", "std::sqrt"}, {"Exp", "std::exp"}, {"Ln", "std::log"},
@@ -90,8 +99,22 @@ LocalSymbols(exCppFormMathFunctions) [
       {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"},
       {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"}
     };
+    // The device form routes the math through the host/device wrappers; the
+    // AsinhOverX helpers are device-callable under the same qualified names.
+    exCppFormMathFunctionsDevice :=
+    {
+      {"Sqrt", "xc_math::sqrt"}, {"Exp", "xc_math::exp"}, {"Ln", "xc_math::log"},
+      {"ArcSinh", "xc_math::asinh"}, {"ArcTan", "xc_math::atan"}, {"Abs", "xc_math::abs"},
+      {"Cos", "xc_math::cos"}, {"Sin", "xc_math::sin"}, {"ArcCos", "xc_math::acos"},
+      {"ArcSin", "xc_math::asin"}, {"Tan", "xc_math::tan"}, {"Max", "xc_math::max"},
+      {"Min", "xc_math::min"},
+      {"X'AsinhOverX", "excgrid::internal::AsinhOverX"},
+      {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"},
+      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"}
+    };
 
-    ExCppFormMathFunctions() := exCppFormMathFunctions;
+    ExCppFormMathFunctions() :=
+        If(ExCppDevice = 1, exCppFormMathFunctionsDevice, exCppFormMathFunctions);
 ];
 
 120 # ExCppForm(expr_IsFunction, _p) _
