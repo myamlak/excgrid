@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/xc_export.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -114,19 +116,19 @@ struct ComponentInfo {
 /// The whole table, in identifier order.
 /// \returns The table; its size is kComponentCapacity.
 /// \ingroup excgrid-components
-[[nodiscard]] std::span<const ComponentInfo> ComponentTable() noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT std::span<const ComponentInfo> ComponentTable() noexcept;
 
 /// One identifier's entry.
 /// \param id The identifier.
 /// \returns Its table entry.
 /// \ingroup excgrid-components
-[[nodiscard]] const ComponentInfo& Describe(Component id) noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT const ComponentInfo& Describe(Component id) noexcept;
 
 /// Whether an identifier is active in this build.
 /// \param id The identifier.
 /// \returns True when its flags carry kComponentActive.
 /// \ingroup excgrid-components
-[[nodiscard]] bool IsActive(Component id) noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT bool IsActive(Component id) noexcept;
 
 /// The index an identifier occupies.
 /// \param id The identifier.

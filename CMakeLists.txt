@@ -2,7 +2,13 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.19.0 LANGUAGES CXX)
+project(excgrid VERSION 0.20.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+include(GenerateExportHeader)
+
+option(BUILD_SHARED_LIBS "Build shared excgrid component libraries" OFF)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(EXCGRID_TOP_LEVEL ON)
@@ -18,13 +24,39 @@ option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ON)
 
 # Three component libraries behind one umbrella.  excgrid::excgrid keeps its
 # old meaning: linking it brings all three, so existing consumers do not change.
+#
+# Each component carries its own generated export header and one export domain:
+# a symbol built into excgrid-grid is exported from excgrid-grid's DLL and not
+# from another component's.  The header is generated for static builds too, so
+# the public includes are unconditional; the static define makes its macro empty
+# and travels to consumers through the exported target.
 function(excgrid_component name)
     add_library(excgrid-${name} ${ARGN})
     add_library(excgrid::${name} ALIAS excgrid-${name})
+    string(TOUPPER "${name}" name_upper)
+    set_target_properties(excgrid-${name} PROPERTIES
+        EXPORT_NAME ${name}
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN YES)
     target_include_directories(excgrid-${name} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>)
+        $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     target_compile_features(excgrid-${name} PUBLIC cxx_std_23)
+    set(export_header
+        "${PROJECT_BINARY_DIR}/generated/include/excgrid/${name}_export.h")
+    file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/generated/include/excgrid")
+    generate_export_header(excgrid-${name}
+        BASE_NAME "EXCGRID_${name_upper}"
+        EXPORT_FILE_NAME "${export_header}"
+        EXPORT_MACRO_NAME "EXCGRID_${name_upper}_EXPORT"
+        STATIC_DEFINE "EXCGRID_${name_upper}_STATIC_DEFINE")
+    install(FILES "${export_header}"
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/excgrid")
+    if (NOT BUILD_SHARED_LIBS)
+        target_compile_definitions(excgrid-${name} PUBLIC
+            "EXCGRID_${name_upper}_STATIC_DEFINE")
+    endif()
     # TARGET-SCOPED on purpose: directory scope would also gate the fetched GoogleTest targets.
     if (MSVC)
         target_compile_options(excgrid-${name} PRIVATE /W4)
@@ -98,6 +130,43 @@ excgrid_set_fp_contract_off(excgrid-dispersion)
 add_library(excgrid INTERFACE)
 add_library(excgrid::excgrid ALIAS excgrid)
 target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
+set_target_properties(excgrid PROPERTIES EXPORT_NAME excgrid)
+
+# One package, four imported targets: excgrid::grid, excgrid::xc,
+# excgrid::dispersion and the compatibility umbrella excgrid::excgrid.  All
+# three components are always installed; a component list in find_package
+# selects what the caller requires, not a partial installation.
+install(TARGETS
+    excgrid-grid excgrid-xc excgrid-dispersion excgrid
+    EXPORT excgridTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h")
+
+install(EXPORT excgridTargets
+    FILE excgridTargets.cmake
+    NAMESPACE excgrid::
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
+
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/excgridConfig.cmake.in"
+    "${PROJECT_BINARY_DIR}/excgridConfig.cmake"
+    INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
+
+write_basic_package_version_file(
+    "${PROJECT_BINARY_DIR}/excgridConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY SameMinorVersion)
+
+install(FILES
+    "${PROJECT_BINARY_DIR}/excgridConfig.cmake"
+    "${PROJECT_BINARY_DIR}/excgridConfigVersion.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
 
 # The kernel probe CLI the verification scripts drive (top-level builds only).
 if (EXCGRID_TOP_LEVEL)
@@ -137,6 +206,9 @@ if (EXCGRID_BUILD_TESTS)
     enable_testing()
 
     include(FetchContent)
+    # The test dependency is not part of the package: without this, GoogleTest's
+    # own install rules land in the installed prefix.
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip

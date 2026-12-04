@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/grid_export.h"
+
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -82,12 +84,12 @@ struct BlockDerivativeSizes {
 /// \param pointCount The block's point count.
 /// \returns The element counts, in the order of BlockDerivatives.
 /// \ingroup excgrid-gridderivs
-[[nodiscard]] BlockDerivativeSizes SizeOf(const DerivativeRequest& request,
+[[nodiscard]] EXCGRID_GRID_EXPORT BlockDerivativeSizes SizeOf(const DerivativeRequest& request,
                                           std::size_t pointCount) noexcept;
 
 /// Produces a block's geometric derivatives, tied to the grid it was made for.
 /// \ingroup excgrid-gridderivs
-class GridDerivativeProvider {
+class EXCGRID_GRID_EXPORT GridDerivativeProvider {
 public:
     virtual ~GridDerivativeProvider() = default;
 
@@ -113,7 +115,7 @@ public:
 /// \returns The provider, or a named error when the grid cannot be built for
 /// \p params.
 /// \ingroup excgrid-gridderivs
-[[nodiscard]] Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
+[[nodiscard]] EXCGRID_GRID_EXPORT Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     const Geometry& geometry,
     const GridParams& params,
     DerivativeOrder order = DerivativeOrder::kFirst);
@@ -127,7 +129,7 @@ public:
 /// \returns The provider, or a named error (kUnknownLevel,
 /// kAngularSizeUnavailable, kMissingBraggSlaterRadius, or a quadrature's own).
 /// \ingroup excgrid-gridderivs
-[[nodiscard]] Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
+[[nodiscard]] EXCGRID_GRID_EXPORT Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     const Geometry& geometry,
     const GridParams& params,
     const GridLevelSet& levels,

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/dispersion_export.h"
+
 #include "excgrid/error.hpp"
 #include "excgrid/geometry.hpp"
 
@@ -59,7 +61,7 @@ struct D3Request {
 /// \param damping The damping form the returned set is for.
 /// \returns The parameter set, or kInvalidArgument for an unknown name.
 /// \ingroup excgrid-d3
-Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping = D3Damping::kZero);
+EXCGRID_DISPERSION_EXPORT Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping = D3Damping::kZero);
 
 /// Whether a parameter set is shaped for the damping that will consume it.
 ///
@@ -74,7 +76,7 @@ Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping = D3Dampi
 /// \param damping The damping the evaluation will use.
 /// \returns True when the set is shaped for that damping.
 /// \ingroup excgrid-d3
-bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcept;
+EXCGRID_DISPERSION_EXPORT bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcept;
 
 /// The D3 dispersion energy of the geometry, in Hartree.
 /// \param geometry The molecule.
@@ -82,7 +84,7 @@ bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcep
 /// \returns The energy, or kUnsupported for an element above the table's
 /// range, or kInvalidArgument for a set carrying Becke-Johnson fields.
 /// \ingroup excgrid-d3
-Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters);
+EXCGRID_DISPERSION_EXPORT Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters);
 
 /// The D3 energy and its analytic coordinate gradient.
 /// \ingroup excgrid-d3
@@ -101,7 +103,7 @@ struct D3Result {
 /// out-of-table element, or kInvalidArgument for a set carrying
 /// Becke-Johnson fields.
 /// \ingroup excgrid-d3
-Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& parameters);
+EXCGRID_DISPERSION_EXPORT Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& parameters);
 
 /// Evaluates the D3 model of a geometry in the selected damping.
 ///
@@ -120,7 +122,7 @@ Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& paramete
 /// order outside 0 to 2 or a parameter set that carries the other damping's
 /// fields (see D3DampingMatches).
 /// \ingroup excgrid-d3
-Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
+EXCGRID_DISPERSION_EXPORT Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
                             D3Damping damping, const D3Request& request);
 
 } // namespace excgrid

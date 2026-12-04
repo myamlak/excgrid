@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/xc_export.h"
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -113,7 +115,7 @@ enum class KernelStatus : std::uint8_t {
 /// \param status The status.
 /// \returns A short human-readable description.
 /// \ingroup excgrid-kernel
-[[nodiscard]] std::string_view DescribeStatus(KernelStatus status) noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT std::string_view DescribeStatus(KernelStatus status) noexcept;
 
 /// What the generated kernels return and what composition is written in; not
 /// the type a consumer receives.
@@ -194,7 +196,7 @@ struct PointResult {
 /// \param mask Which identifiers the result should carry.
 /// \param result The result to fill.
 /// \ingroup excgrid-kernel
-void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
+EXCGRID_XC_EXPORT void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
                     PointResult& result) noexcept;
 
 /// The second-derivative work for one point, contracted: the matrix times the
@@ -354,7 +356,7 @@ struct BatchPointOutputs {
 
 /// A named, composed XC functional.
 /// \ingroup excgrid-kernel
-class XcFunctional {public:
+class EXCGRID_XC_EXPORT XcFunctional {public:
     virtual ~XcFunctional() = default;
 
     /// Whether the kernel consumes the gradient invariants.
@@ -478,16 +480,16 @@ class XcFunctional {public:
 /// \param name The functional name.
 /// \returns The functional, or nullptr.
 /// \ingroup excgrid-kernel
-const XcFunctional* FindFunctional(std::string_view name) noexcept;
+EXCGRID_XC_EXPORT const XcFunctional* FindFunctional(std::string_view name) noexcept;
 
 /// All shipped functional names, registry order.
 /// \returns The name span (owned by the registry).
 /// \ingroup excgrid-kernel
-std::span<const std::string_view> FunctionalNames() noexcept;
+EXCGRID_XC_EXPORT std::span<const std::string_view> FunctionalNames() noexcept;
 
 /// The schema version this build speaks.
 /// \returns The version.
 /// \ingroup excgrid-kernel
-[[nodiscard]] SchemaVersion ContractVersion() noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT SchemaVersion ContractVersion() noexcept;
 
 } // namespace excgrid
