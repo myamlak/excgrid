@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/grid_export.h"
+
 #include "excgrid/error.hpp"
 #include "excgrid/geometry.hpp"
 #include "excgrid/grid_level.hpp"
@@ -20,11 +22,20 @@ namespace excgrid {
 /// re-batched molecular blocks the kernel consumers walk.
 /// \{
 
+#if defined(_MSC_VER)
+// The exported classes keep their std members private and never touch them from
+// client-side inline code, so C4251 is a formality of the DLL boundary, not a
+// boundary defect; suppress it around the declarations themselves so consumers
+// compiling at /W4 see it suppressed too.
+#pragma warning(push)
+#pragma warning(disable : 4251)
+#endif
+
 /// A radial quadrature for the atomic radial coordinate: the Murray-Handy-Laming
 /// substitution (Mol. Phys. 78 (1993) 997) with Euler-Maclaurin trapezoidal
 /// points, r(q) = alpha * (q / (1 - q))^m at q_i = i / N, N = pointCount + 1.
 /// \ingroup excgrid-grid
-class RadialGrid {
+class EXCGRID_GRID_EXPORT RadialGrid {
 public:
     /// Creates the quadrature.
     /// \param pointCount Radial points; the outermost lies at alpha * pointCount^m.
@@ -63,7 +74,7 @@ private:
 /// A Lebedev-Laikov angular quadrature on the unit sphere: octahedrally closed,
 /// exact for every polynomial of total degree <= Degree().
 /// \ingroup excgrid-grid
-class AngularGrid {
+class EXCGRID_GRID_EXPORT AngularGrid {
 public:
     /// The available point counts, smallest first.
     static constexpr std::span<const std::size_t, internal::kLebedevSizeCount> kAvailableSizes =
@@ -170,7 +181,7 @@ struct GridBuildRecord {
 ///
 /// The integral of f over R^3:  sum over blocks, points: weight_i f(point_i).
 /// \ingroup excgrid-grid
-class BlockGrid {
+class EXCGRID_GRID_EXPORT BlockGrid {
 public:
     /// Builds the grid for the geometry.
     /// \param geometry The molecule whose atoms center the sub-grids.
@@ -278,5 +289,9 @@ private:
     std::size_t _totalPoints;
     GridBuildRecord _record;
 };
+
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 } // namespace excgrid

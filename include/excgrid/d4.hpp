@@ -1,5 +1,7 @@
 #pragma once
 
+#include "excgrid/dispersion_export.h"
+
 #include "excgrid/error.hpp"
 #include "excgrid/geometry.hpp"
 
@@ -40,7 +42,7 @@ struct D4Parameters {
 /// match the D3 preset names.
 /// \returns The parameter set, or kInvalidArgument for an unknown name.
 /// \ingroup excgrid-d4
-Result<D4Parameters> D4Preset(std::string_view name);
+EXCGRID_DISPERSION_EXPORT Result<D4Parameters> D4Preset(std::string_view name);
 
 /// The largest atomic number the published D4 parameterization covers.
 /// \ingroup excgrid-d4
@@ -50,7 +52,7 @@ inline constexpr int kD4MaxAtomicNumber = 86;
 /// \param atomicNumber The atomic number to test.
 /// \returns True for 1 <= Z <= kD4MaxAtomicNumber, false otherwise.
 /// \ingroup excgrid-d4
-bool D4CoversElement(int atomicNumber);
+EXCGRID_DISPERSION_EXPORT bool D4CoversElement(int atomicNumber);
 
 /// One element's published D4 electron-equilibration parameters, in atomic
 /// units; the same set serves every method family.
@@ -67,7 +69,7 @@ struct D4EeqElement {
 /// \returns The element's parameters, or kUnsupported for an uncovered atomic
 /// number (see D4CoversElement).
 /// \ingroup excgrid-d4
-Result<D4EeqElement> D4EeqParameters(int atomicNumber);
+EXCGRID_DISPERSION_EXPORT Result<D4EeqElement> D4EeqParameters(int atomicNumber);
 
 /// The covalent radius the D4 coordination-number counting function uses, in
 /// Bohr: the published single-bond radius (Pyykkö, Atsumi, Chem. Eur. J. 15
@@ -75,14 +77,14 @@ Result<D4EeqElement> D4EeqParameters(int atomicNumber);
 /// \param atomicNumber The atomic number to look up.
 /// \returns The radius, or kUnsupported for an uncovered atomic number.
 /// \ingroup excgrid-d4
-Result<double> D4CovalentRadius(int atomicNumber);
+EXCGRID_DISPERSION_EXPORT Result<double> D4CovalentRadius(int atomicNumber);
 
 /// The Pauling electronegativity of one element, dimensionless: the factor the
 /// coordination number's electronegativity difference consumes.
 /// \param atomicNumber The atomic number to look up.
 /// \returns The electronegativity, or kUnsupported for an uncovered atomic number.
 /// \ingroup excgrid-d4
-Result<double> D4PaulingElectronegativity(int atomicNumber);
+EXCGRID_DISPERSION_EXPORT Result<double> D4PaulingElectronegativity(int atomicNumber);
 
 /// The D4 coordination numbers of a geometry, one per atom in input order: the
 /// geometry-only counting function, each pair damped by its electronegativity
@@ -91,7 +93,7 @@ Result<double> D4PaulingElectronegativity(int atomicNumber);
 /// \returns The coordination numbers, or kUnsupported for an element above the
 /// table's range.
 /// \ingroup excgrid-d4
-Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry);
+EXCGRID_DISPERSION_EXPORT Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry);
 
 /// The electronegativity-equilibration partial charges of a geometry, one per
 /// atom in input order, in units of the elementary charge; they sum to
@@ -101,14 +103,14 @@ Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry);
 /// \returns The partial charges, or kUnsupported for an element above the
 /// table's range, or kInvalidArgument where the kernel cannot be solved.
 /// \ingroup excgrid-d4
-Result<std::vector<double>> D4PartialCharges(const Geometry& geometry, double totalCharge);
+EXCGRID_DISPERSION_EXPORT Result<std::vector<double>> D4PartialCharges(const Geometry& geometry, double totalCharge);
 
 /// The element-specific chemical hardness of the D4 charge-scaling function, in
 /// Hartree: it sets the steepness of the scaling.
 /// \param atomicNumber The atomic number to look up.
 /// \returns The hardness, or kUnsupported for an uncovered atomic number.
 /// \ingroup excgrid-d4
-Result<double> D4ChemicalHardness(int atomicNumber);
+EXCGRID_DISPERSION_EXPORT Result<double> D4ChemicalHardness(int atomicNumber);
 
 /// The D4 charge-scaling factor of one atom's reference polarizabilities: unity
 /// at the reference charge, rising as the atom gains electrons.
@@ -119,7 +121,7 @@ Result<double> D4ChemicalHardness(int atomicNumber);
 /// \returns The factor, or kUnsupported for an uncovered atomic number, or
 /// kInvalidArgument for a non-positive effective nuclear charge.
 /// \ingroup excgrid-d4
-Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
+EXCGRID_DISPERSION_EXPORT Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
                                double referenceEffectiveNuclearCharge);
 
 /// The effective nuclear charge the D4 charge scaling works in: Z up to krypton,
@@ -129,7 +131,7 @@ Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
 /// \returns The effective nuclear charge, or kUnsupported for an uncovered
 /// atomic number.
 /// \ingroup excgrid-d4
-Result<double> D4EffectiveNuclearCharge(int atomicNumber, double partialCharge);
+EXCGRID_DISPERSION_EXPORT Result<double> D4EffectiveNuclearCharge(int atomicNumber, double partialCharge);
 
 /// The number of points in the model's Casimir-Polder frequency grid.
 /// \ingroup excgrid-d4
@@ -150,7 +152,7 @@ std::span<const double> D4FrequencyGrid();
 /// \returns The C6 coefficient, or kInvalidArgument unless both spans hold
 /// exactly kD4FrequencyPointCount values.
 /// \ingroup excgrid-d4
-Result<double> D4CasimirPolderC6(std::span<const double> alphaA,
+EXCGRID_DISPERSION_EXPORT Result<double> D4CasimirPolderC6(std::span<const double> alphaA,
                                  std::span<const double> alphaB);
 
 /// The D4 reference weighting of one atom's reference polarizabilities: a
@@ -164,7 +166,7 @@ Result<double> D4CasimirPolderC6(std::span<const double> alphaA,
 /// unity; or kInvalidArgument for empty or mismatched inputs, a count below
 /// one, or a coordination number too far from every reference.
 /// \ingroup excgrid-d4
-Result<std::vector<double>> D4ReferenceWeights(double coordinationNumber,
+EXCGRID_DISPERSION_EXPORT Result<std::vector<double>> D4ReferenceWeights(double coordinationNumber,
                                                std::span<const double> referenceCoordinationNumbers,
                                                std::span<const int> gaussianCounts);
 
@@ -176,7 +178,7 @@ Result<std::vector<double>> D4ReferenceWeights(double coordinationNumber,
 /// \returns The energy (negative for an attractive interaction), or kUnsupported
 /// for an element above the reference data's range.
 /// \ingroup excgrid-d4
-Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters);
+EXCGRID_DISPERSION_EXPORT Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters);
 
 /// The number of reference states: the length a caller's Gaussian-count array
 /// must have.
@@ -194,7 +196,7 @@ inline constexpr int kD4ReferenceStateCount = 261;
 /// data's range, or kInvalidArgument unless gaussianCounts holds exactly
 /// kD4ReferenceStateCount entries.
 /// \ingroup excgrid-d4
-Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
+EXCGRID_DISPERSION_EXPORT Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
                                std::span<const int> gaussianCounts);
 
 /// One unordered atom pair of a D4 two-body energy, with the pair's
@@ -226,7 +228,7 @@ struct D4TwoBodyPair {
 /// \returns The pairs, or kUnsupported for an element above the reference
 /// data's range.
 /// \ingroup excgrid-d4
-Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
+EXCGRID_DISPERSION_EXPORT Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters);
 
 /// The D4 two-body pairs, with equation 8's Gaussian counts supplied by the
@@ -239,7 +241,7 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
 /// data's range, or kInvalidArgument unless gaussianCounts holds exactly
 /// kD4ReferenceStateCount entries.
 /// \ingroup excgrid-d4
-Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
+EXCGRID_DISPERSION_EXPORT Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters,
                                                   std::span<const int> gaussianCounts);
 
@@ -293,7 +295,7 @@ struct D4Result {
 /// kInvalidArgument for an order outside 0 to 2 or a charge model that cannot
 /// be solved.
 /// \ingroup excgrid-d4
-Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
+EXCGRID_DISPERSION_EXPORT Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
                             const D4Request& request);
 
 /// The dispersion correction a method key selects.
@@ -308,6 +310,6 @@ enum class DispersionModel {
 /// default model.
 /// \returns The model, or kInvalidArgument for an unknown key.
 /// \ingroup excgrid-d4
-Result<DispersionModel> DispersionModelFromKey(std::string_view key);
+EXCGRID_DISPERSION_EXPORT Result<DispersionModel> DispersionModelFromKey(std::string_view key);
 
 } // namespace excgrid

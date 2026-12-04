@@ -525,3 +525,34 @@ Regenerate and re-certify only when a new size is added.
 (`tools/data/`, provenance in `D3_DATA_PROVENANCE.md`) into
 `src/d3_tables.inc` — a one-time transcription step per data change, never per
 build.
+
+## Packaging
+
+One CMake package named `excgrid`, three component libraries behind the
+compatibility umbrella:
+
+| Imported target | Library | Public headers that carry its symbols |
+|---|---|---|
+| `excgrid::grid` | `excgrid-grid` | `grid.hpp`, `grid_derivatives.hpp`, `grid_level.hpp` |
+| `excgrid::xc` | `excgrid-xc` | `kernel.hpp`, `kernels.hpp`, `components.hpp` |
+| `excgrid::dispersion` | `excgrid-dispersion` | `dispersion.hpp`, `d4.hpp`, `internal/d4_scale.hpp` |
+| `excgrid::excgrid` | umbrella | links all three, in that order |
+
+`geometry.hpp` and `error.hpp` are shared aggregates and inline definitions
+with no component symbol. All headers are installed under one include root
+(`#include <excgrid/...>` unchanged); a component target is the authority for
+which implementation symbols a caller receives.
+
+Each component is one export domain: its generated `excgrid/<component>_export.h`
+annotates every out-of-line public declaration and is installed with the
+headers. A static consumer receives the component's `*_STATIC_DEFINE` through
+the exported target, which makes the macro expand to nothing. Shared MSVC
+builds produce one DLL and import library per component; `tests/package-consumer`
+is the out-of-tree consumer project, and CI runs it in static and shared builds
+(`package-linux`, `package-windows-msvc-shared`), including the refusal of an
+unknown required component and the per-DLL export-domain check.
+
+The version file uses `SameMinorVersion` for the 0.x series: a 0.20 consumer
+accepts 0.20.x and not 0.21. All three components are always installed;
+`find_package(excgrid COMPONENTS ...)` selects what the caller requires, never
+a partial installation.

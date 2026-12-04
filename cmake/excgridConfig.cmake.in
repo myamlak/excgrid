@@ -1,0 +1,17 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/excgridTargets.cmake")
+
+# One complete installation: all three components are always installed.
+# COMPONENTS selects what the caller requires, not a partial-install scheme.
+set(_excgrid_known_components grid xc dispersion)
+
+foreach(_component IN LISTS excgrid_FIND_COMPONENTS)
+    if(_component IN_LIST _excgrid_known_components)
+        set(excgrid_${_component}_FOUND TRUE)
+    else()
+        set(excgrid_${_component}_FOUND FALSE)
+    endif()
+endforeach()
+
+check_required_components(excgrid)

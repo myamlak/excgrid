@@ -1,6 +1,7 @@
 #pragma once
 
 #include "excgrid/d4.hpp"
+#include "excgrid/dispersion_export.h"
 #include "excgrid/geometry.hpp"
 
 #include <cstddef>
@@ -51,7 +52,7 @@ struct D4TripleStream {
 /// the gradient result.
 /// \returns The counted scale; all zero for an empty geometry.
 /// \ingroup excgrid-d4
-D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder);
+EXCGRID_DISPERSION_EXPORT D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder);
 
 /// Runs one evaluation and reports the triple stream's observed accounting.
 /// \param geometry The molecule, its positions in Bohr.
@@ -60,7 +61,7 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder);
 /// \returns The observed passes and peak live records; zero for a geometry too
 /// small to carry a triple or one whose evaluation is refused.
 /// \ingroup excgrid-d4
-D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters& parameters,
+EXCGRID_DISPERSION_EXPORT D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters& parameters,
                                    double totalCharge = 0.0);
 
 } // namespace excgrid::internal
