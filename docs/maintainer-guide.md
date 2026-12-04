@@ -118,6 +118,14 @@ Three independent channels, and they cover different things:
   kernel is covered the moment it is registered — but the reference must be
   regenerated (by an explicit PR that explains the numerical movement) or the
   new functional's records will be missing.
+- **The dispersion oracle records** (`tools/oracle/run_dftd3_oracles.py`,
+  `run_dftd4_properties.py`, `run_dftd4_derivatives.py`, with the
+  `build_*_header.py` pair for each): independent data from the pinned
+  reference programs, consumed offline by `tests/d3_oracle_test.cpp` and the
+  two D4 oracle tests through `tests/data/generated/`. Regenerate only in a
+  controlled environment with the pinned programs installed, and change a
+  record only in a PR that states what moved; see
+  `docs/records/dispersion-oracle-records-0.23.0.md`.
 - **The operation-count records** (`tools/dispersion_operation_counts.cpp`,
   regenerating `tests/data/dispersion_counts/`): the D3/D4 counters are
   observed at the real loop, factorisation and solve sites, and the two argon

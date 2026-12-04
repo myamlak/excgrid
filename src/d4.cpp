@@ -300,6 +300,27 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
     return total;
 }
 
+// The charge model's soft coordination-number cap, as the reference program
+// applies it: cn' = log(1 + exp(8)) - log(1 + exp(8 - cn)).  It leaves an
+// ordinary CN almost unchanged (CN 2 maps to 1.988041) while bounding large
+// ones; the uncapped value misses the reference charges by about 2e-4 on
+// water.  The cap's slope is the logistic 1 / (1 + exp(cn - 8)) and its
+// curvature -slope (1 - slope); the derivative chains below carry both.
+constexpr double kChargeCnMax = 8.0;
+
+double ChargeCoordinationCut(double coordination) {
+    return std::log1p(std::exp(kChargeCnMax)) - std::log1p(std::exp(kChargeCnMax - coordination));
+}
+
+double ChargeCoordinationCutSlope(double coordination) {
+    return 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
+}
+
+double ChargeCoordinationCutCurvature(double coordination) {
+    const double slope = ChargeCoordinationCutSlope(coordination);
+    return -slope * (1.0 - slope);
+}
+
 // The kept state of the charge model: the factorisation, the constraint
 // vector and the intermediates the derivative chain reuses.
 struct EeqState {
@@ -438,8 +459,9 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
         }
 
         state.coordination[a] = ChargeCoordinationNumber(geometry, a);
-        state.rhs[a] = -(elementA.electronegativity
-                         - elementA.coordinationScale * std::sqrt(state.coordination[a]));
+        state.rhs[a] =
+            -(elementA.electronegativity
+              - elementA.coordinationScale * std::sqrt(ChargeCoordinationCut(state.coordination[a])));
     }
 
     state.ones.assign(n, 1.0);
@@ -892,6 +914,11 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
 struct TwoBodyEvaluation {
     double energy = 0.0; ///< The two-body energy, Hartree.
     std::vector<D4TwoBodyPair> pairs; ///< The counted pairs, in the energy's order.
+    /// The pairs' C6 coefficients as the three-body term consumes them: the
+    /// reference weighting evaluated at zero partial charge, n * n, symmetric.
+    /// The reference program recomputes the coefficients with q = 0 for the
+    /// ATM sum, so the three-body term does not see the charge response.
+    std::vector<double> threeBodyC6;
     std::vector<double> coordinationNumbers; ///< The weight CN, one per atom.
     std::vector<double> charges; ///< The EEQ partial charges, one per atom.
     EeqState eeq; ///< The kept charge-model factorisation and its intermediates.
@@ -901,6 +928,16 @@ struct TwoBodyEvaluation {
     std::vector<std::vector<double>> d2AlphaDcn2; ///< Their second CN derivatives.
     std::vector<std::vector<double>> d2AlphaDcnDq; ///< Their mixed CN-charge derivatives.
     std::vector<std::vector<double>> d2AlphaDq2; ///< Their second charge derivatives.
+    /// The same six arrays at zero partial charge: the three-body term's own
+    /// coefficients and derivatives.  The reference program takes the ATM
+    /// only through the coordination-number chain, so the charge columns of
+    /// this set are not part of the model's charge response.
+    std::vector<std::vector<double>> zeroChargeAlpha;
+    std::vector<std::vector<double>> zeroChargeDAlphaDcn;
+    std::vector<std::vector<double>> zeroChargeDAlphaDq;
+    std::vector<std::vector<double>> zeroChargeD2AlphaDcn2;
+    std::vector<std::vector<double>> zeroChargeD2AlphaDcnDq;
+    std::vector<std::vector<double>> zeroChargeD2AlphaDq2;
 };
 
 // The two-body dispersion energy: equations 18 to 21 over the unordered pairs, once each.
@@ -956,11 +993,15 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
     }
 
     result.alpha.resize(n);
+    result.threeBodyC6.assign(n * n, 0.0);
+    result.zeroChargeAlpha.resize(n);
 
     if (withDerivatives)
     {
         result.dAlphaDcn.resize(n);
         result.dAlphaDq.resize(n);
+        result.zeroChargeDAlphaDcn.resize(n);
+        result.zeroChargeDAlphaDq.resize(n);
     }
 
     if (withSecondDerivatives)
@@ -968,6 +1009,9 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
         result.d2AlphaDcn2.resize(n);
         result.d2AlphaDcnDq.resize(n);
         result.d2AlphaDq2.resize(n);
+        result.zeroChargeD2AlphaDcn2.resize(n);
+        result.zeroChargeD2AlphaDcnDq.resize(n);
+        result.zeroChargeD2AlphaDq2.resize(n);
     }
 
     for (std::size_t a = 0; a < n; ++a)
@@ -982,6 +1026,31 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
         }
 
         result.alpha[a] = std::move(atomAlpha->alpha);
+
+        // The three-body term's own coefficients: the same weighting with the
+        // partial charge held at zero, as the reference program evaluates it.
+        auto zeroAlpha = AtomPolarizabilities(geometry, a, result.coordinationNumbers[a], 0.0,
+                                              counts, withDerivatives, withSecondDerivatives);
+
+        if (!zeroAlpha.has_value())
+        {
+            return std::unexpected(zeroAlpha.error());
+        }
+
+        result.zeroChargeAlpha[a] = std::move(zeroAlpha->alpha);
+
+        if (withDerivatives)
+        {
+            result.zeroChargeDAlphaDcn[a] = std::move(zeroAlpha->dAlphaDcn);
+            result.zeroChargeDAlphaDq[a] = std::move(zeroAlpha->dAlphaDq);
+        }
+
+        if (withSecondDerivatives)
+        {
+            result.zeroChargeD2AlphaDcn2[a] = std::move(zeroAlpha->d2AlphaDcn2);
+            result.zeroChargeD2AlphaDcnDq[a] = std::move(zeroAlpha->d2AlphaDcnDq);
+            result.zeroChargeD2AlphaDq2[a] = std::move(zeroAlpha->d2AlphaDq2);
+        }
 
         if (withDerivatives)
         {
@@ -1032,6 +1101,17 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
             {
                 return std::unexpected(c6.error());
             }
+
+            auto threeBodyC6 =
+                D4CasimirPolderC6(result.zeroChargeAlpha[a], result.zeroChargeAlpha[b]);
+
+            if (!threeBodyC6.has_value())
+            {
+                return std::unexpected(threeBodyC6.error());
+            }
+
+            result.threeBodyC6[a * n + b] = *threeBodyC6;
+            result.threeBodyC6[b * n + a] = *threeBodyC6;
 
             // The D3 scheme's dipole-quadrupole relation, adopted for R0.
             const double c8 = 3.0 * (*c6) * d3tables::kR2R4[elementA] * d3tables::kR2R4[elementB];
@@ -1142,6 +1222,7 @@ bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc,
 // the same coordination-number and charge chain.
 double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
                        const std::vector<D4TwoBodyPair>& pairs,
+                       const std::vector<double>& threeBodyC6,
                        internal::DispersionOperationCounts* operations = nullptr,
                        double cutoffBohr = kThreeBodyCutoffBohr) {
     if (parameters.s9 == 0.0)
@@ -1156,14 +1237,14 @@ double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
         return 0.0;
     }
 
-    std::vector<double> c6(n * n, 0.0);
+    // The triple coefficients are the zero-charge C6; the damping radii are
+    // the pair radii, which do not carry a charge.
+    const std::vector<double>& c6 = threeBodyC6;
     std::vector<double> dampingRadius(n * n, 0.0);
     std::vector<double> distance(n * n, 0.0);
 
     for (const D4TwoBodyPair& pair : pairs)
     {
-        c6[pair.first * n + pair.second] = pair.c6;
-        c6[pair.second * n + pair.first] = pair.c6;
         dampingRadius[pair.first * n + pair.second] = pair.radius;
         dampingRadius[pair.second * n + pair.first] = pair.radius;
     }
@@ -1503,18 +1584,29 @@ struct PairVariableDerivatives {
 
 PairVariableDerivatives PairC6Derivatives(
     const TwoBodyEvaluation& evaluation, const D4TwoBodyPair& pair,
-    const std::array<double, kD4FrequencyPointCount>& trapezium, bool withSecondDerivatives) {
+    const std::array<double, kD4FrequencyPointCount>& trapezium, bool withSecondDerivatives,
+    bool zeroCharge = false) {
     PairVariableDerivatives result;
+    const auto& alpha = zeroCharge ? evaluation.zeroChargeAlpha : evaluation.alpha;
+    const auto& dAlphaDcn =
+        zeroCharge ? evaluation.zeroChargeDAlphaDcn : evaluation.dAlphaDcn;
+    const auto& dAlphaDq = zeroCharge ? evaluation.zeroChargeDAlphaDq : evaluation.dAlphaDq;
+    const auto& d2AlphaDcn2 =
+        zeroCharge ? evaluation.zeroChargeD2AlphaDcn2 : evaluation.d2AlphaDcn2;
+    const auto& d2AlphaDcnDq =
+        zeroCharge ? evaluation.zeroChargeD2AlphaDcnDq : evaluation.d2AlphaDcnDq;
+    const auto& d2AlphaDq2 =
+        zeroCharge ? evaluation.zeroChargeD2AlphaDq2 : evaluation.d2AlphaDq2;
 
     for (std::size_t j = 0; j < d4tables::kFrequencies; ++j)
     {
         const double omega = (3.0 / (2.0 * std::numbers::pi)) * trapezium[j];
-        const double alphaA = evaluation.alpha[pair.first][j];
-        const double alphaB = evaluation.alpha[pair.second][j];
-        const double dCnA = evaluation.dAlphaDcn[pair.first][j];
-        const double dCnB = evaluation.dAlphaDcn[pair.second][j];
-        const double dQa = evaluation.dAlphaDq[pair.first][j];
-        const double dQb = evaluation.dAlphaDq[pair.second][j];
+        const double alphaA = alpha[pair.first][j];
+        const double alphaB = alpha[pair.second][j];
+        const double dCnA = dAlphaDcn[pair.first][j];
+        const double dCnB = dAlphaDcn[pair.second][j];
+        const double dQa = dAlphaDq[pair.first][j];
+        const double dQb = dAlphaDq[pair.second][j];
 
         result.cnA += omega * alphaB * dCnA;
         result.cnB += omega * alphaA * dCnB;
@@ -1523,12 +1615,12 @@ PairVariableDerivatives PairC6Derivatives(
 
         if (withSecondDerivatives)
         {
-            result.cnAA += omega * alphaB * evaluation.d2AlphaDcn2[pair.first][j];
-            result.cnAqA += omega * alphaB * evaluation.d2AlphaDcnDq[pair.first][j];
-            result.qAqA += omega * alphaB * evaluation.d2AlphaDq2[pair.first][j];
-            result.cnBB += omega * alphaA * evaluation.d2AlphaDcn2[pair.second][j];
-            result.cnBqB += omega * alphaA * evaluation.d2AlphaDcnDq[pair.second][j];
-            result.qBqB += omega * alphaA * evaluation.d2AlphaDq2[pair.second][j];
+            result.cnAA += omega * alphaB * d2AlphaDcn2[pair.first][j];
+            result.cnAqA += omega * alphaB * d2AlphaDcnDq[pair.first][j];
+            result.qAqA += omega * alphaB * d2AlphaDq2[pair.first][j];
+            result.cnBB += omega * alphaA * d2AlphaDcn2[pair.second][j];
+            result.cnBqB += omega * alphaA * d2AlphaDcnDq[pair.second][j];
+            result.qBqB += omega * alphaA * d2AlphaDq2[pair.second][j];
             result.cnAB += omega * dCnA * dCnB;
             result.cnAqB += omega * dCnA * dQb;
             result.qAcnB += omega * dQa * dCnB;
@@ -1560,6 +1652,12 @@ struct D4Core {
     std::vector<double> pairMixed; ///< d^2E/dr_ab dC6_ab, n * n.
     std::vector<std::size_t> pairIndex; ///< The pairs-list index of (a, b), or kNoPair.
     std::vector<PairVariableDerivatives> pairDerivatives; ///< The pairs' dC6/dv.
+    /// The triples' dE3/dC6_ab at zero partial charge, n * n, and the pairs'
+    /// C6 variable derivatives at zero charge.  The three-body model takes no
+    /// charge response, so only the coordination-number columns of the
+    /// derivative set enter the derivative chains.
+    std::vector<double> threeBodyCoefficient;
+    std::vector<PairVariableDerivatives> pairDerivativesThreeBody;
     double twoBodyEnergy = 0.0; ///< The two-body energy, Hartree.
     /// The triple stream's observed accounting: passes and the peak number of
     /// live records.  The loop materialises one record per pass, so the peak is
@@ -1579,11 +1677,13 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
     core.distance.assign(n * n, 0.0);
     core.unit.assign(n * n, {0.0, 0.0, 0.0});
     core.coefficient.assign(n * n, 0.0);
+    core.threeBodyCoefficient.assign(n * n, 0.0);
     core.pairFirst.assign(n * n, 0.0);
     core.pairSecond.assign(n * n, 0.0);
     core.pairMixed.assign(n * n, 0.0);
     core.pairIndex.assign(n * n, kNoPair);
     core.twoBodyEnergy = evaluation.energy;
+    const bool withSecondDerivatives = !evaluation.d2AlphaDcn2.empty();
 
     for (std::size_t a = 0; a < n; ++a)
     {
@@ -1658,6 +1758,14 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
         core.pairDerivatives[index] = PairC6Derivatives(evaluation, pair, trapezium, false);
     }
 
+    core.pairDerivativesThreeBody.resize(evaluation.pairs.size());
+
+    for (std::size_t index = 0; index < evaluation.pairs.size(); ++index)
+    {
+        core.pairDerivativesThreeBody[index] = PairC6Derivatives(
+            evaluation, evaluation.pairs[index], trapezium, withSecondDerivatives, true);
+    }
+
     return core;
 }
 
@@ -1679,14 +1787,14 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
         return;
     }
 
-    std::vector<double> c6(n * n, 0.0);
+    // The triple coefficients are the zero-charge C6; the damping radii are
+    // the pair radii, which do not carry a charge.
+    std::vector<double> c6 = evaluation.threeBodyC6;
     std::vector<double> dampingRadius(n * n, 0.0);
     std::size_t liveRecords = 0;
 
     for (const D4TwoBodyPair& pair : evaluation.pairs)
     {
-        c6[pair.first * n + pair.second] = pair.c6;
-        c6[pair.second * n + pair.first] = pair.c6;
         dampingRadius[pair.first * n + pair.second] = pair.radius;
         dampingRadius[pair.second * n + pair.first] = pair.radius;
     }
@@ -1751,18 +1859,18 @@ void AccumulateTriple(const D4Triple& triple, std::size_t n, D4Core& core,
                       double& threeBodyEnergy) {
     threeBodyEnergy += triple.term.energy;
 
-    core.coefficient[triple.first * n + triple.second] +=
+    core.threeBodyCoefficient[triple.first * n + triple.second] +=
         triple.term.energy / (2.0 * triple.term.c6ab);
-    core.coefficient[triple.second * n + triple.first] =
-        core.coefficient[triple.first * n + triple.second];
-    core.coefficient[triple.second * n + triple.third] +=
+    core.threeBodyCoefficient[triple.second * n + triple.first] =
+        core.threeBodyCoefficient[triple.first * n + triple.second];
+    core.threeBodyCoefficient[triple.second * n + triple.third] +=
         triple.term.energy / (2.0 * triple.term.c6bc);
-    core.coefficient[triple.third * n + triple.second] =
-        core.coefficient[triple.second * n + triple.third];
-    core.coefficient[triple.third * n + triple.first] +=
+    core.threeBodyCoefficient[triple.third * n + triple.second] =
+        core.threeBodyCoefficient[triple.second * n + triple.third];
+    core.threeBodyCoefficient[triple.third * n + triple.first] +=
         triple.term.energy / (2.0 * triple.term.c6ca);
-    core.coefficient[triple.first * n + triple.third] =
-        core.coefficient[triple.third * n + triple.first];
+    core.threeBodyCoefficient[triple.first * n + triple.third] =
+        core.threeBodyCoefficient[triple.third * n + triple.first];
 }
 
 // One pair's gradient contribution from its radial derivative.
@@ -1810,6 +1918,16 @@ D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& co
         adjoints.coordination[pair.second] += value * derivatives.cnB;
         adjoints.charge[pair.first] += value * derivatives.qA;
         adjoints.charge[pair.second] += value * derivatives.qB;
+
+        // The three-body coefficients carry their own, zero-charge CN
+        // derivatives into the coordination adjoint; the reference model takes
+        // no charge response from the three-body term, so its charge columns
+        // do not enter adjoints.charge.
+        const double threeBodyValue = core.threeBodyCoefficient[pair.first * n + pair.second];
+        const PairVariableDerivatives& threeBodyDerivatives =
+            core.pairDerivativesThreeBody[index];
+        adjoints.coordination[pair.first] += threeBodyValue * threeBodyDerivatives.cnA;
+        adjoints.coordination[pair.second] += threeBodyValue * threeBodyDerivatives.cnB;
     }
 
     adjoints.projected = adjoints.charge;
@@ -1884,8 +2002,11 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
             continue;
         }
 
-        const double coefficientValue = adjoints.projected[a] * element.coordinationScale
-                                        / (2.0 * std::sqrt(evaluation.eeq.coordination[a]));
+        const double coordinationCut = ChargeCoordinationCut(evaluation.eeq.coordination[a]);
+        const double coefficientValue =
+            adjoints.projected[a] * element.coordinationScale
+            * ChargeCoordinationCutSlope(evaluation.eeq.coordination[a])
+            / (2.0 * std::sqrt(coordinationCut));
 
         for (std::size_t b = 0; b < n; ++b)
         {
@@ -2005,7 +2126,7 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
         const std::size_t storedSecond = std::max(atoms[p][0], atoms[p][1]);
         const std::size_t pairIndex = core.pairIndex[storedFirst * n + storedSecond];
         derivatives[p] =
-            pairIndex == kNoPair ? nullptr : &core.pairDerivatives[pairIndex];
+            pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
         complete = complete && derivatives[p] != nullptr;
     }
 
@@ -2020,9 +2141,11 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
 
         for (std::size_t p = 0; p < 3; ++p)
         {
+            // The three-body model takes the coordination-number chain only;
+            // its charge columns carry no charge response.
             const double mixedDerivative = first[k] / (2.0 * c6[p]);
-            const double scales[4] = {derivatives[p]->cnA, derivatives[p]->qA,
-                                      derivatives[p]->cnB, derivatives[p]->qB};
+            const double scales[4] = {derivatives[p]->cnA, 0.0,
+                                      derivatives[p]->cnB, 0.0};
             const std::size_t storedFirst = std::min(atoms[p][0], atoms[p][1]);
             const std::size_t storedSecond = std::max(atoms[p][0], atoms[p][1]);
             const std::size_t columns[4] = {storedFirst, n + storedFirst, storedSecond,
@@ -2074,7 +2197,7 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
         positions[p][3] = n + storedSecond;
         const std::size_t pairIndex = core.pairIndex[storedFirst * n + storedSecond];
         derivatives[p] =
-            pairIndex == kNoPair ? nullptr : &core.pairDerivatives[pairIndex];
+            pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
     }
 
     for (std::size_t p = 0; p < 3; ++p)
@@ -2084,8 +2207,9 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
             continue;
         }
 
-        const double left[4] = {derivatives[p]->cnA, derivatives[p]->qA,
-                                derivatives[p]->cnB, derivatives[p]->qB};
+        // The three-body model takes the coordination-number chain only; the
+        // charge columns carry no charge response and stay zero.
+        const double left[4] = {derivatives[p]->cnA, 0.0, derivatives[p]->cnB, 0.0};
 
         for (std::size_t q = 0; q < 3; ++q)
         {
@@ -2097,8 +2221,7 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
             const double scale = p == q
                                      ? -triple.term.energy / (4.0 * c6[p] * c6[p])
                                      : triple.term.energy / (4.0 * c6[p] * c6[q]);
-            const double right[4] = {derivatives[q]->cnA, derivatives[q]->qA,
-                                     derivatives[q]->cnB, derivatives[q]->qB};
+            const double right[4] = {derivatives[q]->cnA, 0.0, derivatives[q]->cnB, 0.0};
 
             for (std::size_t i = 0; i < 4; ++i)
             {
@@ -2227,7 +2350,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
         return d4tables::kEeqElementTable[geometry.atoms[atom].atomicNumber - 1]
                    .coordinationScale
-               / (2.0 * std::sqrt(coordination));
+               * ChargeCoordinationCutSlope(coordination)
+               / (2.0 * std::sqrt(ChargeCoordinationCut(coordination)));
     };
 
     // E_RR: the two-body pairs at fixed C6.
@@ -2704,9 +2828,14 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             continue;
         }
 
+        const double coordinationCut = ChargeCoordinationCut(coordination);
+        const double cutSlope = ChargeCoordinationCutSlope(coordination);
+        const double cutCurvature = ChargeCoordinationCutCurvature(coordination);
         const double curvature =
-            -d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
-            / (4.0 * coordination * std::sqrt(coordination));
+            d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
+            * (cutCurvature / (2.0 * std::sqrt(coordinationCut))
+               - cutSlope * cutSlope
+                     / (4.0 * coordinationCut * std::sqrt(coordinationCut)));
         const double weight = adjoints.projected[a] * curvature * chargeSecond;
 
         for (std::size_t i = 0; i < dimension; ++i)
@@ -3203,8 +3332,8 @@ Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Paramete
     result.twoBodyEnergy = evaluation->energy;
     result.threeBodyEnergy =
         request.threeBody
-            ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs, operations,
-                              request.threeBodyCutoffBohr)
+            ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs, evaluation->threeBodyC6,
+                              operations, request.threeBodyCutoffBohr)
             : 0.0;
     result.energy = result.twoBodyEnergy + result.threeBodyEnergy;
     result.charges = std::move(evaluation->charges);

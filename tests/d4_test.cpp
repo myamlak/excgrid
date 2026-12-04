@@ -563,7 +563,7 @@ TEST(D4Test, TwoBodyEnergyIsTranslationInvariant) {
               excgrid::ErrorCode::kInvalidArgument);
 }
 
-TEST(D4Test, TheGaussianCountsAreHeldAtTheModelsNeutralBaseline) {
+TEST(D4Test, TheGaussianCountRuleMatchesTheReferenceBaseline) {
     const excgrid::Geometry geometry = CaffeineGeometry();
     const auto parameters = *excgrid::D4Preset("b3lyp");
     constexpr double kPublished = -0.04677824450285543;
@@ -575,18 +575,21 @@ TEST(D4Test, TheGaussianCountsAreHeldAtTheModelsNeutralBaseline) {
         return *energy / kPublished;
     };
 
-    // Through the shipped default: a fit moved into the table would fail here.
-    // The ratio moved from 0.997913 to 0.997625 when the counting function's
-    // published constants (4.10451, 19.08857, 2 * 11.28174^2) replaced the
-    // truncated ones; the movement is recorded here rather than absorbed by a
-    // wider tolerance. Caffeine carries no element above krypton, so the
+    // Through the shipped default: the reference coordination numbers and the
+    // reference program's Gaussian count rule (mctc-lib set_refgw, see
+    // src/d4_reference_counts.inc) reproduce the published caffeine value to
+    // 1.7e-8 relative. Caffeine carries no element above krypton, so the
     // effective-nuclear-charge convention does not move this number.
     auto shippedDefault = excgrid::D4TwoBodyEnergy(geometry, parameters);
     ASSERT_TRUE(shippedDefault.has_value());
-    EXPECT_NEAR(*shippedDefault / kPublished, 0.99762505531771506, 1e-6);
+    EXPECT_NEAR(*shippedDefault / kPublished, 1.0000000172552581, 1e-8);
 
+    // The explicit-counts overload still exposes the uniform-count family: the
+    // earlier neutral baseline (one Gaussian per state) and every uniform
+    // count stay inside the recorded band, so the shipped rule is the
+    // reference program's member of that family, not a fit to this fixture.
     const double shipped = ratioAt(std::vector<int>(kStates, 1));
-    EXPECT_DOUBLE_EQ(shipped, *shippedDefault / kPublished);
+    EXPECT_NEAR(shipped, 0.99758132718977244, 1e-6);
 
     double lowest = shipped;
     double highest = shipped;
