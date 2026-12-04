@@ -487,6 +487,13 @@ EXCGRID_XC_EXPORT const XcFunctional* FindFunctional(std::string_view name) noex
 /// \ingroup excgrid-kernel
 EXCGRID_XC_EXPORT std::span<const std::string_view> FunctionalNames() noexcept;
 
+/// The registered name of a functional object, or an empty view for an
+/// object the registry does not own.
+/// \param functional The functional.
+/// \returns Its name.
+/// \ingroup excgrid-kernel
+EXCGRID_XC_EXPORT std::string_view FunctionalNameOf(const XcFunctional& functional) noexcept;
+
 /// The schema version this build speaks.
 /// \returns The version.
 /// \ingroup excgrid-kernel

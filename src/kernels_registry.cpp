@@ -1792,4 +1792,16 @@ std::span<const std::string_view> FunctionalNames() noexcept {
     return kNames;
 }
 
+std::string_view FunctionalNameOf(const XcFunctional& functional) noexcept {
+    for (std::size_t i = 0; i < kRegistry.size(); ++i)
+    {
+        if (kRegistry[i] == &functional)
+        {
+            return kNames[i];
+        }
+    }
+
+    return {};
+}
+
 } // namespace excgrid

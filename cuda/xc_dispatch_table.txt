@@ -1,0 +1,46 @@
+# The device dispatch table: one row per functional name in the host
+# registry, the exact-exchange fraction the consumer routes itself, and the
+# composed kernel terms in accumulation order with their weights.  The host
+# registry (src/kernels_registry.cpp) is hand-written C++; this table is its
+# device mirror, and tests/cuda_dispatch_test.cpp pins it against the
+# registry: every name resolves, every composition reproduces the registry's
+# value on sample points, and no two names collide.
+#
+# Format: name exchange_fraction kernel:weight,kernel:weight,...
+# A kernel is a generated XcKernelValue function: the LDA kernels take
+# (rhoA, rhoB), the GGA kernels the five collinear inputs, and the tau
+# kernels (tau_x, tpss_x, tpss_c) all seven.
+
+slater 0.0 SlaterExchange:1.0
+vwn5 0.0 Vwn5Correlation:1.0
+vwn3 0.0 Vwn3Correlation:1.0
+pw92 0.0 Pw92Correlation:1.0
+svwn 0.0 SlaterExchange:1.0,Vwn5Correlation:1.0
+spw92 0.0 SlaterExchange:1.0,Pw92Correlation:1.0
+becke88 0.0 Becke88Exchange:1.0
+pw91_x 0.0 Pw91Exchange:1.0
+pbe_x 0.0 PbeExchange:1.0
+revpbe_x 0.0 RevPbeExchange:1.0
+rpbe_x 0.0 RpbeExchange:1.0
+mpw91_x 0.0 MPw91Exchange:1.0
+pbesol_x 0.0 PbeSolExchange:1.0
+lyp 0.0 LypCorrelation:1.0
+pbe_c 0.0 PbeCorrelation:1.0
+pw91_c 0.0 Pw91Correlation:1.0
+p86 0.0 P86Correlation:1.0
+pbe 0.0 PbeExchange:1.0,PbeCorrelation:1.0
+pw91 0.0 Pw91Exchange:1.0,Pw91Correlation:1.0
+revpbe 0.0 RevPbeExchange:1.0,PbeCorrelation:1.0
+rpbe 0.0 RpbeExchange:1.0,PbeCorrelation:1.0
+mpw91 0.0 MPw91Exchange:1.0,Pw91Correlation:1.0
+pbesol 0.0 PbeSolExchange:1.0,PbeCorrelation:1.0
+b3lyp 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,LypCorrelation:0.81
+pbe0 0.25 PbeExchange:0.75,PbeCorrelation:1.0
+b3pw91 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,Pw91Correlation:0.81
+mpw1pw91 0.25 MPw91Exchange:0.75,Pw91Correlation:1.0
+bhandhlyp 0.50 Becke88Exchange:0.50,LypCorrelation:1.0
+b3p86 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,P86Correlation:0.81
+tau_x 0.0 TauXExchange:1.0
+tpss_x 0.0 TpssExchange:1.0
+tpss_c 0.0 TpssCorrelation:1.0
+tpss 0.0 TpssExchange:1.0,TpssCorrelation:1.0
