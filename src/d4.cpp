@@ -300,6 +300,27 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
     return total;
 }
 
+// The charge model's soft coordination-number cap, as the reference program
+// applies it: cn' = log(1 + exp(8)) - log(1 + exp(8 - cn)).  It leaves an
+// ordinary CN almost unchanged (CN 2 maps to 1.988041) while bounding large
+// ones; the uncapped value misses the reference charges by about 2e-4 on
+// water.  The cap's slope is the logistic 1 / (1 + exp(cn - 8)) and its
+// curvature -slope (1 - slope); the derivative chains below carry both.
+constexpr double kChargeCnMax = 8.0;
+
+double ChargeCoordinationCut(double coordination) {
+    return std::log1p(std::exp(kChargeCnMax)) - std::log1p(std::exp(kChargeCnMax - coordination));
+}
+
+double ChargeCoordinationCutSlope(double coordination) {
+    return 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
+}
+
+double ChargeCoordinationCutCurvature(double coordination) {
+    const double slope = ChargeCoordinationCutSlope(coordination);
+    return -slope * (1.0 - slope);
+}
+
 // The kept state of the charge model: the factorisation, the constraint
 // vector and the intermediates the derivative chain reuses.
 struct EeqState {
@@ -438,8 +459,9 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
         }
 
         state.coordination[a] = ChargeCoordinationNumber(geometry, a);
-        state.rhs[a] = -(elementA.electronegativity
-                         - elementA.coordinationScale * std::sqrt(state.coordination[a]));
+        state.rhs[a] =
+            -(elementA.electronegativity
+              - elementA.coordinationScale * std::sqrt(ChargeCoordinationCut(state.coordination[a])));
     }
 
     state.ones.assign(n, 1.0);
@@ -1884,8 +1906,11 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
             continue;
         }
 
-        const double coefficientValue = adjoints.projected[a] * element.coordinationScale
-                                        / (2.0 * std::sqrt(evaluation.eeq.coordination[a]));
+        const double coordinationCut = ChargeCoordinationCut(evaluation.eeq.coordination[a]);
+        const double coefficientValue =
+            adjoints.projected[a] * element.coordinationScale
+            * ChargeCoordinationCutSlope(evaluation.eeq.coordination[a])
+            / (2.0 * std::sqrt(coordinationCut));
 
         for (std::size_t b = 0; b < n; ++b)
         {
@@ -2227,7 +2252,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
         return d4tables::kEeqElementTable[geometry.atoms[atom].atomicNumber - 1]
                    .coordinationScale
-               / (2.0 * std::sqrt(coordination));
+               * ChargeCoordinationCutSlope(coordination)
+               / (2.0 * std::sqrt(ChargeCoordinationCut(coordination)));
     };
 
     // E_RR: the two-body pairs at fixed C6.
@@ -2704,9 +2730,14 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             continue;
         }
 
+        const double coordinationCut = ChargeCoordinationCut(coordination);
+        const double cutSlope = ChargeCoordinationCutSlope(coordination);
+        const double cutCurvature = ChargeCoordinationCutCurvature(coordination);
         const double curvature =
-            -d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
-            / (4.0 * coordination * std::sqrt(coordination));
+            d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
+            * (cutCurvature / (2.0 * std::sqrt(coordinationCut))
+               - cutSlope * cutSlope
+                     / (4.0 * coordinationCut * std::sqrt(coordinationCut)));
         const double weight = adjoints.projected[a] * curvature * chargeSecond;
 
         for (std::size_t i = 0; i < dimension; ++i)
