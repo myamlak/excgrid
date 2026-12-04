@@ -156,15 +156,12 @@ TEST(D4AtmTest, TheEnergyIsEvaluatedAtTheRequestedTotalCharge) {
     EXPECT_NE(cation->energy, neutral->energy);
 
     // dftd4 4.3.1 at charge +1: two-body -1.9957180770658776e-04, three-body
-    // +8.5637420830890487e-10. The two-body bar carries the model's documented
-    // offset. The three-body term here is a near-cancellation of four triple
-    // terms, so a 1e-4 model offset moves it at the 1e-10 level: the formula's
-    // own bar lives on the argon trimers, where the model has no freedom.
+    // +8.5637420830890487e-10. With the Q-658 model corrections the residuals
+    // are 1.4e-9 and 2.7e-17; the bars sit just above the measured values.
     std::printf("charged h3o+ two-body %.15e three-body %.15e\n", cation->twoBodyEnergy,
                 cation->threeBodyEnergy);
-    EXPECT_NEAR(cation->twoBodyEnergy, -1.9957180770658776e-04, 1e-6);
-    EXPECT_LT(std::abs(cation->threeBodyEnergy), 1e-8);
-    EXPECT_NEAR(cation->threeBodyEnergy, 8.5637420830890487e-10, 1e-9);
+    EXPECT_NEAR(cation->twoBodyEnergy, -1.9957180770658776e-04, 1e-8);
+    EXPECT_NEAR(cation->threeBodyEnergy, 8.5637420830890487e-10, 1e-12);
 }
 
 TEST(D4AtmTest, TheHeavyElementsUseTheEffectiveNuclearCharge) {
@@ -179,7 +176,7 @@ TEST(D4AtmTest, TheHeavyElementsUseTheEffectiveNuclearCharge) {
     // share are scaled in Z minus the ECP core.
     const Reference references[] = {
         {"au2", -1.7261036320121311e-03, 1e-8},
-        {"agcl", -1.3288066535738447e-03, 1e-6},
+        {"agcl", -1.3288066535738447e-03, 1e-10},
         {"hi", -3.2024625052202218e-04, 1e-8},
     };
 
@@ -201,7 +198,7 @@ TEST(D4AtmTest, TheHeavyElementsUseTheEffectiveNuclearCharge) {
     }
 }
 
-TEST(D4AtmTest, TheChargeModelMatchesTheReferenceAtTheDocumentedOffset) {
+TEST(D4AtmTest, TheChargeModelMatchesTheReferenceAtTheXT1Bar) {
     const excgrid::Geometry geometry = Fixture("h2o");
     ASSERT_FALSE(geometry.atoms.empty());
 
@@ -212,11 +209,12 @@ TEST(D4AtmTest, TheChargeModelMatchesTheReferenceAtTheDocumentedOffset) {
                                             excgrid::D4Request{0, true, 0.0});
     ASSERT_TRUE(result.has_value());
 
-    // dftd4 4.3.1 water/PBE: q_O = -0.5971582974583955 e. The residual is the
-    // documented model offset (2.0e-4 here), not a tolerance chosen to pass.
+    // dftd4 4.3.1 water/PBE: q_O = -0.5971582974583955 e. The 2.0e-4 offset
+    // this test used to record was the missing soft charge-CN cap; with the
+    // cap (Q-658) the residual is 5.5e-14, and the bar is X-T1.
     std::printf("water q_O %.15e (reference %.15e)\n", result->charges[0],
                 -0.5971582974583955);
-    EXPECT_NEAR(result->charges[0], -0.5971582974583955, 3e-4);
+    EXPECT_NEAR(result->charges[0], -0.5971582974583955, 1e-8);
 }
 
 TEST(D4AtmTest, TheDerivativeOrdersAreSeparatedByName) {
