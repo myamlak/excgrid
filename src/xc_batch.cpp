@@ -6,16 +6,9 @@
 
 #include "excgrid/cuda/xc_batch.hpp"
 
-#include <array>
-
 namespace excgrid::xc {
 
 namespace {
-
-constexpr std::array<Component, 7> kComponents = {
-    Component::RhoA,    Component::RhoB,    Component::SigmaAa, Component::SigmaAb,
-    Component::SigmaBb, Component::TauA,    Component::TauB,
-};
 
 bool ShapeIsValid(const BatchPointInputs& inputs, const BatchPointOutputs& outputs,
                   ComponentMask required) noexcept {
