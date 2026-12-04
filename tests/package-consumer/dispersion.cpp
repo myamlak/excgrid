@@ -18,13 +18,15 @@ int main() {
         return 1;
     }
 
-    const auto energy = excgrid::GrimmeD3Energy(geometry, *d3);
+    const auto result = excgrid::D3Evaluate(geometry, *d3, excgrid::D3Request{});
 
-    if (!energy)
+    if (!result)
     {
         std::printf("d3 refused\n");
         return 1;
     }
+
+    const double energy = result->energy;
 
     const auto d4 = excgrid::D4Preset("pbe");
 
@@ -34,6 +36,6 @@ int main() {
         return 1;
     }
 
-    std::printf("dispersion ok: d3 %.17g Hartree\n", *energy);
+    std::printf("dispersion ok: d3 %.17g Hartree\n", energy);
     return 0;
 }

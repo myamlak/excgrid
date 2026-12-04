@@ -54,9 +54,7 @@ TEST(D3BjTest, TheEnergyAndGradientReproduceTheReference) {
                                                   excgrid::D3Damping::kBeckeJohnson);
         ASSERT_TRUE(parameters.has_value()) << reference.functional;
 
-        const auto result = excgrid::D3Evaluate(geometry, *parameters,
-                                                excgrid::D3Damping::kBeckeJohnson,
-                                                excgrid::D3Request{0});
+        const auto result = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Request{0});
         ASSERT_TRUE(result.has_value()) << reference.functional << " " << reference.fixture;
 
         std::printf("d3(bj) %-10s %-16s dE = %.3e\n", reference.functional,
@@ -99,23 +97,23 @@ TEST(D3BjTest, TheEnergyAndGradientReproduceTheReference) {
 TEST(D3BjTest, ThePresetsAreThePublishedRows) {
     const auto b3lyp = excgrid::D3Preset("b3lyp", excgrid::D3Damping::kBeckeJohnson);
     ASSERT_TRUE(b3lyp.has_value());
-    EXPECT_DOUBLE_EQ(b3lyp->s6, 1.0);
-    EXPECT_NEAR(b3lyp->s8, 1.9889, 1e-12);
-    EXPECT_NEAR(b3lyp->a1, 0.3981, 1e-12);
-    EXPECT_NEAR(b3lyp->a2, 4.4211, 1e-12);
+    EXPECT_DOUBLE_EQ(std::get<excgrid::D3BeckeJohnsonParameters>(*b3lyp).s6, 1.0);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*b3lyp).s8, 1.9889, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*b3lyp).a1, 0.3981, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*b3lyp).a2, 4.4211, 1e-12);
 
     const auto pbe = excgrid::D3Preset("pbe", excgrid::D3Damping::kBeckeJohnson);
     ASSERT_TRUE(pbe.has_value());
-    EXPECT_NEAR(pbe->s8, 0.7875, 1e-12);
-    EXPECT_NEAR(pbe->a1, 0.4289, 1e-12);
-    EXPECT_NEAR(pbe->a2, 4.4407, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*pbe).s8, 0.7875, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*pbe).a1, 0.4289, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3BeckeJohnsonParameters>(*pbe).a2, 4.4407, 1e-12);
 
     // The zero-damping sets are unchanged by the second table.
     const auto pbeZero = excgrid::D3Preset("pbe");
     ASSERT_TRUE(pbeZero.has_value());
-    EXPECT_NEAR(pbeZero->s8, 0.722, 1e-12);
-    EXPECT_NEAR(pbeZero->rs6, 1.217, 1e-12);
-    EXPECT_NEAR(pbeZero->alpha6, 14.0, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3ZeroDampingParameters>(*pbeZero).s8, 0.722, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3ZeroDampingParameters>(*pbeZero).rs6, 1.217, 1e-12);
+    EXPECT_NEAR(std::get<excgrid::D3ZeroDampingParameters>(*pbeZero).alpha6, 14.0, 1e-12);
 
     EXPECT_FALSE(excgrid::D3Preset("nosuchfunctional", excgrid::D3Damping::kBeckeJohnson)
                      .has_value());
@@ -130,17 +128,17 @@ TEST(D3BjTest, TheBjTableWithTheZeroFormulaIsTheBrokenCase) {
 
     // The BJ row under the zero formula is a misuse, and every D3 entry
     // refuses it by name (X-T7): a parameter set carries one damping.
-    const auto refused = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kZero,
-                                             excgrid::D3Request{0});
+    const auto refused = excgrid::D3Evaluate(geometry, excgrid::AsLegacyD3Parameters(*parameters),
+                                             excgrid::D3Damping::kZero, excgrid::D3Request{0});
     ASSERT_FALSE(refused.has_value());
     EXPECT_EQ(refused.error(), excgrid::ErrorCode::kInvalidArgument);
 
     // The numerical broken case: the BJ row's s6/s8 as a zero-damping set (the
     // other form's fields at their defaults) misses the reference by the
     // damping difference, so the two forms are not interchangeable.
-    excgrid::D3Parameters wrong;
-    wrong.s6 = parameters->s6;
-    wrong.s8 = parameters->s8;
+    excgrid::LegacyD3Parameters wrong;
+    wrong.s6 = std::get<excgrid::D3BeckeJohnsonParameters>(*parameters).s6;
+    wrong.s8 = std::get<excgrid::D3BeckeJohnsonParameters>(*parameters).s8;
 
     const auto zeroFormula = excgrid::D3Evaluate(geometry, wrong, excgrid::D3Damping::kZero,
                                                  excgrid::D3Request{0});
@@ -158,14 +156,11 @@ TEST(D3BjTest, TheDerivativeOrdersAreSeparatedByName) {
     const auto parameters = excgrid::D3Preset("pbe", excgrid::D3Damping::kBeckeJohnson);
     ASSERT_TRUE(parameters.has_value());
 
-    const auto hessian = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kBeckeJohnson,
-                                             excgrid::D3Request{2});
+    const auto hessian = excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Request{2});
     ASSERT_TRUE(hessian.has_value());
     const std::size_t dimension = 3 * geometry.atoms.size();
     EXPECT_EQ(hessian->hessian.size(), dimension * dimension);
 
-    EXPECT_EQ(excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Damping::kBeckeJohnson,
-                                  excgrid::D3Request{3})
-                  .error(),
+    EXPECT_EQ(excgrid::D3Evaluate(geometry, *parameters, excgrid::D3Request{3}).error(),
               excgrid::ErrorCode::kInvalidArgument);
 }

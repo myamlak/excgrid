@@ -83,16 +83,16 @@ TEST(D3HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
                 const auto parameters = excgrid::D3Preset(functional, item.damping);
                 ASSERT_TRUE(parameters.has_value()) << functional;
 
-                const auto analytic = excgrid::D3Evaluate(
-                    geometry, *parameters, item.damping, excgrid::D3Request{2});
+                const auto analytic = excgrid::D3Evaluate(geometry, *parameters,
+                                                          excgrid::D3Request{2});
                 ASSERT_TRUE(analytic.has_value()) << item.fixture << " " << functional;
 
                 const std::size_t dimension = 3 * geometry.atoms.size();
                 ASSERT_EQ(analytic->hessian.size(), dimension * dimension);
 
                 const auto gradient = [&](const excgrid::Geometry& candidate) {
-                    const auto value = excgrid::D3Evaluate(candidate, *parameters, item.damping,
-                                                           excgrid::D3Request{0});
+                    const auto value =
+                        excgrid::D3Evaluate(candidate, *parameters, excgrid::D3Request{0});
                     return value.has_value()
                                ? excgrid::Result<excgrid::test::Gradient>(value->gradient)
                                : excgrid::Result<excgrid::test::Gradient>(
@@ -149,8 +149,8 @@ TEST(D3HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
                     std::array<double, 3>{c, -s, 0.0}, std::array<double, 3>{s, c, 0.0},
                     std::array<double, 3>{0.0, 0.0, 1.0}};
                 const excgrid::Geometry rotated = Rotated(geometry, rotation);
-                const auto rotatedResult = excgrid::D3Evaluate(
-                    rotated, *parameters, item.damping, excgrid::D3Request{2});
+                const auto rotatedResult =
+                    excgrid::D3Evaluate(rotated, *parameters, excgrid::D3Request{2});
                 ASSERT_TRUE(rotatedResult.has_value());
 
                 double rotationError = 0.0;

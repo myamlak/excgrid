@@ -2,6 +2,8 @@
 #include "excgrid/dispersion.hpp"
 
 #include <cmath>
+#include <type_traits>
+#include <variant>
 #include <string_view>
 
 namespace excgrid {
@@ -199,7 +201,7 @@ Coordination CoordinationNumbers(const Geometry& geometry) {
     return result;
 }
 
-Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p, D3Damping damping) {
+Result<D3Result> Evaluate(const Geometry& geometry, const LegacyD3Parameters& p, D3Damping damping) {
     if (!D3DampingMatches(p, damping))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
@@ -363,7 +365,7 @@ Result<D3Result> Evaluate(const Geometry& geometry, const D3Parameters& p, D3Dam
 //   E_Rv  d^2E/dR dCN,  E_vv  d^2E/dCN dCN,
 //   the CN gradient J = dCN/dR, the CN second derivative sum, and the two
 //   matrix products.
-Result<D3Result> EvaluateHessian(const Geometry& geometry, const D3Parameters& p,
+Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Parameters& p,
                                  D3Damping damping) {
     Result<D3Result> base = Evaluate(geometry, p, damping);
 
@@ -689,7 +691,7 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const D3Parameters& p
 
 } // namespace
 
-bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcept {
+bool D3DampingMatches(const LegacyD3Parameters& parameters, D3Damping damping) noexcept {
     switch (damping)
     {
     case D3Damping::kZero:
@@ -702,7 +704,7 @@ bool D3DampingMatches(const D3Parameters& parameters, D3Damping damping) noexcep
     return false;
 }
 
-Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& parameters) {
+Result<double> GrimmeD3Energy(const Geometry& geometry, const LegacyD3Parameters& parameters) {
     Result<D3Result> full = Evaluate(geometry, parameters, D3Damping::kZero);
 
     if (!full)
@@ -713,18 +715,18 @@ Result<double> GrimmeD3Energy(const Geometry& geometry, const D3Parameters& para
     return full->energy;
 }
 
-Result<D3Result> GrimmeD3(const Geometry& geometry, const D3Parameters& parameters) {
+Result<D3Result> GrimmeD3(const Geometry& geometry, const LegacyD3Parameters& parameters) {
     return Evaluate(geometry, parameters, D3Damping::kZero);
 }
 
-Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
-    struct Preset {
+Result<D3ParameterSet> D3Preset(std::string_view name, D3Damping damping) {
+    struct ZeroPreset {
         std::string_view name;
-        D3Parameters parameters;
+        D3ZeroDampingParameters parameters;
     };
 
     // The published zero-damping sets (s6 = 1, sr8 = 1, alpha6 = 14, alpha8 = 16).
-    constexpr Preset zeroPresets[] = {
+    constexpr ZeroPreset zeroPresets[] = {
         {"b3lyp", {1.0, 1.703, 1.261, 14.0, 1.0, 16.0}},
         {"pbe", {1.0, 0.722, 1.217, 14.0, 1.0, 16.0}},
         {"pbe0", {1.0, 0.928, 1.287, 14.0, 1.0, 16.0}},
@@ -745,7 +747,12 @@ Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
     // Ehrlich, Goerigk, J. Comput. Chem. 32 (2011) 1456; 10.1039/c0cp02984j is
     // the PBEsol dispersion paper.  s6 is unity throughout; each row is
     // reproduced by the reference energy check.
-    constexpr Preset beckeJohnsonPresets[] = {
+    struct BeckeJohnsonPreset {
+        std::string_view name;
+        D3BeckeJohnsonParameters parameters;
+    };
+
+    constexpr BeckeJohnsonPreset beckeJohnsonPresets[] = {
         {"b3lyp", {.s8 = 1.9889, .a1 = 0.3981, .a2 = 4.4211}}, // 10.1002/jcc.21759
         {"pbe", {.s8 = 0.7875, .a1 = 0.4289, .a2 = 4.4407}}, // 10.1002/jcc.21759
         {"pbe0", {.s8 = 1.2177, .a1 = 0.4145, .a2 = 4.8593}}, // 10.1002/jcc.21759
@@ -761,13 +768,11 @@ Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
         {"hf", {.s8 = 0.9171, .a1 = 0.3385, .a2 = 2.8830}}, // 10.1002/jcc.21759
     };
 
-    const auto matches = [&name](const Preset& preset) { return name == preset.name; };
-
     if (damping == D3Damping::kZero)
     {
-        for (const Preset& preset : zeroPresets)
+        for (const ZeroPreset& preset : zeroPresets)
         {
-            if (matches(preset))
+            if (name == preset.name)
             {
                 return preset.parameters;
             }
@@ -776,9 +781,9 @@ Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    for (const Preset& preset : beckeJohnsonPresets)
+    for (const BeckeJohnsonPreset& preset : beckeJohnsonPresets)
     {
-        if (matches(preset))
+        if (name == preset.name)
         {
             return preset.parameters;
         }
@@ -787,7 +792,70 @@ Result<D3Parameters> D3Preset(std::string_view name, D3Damping damping) {
     return std::unexpected(ErrorCode::kInvalidArgument);
 }
 
-Result<D3Result> D3Evaluate(const Geometry& geometry, const D3Parameters& parameters,
+LegacyD3Parameters AsLegacyD3Parameters(const D3ParameterSet& parameters) noexcept {
+    LegacyD3Parameters legacy;
+
+    std::visit(
+        [&legacy](const auto& typed) {
+            using Typed = std::decay_t<decltype(typed)>;
+
+            if constexpr (std::is_same_v<Typed, D3ZeroDampingParameters>)
+            {
+                legacy.s6 = typed.s6;
+                legacy.s8 = typed.s8;
+                legacy.rs6 = typed.rs6;
+                legacy.alpha6 = typed.alpha6;
+                legacy.rs8 = typed.rs8;
+                legacy.alpha8 = typed.alpha8;
+            }
+            else
+            {
+                legacy.s6 = typed.s6;
+                legacy.s8 = typed.s8;
+                legacy.a1 = typed.a1;
+                legacy.a2 = typed.a2;
+            }
+        },
+        parameters);
+
+    return legacy;
+}
+
+Result<D3ParameterSet> MakeD3ParameterSet(const LegacyD3Parameters& parameters,
+                                          D3Damping requestedDamping) {
+    switch (requestedDamping)
+    {
+    case D3Damping::kZero:
+        if (parameters.a1 != 0.0 || parameters.a2 != 0.0)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        return D3ZeroDampingParameters{parameters.s6, parameters.s8, parameters.rs6,
+                                       parameters.alpha6, parameters.rs8, parameters.alpha8};
+
+    case D3Damping::kBeckeJohnson:
+        if (parameters.rs6 != 1.0 || parameters.alpha6 != 14.0 || parameters.rs8 != 1.0
+            || parameters.alpha8 != 16.0)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        return D3BeckeJohnsonParameters{parameters.s6, parameters.s8, parameters.a1,
+                                        parameters.a2};
+    }
+
+    return std::unexpected(ErrorCode::kInvalidArgument);
+}
+
+Result<D3Result> D3Evaluate(const Geometry& geometry, const D3ParameterSet& parameters,
+                            const D3Request& request) {
+    const bool zero = std::holds_alternative<D3ZeroDampingParameters>(parameters);
+    return D3Evaluate(geometry, AsLegacyD3Parameters(parameters),
+                      zero ? D3Damping::kZero : D3Damping::kBeckeJohnson, request);
+}
+
+Result<D3Result> D3Evaluate(const Geometry& geometry, const LegacyD3Parameters& parameters,
                             D3Damping damping, const D3Request& request) {
     if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
     {

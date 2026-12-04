@@ -29,7 +29,7 @@ excgrid::Geometry ScaledWaterGeometry(double scale) {
 }
 
 TEST(D3Test, EnergyIsNegativeAndDecays) {
-    const excgrid::D3Parameters p = excgrid::D3Preset("b3lyp").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
 
     auto near = excgrid::GrimmeD3Energy(WaterGeometry(), p);
     ASSERT_TRUE(near.has_value());
@@ -44,7 +44,7 @@ TEST(D3Test, EnergyIsNegativeAndDecays) {
 }
 
 TEST(D3Test, GradientMatchesFiniteDifference) {
-    const excgrid::D3Parameters p = excgrid::D3Preset("pbe").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("pbe").value());
     const excgrid::Geometry geometry = WaterGeometry();
     const double h = 1e-4;
 
@@ -75,7 +75,7 @@ TEST(D3Test, GradientMatchesFiniteDifference) {
 }
 
 TEST(D3Test, TranslationInvariance) {
-    const excgrid::D3Parameters p = excgrid::D3Preset("b3lyp").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     excgrid::Geometry shifted = WaterGeometry();
 
     for (excgrid::Atom& atom : shifted.atoms)
@@ -92,7 +92,7 @@ TEST(D3Test, TranslationInvariance) {
 }
 
 TEST(D3Test, GradientSumsToZero) {
-    const excgrid::D3Parameters p = excgrid::D3Preset("b3lyp").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     auto result = excgrid::GrimmeD3(WaterGeometry(), p);
 
     ASSERT_TRUE(result.has_value());
@@ -110,7 +110,7 @@ TEST(D3Test, GradientSumsToZero) {
 
 TEST(D3Test, ReferenceEnergyB3lypWater) {
     // dftd3 V3.2 Rev 1, `dftd3 water.coord -zero -func b3-lyp`: Edisp = -0.00000634 au.
-    const excgrid::D3Parameters p = excgrid::D3Preset("b3lyp").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     auto energy = excgrid::GrimmeD3Energy(WaterGeometry(), p);
 
     ASSERT_TRUE(energy.has_value());
@@ -140,7 +140,7 @@ TEST(D3Test, PresetsResolve) {
 }
 
 TEST(D3Test, RejectsOutOfTableElement) {
-    const excgrid::D3Parameters p = excgrid::D3Preset("b3lyp").value();
+    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     excgrid::Geometry geometry;
     geometry.atoms.push_back({95, {0.0, 0.0, 0.0}});
     geometry.atoms.push_back({1, {1.4, 0.0, 0.0}});
