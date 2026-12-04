@@ -106,6 +106,47 @@ excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
 
+# The optional device XC evaluator: always declared, always defined.  The
+# CPU-only build links the named stub that answers kCudaNotBuilt, so a caller
+# never links a declaration for which this build has no definition.  The
+# umbrella excgrid target does not link it; a device consumer links
+# excgrid::xc-device explicitly.  Its export domain is its own.
+add_library(excgrid-xc-device
+    src/xc_batch.cpp
+    src/xc_cuda_unavailable.cpp)
+add_library(excgrid::xc-device ALIAS excgrid-xc-device)
+set_target_properties(excgrid-xc-device PROPERTIES
+    EXPORT_NAME xc-device
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES)
+target_link_libraries(excgrid-xc-device PUBLIC excgrid-xc)
+target_include_directories(excgrid-xc-device PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_compile_features(excgrid-xc-device PUBLIC cxx_std_23)
+generate_export_header(excgrid-xc-device
+    BASE_NAME "EXCGRID_XC_DEVICE"
+    EXPORT_FILE_NAME "${PROJECT_BINARY_DIR}/generated/include/excgrid/xc_device_export.h"
+    EXPORT_MACRO_NAME "EXCGRID_XC_DEVICE_EXPORT"
+    STATIC_DEFINE "EXCGRID_XC_DEVICE_STATIC_DEFINE")
+install(FILES "${PROJECT_BINARY_DIR}/generated/include/excgrid/xc_device_export.h"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/excgrid")
+if (NOT BUILD_SHARED_LIBS)
+    target_compile_definitions(excgrid-xc-device PUBLIC "EXCGRID_XC_DEVICE_STATIC_DEFINE")
+endif()
+if (MSVC)
+    target_compile_options(excgrid-xc-device PRIVATE /W4)
+    if (EXCGRID_WERROR)
+        target_compile_options(excgrid-xc-device PRIVATE /WX)
+    endif()
+else()
+    target_compile_options(excgrid-xc-device PRIVATE -Wall -Wextra)
+    if (EXCGRID_WERROR)
+        target_compile_options(excgrid-xc-device PRIVATE -Werror)
+    endif()
+endif()
+
 # Contraction off on the numerical targets, per target: the numeric-contract
 # harness (tools/numeric_contract.cpp plus its comparison script) is the
 # acceptance gate for this policy.  On MSVC the explicit default /fp:precise
@@ -137,7 +178,7 @@ set_target_properties(excgrid PROPERTIES EXPORT_NAME excgrid)
 # three components are always installed; a component list in find_package
 # selects what the caller requires, not a partial installation.
 install(TARGETS
-    excgrid-grid excgrid-xc excgrid-dispersion excgrid
+    excgrid-grid excgrid-xc excgrid-dispersion excgrid-xc-device excgrid
     EXPORT excgridTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -229,6 +270,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/block_grid_partition_test.cpp
         tests/block_grid_test.cpp
         tests/contract_test.cpp
+        tests/cuda_batch_test.cpp
         tests/d3_bj_test.cpp
         tests/d3_damping_test.cpp
         tests/d3_oracle_test.cpp
@@ -258,7 +300,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/third_derivative_test.cpp
         tests/tpss_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-    target_link_libraries(excgrid-tests PRIVATE excgrid gtest gtest_main)
+    target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
 
     include(GoogleTest)
     gtest_discover_tests(excgrid-tests)
