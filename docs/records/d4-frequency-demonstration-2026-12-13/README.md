@@ -39,9 +39,6 @@ python3 scripts/reference_hessians.py <excgrid>/tests/data/dispersion_fixtures.j
 python3 scripts/frequencies.py
 ```
 
-For this deposit the two Python scripts take the fixture path as an argument and use the sibling
-`records/` directory; the measurements and the JSON records are unchanged.
-
 ## Measurements
 
 D4 Hessian, excgrid analytic against dftd4 4.3.1 finite differences (Hartree/bohr^2):
