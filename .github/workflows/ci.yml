@@ -527,6 +527,35 @@ jobs:
           .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git diff --exit-code -- generated/ cuda/generated/
+      - name: D4 reference tables (regenerate, then compare)
+        run: |
+          .\.venv\Scripts\python.exe tools/gen_d4_reference.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe tools/gen_d4_reference_counts.py --check
+
+  # -------------------------------------------------------------------------
+  # Every internal D4 convention value, compiled.  The switches exist only to
+  # make the 0.26.1 record separable; this proves each one still builds.
+  d4-variants:
+    name: d4-convention variants (build only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DEXCGRID_BUILD_TESTS=OFF
+      - name: Build each convention variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in fixed papers ablate-cap ablate-counts ablate-clip \
+                         ablate-xelement ablate-charge ablate-precision; do
+            cmake -S . -B build -DEXCGRID_D4_CONVENTIONS="$variant"
+            cmake --build build --target excgrid-dispersion
+            cmake --build build --target excgrid-d4-variant-energies
+          done
 
   # -------------------------------------------------------------------------
   # The optional CUDA backend, compiled and device-linked with no GPU.

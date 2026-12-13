@@ -556,11 +556,15 @@ build.
 program's 4.3.1 tag (its `reference.inc`): the weighting and binning
 coordination numbers, the charge, the secondary-system index used as an
 atomic number and the zero secondary reference charge, with the CN and charge
-values at full precision. `tools/gen_d4_reference_counts.py` rebuilds
+values at full precision. It also writes `src/d4_reference_variants.inc`, the
+per-row values of the four reverted conventions that the internal
+`EXCGRID_D4_CONVENTIONS` measurement option selects; a normal build reads none
+of them. `tools/gen_d4_reference_counts.py` rebuilds
 `src/d4_reference_counts.inc` from that table with the program's own
 `set_refgw_num` rule (`nint` of the binning CN, a bin of n states giving each
-member n(n+1)/2 functions). Both generators have `--check` modes and fetch
-their source; they are run per data change, never per build.
+member n(n+1)/2 functions); it writes the pre-0.26.0 weighting-CN counts as the
+second array beside it. Both generators have `--check` modes and fetch their
+source; they are run per data change, never per build.
 
 `tools/gen_d4_element_probe.py` rebuilds the all-element oracle,
 `tests/data/d4_element_probe.json` and the generated header

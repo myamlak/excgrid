@@ -3,10 +3,12 @@
 
 #include "d3_tables.inc"
 #include "d4_cn_tables.inc"
+#include "d4_conventions.hpp"
 #include "d4_eeq_tables.inc"
 #include "d4_hardness_tables.inc"
 #include "d4_reference.inc"
 #include "d4_reference_counts.inc"
+#include "d4_reference_variants.inc"
 #include "d4_tables.inc"
 #include "excgrid/d4.hpp"
 #include "excgrid/internal/dispersion_counts.hpp"
@@ -309,11 +311,16 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
 constexpr double kChargeCnMax = 8.0;
 
 double ChargeCoordinationCut(double coordination) {
-    return std::log1p(std::exp(kChargeCnMax)) - std::log1p(std::exp(kChargeCnMax - coordination));
+    return d4internal::kLegacyCap
+               ? coordination
+               : std::log1p(std::exp(kChargeCnMax))
+                     - std::log1p(std::exp(kChargeCnMax - coordination));
 }
 
 double ChargeCoordinationCutSlope(double coordination) {
-    return 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
+    return d4internal::kLegacyCap
+               ? 1.0
+               : 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
 }
 
 double ChargeCoordinationCutCurvature(double coordination) {
@@ -570,6 +577,13 @@ std::span<const d4tables::ElementReference> ElementReferences(int atomicNumber) 
             static_cast<std::size_t>(d4tables::kReferenceCount[index])};
 }
 
+// The Gaussian counts of every reference state: the release rule, or the
+// pre-0.26.0 binning a measurement build selects.
+constexpr const std::array<int, 261> &GaussianCounts() {
+    return d4internal::kLegacyCounts ? d4tables::kLegacyReferenceGaussianCount
+                                     : d4tables::kReferenceGaussianCount;
+}
+
 // The reference weighting of equation 8 with its coordinate-direction
 // derivative.  The exponents are shifted by their minimum over every term
 // before the exponential, so the sum cannot underflow; the shift cancels in
@@ -755,7 +769,9 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
 
     for (std::size_t k = 0; k < references.size(); ++k)
     {
-        referenceCn[k] = references[k].coordinationNumber;
+        referenceCn[k] = d4internal::kLegacyPrecision
+                             ? d4tables::kLegacyCoordinationNumber[base + k]
+                             : references[k].coordinationNumber;
         referenceCounts[k] = counts[base + k];
     }
 
@@ -807,7 +823,10 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
             continue;
         }
 
-        const auto referenceCharge = D4EffectiveNuclearCharge(atomicNumber, references[k].charge);
+        const double referenceChargeValue = d4internal::kLegacyPrecision
+                                                ? d4tables::kLegacyCharge[base + k]
+                                                : references[k].charge;
+        const auto referenceCharge = D4EffectiveNuclearCharge(atomicNumber, referenceChargeValue);
 
         if (!referenceCharge.has_value())
         {
@@ -854,14 +873,20 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
         // The reference carries its whole molecule's polarizability; take back the
         // x-element atoms' share, each in its own reference system.
         double neighbours = 0.0;
+        const int xElement = d4internal::kChemicalXElement
+                                 ? d4tables::kChemicalXElement[base + k]
+                                 : references[k].xElement;
 
-        if (references[k].xElement != 0 && references[k].xCount != 0.0
+        if (xElement != 0 && references[k].xCount != 0.0
             && references[k].xScale != 0.0)
         {
+            const double xReferenceChargeValue =
+                d4internal::kLegacyReferenceCharge ? d4tables::kLegacyReferenceCharge[base + k]
+                                                   : references[k].xReferenceCharge;
             const auto neighbourCharge =
-                D4EffectiveNuclearCharge(references[k].xElement, references[k].xCharge);
+                D4EffectiveNuclearCharge(xElement, references[k].xCharge);
             const auto neighbourReferenceCharge = D4EffectiveNuclearCharge(
-                references[k].xElement, references[k].xReferenceCharge);
+                xElement, xReferenceChargeValue);
 
             if (!neighbourCharge.has_value())
             {
@@ -873,7 +898,7 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
                 return std::unexpected(neighbourReferenceCharge.error());
             }
 
-            auto neighbourScaling = D4ChargeScaling(references[k].xElement, *neighbourCharge,
+            auto neighbourScaling = D4ChargeScaling(xElement, *neighbourCharge,
                                                     *neighbourReferenceCharge);
 
             if (!neighbourScaling.has_value())
@@ -889,10 +914,12 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
             // The reference program clips the reduced reference polarizability
             // at zero after the subtraction.  Every derivative below is
             // proportional to the clipped value, so it is zero on the
-            // clipped side exactly as the reference's own derivative is.
-            const double atomAlpha = std::max(
-                (references[k].alpha[j] - neighbours * references[k].xAlpha[j])
-                * references[k].scale, 0.0);
+            // clipped side exactly as the reference's own derivative is.  A
+            // measurement build can drop the clip to isolate it.
+            const double reduced = (references[k].alpha[j] - neighbours * references[k].xAlpha[j])
+                                   * references[k].scale;
+            const double atomAlpha =
+                d4internal::kLegacyZeroClip ? reduced : std::max(reduced, 0.0);
             result.alpha[j] += atomAlpha * (*scaling) * weight;
 
             if (withDerivatives)
@@ -3059,7 +3086,7 @@ D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters&
 
     // The same two-body evaluation and core the Hessian path builds; the
     // consumer ignores the records, so the counters observe the stream alone.
-    const auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
+    const auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(),
                                             totalCharge, true, true);
 
     if (!evaluation.has_value())
@@ -3083,7 +3110,7 @@ Result<D4Result> D4HessianWithTerms(const Geometry& geometry, const D4Parameters
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    return EvaluateD4Hessian(geometry, parameters, d4tables::kReferenceGaussianCount, request,
+    return EvaluateD4Hessian(geometry, parameters, GaussianCounts(), request,
                              terms);
 }
 
@@ -3283,7 +3310,7 @@ static_assert(kD4ReferenceStateCount == std::size(d4tables::kElementReference),
               "the published reference count and the table disagree");
 
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters) {
-    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount, 0.0,
+    auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(), 0.0,
                                       false, false);
 
     if (!evaluation.has_value())
@@ -3308,7 +3335,7 @@ Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& par
 
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
                                                   const D4Parameters& parameters) {
-    return D4TwoBodyPairs(geometry, parameters, d4tables::kReferenceGaussianCount);
+    return D4TwoBodyPairs(geometry, parameters, GaussianCounts());
 }
 
 Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
@@ -3334,17 +3361,17 @@ Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Paramete
 
     if (request.derivativeOrder == 1)
     {
-        return EvaluateD4Gradient(geometry, parameters, d4tables::kReferenceGaussianCount,
+        return EvaluateD4Gradient(geometry, parameters, GaussianCounts(),
                                   request, operations);
     }
 
     if (request.derivativeOrder == 2)
     {
-        return EvaluateD4Hessian(geometry, parameters, d4tables::kReferenceGaussianCount,
+        return EvaluateD4Hessian(geometry, parameters, GaussianCounts(),
                                  request, internal::D4HessianTerms{}, operations);
     }
 
-    auto evaluation = EvaluateTwoBody(geometry, parameters, d4tables::kReferenceGaussianCount,
+    auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(),
                                       request.totalCharge, false, false, operations);
 
     if (!evaluation.has_value())

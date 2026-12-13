@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.26.0 LANGUAGES CXX)
+project(excgrid VERSION 0.26.1 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -105,6 +105,39 @@ excgrid_component(xc
 excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
+
+# Internal D4 convention selection for measurement builds.  Not installed and
+# not part of the consumer surface: "papers" rebuilds the dispersion component
+# with all six reverts of the paper's stated model at once, and each
+# "ablate-*" value reverts one convention, so a record can separate them.  The
+# default, "fixed", is the released model and defines nothing.
+set(EXCGRID_D4_CONVENTIONS "fixed" CACHE STRING
+    "Internal D4 conventions for measurement builds")
+set_property(CACHE EXCGRID_D4_CONVENTIONS PROPERTY STRINGS
+    fixed papers ablate-cap ablate-counts ablate-clip ablate-xelement ablate-charge
+    ablate-precision)
+if (EXCGRID_D4_CONVENTIONS STREQUAL "fixed")
+    set(EXCGRID_D4_VARIANT_CODE 0)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "papers")
+    set(EXCGRID_D4_VARIANT_CODE 1)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-cap")
+    set(EXCGRID_D4_VARIANT_CODE 2)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-counts")
+    set(EXCGRID_D4_VARIANT_CODE 3)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-clip")
+    set(EXCGRID_D4_VARIANT_CODE 4)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-xelement")
+    set(EXCGRID_D4_VARIANT_CODE 5)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-charge")
+    set(EXCGRID_D4_VARIANT_CODE 6)
+elseif (EXCGRID_D4_CONVENTIONS STREQUAL "ablate-precision")
+    set(EXCGRID_D4_VARIANT_CODE 7)
+else()
+    message(FATAL_ERROR
+        "unknown EXCGRID_D4_CONVENTIONS value: ${EXCGRID_D4_CONVENTIONS}")
+endif()
+set_source_files_properties(src/d4.cpp PROPERTIES
+    COMPILE_DEFINITIONS "EXCGRID_D4_VARIANT=${EXCGRID_D4_VARIANT_CODE}")
 
 # The optional device XC evaluator: always declared, always defined.  The
 # CPU-only build links the named stub that answers kCudaNotBuilt, so a caller
@@ -371,6 +404,11 @@ if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-dispersion-counts tools/dispersion_operation_counts.cpp)
     target_link_libraries(excgrid-dispersion-counts PRIVATE excgrid)
     target_compile_features(excgrid-dispersion-counts PRIVATE cxx_std_23)
+
+    # The D4 convention-variant energies driver behind the 0.26.1 record.
+    add_executable(excgrid-d4-variant-energies tools/d4_variant_energies.cpp)
+    target_link_libraries(excgrid-d4-variant-energies PRIVATE excgrid)
+    target_compile_features(excgrid-d4-variant-energies PRIVATE cxx_std_23)
     # The state string the record quotes is the one the libraries are built
     # with, so the tool reports the same policy its counted code follows.
     excgrid_set_fp_contract_off(excgrid-dispersion-counts)
