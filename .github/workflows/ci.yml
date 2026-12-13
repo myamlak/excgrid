@@ -527,6 +527,54 @@ jobs:
           .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git diff --exit-code -- generated/ cuda/generated/
+      - name: D4 reference tables (regenerate, then compare)
+        run: |
+          .\.venv\Scripts\python.exe tools/gen_d4_reference.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe tools/gen_d4_reference_counts.py --check
+
+  # -------------------------------------------------------------------------
+  # Every internal D4 convention value, compiled.  The switches exist only to
+  # make the 0.26.1 record separable; this proves each one still builds.
+  d4-variants:
+    name: d4-convention variants (build only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DEXCGRID_BUILD_TESTS=OFF
+      - name: Build each convention variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in fixed papers ablate-cap ablate-counts ablate-clip \
+                         ablate-xelement ablate-charge ablate-precision; do
+            cmake -S . -B build -DEXCGRID_D4_CONVENTIONS="$variant"
+            cmake --build build --target excgrid-dispersion
+            cmake --build build --target excgrid-d4-variant-energies
+          done
+      - name: The papers variant must move a probe energy
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' \
+            'record probe/h2o 0.0 0 3' \
+            '8 0 0 0.74114171466667' \
+            '1 -1.4288218210000001 0 -0.37057085733333001' \
+            '1 1.4288218210000001 0 -0.37057085733333001' > probe.txt
+          energy() {
+            cmake -S . -B build -DEXCGRID_D4_CONVENTIONS="$1" > /dev/null
+            cmake --build build --target excgrid-d4-variant-energies > /dev/null
+            ./build/excgrid-d4-variant-energies "$1" < probe.txt | grep -o '"energy": [^,]*'
+          }
+          fixed_energy=$(energy fixed)
+          papers_energy=$(energy papers)
+          echo "fixed:  $fixed_energy"
+          echo "papers: $papers_energy"
+          test "$fixed_energy" != "$papers_energy"
 
   # -------------------------------------------------------------------------
   # The optional CUDA backend, compiled and device-linked with no GPU.
