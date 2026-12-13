@@ -224,9 +224,22 @@ if (MSVC)
         endif()
     endif()
 else()
-    target_compile_options(excgrid-xc-device PRIVATE -Wall -Wextra)
+    # The same split as the MSVC branch above: host-language flags stay on
+    # the C++ translation units and reach NVCC's host pass through -Xcompiler.
+    # Handing -Werror to NVCC directly is not a warning flag for it - it takes
+    # a kind - and it consumed the following -MD as that kind, so the Linux
+    # CUDA build died with "Value '-MD' is not defined for option 'Werror'".
+    target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra>)
     if (EXCGRID_WERROR)
-        target_compile_options(excgrid-xc-device PRIVATE -Werror)
+        target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+    endif()
+    if (EXCGRID_BUILD_CUDA)
+        target_compile_options(excgrid-xc-device PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Wall,-Wextra>)
+        if (EXCGRID_WERROR)
+            target_compile_options(excgrid-xc-device PRIVATE
+                $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Werror>)
+        endif()
     endif()
 endif()
 
