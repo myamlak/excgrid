@@ -6,8 +6,8 @@
 // J. Chem. Phys. 150 (2019) 154122, one entry per reference state in the
 // order of kElementReference.  The paper states the rule for choosing
 // them and prints no value for any of them; the values below are the
-// reference program's own deterministic rule (mctc-lib set_refgw): a
-// state is binned by round(CN), a bin of n states gives each member
+// reference program's own deterministic rule (dftd4 set_refgw_num): a
+// state is binned by round(CN) of its refcn column, a bin of n states gives each member
 // n(n+1)/2 functions, and the CN-0 bin starts with one state.  They are
 // the rule's values, not fitted parameters and not the authors'
 // published numbers.
@@ -63,7 +63,7 @@ inline constexpr std::array<int, 261> kReferenceGaussianCount = {
     // Z = 22
     3, 1, 1, 1,
     // Z = 23
-    3, 1, 3, 3,
+    3, 1, 1, 1,
     // Z = 24
     3, 1, 1, 1,
     // Z = 25
@@ -73,7 +73,7 @@ inline constexpr std::array<int, 261> kReferenceGaussianCount = {
     // Z = 27
     3, 1, 1, 1,
     // Z = 28
-    3, 1, 3, 3,
+    3, 1, 1, 1,
     // Z = 29
     3, 1,
     // Z = 30
@@ -95,7 +95,7 @@ inline constexpr std::array<int, 261> kReferenceGaussianCount = {
     // Z = 38
     3, 1, 1, 1,
     // Z = 39
-    3, 3, 3,
+    3, 1, 1,
     // Z = 40
     3, 1, 1, 1,
     // Z = 41
@@ -129,9 +129,9 @@ inline constexpr std::array<int, 261> kReferenceGaussianCount = {
     // Z = 55
     3, 1, 1,
     // Z = 56
-    3, 3, 3, 1,
+    3, 1, 1, 1,
     // Z = 57
-    3, 3, 3,
+    3, 1, 1,
     // Z = 58
     1,
     // Z = 59

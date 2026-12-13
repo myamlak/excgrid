@@ -5,6 +5,13 @@ Each entry carries one reference molecule A_m X_n and the terms equation 5 of
 Caldeweyher et al., J. Chem. Phys. 150 (2019) 154122 needs to reduce its
 polarizability to a single atom's.  Numbers only: no source code is reproduced.
 
+The data come from the reference implementation's 4.3.1 tag, not its main
+branch: main carries post-4.3.1 changes to the reference model.
+
+Each entry also carries the coordination number the reference program bins its
+Gaussian counts by (its `refcn` column, distinct from the weighting `refcovcn`
+above), because the count rule reads that column and not the weighting one.
+
 Usage:  python tools/gen_d4_reference.py            # writes src/d4_reference.inc
         python tools/gen_d4_reference.py --check    # verifies the committed file
 """
@@ -15,7 +22,7 @@ import re
 import sys
 import urllib.request
 
-SOURCE = "https://raw.githubusercontent.com/dftd4/dftd4/main/src/dftd4/reference.inc"
+SOURCE = "https://raw.githubusercontent.com/dftd4/dftd4/v4.3.1/src/dftd4/reference.inc"
 OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "d4_reference.inc"
 
 MAX_ELEMENT = 86
@@ -26,7 +33,6 @@ SYMBOLS = ("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe 
            "Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn "
            "Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl "
            "Mc Lv Ts Og").split()
-Z_OF_SYMBOL = {symbol: index + 1 for index, symbol in enumerate(SYMBOLS)}
 
 
 def fetch(url):
@@ -124,6 +130,7 @@ def parse(text):
     # The model applies the classical (`cls`) charge set; the source's other five sets are unused here.
     charge = scalars(text, "clsq")
     cn = scalars(text, "refcovcn")
+    binningCn = scalars(text, "refcn")
     system = systems(text)
     alpha = alphas(text)
     name = names(text)
@@ -181,13 +188,18 @@ def parse(text):
             rows.append({
                 "system": system[(i, z)],
                 "cn": cn[(i, z)],
+                "binCN": binningCn[(i, z)],
                 "charge": charge[(i, z)],
                 "alpha": alpha[(i, z)],
                 "name": name[(i, z)],
                 "scale": share[(i, z)],
                 "xCount": hcount[(i, z)],
                 "xCharge": xcharge[(i, z)],
-                "xElement": Z_OF_SYMBOL[other] if other is not None else 0,
+                # The reference program scales the subtraction term with the
+                # secondary system's own index used as an atomic number, not
+                # with the element the formula names.  A bare-atom state's
+                # xCount is zero, so its value is unused either way.
+                "xElement": system[(i, z)],
                 "note": note,
             })
         elements.append(rows)
@@ -228,13 +240,14 @@ def emit(elements, refs):
     add("// they are m times too large until the reduction is applied.")
     add("struct ElementReference {")
     add("    int system; ///< The reference system the state is taken from.")
-    add("    double coordinationNumber; ///< Its reference coordination number.")
+    add("    double coordinationNumber; ///< Its reference coordination number (the weighting CN).")
+    add("    double binningCoordinationNumber; ///< The CN the reference program bins its counts by.")
     add("    double charge; ///< Its reference partial charge.")
-    add("    int xElement; ///< The other element of the reference molecule, 0 for none.")
+    add("    int xElement; ///< The secondary system's index, used as an atomic number; 0 for none.")
     add("    double xScale; ///< That element's share of the molecule, its own 1/m.")
     add("    double xCount; ///< How many of its atoms the molecule carries.")
     add("    double xCharge; ///< The charge each of those atoms carries in it.")
-    add("    double xReferenceCharge; ///< Its charge in its own reference system.")
+    add("    double xReferenceCharge; ///< The program's reference charge for it, always 0.")
     add("    std::array<double, kReferenceFrequencies> xAlpha; ///< Its polarizabilities there.")
     add("    double scale; ///< This element's own share of the molecule, 1/m.")
     add("    std::array<double, kReferenceFrequencies> alpha; ///< The molecule's alpha(iw).")
@@ -261,9 +274,9 @@ def emit(elements, refs):
             values = ", ".join("%.7f" % v for v in r["alpha"])
             partner = next(entry for entry in refs if entry["index"] == r["system"])
             add("    // Z = %d, reference %d: %s%s" % (z, i, r["name"], r["note"]))
-            add("    {%d, %.7f, %.7f, %d, %.8f, %.7f, %.8f, %.8f," % (
-                r["system"], r["cn"], r["charge"], r["xElement"], partner["scale"],
-                r["xCount"], r["xCharge"], partner["charge"]))
+            add("    {%d, %.15g, %.15g, %.15g, %d, %.8f, %.7f, %.8f, %.8f," % (
+                r["system"], r["cn"], r["binCN"], r["charge"], r["xElement"],
+                partner["scale"], r["xCount"], r["xCharge"], 0.0))
             xvalues = ", ".join("%.7f" % v for v in partner["alpha"])
             add("     {")
             add("         %s," % xvalues)
