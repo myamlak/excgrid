@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.26.1 LANGUAGES CXX)
+project(excgrid VERSION 0.26.2 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -286,12 +286,15 @@ endif()
 # additional contraction guarantee (owner decision 2026-12-03; see the
 # numeric-contract record).
 function(excgrid_set_fp_contract_off target)
+    # The state string carries no parentheses: CMake drops a definition whose
+    # value contains them, with a warning in every consumer configure.  The
+    # mechanism behind the state is the option beside it and the build record.
     if(MSVC)
         target_compile_options(${target} PRIVATE /fp:precise)
-        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (fp:precise, no contraction)")
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(${target} PRIVATE -ffp-contract=off)
-        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off (-ffp-contract=off)")
+        target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     endif()
 endfunction()
 
