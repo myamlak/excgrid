@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.24.0 LANGUAGES CXX)
+project(excgrid VERSION 0.25.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -111,9 +111,82 @@ excgrid_component(dispersion
 # never links a declaration for which this build has no definition.  The
 # umbrella excgrid target does not link it; a device consumer links
 # excgrid::xc-device explicitly.  Its export domain is its own.
+#
+# EXCGRID_BUILD_CUDA=ON swaps the stub for the NVCC-compiled backend; the
+# CUDA language is enabled only then, so the CPU configure path never meets
+# a CUDA toolchain.  The architectures are an explicit cache input: no
+# machine-dependent native default is used.
+option(EXCGRID_BUILD_CUDA "Build the optional CUDA XC evaluator" OFF)
+
+if (EXCGRID_BUILD_CUDA)
+    include(CheckLanguage)
+    check_language(CUDA)
+    if (NOT CMAKE_CUDA_COMPILER)
+        message(FATAL_ERROR
+            "EXCGRID_BUILD_CUDA=ON, but no CUDA compiler was found. Install a supported "
+            "CUDA Toolkit/NVCC and host compiler, or configure with EXCGRID_BUILD_CUDA=OFF.")
+    endif()
+    enable_language(CUDA)
+    find_package(CUDAToolkit REQUIRED)
+    if (NOT CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+        message(FATAL_ERROR
+            "The first excgrid CUDA backend supports NVIDIA NVCC only; "
+            "the detected CUDA compiler is ${CMAKE_CUDA_COMPILER_ID}.")
+    endif()
+    if (NOT EXCGRID_CUDA_ARCHITECTURES)
+        message(FATAL_ERROR
+            "Set EXCGRID_CUDA_ARCHITECTURES to the architectures supported by this build; "
+            "excgrid does not use a machine-dependent native default.")
+    endif()
+endif()
+
 add_library(excgrid-xc-device
-    src/xc_batch.cpp
-    src/xc_cuda_unavailable.cpp)
+    src/xc_batch.cpp)
+if (EXCGRID_BUILD_CUDA)
+    target_sources(excgrid-xc-device PRIVATE
+        cuda/xc_launch.cpp
+        cuda/xc_kernel.cu
+        cuda/generated/xc_dispatch.cu
+        cuda/generated/becke88_exchange.cu
+        cuda/generated/lyp_correlation.cu
+        cuda/generated/mpw91_exchange.cu
+        cuda/generated/p86_correlation.cu
+        cuda/generated/pbe_correlation.cu
+        cuda/generated/pbe_exchange.cu
+        cuda/generated/pbesol_exchange.cu
+        cuda/generated/pw91_correlation.cu
+        cuda/generated/pw91_exchange.cu
+        cuda/generated/pw92_correlation.cu
+        cuda/generated/revpbe_exchange.cu
+        cuda/generated/rpbe_exchange.cu
+        cuda/generated/slater_exchange.cu
+        cuda/generated/tau_x.cu
+        cuda/generated/tpss_correlation.cu
+        cuda/generated/tpss_exchange.cu
+        cuda/generated/vwn3_correlation.cu
+        cuda/generated/vwn5_correlation.cu)
+    # NVCC 13.3 does not accept -std=c++23 with the VS 2026 host compiler
+    # (the flag is silently dropped and inline variables then fail), so the
+    # CUDA translation units are pinned to C++20 - the minimum the pinned
+    # pair supports.  The advertised minimum NVCC/host pair is published with
+    # the release record; expanding it needs compiler evidence.
+    # The point kernel calls the dispatch, which calls the generated kernels:
+    # device functions crossing translation units need separable compilation
+    # and the device link step it adds (no device function pointers are used).
+    set_target_properties(excgrid-xc-device PROPERTIES
+        CUDA_STANDARD 20
+        CUDA_STANDARD_REQUIRED YES
+        CUDA_SEPARABLE_COMPILATION ON
+        CUDA_ARCHITECTURES "${EXCGRID_CUDA_ARCHITECTURES}")
+    target_compile_options(excgrid-xc-device PRIVATE
+        $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+    target_include_directories(excgrid-xc-device PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
+    target_link_libraries(excgrid-xc-device PRIVATE CUDA::cudart)
+endif()
+if (NOT EXCGRID_BUILD_CUDA)
+    target_sources(excgrid-xc-device PRIVATE src/xc_cuda_unavailable.cpp)
+endif()
 add_library(excgrid::xc-device ALIAS excgrid-xc-device)
 set_target_properties(excgrid-xc-device PROPERTIES
     EXPORT_NAME xc-device
@@ -136,14 +209,38 @@ if (NOT BUILD_SHARED_LIBS)
     target_compile_definitions(excgrid-xc-device PUBLIC "EXCGRID_XC_DEVICE_STATIC_DEFINE")
 endif()
 if (MSVC)
-    target_compile_options(excgrid-xc-device PRIVATE /W4)
+    # Host-language flags never reach NVCC directly; the CUDA translation units
+    # get them through -Xcompiler, the host compiler they forward to.
+    target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
     if (EXCGRID_WERROR)
-        target_compile_options(excgrid-xc-device PRIVATE /WX)
+        target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/WX>)
+    endif()
+    if (EXCGRID_BUILD_CUDA)
+        target_compile_options(excgrid-xc-device PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/W4>)
+        if (EXCGRID_WERROR)
+            target_compile_options(excgrid-xc-device PRIVATE
+                $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/WX>)
+        endif()
     endif()
 else()
-    target_compile_options(excgrid-xc-device PRIVATE -Wall -Wextra)
+    # The same split as the MSVC branch above: host-language flags stay on
+    # the C++ translation units and reach NVCC's host pass through -Xcompiler.
+    # Handing -Werror to NVCC directly is not a warning flag for it - it takes
+    # a kind - and it consumed the following -MD as that kind, so the Linux
+    # CUDA build died with "Value '-MD' is not defined for option 'Werror'".
+    target_compile_options(excgrid-xc-device PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra>)
     if (EXCGRID_WERROR)
-        target_compile_options(excgrid-xc-device PRIVATE -Werror)
+        target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+    endif()
+    if (EXCGRID_BUILD_CUDA)
+        target_compile_options(excgrid-xc-device PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Wall,-Wextra>)
+        if (EXCGRID_WERROR)
+            target_compile_options(excgrid-xc-device PRIVATE
+                $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Werror>)
+        endif()
     endif()
 endif()
 
@@ -195,6 +292,11 @@ install(EXPORT excgridTargets
     NAMESPACE excgrid::
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
 
+# A CUDA-built package's exported target carries CUDA::cudart in its link
+# interface (static) or needs the runtime found for its import library; the
+# config must find the toolkit the package was built against.
+set(EXCGRID_PACKAGE_HAS_CUDA ${EXCGRID_BUILD_CUDA})
+
 configure_package_config_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/excgridConfig.cmake.in"
     "${PROJECT_BINARY_DIR}/excgridConfig.cmake"
@@ -209,6 +311,44 @@ install(FILES
     "${PROJECT_BINARY_DIR}/excgridConfig.cmake"
     "${PROJECT_BINARY_DIR}/excgridConfigVersion.cmake"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
+
+# The device parity harness: a local acceptance tool, run on a real GPU; it is
+# never part of the CPU build or of CI without a GPU.  It gates against the
+# committed measured bounds (cuda/tests/parity_bounds.txt, generated by
+# tools/gen_cuda_parity_bounds.py from the recorded measurement).
+if (EXCGRID_BUILD_CUDA AND EXCGRID_TOP_LEVEL)
+    add_executable(excgrid-cuda-parity cuda/tests/parity.cpp)
+    target_link_libraries(excgrid-cuda-parity PRIVATE excgrid-xc-device)
+    target_compile_features(excgrid-cuda-parity PRIVATE cxx_std_23)
+    target_compile_definitions(excgrid-cuda-parity PRIVATE
+        EXCGRID_CUDA_PARITY_BOUNDS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/cuda/tests/parity_bounds.txt")
+
+    # The planted host-only-call control: a CTest that compiles a positive
+    # control and a planted negative with the device target's flags, and fails
+    # unless the planted build fails with the expected host/device diagnostic
+    # and the expected diagnostic alone.  It runs wherever a CUDA build is
+    # configured, including the GPU-less compile-only CI job.
+    enable_testing()
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if (Python3_Interpreter_FOUND)
+        # One argument: the architectures may be a semicolon list.
+        string(REPLACE ";" "," EXCGRID_NEGATIVE_ARCH_ARG "${EXCGRID_CUDA_ARCHITECTURES}")
+        add_test(NAME cuda-negative-control
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_cuda_negative_control.py
+                --nvcc ${CMAKE_CUDA_COMPILER}
+                --work-dir ${CMAKE_CURRENT_BINARY_DIR}/negative-tests
+                --arch ${EXCGRID_NEGATIVE_ARCH_ARG}
+                --include ${CMAKE_CURRENT_SOURCE_DIR}/include
+                --include ${PROJECT_BINARY_DIR}/generated/include
+                --include ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
+        set_tests_properties(cuda-negative-control PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    else()
+        message(STATUS
+            "Python3 not found: the negative host-only-call control is not registered")
+    endif()
+endif()
 
 # The kernel probe CLI the verification scripts drive (top-level builds only).
 if (EXCGRID_TOP_LEVEL)
@@ -239,6 +379,11 @@ if (EXCGRID_TOP_LEVEL)
     target_link_libraries(excgrid-numeric-contract PRIVATE excgrid)
     target_compile_features(excgrid-numeric-contract PRIVATE cxx_std_23)
     target_compile_definitions(excgrid-numeric-contract PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
+
+    # The condition probe behind the CUDA parity record's named exceptions.
+    add_executable(excgrid-cuda-condition-probe tools/cuda_condition_probe.cpp)
+    target_link_libraries(excgrid-cuda-condition-probe PRIVATE excgrid)
+    target_compile_features(excgrid-cuda-condition-probe PRIVATE cxx_std_23)
 endif()
 
 # The zero-warning Doxygen gate: WARN_AS_ERROR YES, EXTRACT_ALL NO.
@@ -272,6 +417,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/block_grid_test.cpp
         tests/contract_test.cpp
         tests/cuda_batch_test.cpp
+        tests/cuda_dispatch_test.cpp
         tests/d3_bj_test.cpp
         tests/d3_damping_test.cpp
         tests/d3_oracle_test.cpp
@@ -302,6 +448,54 @@ if (EXCGRID_BUILD_TESTS)
         tests/tpss_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
+    target_include_directories(excgrid-tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
+    if (EXCGRID_BUILD_CUDA)
+        # The kCudaNotBuilt checks are CPU-build assertions; a CUDA build's
+        # suite must instead see the backend answer (kSuccess or kNoDevice).
+        target_compile_definitions(excgrid-tests PRIVATE EXCGRID_TEST_HAS_CUDA_BACKEND=1)
+    endif()
+    if (NOT EXCGRID_BUILD_CUDA)
+        # The device dispatch and the generated device kernels compile as plain
+        # C++ with the qualifier empty, so the host test pins the table against
+        # the registry with the same generated expressions the device runs.
+        set(device_generated_sources
+            cuda/generated/xc_dispatch.cu
+            cuda/generated/becke88_exchange.cu
+            cuda/generated/lyp_correlation.cu
+            cuda/generated/mpw91_exchange.cu
+            cuda/generated/p86_correlation.cu
+            cuda/generated/pbe_correlation.cu
+            cuda/generated/pbe_exchange.cu
+            cuda/generated/pbesol_exchange.cu
+            cuda/generated/pw91_correlation.cu
+            cuda/generated/pw91_exchange.cu
+            cuda/generated/pw92_correlation.cu
+            cuda/generated/revpbe_exchange.cu
+            cuda/generated/rpbe_exchange.cu
+            cuda/generated/slater_exchange.cu
+            cuda/generated/tau_x.cu
+            cuda/generated/tpss_correlation.cu
+            cuda/generated/tpss_exchange.cu
+            cuda/generated/vwn3_correlation.cu
+            cuda/generated/vwn5_correlation.cu)
+        set_source_files_properties(${device_generated_sources} PROPERTIES LANGUAGE CXX)
+        # The dispatch pin test compares these device kernels against the
+        # library's own, so they must follow the host numerical policy
+        # (contraction off); arm64's default FMA contraction would otherwise
+        # move an ill-conditioned second-derivative entry beyond the pin rule.
+        # The policy is set per source, not on the target: a target-wide
+        # contraction flag changes unrelated tests' own arithmetic (the grid
+        # partition reference trips its 1e-12 tolerance on contracted builds).
+        if (MSVC)
+            set_source_files_properties(${device_generated_sources} PROPERTIES
+                COMPILE_OPTIONS "/fp:precise")
+        else()
+            set_source_files_properties(${device_generated_sources} PROPERTIES
+                COMPILE_OPTIONS "-ffp-contract=off")
+        endif()
+        target_sources(excgrid-tests PRIVATE ${device_generated_sources})
+    endif()
 
     include(GoogleTest)
     gtest_discover_tests(excgrid-tests)

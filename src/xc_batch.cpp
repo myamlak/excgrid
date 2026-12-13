@@ -1,5 +1,5 @@
-// The host batch evaluation: a loop over the scalar evaluator, the semantic
-// reference every functional and the device path follow.  It runs in every
+// The host batch evaluations: loops over the scalar evaluator, the semantic
+// reference every functional and the device path follow.  They run in every
 // build.  The shape is validated before any point is written; each point's
 // outcome is recorded in its pointStatus and a refused point's slots are left
 // untouched, exactly the batch contract.
@@ -26,6 +26,34 @@ bool ShapeIsValid(const BatchPointInputs& inputs, const BatchPointOutputs& outpu
     return lengths && (inputs.mask.bits & required.bits) == required.bits;
 }
 
+PointInputs MakePoint(const BatchPointInputs& inputs, std::size_t index) noexcept {
+    PointInputs point;
+    point.Set(Component::RhoA, inputs.rhoA[index]);
+    point.Set(Component::RhoB, inputs.rhoB[index]);
+
+    if (inputs.mask.Test(Component::SigmaAa)) {
+        point.Set(Component::SigmaAa, inputs.sigmaAa[index]);
+    }
+
+    if (inputs.mask.Test(Component::SigmaAb)) {
+        point.Set(Component::SigmaAb, inputs.sigmaAb[index]);
+    }
+
+    if (inputs.mask.Test(Component::SigmaBb)) {
+        point.Set(Component::SigmaBb, inputs.sigmaBb[index]);
+    }
+
+    if (inputs.mask.Test(Component::TauA)) {
+        point.Set(Component::TauA, inputs.tauA[index]);
+    }
+
+    if (inputs.mask.Test(Component::TauB)) {
+        point.Set(Component::TauB, inputs.tauB[index]);
+    }
+
+    return point;
+}
+
 void WritePoint(const PointResult& result, BatchPointOutputs& outputs,
                 std::size_t index) noexcept {
     outputs.exc[index] = result.exc;
@@ -47,32 +75,8 @@ XcStatus EvaluateBatchHost(const XcFunctional& functional, const BatchPointInput
     }
 
     for (std::size_t i = 0; i < inputs.size(); ++i) {
-        PointInputs point;
-        point.Set(Component::RhoA, inputs.rhoA[i]);
-        point.Set(Component::RhoB, inputs.rhoB[i]);
-
-        if (inputs.mask.Test(Component::SigmaAa)) {
-            point.Set(Component::SigmaAa, inputs.sigmaAa[i]);
-        }
-
-        if (inputs.mask.Test(Component::SigmaAb)) {
-            point.Set(Component::SigmaAb, inputs.sigmaAb[i]);
-        }
-
-        if (inputs.mask.Test(Component::SigmaBb)) {
-            point.Set(Component::SigmaBb, inputs.sigmaBb[i]);
-        }
-
-        if (inputs.mask.Test(Component::TauA)) {
-            point.Set(Component::TauA, inputs.tauA[i]);
-        }
-
-        if (inputs.mask.Test(Component::TauB)) {
-            point.Set(Component::TauB, inputs.tauB[i]);
-        }
-
         PointResult result;
-        const KernelStatus status = functional.EvaluatePoint(point, result);
+        const KernelStatus status = functional.EvaluatePoint(MakePoint(inputs, i), result);
 
         if (status != KernelStatus::kOk) {
             outputs.pointStatus[i] = status;
@@ -80,6 +84,61 @@ XcStatus EvaluateBatchHost(const XcFunctional& functional, const BatchPointInput
         }
 
         WritePoint(result, outputs, i);
+        outputs.pointStatus[i] = KernelStatus::kOk;
+    }
+
+    return XcStatus::kSuccess;
+}
+
+XcStatus EvaluateBatchHostSecondDerivatives(const XcFunctional& functional,
+                                            const BatchPointInputs& inputs,
+                                            BatchPointOutputs& outputs,
+                                            BatchSecondDerivativeOutputs& second) noexcept {
+    if (!ShapeIsValid(inputs, outputs, functional.RequiredMask())) {
+        return XcStatus::kInvalidSpan;
+    }
+
+    const ComponentMask active{inputs.mask.bits & functional.SecondDerivativeMask().bits};
+    const std::size_t components = active.ActiveCount();
+    const std::size_t entries = components * (components + 1) / 2;
+    const std::size_t count = inputs.size();
+
+    if (second.upper.size() != entries * count) {
+        return XcStatus::kInvalidSpan;
+    }
+
+    second.mask = active;
+    second.entries = entries;
+
+    const KernelStatus coverage =
+        SecondDerivativeStatus(inputs.mask, functional.RequiredMask(),
+                               functional.SecondDerivativeMask());
+
+    if (coverage != KernelStatus::kOk) {
+        for (std::size_t i = 0; i < count; ++i) {
+            outputs.pointStatus[i] = coverage;
+        }
+
+        return XcStatus::kSuccess;
+    }
+
+    for (std::size_t i = 0; i < count; ++i) {
+        PointResult result;
+        PointSecondDerivativeMatrix matrix;
+        const KernelStatus status =
+            functional.EvaluatePointMaterialising(MakePoint(inputs, i), result, matrix);
+
+        if (status != KernelStatus::kOk) {
+            outputs.pointStatus[i] = status;
+            continue;
+        }
+
+        WritePoint(result, outputs, i);
+
+        for (std::size_t k = 0; k < entries; ++k) {
+            second.upper[k * count + i] = matrix.upper[k];
+        }
+
         outputs.pointStatus[i] = KernelStatus::kOk;
     }
 

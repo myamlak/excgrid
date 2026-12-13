@@ -24,15 +24,16 @@
 // The banner and the kernel.hpp include are emitted by the calling .ey, which
 // always precedes this skeleton, so they are not repeated here.
 
+<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl())); ?>
 #include <cmath>
 #include <limits>
 <?  // Only a source that supplied a hand-derived tier entry writes one of the
     // stable asinh ratios the helpers exist for.
     If (Length(ahandDerivedEntries) > 0,
         WriteString("#include \"excgrid/internal/asinh_over_x.hpp\"" : Nl())); ?>
-namespace excgrid {
+<? If(ExCppDevice = 1, WriteString("namespace excgrid::device::kernels {"), WriteString("namespace excgrid {")); ?>
 
-XcKernelValue <? WriteString(fname); ?>(double rhoA,
+<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA,
                                        double rhoB,
                                        double sigmaAa,
                                        double sigmaAb,
@@ -81,12 +82,14 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA,
     // that would answer zeros.  clang-format normalises what is written here,
     // so only the token sequence has to be right.
     ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries))) [
-        WriteString("void " : fname : "SecondDerivatives(double rhoA," : Nl());
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "SecondDerivatives(double rhoA," : Nl());
         WriteString("                                              double rhoB," : Nl());
         WriteString("                                              double sigmaAa," : Nl());
         WriteString("                                              double sigmaAb," : Nl());
         WriteString("                                              double sigmaBb," : Nl());
-        WriteString("                                              PointSecondDerivativeMatrix& matrix)" : Nl());
+        WriteString(If(ExCppDevice = 1,
+                       "                                              double (&upper)[15])" : Nl(),
+                       "                                              PointSecondDerivativeMatrix& matrix)" : Nl()));
         WriteString("{" : Nl());
         WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"}, {gab, "sigmaAb"}, {gbb, "sigmaBb"}},
                                           {e, deDra, deDrb, deGaa, deGab, deGbb},
@@ -103,14 +106,14 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA,
         WriteString(Nl());
         ForEach(entry, asecondDerivativeEntries) [
             ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
-            WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
             WriteString(Nl());
         ];
         WriteString("}" : Nl());
         WriteString(Nl());
     ];
     ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
-        WriteString("void " : fname : "ThirdDerivatives(double rhoA," : Nl());
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "ThirdDerivatives(double rhoA," : Nl());
         WriteString("                                              double rhoB," : Nl());
         WriteString("                                              double sigmaAa," : Nl());
         WriteString("                                              double sigmaAb," : Nl());

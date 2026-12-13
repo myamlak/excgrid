@@ -62,4 +62,51 @@ EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchCuda(const XcFunctional& function
                                               const BatchPointInputs& inputs,
                                               BatchPointOutputs& outputs) noexcept;
 
+/// The SoA view of one batch's second-derivative matrices, packed.  Entry k of
+/// point i lives at upper[k * count + i]: entry-major, so consecutive device
+/// threads write consecutive addresses.  Entry k is the contract's
+/// upper-triangle index over the active components of (mask AND the
+/// functional's second-derivative tier), in identifier order: (i, j), i <= j,
+/// at i*n - i*(i-1)/2 + (j-i).  The call writes mask and entries; the caller
+/// supplies upper with entries * count elements and nothing less.
+/// \ingroup excgrid-xc-device
+struct BatchSecondDerivativeOutputs {
+    std::span<double> upper; ///< entries * count values, entry-major.
+    ComponentMask mask{};    ///< Written by the call: what the entries are over.
+    std::size_t entries = 0; ///< Written by the call: n(n+1)/2.
+};
+
+/// The host second-derivative batch evaluation: a loop over the scalar
+/// materialising path, the semantic reference the device path follows.  The
+/// same call fills the first-derivative outputs, exactly as the scalar
+/// materialising entry point fills its result.  A tier-coverage refusal is the
+/// scalar's status in every pointStatus and touches no output slot; a
+/// structurally invalid batch is refused before any point is written.
+/// \param functional The resolved functional.
+/// \param inputs The batch's component arrays and mask.
+/// \param outputs The batch's first-derivative output arrays and status.
+/// \param second The packed second-derivative output block.
+/// \returns kSuccess for a structurally valid batch (per-point outcomes in
+/// pointStatus), or the named structural refusal.
+/// \ingroup excgrid-xc-device
+EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchHostSecondDerivatives(
+    const XcFunctional& functional, const BatchPointInputs& inputs,
+    BatchPointOutputs& outputs, BatchSecondDerivativeOutputs& second) noexcept;
+
+/// The device second-derivative batch evaluation.  A CPU-only build answers
+/// kCudaNotBuilt; a CUDA build validates the batch, answers
+/// kUnsupportedDerivativeOrder when the generated dispatch has no
+/// second-derivative arm for the functional, and otherwise mirrors the host
+/// path: the scalar coverage refusal in every pointStatus, or the launch and
+/// its named failure.  It never falls back to the host evaluator.
+/// \param functional The resolved functional.
+/// \param inputs The batch's component arrays and mask.
+/// \param outputs The batch's first-derivative output arrays and status.
+/// \param second The packed second-derivative output block.
+/// \returns kSuccess, kCudaNotBuilt in a CPU-only build, or the named failure.
+/// \ingroup excgrid-xc-device
+EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchCudaSecondDerivatives(
+    const XcFunctional& functional, const BatchPointInputs& inputs,
+    BatchPointOutputs& outputs, BatchSecondDerivativeOutputs& second) noexcept;
+
 } // namespace excgrid::xc

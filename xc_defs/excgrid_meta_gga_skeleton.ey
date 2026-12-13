@@ -4,12 +4,13 @@
 // upper simplex over the caller's mask; the Tiny guards keep every expression
 // finite, so no edge branches.
 
+<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl())); ?>
 #include <cmath>
 #include <limits>
 
-namespace excgrid {
+<? If(ExCppDevice = 1, WriteString("namespace excgrid::device::kernels {"), WriteString("namespace excgrid {")); ?>
 
-XcKernelValue <? WriteString(fname); ?>(double rhoA,
+<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA,
                                        double rhoB,
                                        double sigmaAa,
                                        double sigmaAb,
@@ -63,14 +64,16 @@ XcKernelValue <? WriteString(fname); ?>(double rhoA,
     return result;
 }
 
-void <? WriteString(fname); ?>SecondDerivatives(double rhoA,
+<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>void <? WriteString(fname); ?>SecondDerivatives(double rhoA,
                                               double rhoB,
                                               double sigmaAa,
                                               double sigmaAb,
                                               double sigmaBb,
                                               double tauA,
                                               double tauB,
-                                              PointSecondDerivativeMatrix& matrix)
+                                              <? WriteString(If(ExCppDevice = 1,
+                                                               "double (&upper)[28])",
+                                                               "PointSecondDerivativeMatrix& matrix)")); ?>
 {
 <? WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"},
                                      {gab, "sigmaAb"}, {gbb, "sigmaBb"}, {ta, "tauA"},
@@ -89,7 +92,7 @@ void <? WriteString(fname); ?>SecondDerivatives(double rhoA,
 
 <?  ForEach(entry, asecondDerivativeEntries) [
         ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
-        WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+        WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
         WriteString(Nl());
     ]; ?>
 }
@@ -98,7 +101,7 @@ void <? WriteString(fname); ?>SecondDerivatives(double rhoA,
     // function at all, so the registry's empty mask and the declaration check
     // see the same set.
     ForEach(emit3, ExTierEmissionGuard(Length(athirdDerivativeEntries))) [
-        WriteString("void " : fname : "ThirdDerivatives(double rhoA," : Nl());
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "ThirdDerivatives(double rhoA," : Nl());
         WriteString("                                              double rhoB," : Nl());
         WriteString("                                              double sigmaAa," : Nl());
         WriteString("                                              double sigmaAb," : Nl());

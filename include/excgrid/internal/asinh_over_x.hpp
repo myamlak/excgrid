@@ -5,10 +5,12 @@
 
 #include <cmath>
 
+#include "excgrid/xc_device_qualifiers.hpp"
+
 namespace excgrid::internal {
 
 // asinh(x) / x, with the exact limit 1 at x = 0.
-inline double AsinhOverX(double x) noexcept
+EXCGRID_HD inline double AsinhOverX(double x) noexcept
 {
     return x == 0.0 ? 1.0 : std::asinh(x) / x;
 }
@@ -16,7 +18,7 @@ inline double AsinhOverX(double x) noexcept
 // d/d(x^2) [asinh(x) / x], exact limit -1/6 at x = 0; below x^2 = 1e-4 the
 // cancelling closed form is replaced by its series
 //   -1/6 + 3 x^2/20 - 15 x^4/112 + 35 x^6/288.
-inline double AsinhOverXDerivX2(double x) noexcept
+EXCGRID_HD inline double AsinhOverXDerivX2(double x) noexcept
 {
     const double z = x * x;
     if (z < 1e-4)
@@ -31,7 +33,7 @@ inline double AsinhOverXDerivX2(double x) noexcept
 // series
 //   3/20 - 15 x^2/56 + 35 x^4/96 - 315 x^6/704 + 3465 x^8/6656
 //   - 3003 x^10/5120 + 45045 x^12/69632 - 109395 x^14/155648.
-inline double AsinhOverXDeriv2X2(double x) noexcept
+EXCGRID_HD inline double AsinhOverXDeriv2X2(double x) noexcept
 {
     const double z = x * x;
     if (z < 1e-2)
