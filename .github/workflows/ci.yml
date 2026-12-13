@@ -589,6 +589,9 @@ jobs:
       - name: Planted host-only-call control (compile only)
         run: ctest --test-dir build -R cuda-negative-control --output-on-failure
       - name: Install the package and link the out-of-tree device consumer
+        # Container jobs default to sh, where `set -o pipefail` is an illegal
+        # option; the step's guards need bash.
+        shell: bash
         run: |
           set -euo pipefail
           cmake -S . -B build-shared -G Ninja -DCMAKE_BUILD_TYPE=Release \
