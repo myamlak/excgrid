@@ -1,0 +1,16 @@
+points=20000 reps=8 ulps exp=2 log=1 pow=2 atan=2 sqrt=0; rel measured where |h|>=floor (tier1 1e-14, tier2 1e-12)
+becke88   tier1 exc      n=20000  worst_rel=1.795e-15  p99.9=1.560e-15  median=6.409e-16  worst_abs=4.075e-10
+becke88   tier1 vrhoA    n=20000  worst_rel=6.079e-14  p99.9=4.923e-14  median=1.895e-15  worst_abs=1.910e-11
+becke88   tier1 vrhoB    n=20000  worst_rel=6.946e-14  p99.9=4.963e-14  median=2.011e-15  worst_abs=1.728e-11
+becke88   tier1 vsigmaAa n=20000  worst_rel=5.245e-15  p99.9=4.622e-15  median=1.416e-15  worst_abs=1.373e-04
+becke88   tier1 vsigmaBb n=20000  worst_rel=5.767e-15  p99.9=4.694e-15  median=1.432e-15  worst_abs=1.373e-04
+tpss_c    tier1 exc      n=13701  worst_rel=5.568e-01  p99.9=5.176e-02  median=7.104e-15  worst_abs=4.841e-14
+tpss_c    tier1 vrhoA    n=17760  worst_rel=3.953e+07  p99.9=5.951e+04  median=1.739e-13  worst_abs=7.489e-06
+tpss_c    tier1 vrhoB    n=17801  worst_rel=6.053e+07  p99.9=5.233e+04  median=6.843e-13  worst_abs=4.340e-05
+tpss_c    tier1 vsigmaAa n=15288  worst_rel=3.614e+06  p99.9=1.644e+01  median=4.121e-14  worst_abs=1.869e-03
+tpss_c    tier1 vsigmaAb n=15161  worst_rel=5.073e+01  p99.9=1.572e+00  median=5.788e-14  worst_abs=9.995e-04
+tpss_c    tier1 vsigmaBb n=15316  worst_rel=4.036e+06  p99.9=1.988e+01  median=4.161e-14  worst_abs=2.716e-03
+tpss_c    tier1 vtauA    n=13649  worst_rel=8.672e-05  p99.9=3.794e-05  median=1.658e-14  worst_abs=4.320e-12
+tpss_c    tier1 vtauB    n=13649  worst_rel=8.672e-05  p99.9=3.794e-05  median=1.654e-14  worst_abs=4.320e-12
+becke88   tier2 all-entries n=20000  worst_rel=1.868e-10  p99.9=1.620e-11  median=1.527e-13  worst_abs=2.066e+21
+tpss_c    tier2 all-entries n=19109  worst_rel=1.906e+17  p99.9=4.409e+13  median=2.814e-08  worst_abs=9.168e+21
