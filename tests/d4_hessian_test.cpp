@@ -75,8 +75,10 @@ excgrid::Geometry Rotated(const excgrid::Geometry& geometry,
 } // namespace
 
 TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
-    // The FD bar is 1e-8; the ladder runs four steps so the agreement is not
-    // one step's coincidence, and every step must clear the same bar.
+    // The bar is 1e-11; the ladder runs four steps so the agreement is not one
+    // step's coincidence, and every step must clear the same bar.  The bar
+    // catches a missing term: before the three-body CN-CN curvature term was
+    // added, benzene sat at 2.6e-9 (pbe) and 3.5e-9 (b3lyp) at every step.
     constexpr std::array<double, 4> kSteps = {8e-4, 4e-4, 2e-4, 1e-4};
 
     for (const Case& item : kCases)
@@ -157,7 +159,7 @@ TEST(D4HessianTest, TheAnalyticHessianMatchesTheGradientFiniteDifference) {
 
             for (const double difference : differences)
             {
-                EXPECT_LT(difference, 1e-8) << item.fixture << " " << functional;
+                EXPECT_LT(difference, 1e-11) << item.fixture << " " << functional;
             }
             EXPECT_LT(asymmetry, 1e-12) << item.fixture << " " << functional;
             EXPECT_LT(translation, 1e-12) << item.fixture << " " << functional;
