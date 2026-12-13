@@ -576,13 +576,14 @@ TEST(D4Test, TheGaussianCountRuleMatchesTheReferenceBaseline) {
     };
 
     // Through the shipped default: the reference coordination numbers and the
-    // reference program's Gaussian count rule (mctc-lib set_refgw, see
-    // src/d4_reference_counts.inc) reproduce the published caffeine value to
-    // 1.7e-8 relative. Caffeine carries no element above krypton, so the
-    // effective-nuclear-charge convention does not move this number.
+    // reference program's Gaussian count rule (dftd4 reference.f90
+    // set_refgw_num, see src/d4_reference_counts.inc) reproduce the published
+    // caffeine value to 1.9e-9 relative. Caffeine carries no element above
+    // krypton, so the effective-nuclear-charge convention does not move this
+    // number; the count column does (refcn, not refcovcn).
     auto shippedDefault = excgrid::D4TwoBodyEnergy(geometry, parameters);
     ASSERT_TRUE(shippedDefault.has_value());
-    EXPECT_NEAR(*shippedDefault / kPublished, 1.0000000172552581, 1e-8);
+    EXPECT_NEAR(*shippedDefault / kPublished, 1.0000000019465933, 1e-8);
 
     // The explicit-counts overload still exposes the uniform-count family: the
     // earlier neutral baseline (one Gaussian per state) and every uniform

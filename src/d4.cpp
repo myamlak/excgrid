@@ -886,9 +886,13 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
 
         for (std::size_t j = 0; j < d4tables::kFrequencies; ++j)
         {
-            const double atomAlpha =
+            // The reference program clips the reduced reference polarizability
+            // at zero after the subtraction.  Every derivative below is
+            // proportional to the clipped value, so it is zero on the
+            // clipped side exactly as the reference's own derivative is.
+            const double atomAlpha = std::max(
                 (references[k].alpha[j] - neighbours * references[k].xAlpha[j])
-                * references[k].scale;
+                * references[k].scale, 0.0);
             result.alpha[j] += atomAlpha * (*scaling) * weight;
 
             if (withDerivatives)
@@ -2641,6 +2645,26 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                 vv[positions[i] * variables + positions[j]] += coefficient * second[i][j];
             }
         }
+    }
+
+    // The three-body coefficients are the zero-charge C6: their own CN-CN
+    // second derivatives enter with the triples' dE3/dC6 (no charge columns,
+    // since the three-body term takes no charge response).
+    for (std::size_t index = 0; index < evaluation->pairs.size(); ++index)
+    {
+        const D4TwoBodyPair& pair = evaluation->pairs[index];
+        const double coefficient = core.threeBodyCoefficient[pair.first * n + pair.second];
+
+        if (coefficient == 0.0)
+        {
+            continue;
+        }
+
+        const PairVariableDerivatives& derivatives = core.pairDerivativesThreeBody[index];
+        vv[pair.first * variables + pair.first] += coefficient * derivatives.cnAA;
+        vv[pair.second * variables + pair.second] += coefficient * derivatives.cnBB;
+        vv[pair.first * variables + pair.second] += coefficient * derivatives.cnAB;
+        vv[pair.second * variables + pair.first] += coefficient * derivatives.cnAB;
     }
 
     if (terms.threeBodyCoefficientCurvature)

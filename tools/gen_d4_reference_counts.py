@@ -2,17 +2,20 @@
 """Generate src/d4_reference_counts.inc by the reference program's own rule.
 
 The Gaussian counts N^s of the model's reference weighting (equation 8) are
-not printed in the paper, but the reference program (DFT-D4 4.3.1, mctc-lib's
-set_refgw) derives them deterministically from the reference coordination
-numbers: every state is binned by round(CN), a bin of n states gives each of
-its members n(n+1)/2 Gaussian functions, and the bin of CN 0 starts with one
-state (the bare atom).  This project previously used its own neutral baseline
-of one function per state; the D4 oracle comparison shows that baseline
-costs about 3.5e-4 relative in the C6 coefficients against the reference, so
-the reference rule is adopted.  The numbers here are the rule's
-values, not fitted parameters and not the authors' published values.
+not printed in the paper, but the reference program (DFT-D4 4.3.1,
+`set_refgw_num` in its own `reference.f90`) derives them deterministically
+from the reference coordination numbers: every state is binned by round(CN),
+a bin of n states gives each of its members n(n+1)/2 Gaussian functions, and
+the bin of CN 0 starts with one state (the bare atom).  The program bins by
+the `refcn` column, not by the `refcovcn` weighting column; the generated
+table carries that binning CN as `binningCoordinationNumber`.  This project
+previously used its own neutral baseline of one function per state; the D4
+oracle comparison shows that baseline costs about 3.5e-4 relative in the C6
+coefficients against the reference, so the reference rule is adopted.  The
+numbers here are the rule's values, not fitted parameters and not the
+authors' published values.
 
-The reference coordination numbers are read from the committed, generated
+The binning coordination numbers are read from the committed, generated
 src/d4_reference.inc, so this generator runs offline and stays tied to the
 same data snapshot as the table it serves.
 
@@ -33,15 +36,17 @@ MAX_CN = 19
 
 
 def reference_counts(text):
-    """One (CN, count) row per element, in element order."""
+    """One binning-CN row per element, in element order."""
     match = re.search(r"kReferenceCount\[\]\s*=\s*\{([^}]*)\}", text)
     if match is None:
         raise SystemExit("kReferenceCount not found in d4_reference.inc")
     counts = [int(v) for v in re.findall(r"\d+", match.group(1))]
 
+    # The entry's third field is binningCoordinationNumber (the second is the
+    # weighting coordinationNumber).
     entries = re.findall(
-        r"\{\s*\d+,\s*([-\d.eE+]+),\s*[-\d.eE+]+,\s*\d+,\s*[-\d.eE+]+,\s*[-\d.eE+]+,\s*"
-        r"[-\d.eE+]+,\s*[-\d.eE+]+,\s*\{",
+        r"\{\s*\d+,\s*[-\d.eE+]+,\s*([-\d.eE+]+),\s*[-\d.eE+]+,\s*\d+,\s*[-\d.eE+]+,\s*"
+        r"[-\d.eE+]+,\s*[-\d.eE+]+,\s*[-\d.eE+]+,\s*\{",
         text)
     if len(entries) != sum(counts):
         raise SystemExit("found %d entries, counts sum to %d" % (len(entries), sum(counts)))
@@ -55,7 +60,7 @@ def reference_counts(text):
 
 
 def gaussian_counts(coordination_numbers):
-    """mctc-lib set_refgw: bin by round(CN), a bin of n gives n(n+1)/2."""
+    """dftd4 set_refgw_num: bin by round(CN), a bin of n gives n(n+1)/2."""
     bins = [0] * (MAX_CN + 1)
     bins[0] = 1
     for cn in coordination_numbers:
@@ -80,8 +85,8 @@ def render(rows):
         "// J. Chem. Phys. 150 (2019) 154122, one entry per reference state in the",
         "// order of kElementReference.  The paper states the rule for choosing",
         "// them and prints no value for any of them; the values below are the",
-        "// reference program's own deterministic rule (mctc-lib set_refgw): a",
-        "// state is binned by round(CN), a bin of n states gives each member",
+        "// reference program's own deterministic rule (dftd4 set_refgw_num): a",
+        "// state is binned by round(CN) of its refcn column, a bin of n states gives each member",
         "// n(n+1)/2 functions, and the CN-0 bin starts with one state.  They are",
         "// the rule's values, not fitted parameters and not the authors'",
         "// published numbers.",

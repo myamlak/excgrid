@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.25.0 LANGUAGES CXX)
+project(excgrid VERSION 0.26.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -426,6 +426,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d3_typed_test.cpp
         tests/dispersion_counts_test.cpp
         tests/d4_atm_test.cpp
+        tests/d4_element_probe_test.cpp
         tests/d4_frozen_charge_test.cpp
         tests/d4_gradient_test.cpp
         tests/d4_oracle_properties_test.cpp

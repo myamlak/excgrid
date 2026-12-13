@@ -550,6 +550,27 @@ Regenerate and re-certify only when a new size is added.
 `src/d3_tables.inc` — a one-time transcription step per data change, never per
 build.
 
+## Regenerating the D4 tables
+
+`tools/gen_d4_reference.py` rebuilds `src/d4_reference.inc` from the reference
+program's 4.3.1 tag (its `reference.inc`): the weighting and binning
+coordination numbers, the charge, the secondary-system index used as an
+atomic number and the zero secondary reference charge, with the CN and charge
+values at full precision. `tools/gen_d4_reference_counts.py` rebuilds
+`src/d4_reference_counts.inc` from that table with the program's own
+`set_refgw_num` rule (`nint` of the binning CN, a bin of n states giving each
+member n(n+1)/2 functions). Both generators have `--check` modes and fetch
+their source; they are run per data change, never per build.
+
+`tools/gen_d4_element_probe.py` rebuilds the all-element oracle,
+`tests/data/d4_element_probe.json` and the generated header
+`tests/data/generated/d4_element_probe_oracle.hpp`: every element Z = 1..85 in
+five environments, PBE-D4 with the three-body term, the energies from the
+dftd4 4.3.1 Python interface and the geometries from the mctc-lib v0.7.0
+`covalent_rad_2009` table. Run it where dftd4 4.3.1 is installed;
+`tests/d4_element_probe_test.cpp` holds the implementation to 1e-6 relative on
+all 425 rows.
+
 ## The CUDA backend
 
 The optional backend is configured with `-DEXCGRID_BUILD_CUDA=ON` and an

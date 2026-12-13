@@ -101,6 +101,11 @@ tolerance was introduced.
   differ from dftd4 4.3.1's data in the fifth decimal, which moves the C6 at
   about 1.7e-8. Regenerating `src/d4_reference.inc` from the 4.3.1 data
   snapshot would close it; it is recorded, not silently absorbed.
+  **Correction (0.26.0):** the snapshot difference is seven-decimal rounding
+  of the table, not a fifth-decimal data difference, and its effect is up to
+  4.96e-8; carrying the data at full precision closes only part of it.  The
+  0.26.0 record `d4-conventions-and-hessian-0.26.0.md` carries the corrected
+  numbers (the oracle energy residual is 3.04e-8).
 - The broken-case controls the answer names for the consuming layer (a
   deliberately wrong covalent radius or charge parameter) live in qcx's
   parser tests; this repository's controls are the wrong-damping comparison
