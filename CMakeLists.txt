@@ -229,7 +229,8 @@ else()
     # Handing -Werror to NVCC directly is not a warning flag for it - it takes
     # a kind - and it consumed the following -MD as that kind, so the Linux
     # CUDA build died with "Value '-MD' is not defined for option 'Werror'".
-    target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra>)
+    target_compile_options(excgrid-xc-device PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra>)
     if (EXCGRID_WERROR)
         target_compile_options(excgrid-xc-device PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
     endif()
