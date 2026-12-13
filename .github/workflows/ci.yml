@@ -64,9 +64,11 @@ concurrency:
 # ubuntu-24.04-arm, macos-latest, macos-15-intel).  Larger runners are billed
 # and would break the free assumption - never add one here.
 #
-# What this library's risk actually is.  excgrid has no SIMD tier, no threads
-# and no CUDA: it is scalar double-precision kernel code plus grid
-# construction.  Its two real hazards are to agree with Libxc on each
+# What this library's risk actually is.  excgrid has no SIMD tier and no
+# threads: it is scalar double-precision kernel code plus grid construction,
+# with an optional CUDA execution backend whose compile-and-device-link leg is
+# the cuda-build job below (no GPU, nothing executed).  Its two real hazards
+# are to agree with Libxc on each
 # architecture's libm, and for the committed generated kernels to drift from
 # their .ey sources - so this matrix buys ARCHITECTURE, COMPILER and SANITIZER
 # breadth, and the two checks that carry absolute truth (the pyscf oracle and
@@ -525,6 +527,75 @@ jobs:
           .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git diff --exit-code -- generated/ cuda/generated/
+
+  # -------------------------------------------------------------------------
+  # The optional CUDA backend, compiled and device-linked with no GPU.
+  #
+  # WHAT IT PROVES: the CUDA front end accepts every generated .cu and the
+  # dispatch, the separable-compilation device link resolves every cross-TU
+  # device call, and a planted host-only call is rejected with the expected
+  # diagnostic and no other error.  WHAT IT DOES NOT PROVE: numerical parity,
+  # or that any device code runs - there is no GPU here and nothing is
+  # executed.  The job's name says so; the GPU evidence is the parity record
+  # under docs/records/, measured on the named Quadro T1000.
+  #
+  # PINNED IMAGE.  The tag fixes the toolkit (13.3.1) and the host compiler
+  # (Ubuntu 24.04's GCC 13); the CUDA translation units compile as C++20
+  # because NVCC 13.3 does not support C++23 with an MSVC host compiler (the
+  # vendor's language table), and one published configuration is better than
+  # two.  The architectures are the same explicit input the CMake option
+  # requires.  Do not float the tag.
+  #
+  # The tools step runs BEFORE checkout: the CUDA image is not guaranteed to
+  # carry git, and actions/checkout needs it in the container.
+  # -------------------------------------------------------------------------
+  cuda-build:
+    name: cuda-build (compile and device-link only; no GPU, nothing executed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: nvidia/cuda:13.3.1-devel-ubuntu24.04
+    steps:
+      - name: Install the tools the CUDA image does not carry
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends cmake ninja-build g++ git python3
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Bounds ratchet (a raised ceiling must be named in the record)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags origin \
+            "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+          python3 tools/check_cuda_bounds_ratchet.py \
+            --base "origin/${{ github.base_ref }}"
+      - name: Record the toolkit (a tested pair, not a minimum claim)
+        run: |
+          nvcc --version
+          nvcc --version | grep -q 'release 13.3' || { echo "the image's toolkit is not 13.3.x"; exit 1; }
+          g++ --version | head -1
+      - name: Configure (CUDA on, tests off - this job executes nothing)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75 \
+                -DEXCGRID_BUILD_TESTS=OFF
+      - name: Build and device-link the device target and the parity executable
+        run: cmake --build build --target excgrid-xc-device excgrid-cuda-parity
+      - name: Planted host-only-call control (compile only)
+        run: ctest --test-dir build -R cuda-negative-control --output-on-failure
+      - name: Install the package and link the out-of-tree device consumer
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-shared -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_SHARED_LIBS=ON -DEXCGRID_BUILD_CUDA=ON \
+                -DEXCGRID_CUDA_ARCHITECTURES=75 -DEXCGRID_BUILD_TESTS=OFF
+          cmake --build build-shared
+          cmake --install build-shared --prefix "$PWD/prefix"
+          cmake -S tests/package-consumer -B consumer -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/prefix" \
+                -DEXCGRID_CONSUMER_MODE=device
+          cmake --build consumer
 
   # -------------------------------------------------------------------------
   # The zero-warning Doxygen gate, as its own blocking leg on every push and
