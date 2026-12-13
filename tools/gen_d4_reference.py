@@ -274,7 +274,7 @@ def emit(elements, refs):
             values = ", ".join("%.7f" % v for v in r["alpha"])
             partner = next(entry for entry in refs if entry["index"] == r["system"])
             add("    // Z = %d, reference %d: %s%s" % (z, i, r["name"], r["note"]))
-            add("    {%d, %.15g, %.15g, %.15g, %d, %.8f, %.7f, %.8f, %.8f," % (
+            add("    {%d, %.17g, %.17g, %.17g, %d, %.8f, %.7f, %.8f, %.8f," % (
                 r["system"], r["cn"], r["binCN"], r["charge"], r["xElement"],
                 partner["scale"], r["xCount"], r["xCharge"], 0.0))
             xvalues = ", ".join("%.7f" % v for v in partner["alpha"])

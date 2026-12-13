@@ -51,8 +51,10 @@ the coordination numbers 1.9e-11.
 The coordination numbers and reference charges are also carried at full
 double precision now rather than at seven decimals; that alone moves the
 oracle energy residual from 4.55e-8 to 3.04e-8.  The regenerated tables equal
-the independently prepared proof values over every field, the increased
-precision aside, and the Gaussian counts equal the proof's exactly.
+the independently prepared proof values over every field that enters the
+model, and the Gaussian counts equal the proof's exactly; one inert entry
+differs — the OC state's secondary reference charge is zero here and one in
+the proof artifacts, unused there because its scale is zero.
 
 ## The three-body Hessian term
 
