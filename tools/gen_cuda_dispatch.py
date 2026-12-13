@@ -2,9 +2,18 @@
 """Generate the device dispatch from cuda/xc_dispatch_table.txt.
 
 Emits cuda/generated/xc_dispatch.cuh (the FunctionalId enum, the host
-name lookup, the EXCGRID_HD kernel prototypes and the device evaluator's
-declaration) and cuda/generated/xc_dispatch.cu (the switch composing each
-functional from the generated kernels, in the table's accumulation order).
+name lookup, the EXCGRID_HD kernel prototypes for both the first and the
+second tiers, the width lookup and the device evaluators' declarations) and
+cuda/generated/xc_dispatch.cu (the switches composing each functional from the
+generated kernels, in the table's accumulation order).
+
+The second-derivative composition mirrors the host registry:
+  * a one-term functional calls its generated function directly, with no
+    arithmetic (the host path does none, and 0 + 1*part would turn a -0.0
+    into +0.0);
+  * a recipe sums its terms in table order, widening an LDA term's three
+    entries into the GGA packing, with a multiply followed by an add that is
+    never contracted (xc_math::MulRn / AddRn).
 
 Usage:  python tools/gen_cuda_dispatch.py            # writes the outputs
         python tools/gen_cuda_dispatch.py --check    # verifies them
@@ -44,6 +53,11 @@ ARITY = {
     "TpssCorrelation": "tau",
 }
 
+# The tier width each arity's generated second-derivative function spans, and
+# the packed upper-triangle entry count n(n+1)/2 it writes.
+WIDTH = {"lda": 2, "gga": 5, "tau": 7}
+ENTRIES = {kind: width * (width + 1) // 2 for kind, width in WIDTH.items()}
+
 SIGNATURES = {
     "lda": "(double rhoA, double rhoB)",
     "gga": ("(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb)"),
@@ -52,10 +66,19 @@ SIGNATURES = {
 }
 
 CALLS = {
-    "lda": "(rhoA, rhoB)",
-    "gga": "(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb)",
-    "tau": "(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB)",
+    "lda": "(rhoA, rhoB",
+    "gga": "(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb",
+    "tau": "(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB",
 }
+
+TIER_SIGNATURES = {
+    kind: SIGNATURES[kind][:-1] + f", double (&upper)[{entries}])"
+    for kind, entries in ENTRIES.items()
+}
+
+# The GGA packing positions of the two-component tier's three entries
+# (PackedIndex(i, j, 5) for (0,0), (0,1), (1,1)).
+LDA_IN_GGA = [0, 1, 5]
 
 
 def parse_table():
@@ -81,6 +104,16 @@ def parse_table():
 
         rows.append((name, float(exchange), kernel_terms))
     return rows
+
+
+def row_width(terms):
+    """The tier width a row composes in: its widest term, with LDA terms widened."""
+    kinds = {ARITY[kernel] for kernel, _ in terms}
+    if "tau" in kinds and len(kinds) > 1:
+        raise SystemExit("a recipe may not mix tau kernels with other arities")
+    if "tau" in kinds:
+        return "tau"
+    return "gga" if "gga" in kinds else "lda"
 
 
 def render_cuh(rows):
@@ -146,6 +179,18 @@ def render_cuh(rows):
         "    }",
         "}",
         "",
+        "/// The packed upper-triangle entry count a functional's second-derivative",
+        "/// tier writes (3 LDA, 15 GGA, 28 tau), or 0 when it has no device arm.",
+        "EXCGRID_HD inline int DeviceSecondDerivativeEntries(int id) noexcept {",
+        "    switch (id) {",
+    ]
+    for index, (name, _, terms) in enumerate(rows):
+        lines.append(f"    case {index}: return {ENTRIES[row_width(terms)]}; // {name}")
+    lines += [
+        "    default: return 0;",
+        "    }",
+        "}",
+        "",
         "} // namespace excgrid::device",
         "",
         "// The generated kernels the dispatch composes, as the skeletons emit them",
@@ -157,6 +202,7 @@ def render_cuh(rows):
     for kernel in kernels:
         kind = ARITY[kernel]
         lines.append(f"EXCGRID_HD XcKernelValue {kernel}{SIGNATURES[kind]};")
+        lines.append(f"EXCGRID_HD void {kernel}SecondDerivatives{TIER_SIGNATURES[kind]};")
     lines += [
         "",
         "} // namespace excgrid::device::kernels",
@@ -169,17 +215,12 @@ def render_cuh(rows):
         "                                                   double sigmaBb, double tauA,",
         "                                                   double tauB) noexcept;",
         "",
-        "} // namespace excgrid::device",
-        "",
-    ]
-    return "\n".join(lines)
-    lines += [
-        "",
-        "/// Evaluates one functional's composed kernel value at a point.",
-        "EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rhoB,",
-        "                                                   double sigmaAa, double sigmaAb,",
-        "                                                   double sigmaBb, double tauA,",
-        "                                                   double tauB) noexcept;",
+        "/// Evaluates one functional's composed second-derivative matrix at a point,",
+        "/// writing the packed upper triangle of its width's generated packing into",
+        "/// upper[0 .. DeviceSecondDerivativeEntries(id)).",
+        "EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(",
+        "    int id, double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb,",
+        "    double tauA, double tauB, double (&upper)[28]) noexcept;",
         "",
         "} // namespace excgrid::device",
         "",
@@ -192,6 +233,8 @@ def render_cu(rows):
         "// Generated by tools/gen_cuda_dispatch.py from cuda/xc_dispatch_table.txt;",
         "// do not edit by hand.",
         '#include "xc_dispatch.cuh"',
+        "",
+        '#include "excgrid/internal/xc_math.hpp"',
         "",
         "namespace excgrid::device {",
         "",
@@ -207,7 +250,7 @@ def render_cu(rows):
         lines.append(f"    case {index}: // {name}")
         for kernel, weight in terms:
             kind = ARITY[kernel]
-            lines.append(f"        value += {weight!r} * kernels::{kernel}{CALLS[kind]};")
+            lines.append(f"        value += {weight!r} * kernels::{kernel}{CALLS[kind]});")
         lines.append("        break;")
     lines += [
         "    default:",
@@ -215,6 +258,62 @@ def render_cu(rows):
         "    }",
         "",
         "    return value;",
+        "}",
+        "",
+        "EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(",
+        "    int id, double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb,",
+        "    double tauA, double tauB, double (&upper)[28]) noexcept {",
+        "    switch (id) {",
+    ]
+
+    for index, (name, _, terms) in enumerate(rows):
+        kind = row_width(terms)
+        entries = ENTRIES[kind]
+        lines.append(f"    case {index}: {{ // {name}")
+
+        if len(terms) == 1:
+            kernel, _ = terms[0]
+            lines.append(f"        double part[{entries}] = {{}};")
+            lines.append(
+                f"        kernels::{kernel}SecondDerivatives{CALLS[ARITY[kernel]]}, part);")
+            lines.append(f"        for (int k = 0; k < {entries}; ++k) {{")
+            lines.append("            upper[k] = part[k];")
+            lines.append("        }")
+        else:
+            lines.append(f"        double sum[{entries}] = {{}};")
+            for kernel, weight in terms:
+                term_kind = ARITY[kernel]
+                term_entries = ENTRIES[term_kind]
+                lines.append("")
+                lines.append("        {")
+                lines.append(f"            double part[{term_entries}] = {{}};")
+                lines.append(
+                    f"            kernels::{kernel}SecondDerivatives{CALLS[term_kind]}, part);")
+                if term_kind == kind:
+                    lines.append(f"            for (int k = 0; k < {entries}; ++k) {{")
+                    lines.append(
+                        "                sum[k] = xc_math::AddRn(sum[k], "
+                        f"xc_math::MulRn({weight!r}, part[k]));")
+                    lines.append("            }")
+                elif term_kind == "lda" and kind == "gga":
+                    for narrow, position in enumerate(LDA_IN_GGA):
+                        lines.append(
+                            f"            sum[{position}] = xc_math::AddRn(sum[{position}], "
+                            f"xc_math::MulRn({weight!r}, part[{narrow}]));")
+                else:
+                    raise SystemExit(f"{name}: cannot widen a {term_kind} term to {kind}")
+                lines.append("        }")
+            lines.append("")
+            lines.append(f"        for (int k = 0; k < {entries}; ++k) {{")
+            lines.append("            upper[k] = sum[k];")
+            lines.append("        }")
+        lines.append("        break;")
+        lines.append("    }")
+
+    lines += [
+        "    default:",
+        "        break;",
+        "    }",
         "}",
         "",
         "} // namespace excgrid::device",

@@ -10,6 +10,12 @@
 # A kernel is a generated XcKernelValue function: the LDA kernels take
 # (rhoA, rhoB), the GGA kernels the five collinear inputs, and the tau
 # kernels (tau_x, tpss_x, tpss_c) all seven.
+#
+# The second-derivative dispatch is generated from these same rows: a row's
+# tier width is its widest term's arity (a two-component LDA term inside a
+# five-component recipe is widened into the GGA packing), one-term rows call
+# their generated function directly with no arithmetic, and multi-term rows
+# accumulate in table order with an uncontracted multiply-then-add.
 
 slater 0.0 SlaterExchange:1.0
 vwn5 0.0 Vwn5Correlation:1.0

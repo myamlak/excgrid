@@ -2,6 +2,8 @@
 // do not edit by hand.
 #include "xc_dispatch.cuh"
 
+#include "excgrid/internal/xc_math.hpp"
+
 namespace excgrid::device {
 
 EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rhoB,
@@ -136,6 +138,567 @@ EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rh
     }
 
     return value;
+}
+
+EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
+    int id, double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb,
+    double tauA, double tauB, double (&upper)[28]) noexcept {
+    switch (id) {
+    case 0: { // slater
+        double part[3] = {};
+        kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 1: { // vwn5
+        double part[3] = {};
+        kernels::Vwn5CorrelationSecondDerivatives(rhoA, rhoB, part);
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 2: { // vwn3
+        double part[3] = {};
+        kernels::Vwn3CorrelationSecondDerivatives(rhoA, rhoB, part);
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 3: { // pw92
+        double part[3] = {};
+        kernels::Pw92CorrelationSecondDerivatives(rhoA, rhoB, part);
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 4: { // svwn
+        double sum[3] = {};
+
+        {
+            double part[3] = {};
+            kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+            for (int k = 0; k < 3; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[3] = {};
+            kernels::Vwn5CorrelationSecondDerivatives(rhoA, rhoB, part);
+            for (int k = 0; k < 3; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 5: { // spw92
+        double sum[3] = {};
+
+        {
+            double part[3] = {};
+            kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+            for (int k = 0; k < 3; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[3] = {};
+            kernels::Pw92CorrelationSecondDerivatives(rhoA, rhoB, part);
+            for (int k = 0; k < 3; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 3; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 6: { // becke88
+        double part[15] = {};
+        kernels::Becke88ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 7: { // pw91_x
+        double part[15] = {};
+        kernels::Pw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 8: { // pbe_x
+        double part[15] = {};
+        kernels::PbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 9: { // revpbe_x
+        double part[15] = {};
+        kernels::RevPbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 10: { // rpbe_x
+        double part[15] = {};
+        kernels::RpbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 11: { // mpw91_x
+        double part[15] = {};
+        kernels::MPw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 12: { // pbesol_x
+        double part[15] = {};
+        kernels::PbeSolExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 13: { // lyp
+        double part[15] = {};
+        kernels::LypCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 14: { // pbe_c
+        double part[15] = {};
+        kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 15: { // pw91_c
+        double part[15] = {};
+        kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 16: { // p86
+        double part[15] = {};
+        kernels::P86CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 17: { // pbe
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::PbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 18: { // pw91
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::Pw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 19: { // revpbe
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::RevPbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 20: { // rpbe
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::RpbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 21: { // mpw91
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::MPw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 22: { // pbesol
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::PbeSolExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 23: { // b3lyp
+        double sum[15] = {};
+
+        {
+            double part[3] = {};
+            kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.08, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.08, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.08, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::Becke88ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.72, part[k]));
+            }
+        }
+
+        {
+            double part[3] = {};
+            kernels::Vwn5CorrelationSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.19, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.19, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.19, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::LypCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.81, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 24: { // pbe0
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::PbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.75, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 25: { // b3pw91
+        double sum[15] = {};
+
+        {
+            double part[3] = {};
+            kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.08, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.08, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.08, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::Becke88ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.72, part[k]));
+            }
+        }
+
+        {
+            double part[3] = {};
+            kernels::Vwn5CorrelationSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.19, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.19, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.19, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.81, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 26: { // mpw1pw91
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::MPw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.75, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 27: { // bhandhlyp
+        double sum[15] = {};
+
+        {
+            double part[15] = {};
+            kernels::Becke88ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.5, part[k]));
+            }
+        }
+
+        {
+            double part[15] = {};
+            kernels::LypCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 28: { // b3p86
+        double sum[15] = {};
+
+        {
+            double part[3] = {};
+            kernels::SlaterExchangeSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.08, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.08, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.08, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::Becke88ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.72, part[k]));
+            }
+        }
+
+        {
+            double part[3] = {};
+            kernels::Vwn5CorrelationSecondDerivatives(rhoA, rhoB, part);
+            sum[0] = xc_math::AddRn(sum[0], xc_math::MulRn(0.19, part[0]));
+            sum[1] = xc_math::AddRn(sum[1], xc_math::MulRn(0.19, part[1]));
+            sum[5] = xc_math::AddRn(sum[5], xc_math::MulRn(0.19, part[2]));
+        }
+
+        {
+            double part[15] = {};
+            kernels::P86CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
+            for (int k = 0; k < 15; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(0.81, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 15; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    case 29: { // tau_x
+        double part[28] = {};
+        kernels::TauXExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
+        for (int k = 0; k < 28; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 30: { // tpss_x
+        double part[28] = {};
+        kernels::TpssExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
+        for (int k = 0; k < 28; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 31: { // tpss_c
+        double part[28] = {};
+        kernels::TpssCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
+        for (int k = 0; k < 28; ++k) {
+            upper[k] = part[k];
+        }
+        break;
+    }
+    case 32: { // tpss
+        double sum[28] = {};
+
+        {
+            double part[28] = {};
+            kernels::TpssExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
+            for (int k = 0; k < 28; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        {
+            double part[28] = {};
+            kernels::TpssCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
+            for (int k = 0; k < 28; ++k) {
+                sum[k] = xc_math::AddRn(sum[k], xc_math::MulRn(1.0, part[k]));
+            }
+        }
+
+        for (int k = 0; k < 28; ++k) {
+            upper[k] = sum[k];
+        }
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 } // namespace excgrid::device

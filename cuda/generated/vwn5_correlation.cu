@@ -837,9 +837,7 @@ EXCGRID_HD XcKernelValue Vwn5Correlation(double rhoA, double rhoB) {
     return result;
 }
 
-EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA,
-                                                 double rhoB,
-                                                 PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
 
     if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
@@ -2449,7 +2447,7 @@ EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA,
     const double C1157 =
         C117 * C46 * C1156 / (3.4198418683227306 * (xc_math::pow(2., C48) - 1.) * C55);
     const double C1158 = (C1148 + (C148 * C46 * C1150 + C46 * C1153) / C1154) + C1157;
-    matrix.upper[0] = C1120 + C1158 * C260;
+    upper[0] = C1120 + C1158 * C260;
 
     const double C174 = 1;
     const double C175 = -1;
@@ -4035,7 +4033,7 @@ EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA,
     const double C2084 =
         C117 * C46 * C2083 / (3.4198418683227306 * (xc_math::pow(2., C48) - 1.) * C55);
     const double C2085 = (C2075 + (C148 * C46 * C2077 + C46 * C2080) / C2081) + C2084;
-    matrix.upper[1] = C2047 + C2085 * C1187;
+    upper[1] = C2047 + C2085 * C1187;
 
     const double C2086 = 0.;
     const double C2087 =
@@ -5566,7 +5564,7 @@ EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA,
     const double C3011 =
         C175 * C46 * C3010 / (3.4198418683227306 * (xc_math::pow(2., C48) - 1.) * C55);
     const double C3012 = (C3002 + (C206 * C46 * C3004 + C46 * C3007) / C3008) + C3011;
-    matrix.upper[2] = C2974 + C3012 * C2114;
+    upper[2] = C2974 + C3012 * C2114;
 }
 
 EXCGRID_HD void Vwn5CorrelationThirdDerivatives(double rhoA,

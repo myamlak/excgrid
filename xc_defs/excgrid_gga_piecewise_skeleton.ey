@@ -96,7 +96,9 @@
         WriteString("                                              double sigmaAa," : Nl());
         WriteString("                                              double sigmaAb," : Nl());
         WriteString("                                              double sigmaBb," : Nl());
-        WriteString("                                              PointSecondDerivativeMatrix& matrix)" : Nl());
+        WriteString(If(ExCppDevice = 1,
+                       "                                              double (&upper)[15])" : Nl(),
+                       "                                              PointSecondDerivativeMatrix& matrix)" : Nl()));
         WriteString("{" : Nl());
         WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"}, {gab, "sigmaAb"}, {gbb, "sigmaBb"}},
                                           {e1, deDra1, deDrb1, deGaa1, deGab1, deGbb1,
@@ -117,7 +119,7 @@
         WriteString("    {" : Nl());
         ForEach(entry, asecondDerivativeEntries1) [
             ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
-            WriteString("        matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
             WriteString(Nl());
         ];
         WriteString("    }" : Nl());
@@ -125,7 +127,7 @@
         WriteString("    {" : Nl());
         ForEach(entry, asecondDerivativeEntries2) [
             ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
-            WriteString("        matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
             WriteString(Nl());
         ];
         WriteString("    }" : Nl());

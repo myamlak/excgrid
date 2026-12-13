@@ -146,6 +146,47 @@ EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {
     }
 }
 
+/// The packed upper-triangle entry count a functional's second-derivative
+/// tier writes (3 LDA, 15 GGA, 28 tau), or 0 when it has no device arm.
+EXCGRID_HD inline int DeviceSecondDerivativeEntries(int id) noexcept {
+    switch (id) {
+    case 0: return 3; // slater
+    case 1: return 3; // vwn5
+    case 2: return 3; // vwn3
+    case 3: return 3; // pw92
+    case 4: return 3; // svwn
+    case 5: return 3; // spw92
+    case 6: return 15; // becke88
+    case 7: return 15; // pw91_x
+    case 8: return 15; // pbe_x
+    case 9: return 15; // revpbe_x
+    case 10: return 15; // rpbe_x
+    case 11: return 15; // mpw91_x
+    case 12: return 15; // pbesol_x
+    case 13: return 15; // lyp
+    case 14: return 15; // pbe_c
+    case 15: return 15; // pw91_c
+    case 16: return 15; // p86
+    case 17: return 15; // pbe
+    case 18: return 15; // pw91
+    case 19: return 15; // revpbe
+    case 20: return 15; // rpbe
+    case 21: return 15; // mpw91
+    case 22: return 15; // pbesol
+    case 23: return 15; // b3lyp
+    case 24: return 15; // pbe0
+    case 25: return 15; // b3pw91
+    case 26: return 15; // mpw1pw91
+    case 27: return 15; // bhandhlyp
+    case 28: return 15; // b3p86
+    case 29: return 28; // tau_x
+    case 30: return 28; // tpss_x
+    case 31: return 28; // tpss_c
+    case 32: return 28; // tpss
+    default: return 0;
+    }
+}
+
 } // namespace excgrid::device
 
 // The generated kernels the dispatch composes, as the skeletons emit them
@@ -153,23 +194,41 @@ EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {
 namespace excgrid::device::kernels {
 
 EXCGRID_HD XcKernelValue Becke88Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue LypCorrelation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue MPw91Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue P86Correlation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue PbeCorrelation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void PbeCorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue PbeExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void PbeExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue PbeSolExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void PbeSolExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue Pw91Correlation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void Pw91CorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue Pw91Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue Pw92Correlation(double rhoA, double rhoB);
+EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]);
 EXCGRID_HD XcKernelValue RevPbeExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void RevPbeExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue RpbeExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]);
 EXCGRID_HD XcKernelValue SlaterExchange(double rhoA, double rhoB);
+EXCGRID_HD void SlaterExchangeSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]);
 EXCGRID_HD XcKernelValue TauXExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB);
+EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB, double (&upper)[28]);
 EXCGRID_HD XcKernelValue TpssCorrelation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB);
+EXCGRID_HD void TpssCorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB, double (&upper)[28]);
 EXCGRID_HD XcKernelValue TpssExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB);
+EXCGRID_HD void TpssExchangeSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double tauA, double tauB, double (&upper)[28]);
 EXCGRID_HD XcKernelValue Vwn3Correlation(double rhoA, double rhoB);
+EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]);
 EXCGRID_HD XcKernelValue Vwn5Correlation(double rhoA, double rhoB);
+EXCGRID_HD void Vwn5CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]);
 
 } // namespace excgrid::device::kernels
 
@@ -180,5 +239,12 @@ EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rh
                                                    double sigmaAa, double sigmaAb,
                                                    double sigmaBb, double tauA,
                                                    double tauB) noexcept;
+
+/// Evaluates one functional's composed second-derivative matrix at a point,
+/// writing the packed upper triangle of its width's generated packing into
+/// upper[0 .. DeviceSecondDerivativeEntries(id)).
+EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
+    int id, double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb,
+    double tauA, double tauB, double (&upper)[28]) noexcept;
 
 } // namespace excgrid::device

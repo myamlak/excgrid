@@ -71,7 +71,9 @@
                                               double sigmaBb,
                                               double tauA,
                                               double tauB,
-                                              PointSecondDerivativeMatrix& matrix)
+                                              <? WriteString(If(ExCppDevice = 1,
+                                                               "double (&upper)[28])",
+                                                               "PointSecondDerivativeMatrix& matrix)")); ?>
 {
 <? WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"},
                                      {gab, "sigmaAb"}, {gbb, "sigmaBb"}, {ta, "tauA"},
@@ -90,7 +92,7 @@
 
 <?  ForEach(entry, asecondDerivativeEntries) [
         ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
-        WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+        WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
         WriteString(Nl());
     ]; ?>
 }

@@ -118,7 +118,7 @@ EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA,
                                               double sigmaBb,
                                               double tauA,
                                               double tauB,
-                                              PointSecondDerivativeMatrix& matrix) {
+                                              double (&upper)[28]) {
     (void)sigmaAb;
 
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -164,9 +164,9 @@ EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA,
         C57 * -0.9305257363491 * C77 / (12. * xc_math::pow(xc_math::pow(C44, C48) * C52, 2));
     const double C79 = 10. * (tauA - sigmaAa / (8. * C44)) / (xc_math::pow(C44, C48) * C52);
     const double C80 = C47 * (C47 - 1) * xc_math::pow(rhoA, C47 - 2) * ((1. - C79) / 12. + 1.);
-    matrix.upper[0] = -((C70 + C74) * C57 + (C78 + 0.9305257363491 * C80));
+    upper[0] = -((C70 + C74) * C57 + (C78 + 0.9305257363491 * C80));
 
-    matrix.upper[1] = 0.;
+    upper[1] = 0.;
 
     const double C81 = C44 * C48 * xc_math::pow(C44, C48 - 1) * C52 + xc_math::pow(C44, C48) * C52;
     const double C82 = 0. * C44 * xc_math::pow(C44, C48) * C52 -
@@ -174,20 +174,20 @@ EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA,
     const double C83 = C57 * C82 / xc_math::pow(96. * C44 * xc_math::pow(C44, C48) * C52, 2);
     const double C84 = 9.3052573634910001 * C47 * xc_math::pow(rhoA, C47 - 1) /
                        (96. * C44 * xc_math::pow(C44, C48) * C52);
-    matrix.upper[2] = -(C83 + C84);
+    upper[2] = -(C83 + C84);
 
-    matrix.upper[3] = 0;
+    upper[3] = 0;
 
-    matrix.upper[4] = 0;
+    upper[4] = 0;
 
     const double C85 = xc_math::pow(rhoA, C47) * 10. * C48 * xc_math::pow(C44, C48 - 1) * C52;
     const double C86 =
         C57 * 0.9305257363491 * C85 / (12. * xc_math::pow(xc_math::pow(C44, C48) * C52, 2));
     const double C87 = -9.3052573634910001 * C47 * xc_math::pow(rhoA, C47 - 1) /
                        (12. * xc_math::pow(C44, C48) * C52);
-    matrix.upper[5] = -(C86 + C87);
+    upper[5] = -(C86 + C87);
 
-    matrix.upper[6] = 0.;
+    upper[6] = 0.;
 
     const double C45 = rhoB + 1e-16;
     const double C58 = 1;
@@ -218,11 +218,11 @@ EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA,
         C58 * -0.9305257363491 * C106 / (12. * xc_math::pow(xc_math::pow(C45, C48) * C52, 2));
     const double C108 = 10. * (tauB - sigmaBb / (8. * C45)) / (xc_math::pow(C45, C48) * C52);
     const double C109 = C47 * (C47 - 1) * xc_math::pow(rhoB, C47 - 2) * ((1. - C108) / 12. + 1.);
-    matrix.upper[7] = -((C99 + C103) * C58 + (C107 + 0.9305257363491 * C109));
+    upper[7] = -((C99 + C103) * C58 + (C107 + 0.9305257363491 * C109));
 
-    matrix.upper[8] = 0;
+    upper[8] = 0;
 
-    matrix.upper[9] = 0;
+    upper[9] = 0;
 
     const double C110 = C45 * C48 * xc_math::pow(C45, C48 - 1) * C52 + xc_math::pow(C45, C48) * C52;
     const double C111 = 0. * C45 * xc_math::pow(C45, C48) * C52 -
@@ -230,46 +230,46 @@ EXCGRID_HD void TauXExchangeSecondDerivatives(double rhoA,
     const double C112 = C58 * C111 / xc_math::pow(96. * C45 * xc_math::pow(C45, C48) * C52, 2);
     const double C113 = 9.3052573634910001 * C47 * xc_math::pow(rhoB, C47 - 1) /
                         (96. * C45 * xc_math::pow(C45, C48) * C52);
-    matrix.upper[10] = -(C112 + C113);
+    upper[10] = -(C112 + C113);
 
-    matrix.upper[11] = 0.;
+    upper[11] = 0.;
 
     const double C114 = xc_math::pow(rhoB, C47) * 10. * C48 * xc_math::pow(C45, C48 - 1) * C52;
     const double C115 =
         C58 * 0.9305257363491 * C114 / (12. * xc_math::pow(xc_math::pow(C45, C48) * C52, 2));
     const double C116 = -9.3052573634910001 * C47 * xc_math::pow(rhoB, C47 - 1) /
                         (12. * xc_math::pow(C45, C48) * C52);
-    matrix.upper[12] = -(C115 + C116);
+    upper[12] = -(C115 + C116);
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
-    matrix.upper[14] = 0;
+    upper[14] = 0;
 
-    matrix.upper[15] = 0;
+    upper[15] = 0;
 
-    matrix.upper[16] = 0;
+    upper[16] = 0;
 
-    matrix.upper[17] = 0;
+    upper[17] = 0;
 
-    matrix.upper[18] = 0;
+    upper[18] = 0;
 
-    matrix.upper[19] = 0;
+    upper[19] = 0;
 
-    matrix.upper[20] = 0;
+    upper[20] = 0;
 
-    matrix.upper[21] = 0;
+    upper[21] = 0;
 
-    matrix.upper[22] = 0;
+    upper[22] = 0;
 
-    matrix.upper[23] = 0;
+    upper[23] = 0;
 
-    matrix.upper[24] = 0;
+    upper[24] = 0;
 
-    matrix.upper[25] = 0;
+    upper[25] = 0;
 
-    matrix.upper[26] = 0;
+    upper[26] = 0;
 
-    matrix.upper[27] = 0;
+    upper[27] = 0;
 }
 
 } // namespace excgrid::device::kernels

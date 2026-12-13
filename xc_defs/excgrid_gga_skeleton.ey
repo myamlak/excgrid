@@ -87,7 +87,9 @@
         WriteString("                                              double sigmaAa," : Nl());
         WriteString("                                              double sigmaAb," : Nl());
         WriteString("                                              double sigmaBb," : Nl());
-        WriteString("                                              PointSecondDerivativeMatrix& matrix)" : Nl());
+        WriteString(If(ExCppDevice = 1,
+                       "                                              double (&upper)[15])" : Nl(),
+                       "                                              PointSecondDerivativeMatrix& matrix)" : Nl()));
         WriteString("{" : Nl());
         WriteString(ExUnusedParamSilence({{ra, "rhoA"}, {rb, "rhoB"}, {gaa, "sigmaAa"}, {gab, "sigmaAb"}, {gbb, "sigmaBb"}},
                                           {e, deDra, deDrb, deGaa, deGab, deGbb},
@@ -104,7 +106,7 @@
         WriteString(Nl());
         ForEach(entry, asecondDerivativeEntries) [
             ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
-            WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
             WriteString(Nl());
         ];
         WriteString("}" : Nl());

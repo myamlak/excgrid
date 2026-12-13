@@ -851,12 +851,8 @@ P86Correlation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double 
     return result;
 }
 
-EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
-                                                double rhoB,
-                                                double sigmaAa,
-                                                double sigmaAb,
-                                                double sigmaBb,
-                                                PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void P86CorrelationSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
     [[maybe_unused]] constexpr double SigmaGuard = 1e-300;
 
@@ -1566,7 +1562,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C569 = xc_math::pow(C47, 7. / 3.) *
                             xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.);
         const double C570 = C198 * C47 * (xc_math::exp(-C565) + C568) * C57 / C569;
-        matrix.upper[0] = C564 + C570;
+        upper[0] = C564 + C570;
 
         const double C114 = 1;
         const double C115 = -1;
@@ -2232,7 +2228,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C965 = xc_math::pow(C47, 7. / 3.) *
                             xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.);
         const double C966 = C594 * C47 * (xc_math::exp(-C961) + C964) * C57 / C965;
-        matrix.upper[1] = C960 + C966;
+        upper[1] = C960 + C966;
 
         const double C967 = -24. * Pi;
         const double C968 = 0.88668 * Pi;
@@ -2306,7 +2302,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1036 = C996 / C1034;
         const double C1037 = -C1036;
         const double C1038 = xc_math::exp(C1037);
-        matrix.upper[2] =
+        upper[2] =
             C1038 * (1. - C996 / (2. * C1034)) *
                 (C1024 * C1035 / C1030 - C1032 * (C984 *
                                                       (xc_math::pow(C990, C976) * 5. * C988 +
@@ -2390,7 +2386,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1108 = C1068 / C1106;
         const double C1109 = -C1108;
         const double C1110 = xc_math::exp(C1109);
-        matrix.upper[3] =
+        upper[3] =
             2. *
             (C1110 * (1. - C1068 / (2. * C1106)) *
                  (C1096 * C1107 / C1102 - C1104 * (C1056 *
@@ -2475,7 +2471,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1180 = C1140 / C1178;
         const double C1181 = -C1180;
         const double C1182 = xc_math::exp(C1181);
-        matrix.upper[4] =
+        upper[4] =
             C1182 * (1. - C1140 / (2. * C1178)) *
                 (C1168 * C1179 / C1174 - C1176 * (C1128 *
                                                       (xc_math::pow(C1134, C1120) * 5. * C1132 +
@@ -3206,7 +3202,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1577 = xc_math::pow(C47, 7. / 3.) *
                              xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.);
         const double C1578 = C1206 * C47 * (xc_math::exp(-C1573) + C1576) * C57 / C1577;
-        matrix.upper[5] = C1572 + C1578;
+        upper[5] = C1572 + C1578;
 
         const double C1579 = -24. * Pi;
         const double C1580 = 0.88668 * Pi;
@@ -3280,7 +3276,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1648 = C1608 / C1646;
         const double C1649 = -C1648;
         const double C1650 = xc_math::exp(C1649);
-        matrix.upper[6] =
+        upper[6] =
             C1650 * (1. - C1608 / (2. * C1646)) *
                 (C1636 * C1647 / C1642 - C1644 * (C1596 *
                                                       (xc_math::pow(C1602, C1588) * 5. * C1600 +
@@ -3364,7 +3360,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1720 = C1680 / C1718;
         const double C1721 = -C1720;
         const double C1722 = xc_math::exp(C1721);
-        matrix.upper[7] =
+        upper[7] =
             2. *
             (C1722 * (1. - C1680 / (2. * C1718)) *
                  (C1708 * C1719 / C1714 - C1716 * (C1668 *
@@ -3449,7 +3445,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1792 = C1752 / C1790;
         const double C1793 = -C1792;
         const double C1794 = xc_math::exp(C1793);
-        matrix.upper[8] =
+        upper[8] =
             C1794 * (1. - C1752 / (2. * C1790)) *
                 (C1780 * C1791 / C1786 - C1788 * (C1740 *
                                                       (xc_math::pow(C1746, C1732) * 5. * C1744 +
@@ -3775,7 +3771,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C1958 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C1957, 2);
         const double C1959 = (C1945 - C1949 / (4. * C1951)) - C1956 / (4. * C1958);
-        matrix.upper[9] = ((C1837 * C146 + C1874) + C1916 * C152) + C1959 * C147;
+        upper[9] = ((C1837 * C146 + C1874) + C1916 * C152) + C1959 * C147;
 
         const double C153 = 2.;
         const double C154 = 0.;
@@ -4092,7 +4088,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C2123 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C2122, 2);
         const double C2124 = (C2110 - C2114 / (4. * C2116)) - C2121 / (4. * C2123);
-        matrix.upper[10] = ((C2002 * C158 + C2039) + C2081 * C164) + C2124 * C159;
+        upper[10] = ((C2002 * C158 + C2039) + C2081 * C164) + C2124 * C159;
 
         const double C165 = 0.;
         const double C166 = 1;
@@ -4407,7 +4403,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C2288 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C2287, 2);
         const double C2289 = (C2275 - C2279 / (4. * C2281)) - C2286 / (4. * C2288);
-        matrix.upper[11] = ((C2167 * C168 + C2204) + C2246 * C174) + C2289 * C169;
+        upper[11] = ((C2167 * C168 + C2204) + C2246 * C174) + C2289 * C169;
 
         const double C2290 = C79 - 0.0843 / ((1.3981 * xc_math::sqrt(C63) + 0.2611 * C63) + 1.);
         const double C2291 = C2290 * C51 * (C51 - 1) * xc_math::pow(C59, C51 - 2);
@@ -4712,7 +4708,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C2453 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C2452, 2);
         const double C2454 = (C2440 - C2444 / (4. * C2446)) - C2451 / (4. * C2453);
-        matrix.upper[12] = ((C2332 * C158 + C2369) + C2411 * C164) + C2454 * C159;
+        upper[12] = ((C2332 * C158 + C2369) + C2411 * C164) + C2454 * C159;
 
         const double C2455 = C79 - 0.0843 / ((1.3981 * xc_math::sqrt(C63) + 0.2611 * C63) + 1.);
         const double C2456 = C2455 * C51 * (C51 - 1) * xc_math::pow(C59, C51 - 2);
@@ -5017,7 +5013,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C2618 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C2617, 2);
         const double C2619 = (C2605 - C2609 / (4. * C2611)) - C2616 / (4. * C2618);
-        matrix.upper[13] = ((C2497 * C168 + C2534) + C2576 * C174) + C2619 * C169;
+        upper[13] = ((C2497 * C168 + C2534) + C2576 * C174) + C2619 * C169;
 
         const double C2620 = C79 - 0.0843 / ((1.3981 * xc_math::sqrt(C63) + 0.2611 * C63) + 1.);
         const double C2621 = C2620 * C51 * (C51 - 1) * xc_math::pow(C59, C51 - 2);
@@ -5322,7 +5318,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C2783 = xc_math::sqrt((xc_math::pow(C59, C52) + xc_math::pow(C60, C52)) / 2.) *
                              xc_math::pow(C2782, 2);
         const double C2784 = (C2770 - C2774 / (4. * C2776)) - C2781 / (4. * C2783);
-        matrix.upper[14] = ((C2662 * C168 + C2699) + C2741 * C174) + C2784 * C169;
+        upper[14] = ((C2662 * C168 + C2699) + C2741 * C174) + C2784 * C169;
 
     } else
     {
@@ -6208,7 +6204,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C2786, 7. / 3.) *
             xc_math::sqrt((xc_math::pow(C2798, C2791) + xc_math::pow(C2799, C2791)) / 2.);
         const double C3351 = C2944 * C2786 * (xc_math::exp(-C3346) + C3349) * C2796 / C3350;
-        matrix.upper[0] = C3345 + C3351;
+        upper[0] = C3345 + C3351;
 
         const double C2855 = 1;
         const double C2856 = -1;
@@ -7052,7 +7048,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C2786, 7. / 3.) *
             xc_math::sqrt((xc_math::pow(C2798, C2791) + xc_math::pow(C2799, C2791)) / 2.);
         const double C3784 = C3377 * C2786 * (xc_math::exp(-C3779) + C3782) * C2796 / C3783;
-        matrix.upper[1] = C3778 + C3784;
+        upper[1] = C3778 + C3784;
 
         const double C3785 = -24. * Pi;
         const double C3786 = 0.88668 * Pi;
@@ -7126,7 +7122,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C3854 = C3814 / C3852;
         const double C3855 = -C3854;
         const double C3856 = xc_math::exp(C3855);
-        matrix.upper[2] =
+        upper[2] =
             C3856 * (1. - C3814 / (2. * C3852)) *
                 (C3842 * C3853 / C3848 - C3850 * (C3802 *
                                                       (xc_math::pow(C3808, C3794) * 5. * C3806 +
@@ -7210,7 +7206,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C3926 = C3886 / C3924;
         const double C3927 = -C3926;
         const double C3928 = xc_math::exp(C3927);
-        matrix.upper[3] =
+        upper[3] =
             2. *
             (C3928 * (1. - C3886 / (2. * C3924)) *
                  (C3914 * C3925 / C3920 - C3922 * (C3874 *
@@ -7295,7 +7291,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C3998 = C3958 / C3996;
         const double C3999 = -C3998;
         const double C4000 = xc_math::exp(C3999);
-        matrix.upper[4] =
+        upper[4] =
             C4000 * (1. - C3958 / (2. * C3996)) *
                 (C3986 * C3997 / C3992 - C3994 * (C3946 *
                                                       (xc_math::pow(C3952, C3938) * 5. * C3950 +
@@ -8120,7 +8116,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C2786, 7. / 3.) *
             xc_math::sqrt((xc_math::pow(C2798, C2791) + xc_math::pow(C2799, C2791)) / 2.);
         const double C4433 = C4026 * C2786 * (xc_math::exp(-C4428) + C4431) * C2796 / C4432;
-        matrix.upper[5] = C4427 + C4433;
+        upper[5] = C4427 + C4433;
 
         const double C4434 = -24. * Pi;
         const double C4435 = 0.88668 * Pi;
@@ -8194,7 +8190,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C4503 = C4463 / C4501;
         const double C4504 = -C4503;
         const double C4505 = xc_math::exp(C4504);
-        matrix.upper[6] =
+        upper[6] =
             C4505 * (1. - C4463 / (2. * C4501)) *
                 (C4491 * C4502 / C4497 - C4499 * (C4451 *
                                                       (xc_math::pow(C4457, C4443) * 5. * C4455 +
@@ -8278,7 +8274,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C4575 = C4535 / C4573;
         const double C4576 = -C4575;
         const double C4577 = xc_math::exp(C4576);
-        matrix.upper[7] =
+        upper[7] =
             2. *
             (C4577 * (1. - C4535 / (2. * C4573)) *
                  (C4563 * C4574 / C4569 - C4571 * (C4523 *
@@ -8363,7 +8359,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
         const double C4647 = C4607 / C4645;
         const double C4648 = -C4647;
         const double C4649 = xc_math::exp(C4648);
-        matrix.upper[8] =
+        upper[8] =
             C4649 * (1. - C4607 / (2. * C4645)) *
                 (C4635 * C4646 / C4641 - C4643 * (C4595 *
                                                       (xc_math::pow(C4601, C4587) * 5. * C4599 +
@@ -8728,7 +8724,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C4831, 2);
         const double C4833 = (C4816 - C4822 / (4. * C4824)) - C4830 / (4. * C4832);
         const double C4834 = ((C4697 * C2890 + (C4725 + C4741) * C2888) + C4785) + C4833 * C2891;
-        matrix.upper[9] = C4834;
+        upper[9] = C4834;
 
         const double C2897 = 2.;
         const double C2898 = 0.;
@@ -9084,7 +9080,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C5016, 2);
         const double C5018 = (C5001 - C5007 / (4. * C5009)) - C5015 / (4. * C5017);
         const double C5019 = ((C4882 * C2902 + (C4910 + C4926) * C2900) + C4970) + C5018 * C2903;
-        matrix.upper[10] = C5019;
+        upper[10] = C5019;
 
         const double C2909 = 0.;
         const double C2910 = 1;
@@ -9438,7 +9434,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C5201, 2);
         const double C5203 = (C5186 - C5192 / (4. * C5194)) - C5200 / (4. * C5202);
         const double C5204 = ((C5067 * C2912 + (C5095 + C5111) * C2910) + C5155) + C5203 * C2913;
-        matrix.upper[11] = C5204;
+        upper[11] = C5204;
 
         const double C5205 = ((0.01555 * C2809 + 0.0007 * C2811) - 0.0269) - 0.0048 * C2802;
         const double C5206 = (C5205 - C2822) * C2790 * (C2790 - 1) * xc_math::pow(C2798, C2790 - 2);
@@ -9782,7 +9778,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C5386, 2);
         const double C5388 = (C5371 - C5377 / (4. * C5379)) - C5385 / (4. * C5387);
         const double C5389 = ((C5252 * C2902 + (C5280 + C5296) * C2900) + C5340) + C5388 * C2903;
-        matrix.upper[12] = C5389;
+        upper[12] = C5389;
 
         const double C5390 = ((0.01555 * C2809 + 0.0007 * C2811) - 0.0269) - 0.0048 * C2802;
         const double C5391 = (C5390 - C2822) * C2790 * (C2790 - 1) * xc_math::pow(C2798, C2790 - 2);
@@ -10126,7 +10122,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C5571, 2);
         const double C5573 = (C5556 - C5562 / (4. * C5564)) - C5570 / (4. * C5572);
         const double C5574 = ((C5437 * C2912 + (C5465 + C5481) * C2910) + C5525) + C5573 * C2913;
-        matrix.upper[13] = C5574;
+        upper[13] = C5574;
 
         const double C5575 = ((0.01555 * C2809 + 0.0007 * C2811) - 0.0269) - 0.0048 * C2802;
         const double C5576 = (C5575 - C2822) * C2790 * (C2790 - 1) * xc_math::pow(C2798, C2790 - 2);
@@ -10470,7 +10466,7 @@ EXCGRID_HD void P86CorrelationSecondDerivatives(double rhoA,
             xc_math::pow(C5756, 2);
         const double C5758 = (C5741 - C5747 / (4. * C5749)) - C5755 / (4. * C5757);
         const double C5759 = ((C5622 * C2912 + (C5650 + C5666) * C2910) + C5710) + C5758 * C2913;
-        matrix.upper[14] = C5759;
+        upper[14] = C5759;
     }
 }
 

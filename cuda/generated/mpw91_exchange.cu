@@ -378,12 +378,8 @@ MPw91Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double s
     return result;
 }
 
-EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
-                                               double rhoB,
-                                               double sigmaAa,
-                                               double sigmaAb,
-                                               double sigmaBb,
-                                               PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void MPw91ExchangeSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     (void)sigmaAb;
 
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -887,9 +883,9 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C63 + xc_math::sqrt(C66 + 1.)) * 0.02556 * xc_math::sqrt(sigmaAa) / C58;
     const double C393 =
         xc_math::pow(C58, 2) * xc_math::pow((C392 + 0.000002 * C67 * C56 / C55) + 1., 2);
-    matrix.upper[0] = C389 - (C391 / C393 + 0.) * C92;
+    upper[0] = C389 - (C391 / C393 + 0.) * C92;
 
-    matrix.upper[1] = 0;
+    upper[1] = 0;
 
     const double C86 = 1 / (2 * xc_math::sqrt(sigmaAa) * C58);
     const double C87 = 2 * C63 * C86;
@@ -1318,11 +1314,11 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
                         xc_math::pow((C664 + 0.000002 * C67 * C56 / C55) + 1., 2);
     const double C666 =
         ((C646 - (C655 + 0.) * C395) - (C661 + 0.) * C396) + (C663 / C665 - 0.) * C394;
-    matrix.upper[2] = C666;
+    upper[2] = C666;
 
-    matrix.upper[3] = 0;
+    upper[3] = 0;
 
-    matrix.upper[4] = 0;
+    upper[4] = 0;
 
     const double C49 = rhoB + 1e-16;
     const double C54 = xc_math::sqrt(sigmaBb);
@@ -1809,11 +1805,11 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C64 + xc_math::sqrt(C68 + 1.)) * 0.02556 * xc_math::sqrt(sigmaBb) / C59;
     const double C968 =
         xc_math::pow(C59, 2) * xc_math::pow((C967 + 0.000002 * C69 * C56 / C55) + 1., 2);
-    matrix.upper[5] = C964 - (C966 / C968 + 0.) * C667;
+    upper[5] = C964 - (C966 / C968 + 0.) * C667;
 
-    matrix.upper[6] = 0;
+    upper[6] = 0;
 
-    matrix.upper[7] = 0;
+    upper[7] = 0;
 
     const double C89 = 1 / (2 * xc_math::sqrt(sigmaBb) * C59);
     const double C90 = 2 * C64 * C89;
@@ -2247,7 +2243,7 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
                          xc_math::pow((C1239 + 0.000002 * C69 * C56 / C55) + 1., 2);
     const double C1241 =
         ((C1221 - (C1230 + 0.) * C970) - (C1236 + 0.) * C971) + (C1238 / C1240 - 0.) * C969;
-    matrix.upper[8] = C1241;
+    upper[8] = C1241;
 
     const double C1242 =
         (-C58 / xc_math::sqrt(sigmaAa)) / xc_math::pow(2 * xc_math::sqrt(sigmaAa) * C58, 2);
@@ -2638,15 +2634,15 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C63 + xc_math::sqrt(C66 + 1.)) * 0.02556 * xc_math::sqrt(sigmaAa) / C58;
     const double C1493 = (C63 + xc_math::sqrt(C66 + 1.)) * C58 *
                          xc_math::pow((C1492 + 0.000002 * C67 * C56 / C55) + 1., 2);
-    matrix.upper[9] = C1489 + (C1491 / C1493 - 0.) * C1242;
+    upper[9] = C1489 + (C1491 / C1493 - 0.) * C1242;
 
-    matrix.upper[10] = 0;
+    upper[10] = 0;
 
-    matrix.upper[11] = 0;
+    upper[11] = 0;
 
-    matrix.upper[12] = 0;
+    upper[12] = 0;
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
     const double C1494 =
         (-C59 / xc_math::sqrt(sigmaBb)) / xc_math::pow(2 * xc_math::sqrt(sigmaBb) * C59, 2);
@@ -3037,7 +3033,7 @@ EXCGRID_HD void MPw91ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C64 + xc_math::sqrt(C68 + 1.)) * 0.02556 * xc_math::sqrt(sigmaBb) / C59;
     const double C1745 = (C64 + xc_math::sqrt(C68 + 1.)) * C59 *
                          xc_math::pow((C1744 + 0.000002 * C69 * C56 / C55) + 1., 2);
-    matrix.upper[14] = C1741 + (C1743 / C1745 - 0.) * C1494;
+    upper[14] = C1741 + (C1743 / C1745 - 0.) * C1494;
 }
 
 } // namespace excgrid::device::kernels

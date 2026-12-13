@@ -232,12 +232,8 @@ Pw91Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double si
     return result;
 }
 
-EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
-                                              double rhoB,
-                                              double sigmaAa,
-                                              double sigmaAb,
-                                              double sigmaBb,
-                                              PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void Pw91ExchangeSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     (void)sigmaAb;
 
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -447,9 +443,9 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C261 = 4. * C259 - (C260 + 1.) * rhoA * 3. * C65 * 4. * Pi;
     const double C262 =
         C167 * C261 / xc_math::pow(4. * Pi * ((C91 + 0.004 * xc_math::pow(C73, 4)) + 1.), 2);
-    matrix.upper[0] = (((C230 + C254) - C256) - C258) - C262;
+    upper[0] = (((C230 + C254) - C256) - C258) - C262;
 
-    matrix.upper[1] = 0;
+    upper[1] = 0;
 
     const double C129 = 4.;
     const double C130 = C129;
@@ -579,11 +575,11 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C342 =
         C271 * C341 / xc_math::pow(4. * Pi * ((C91 + 0.004 * xc_math::pow(C73, 4)) + 1.), 2);
     const double C343 = ((C319 + (C326 - (C333 - C336)) * C104) - C338) - C342;
-    matrix.upper[2] = C343;
+    upper[2] = C343;
 
-    matrix.upper[3] = 0;
+    upper[3] = 0;
 
-    matrix.upper[4] = 0;
+    upper[4] = 0;
 
     const double C47 = 2. * rhoB;
     const double C50 = 4. * sigmaBb;
@@ -773,11 +769,11 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C448 = 0.016 * xc_math::pow(C74, 3) * (C447 + 1.) * rhoB * 3. * C66;
     const double C449 =
         C348 * C448 / (4. * Pi * xc_math::pow((C92 + 0.004 * xc_math::pow(C74, 4)) + 1., 2));
-    matrix.upper[5] = ((C442 - C444) - C446) + C449;
+    upper[5] = ((C442 - C444) - C446) + C449;
 
-    matrix.upper[6] = 0;
+    upper[6] = 0;
 
-    matrix.upper[7] = 0;
+    upper[7] = 0;
 
     const double C142 = 4.;
     const double C143 = C142;
@@ -898,7 +894,7 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C526 = 0.016 * xc_math::pow(C74, 3) * (C525 + 1.) * rhoB * 3. * C66;
     const double C527 =
         C450 * C526 / (4. * Pi * xc_math::pow((C92 + 0.004 * xc_math::pow(C74, 4)) + 1., 2));
-    matrix.upper[8] = ((C504 + ((C511 - C514) + C522) * C120) - C524) + C527;
+    upper[8] = ((C504 + ((C511 - C514) + C522) * C120) - C524) + C527;
 
     const double C528 = 2 * rhoA;
     const double C529 = 4 * sigmaAa;
@@ -945,20 +941,20 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C570 = C567 + C548;
     const double C571 = C569 + 1;
     const double C572 = C568 / 2;
-    matrix.upper[9] = (-(((C572 + 0.1508e2 * C557 * (2 - C549)) * C560 - C571 * (C572 + 0.008)) /
-                             xc_math::pow(C560, 2) -
-                         2 * (((C567 + C563) + 0.1508e2 * C557 * C544) * C560 - C571 * C570) *
-                             C570 / xc_math::pow(C560, 3)) *
-                       rhoA * 3. * C536 / (4. * Pi)) /
-                      xc_math::pow(2 * C536 * rhoA + 1e-16, 4);
+    upper[9] = (-(((C572 + 0.1508e2 * C557 * (2 - C549)) * C560 - C571 * (C572 + 0.008)) /
+                      xc_math::pow(C560, 2) -
+                  2 * (((C567 + C563) + 0.1508e2 * C557 * C544) * C560 - C571 * C570) * C570 /
+                      xc_math::pow(C560, 3)) *
+                rhoA * 3. * C536 / (4. * Pi)) /
+               xc_math::pow(2 * C536 * rhoA + 1e-16, 4);
 
-    matrix.upper[10] = 0;
+    upper[10] = 0;
 
-    matrix.upper[11] = 0;
+    upper[11] = 0;
 
-    matrix.upper[12] = 0;
+    upper[12] = 0;
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
     const double C573 = 2 * rhoB;
     const double C574 = 4 * sigmaBb;
@@ -1005,12 +1001,12 @@ EXCGRID_HD void Pw91ExchangeSecondDerivatives(double rhoA,
     const double C615 = C612 + C593;
     const double C616 = C614 + 1;
     const double C617 = C613 / 2;
-    matrix.upper[14] = (-(((C617 + 0.1508e2 * C602 * (2 - C594)) * C605 - C616 * (C617 + 0.008)) /
-                              xc_math::pow(C605, 2) -
-                          2 * (((C612 + C608) + 0.1508e2 * C602 * C589) * C605 - C616 * C615) *
-                              C615 / xc_math::pow(C605, 3)) *
-                        rhoB * 3. * C581 / (4. * Pi)) /
-                       xc_math::pow(2 * C581 * rhoB + 1e-16, 4);
+    upper[14] = (-(((C617 + 0.1508e2 * C602 * (2 - C594)) * C605 - C616 * (C617 + 0.008)) /
+                       xc_math::pow(C605, 2) -
+                   2 * (((C612 + C608) + 0.1508e2 * C602 * C589) * C605 - C616 * C615) * C615 /
+                       xc_math::pow(C605, 3)) *
+                 rhoB * 3. * C581 / (4. * Pi)) /
+                xc_math::pow(2 * C581 * rhoB + 1e-16, 4);
 }
 
 } // namespace excgrid::device::kernels

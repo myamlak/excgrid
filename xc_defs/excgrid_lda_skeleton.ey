@@ -78,7 +78,12 @@
     // so only the token sequence has to be right.
     ForEach(emit, ExTierEmissionGuard(Length(asecondDerivativeEntries))) [
         WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "SecondDerivatives(double rhoA, double rhoB," : Nl());
-        WriteString("                                              PointSecondDerivativeMatrix& matrix)" : Nl());
+        // The device tree writes the packed upper triangle into a width-sized
+        // array instead of the contract's 16-wide matrix object: a thread's
+        // matrix object would be 2 KB of local memory for three used entries.
+        WriteString(If(ExCppDevice = 1,
+                       "                                              double (&upper)[3])" : Nl(),
+                       "                                              PointSecondDerivativeMatrix& matrix)" : Nl()));
         WriteString("{" : Nl());
         WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
         WriteString(Nl());
@@ -89,7 +94,7 @@
         WriteString(Nl());
         ForEach(entry, asecondDerivativeEntries) [
             ForEach(d, Reverse(entry[5])) [ WriteString("    const double " : ExCppForm(d) : ";" : Nl()); ];
-            WriteString("    matrix.upper[" : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
             WriteString(Nl());
         ];
         WriteString("}" : Nl());

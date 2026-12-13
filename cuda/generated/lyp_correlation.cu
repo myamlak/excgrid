@@ -220,12 +220,8 @@ LypCorrelation(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double 
     return result;
 }
 
-EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
-                                                double rhoB,
-                                                double sigmaAa,
-                                                double sigmaAb,
-                                                double sigmaBb,
-                                                PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void LypCorrelationSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
 
     if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
@@ -485,7 +481,7 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C269 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
     const double C270 = C111 * ((sigmaAa * C267 + sigmaAb * C268) + sigmaBb * C269);
     const double C271 = C113 * sigmaAb * C58 * -7. * C44 / (9. * C54);
-    matrix.upper[0] = (C266 - C270 / C54) - C271;
+    upper[0] = (C266 - C270 / C54) - C271;
 
     const double C85 = rhoA;
     const double C86 = 1;
@@ -724,7 +720,7 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C443 = C282 * ((sigmaAa * C440 + sigmaAb * C441) + sigmaBb * C442);
     const double C444 = (C437 - C272 * C439 / (9. * C54)) - C443 / C54;
     const double C445 = C284 * sigmaAb * C58 * -7. * C44 / (9. * C54);
-    matrix.upper[1] = C444 - C445;
+    upper[1] = C444 - C445;
 
     const double C446 = C58 * C44 * C62 / (C45 * 9. * C54) - C84 * C58 * C44 / (9. * C54);
     const double C447 = C83 * C58 * C44 * rhoA / (C45 * 9. * C54);
@@ -733,14 +729,14 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C450 = (C63 - C62 * rhoA / C45) * C44 / 9. - xc_math::pow(rhoB, 2);
     const double C451 = (((C446 + C447) - C448) - C449) - C79 * C450 / C54;
     const double C452 = (C63 - C62 * rhoA / C45) * C44 / 9. - xc_math::pow(rhoB, 2);
-    matrix.upper[2] = C451 + C75 * C452 * C58 / xc_math::pow(C54, 2);
+    upper[2] = C451 + C75 * C452 * C58 / xc_math::pow(C54, 2);
 
     const double C453 = C68 * C58 * (47. - 7. * C60) + C81 * C58 * -7. * C44;
     const double C454 = C69 * C58 * 8. * C45 / (3. * C54) - C453 / (9. * C54);
     const double C455 = (47. - 7. * C60) * C44 / 9. - 4. * xc_math::pow(C45, 2) / 3.;
     const double C456 = (47. - 7. * C60) * C44 / 9. - 4. * xc_math::pow(C45, 2) / 3.;
     const double C457 = (C454 - C79 * C455 / C54) + C75 * C456 * C58 / xc_math::pow(C54, 2);
-    matrix.upper[3] = C457;
+    upper[3] = C457;
 
     const double C458 = 2 * rhoA * C58 / C54 - C84 * C58 * C44 / (9. * C54);
     const double C459 = C83 * C58 * C44 * rhoB / (C45 * 9. * C54);
@@ -749,7 +745,7 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C462 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
     const double C463 = (((C458 + C459) - C460) - C461) - C79 * C462 / C54;
     const double C464 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
-    matrix.upper[4] = C463 + C75 * C464 * C58 / xc_math::pow(C54, 2);
+    upper[4] = C463 + C75 * C464 * C58 / xc_math::pow(C54, 2);
 
     const double C465 = C46 * (C46 - 1) * xc_math::pow(C45, C46 - 2) * xc_math::pow(C86, 2);
     const double C466 = C47 * (C47 - 1) * xc_math::pow(C45, C47 - 2) * xc_math::pow(C86, 2);
@@ -967,7 +963,7 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C632 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
     const double C633 = C474 * ((sigmaAa * C630 + sigmaAb * C631) + sigmaBb * C632);
     const double C634 = C476 * sigmaAb * C58 * -7. * C44 / (9. * C54);
-    matrix.upper[5] = (C629 - C633 / C54) - C634;
+    upper[5] = (C629 - C633 / C54) - C634;
 
     const double C635 = 2 * rhoB * C58 / C54 - C101 * C58 * C44 / (9. * C54);
     const double C636 = C100 * C58 * C44 * rhoA / (C45 * 9. * C54);
@@ -976,14 +972,14 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C639 = (C63 - C62 * rhoA / C45) * C44 / 9. - xc_math::pow(rhoB, 2);
     const double C640 = (((C635 + C636) - C637) - C638) - C96 * C639 / C54;
     const double C641 = (C63 - C62 * rhoA / C45) * C44 / 9. - xc_math::pow(rhoB, 2);
-    matrix.upper[6] = C640 + C92 * C641 * C58 / xc_math::pow(C54, 2);
+    upper[6] = C640 + C92 * C641 * C58 / xc_math::pow(C54, 2);
 
     const double C642 = C85 * C58 * (47. - 7. * C60) + C98 * C58 * -7. * C44;
     const double C643 = C86 * C58 * 8. * C45 / (3. * C54) - C642 / (9. * C54);
     const double C644 = (47. - 7. * C60) * C44 / 9. - 4. * xc_math::pow(C45, 2) / 3.;
     const double C645 = (47. - 7. * C60) * C44 / 9. - 4. * xc_math::pow(C45, 2) / 3.;
     const double C646 = (C643 - C96 * C644 / C54) + C92 * C645 * C58 / xc_math::pow(C54, 2);
-    matrix.upper[7] = C646;
+    upper[7] = C646;
 
     const double C647 = C58 * C44 * C62 / (C45 * 9. * C54) - C101 * C58 * C44 / (9. * C54);
     const double C648 = C100 * C58 * C44 * rhoB / (C45 * 9. * C54);
@@ -992,19 +988,19 @@ EXCGRID_HD void LypCorrelationSecondDerivatives(double rhoA,
     const double C651 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
     const double C652 = (((C647 + C648) - C649) - C650) - C96 * C651 / C54;
     const double C653 = (C63 - C62 * rhoB / C45) * C44 / 9. - xc_math::pow(rhoA, 2);
-    matrix.upper[8] = C652 + C92 * C653 * C58 / xc_math::pow(C54, 2);
+    upper[8] = C652 + C92 * C653 * C58 / xc_math::pow(C54, 2);
 
-    matrix.upper[9] = 0;
+    upper[9] = 0;
 
-    matrix.upper[10] = 0;
+    upper[10] = 0;
 
-    matrix.upper[11] = 0;
+    upper[11] = 0;
 
-    matrix.upper[12] = 0;
+    upper[12] = 0;
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
-    matrix.upper[14] = 0;
+    upper[14] = 0;
 }
 
 EXCGRID_HD void LypCorrelationThirdDerivatives(double rhoA,

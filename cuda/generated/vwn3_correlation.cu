@@ -466,9 +466,7 @@ EXCGRID_HD XcKernelValue Vwn3Correlation(double rhoA, double rhoB) {
     return result;
 }
 
-EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA,
-                                                 double rhoB,
-                                                 PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
 
     if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
@@ -804,7 +802,7 @@ EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA,
     const double C309 =
         C49 * xc_math::pow(C55 + 1., C49 - 1) - C49 * xc_math::pow(1. - C55, C49 - 1);
     const double C310 = C167 * C46 * (C308 - C87) * C309 / (2. * (xc_math::pow(2., C48) - 1.));
-    matrix.upper[0] = ((((C293 + C46 * (C294 + 1) * C198) + C298) + C302) + C305) + C310;
+    upper[0] = ((((C293 + C46 * (C294 + 1) * C198) + C298) + C302) + C305) + C310;
 
     const double C129 = 1;
     const double C130 = -1;
@@ -1091,7 +1089,7 @@ EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA,
     const double C454 =
         C49 * xc_math::pow(C55 + 1., C49 - 1) - C49 * xc_math::pow(1. - C55, C49 - 1);
     const double C455 = C312 * C46 * (C453 - C87) * C454 / (2. * (xc_math::pow(2., C48) - 1.));
-    matrix.upper[1] = ((((C438 + C46 * (C439 + 1) * C343) + C443) + C447) + C450) + C455;
+    upper[1] = ((((C438 + C46 * (C439 + 1) * C343) + C443) + C447) + C450) + C455;
 
     const double C456 = 0.;
     const double C457 =
@@ -1342,7 +1340,7 @@ EXCGRID_HD void Vwn3CorrelationSecondDerivatives(double rhoA,
     const double C599 =
         C49 * xc_math::pow(C55 + 1., C49 - 1) - C49 * xc_math::pow(1. - C55, C49 - 1);
     const double C600 = C457 * C46 * (C598 - C87) * C599 / (2. * (xc_math::pow(2., C48) - 1.));
-    matrix.upper[2] = ((((C583 + C46 * (C584 + 1) * C488) + C588) + C592) + C595) + C600;
+    upper[2] = ((((C583 + C46 * (C584 + 1) * C488) + C588) + C592) + C595) + C600;
 }
 
 } // namespace excgrid::device::kernels

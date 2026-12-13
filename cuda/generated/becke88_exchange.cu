@@ -216,12 +216,8 @@ Becke88Exchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double
     return result;
 }
 
-EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
-                                                 double rhoB,
-                                                 double sigmaAa,
-                                                 double sigmaAb,
-                                                 double sigmaBb,
-                                                 PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void Becke88ExchangeSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     (void)sigmaAb;
 
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -479,9 +475,9 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C58 + xc_math::sqrt(C62 + 1.)) * 0.0252 * xc_math::sqrt(C49) / C56;
     const double C209 = C83 * xc_math::pow(rhoA, C52) * -0.0042 * C207 /
                         (xc_math::pow(C56, 2) * xc_math::pow(C208 + 1., 2));
-    matrix.upper[0] = (C202 - C205 / xc_math::pow(C206 + 1., 2)) + C209;
+    upper[0] = (C202 - C205 / xc_math::pow(C206 + 1., 2)) + C209;
 
-    matrix.upper[1] = 0;
+    upper[1] = 0;
 
     const double C77 = 1;
     const double C78 = C77 / (2 * xc_math::sqrt(C49) * C56);
@@ -679,11 +675,11 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
     const double C320 = C211 * xc_math::pow(rhoA, C52) * (0.0042 * (C318 + 1.) - C319);
     const double C321 =
         xc_math::log(C58 + xc_math::sqrt(C62 + 1.)) * 0.0252 * xc_math::sqrt(C49) / C56;
-    matrix.upper[2] = (C288 + C317 * C70) - C320 / xc_math::pow(C321 + 1., 2);
+    upper[2] = (C288 + C317 * C70) - C320 / xc_math::pow(C321 + 1., 2);
 
-    matrix.upper[3] = 0;
+    upper[3] = 0;
 
-    matrix.upper[4] = 0;
+    upper[4] = 0;
 
     const double C48 = rhoB + 1e-16;
     const double C50 = sigmaBb + SigmaGuard;
@@ -925,11 +921,11 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
         xc_math::log(C59 + xc_math::sqrt(C63 + 1.)) * 0.0252 * xc_math::sqrt(C50) / C57;
     const double C448 = C322 * xc_math::pow(rhoB, C52) * -0.0042 * C446 /
                         (xc_math::pow(C57, 2) * xc_math::pow(C447 + 1., 2));
-    matrix.upper[5] = (C441 - C444 / xc_math::pow(C445 + 1., 2)) + C448;
+    upper[5] = (C441 - C444 / xc_math::pow(C445 + 1., 2)) + C448;
 
-    matrix.upper[6] = 0;
+    upper[6] = 0;
 
-    matrix.upper[7] = 0;
+    upper[7] = 0;
 
     const double C80 = 1;
     const double C81 = C80 / (2 * xc_math::sqrt(C50) * C57);
@@ -1127,7 +1123,7 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
     const double C559 = C450 * xc_math::pow(rhoB, C52) * (0.0042 * (C557 + 1.) - C558);
     const double C560 =
         xc_math::log(C59 + xc_math::sqrt(C63 + 1.)) * 0.0252 * xc_math::sqrt(C50) / C57;
-    matrix.upper[8] = (C527 + C556 * C74) - C559 / xc_math::pow(C560 + 1., 2);
+    upper[8] = (C527 + C556 * C74) - C559 / xc_math::pow(C560 + 1., 2);
 
     const double C561 = rhoA + 1e-16;
     const double C562 = 4. / 3.;
@@ -1143,18 +1139,18 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
     const double C572 = C570 + 1;
     const double C573 = 1 / C571;
     const double C574 = C566 + C573;
-    matrix.upper[9] = xc_math::pow(rhoA, C562) * 0.00010584 *
-                      ((C572 * (C567 + 2) * xc_math::pow(C573, 3) + 3 * C572 * C574) -
-                       0.0504 * C567 * xc_math::pow(C574, 2)) /
-                      (xc_math::pow(C572, 3) * 4 * xc_math::pow(C561, 16. / 3.));
+    upper[9] = xc_math::pow(rhoA, C562) * 0.00010584 *
+               ((C572 * (C567 + 2) * xc_math::pow(C573, 3) + 3 * C572 * C574) -
+                0.0504 * C567 * xc_math::pow(C574, 2)) /
+               (xc_math::pow(C572, 3) * 4 * xc_math::pow(C561, 16. / 3.));
 
-    matrix.upper[10] = 0;
+    upper[10] = 0;
 
-    matrix.upper[11] = 0;
+    upper[11] = 0;
 
-    matrix.upper[12] = 0;
+    upper[12] = 0;
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
     const double C575 = rhoB + 1e-16;
     const double C576 = 4. / 3.;
@@ -1170,10 +1166,10 @@ EXCGRID_HD void Becke88ExchangeSecondDerivatives(double rhoA,
     const double C586 = C584 + 1;
     const double C587 = 1 / C585;
     const double C588 = C580 + C587;
-    matrix.upper[14] = xc_math::pow(rhoB, C576) * 0.00010584 *
-                       ((C586 * (C581 + 2) * xc_math::pow(C587, 3) + 3 * C586 * C588) -
-                        0.0504 * C581 * xc_math::pow(C588, 2)) /
-                       (xc_math::pow(C586, 3) * 4 * xc_math::pow(C575, 16. / 3.));
+    upper[14] = xc_math::pow(rhoB, C576) * 0.00010584 *
+                ((C586 * (C581 + 2) * xc_math::pow(C587, 3) + 3 * C586 * C588) -
+                 0.0504 * C581 * xc_math::pow(C588, 2)) /
+                (xc_math::pow(C586, 3) * 4 * xc_math::pow(C575, 16. / 3.));
 }
 
 EXCGRID_HD void Becke88ExchangeThirdDerivatives(double rhoA,

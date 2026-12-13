@@ -634,9 +634,7 @@ EXCGRID_HD XcKernelValue Pw92Correlation(double rhoA, double rhoB) {
     return result;
 }
 
-EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA,
-                                                 double rhoB,
-                                                 PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
 
     if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
@@ -1514,7 +1512,7 @@ EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA,
                         (C84 - 0.03109 * C761) * C75 / (2. * C56);
     const double C763 = ((C742 + C46 * C751 * C163) + C46 * C757 * C171) + C46 * C762 * C156;
     const double C764 = C46 * (C58 * C75 / (2. * C56) - 1) * C180;
-    matrix.upper[0] = C763 + C764;
+    upper[0] = C763 + C764;
 
     const double C121 = 1;
     const double C122 = -1;
@@ -2522,7 +2520,7 @@ EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA,
                          (C84 - 0.03109 * C1373) * C75 / (2. * C56);
     const double C1375 = ((C1354 + C46 * C1363 * C775) + C46 * C1369 * C783) + C46 * C1374 * C768;
     const double C1376 = C46 * (C58 * C75 / (2. * C56) - 1) * C792;
-    matrix.upper[1] = C1375 + C1376;
+    upper[1] = C1375 + C1376;
 
     const double C1377 = 0.;
     const double C1378 =
@@ -3604,7 +3602,7 @@ EXCGRID_HD void Pw92CorrelationSecondDerivatives(double rhoA,
     const double C1987 =
         ((C1966 + C46 * C1975 * C1387) + C46 * C1981 * C1395) + C46 * C1986 * C1380;
     const double C1988 = C46 * (C58 * C75 / (2. * C56) - 1) * C1404;
-    matrix.upper[2] = C1987 + C1988;
+    upper[2] = C1987 + C1988;
 }
 
 } // namespace excgrid::device::kernels

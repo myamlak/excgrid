@@ -185,12 +185,8 @@ RpbeExchange(double rhoA, double rhoB, double sigmaAa, double sigmaAb, double si
     return result;
 }
 
-EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
-                                              double rhoB,
-                                              double sigmaAa,
-                                              double sigmaAb,
-                                              double sigmaBb,
-                                              PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void RpbeExchangeSecondDerivatives(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb, double (&upper)[15]) {
     (void)sigmaAb;
 
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
@@ -329,9 +325,9 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C162 = 3. * (C158 + 1.) + 3. * C54 * 0.804 * C160 / (1.608 * C161);
     const double C163 =
         (C88 + C110 / (4. * Pi)) * C60 + (C152 * C63 + (C156 + C63 * C162 / (4. * Pi)));
-    matrix.upper[0] = -(C75 + C163);
+    upper[0] = -(C75 + C163);
 
-    matrix.upper[1] = 0;
+    upper[1] = 0;
 
     const double C164 = Pi * 4. * (C54 * C46 + 1e-16) * 2. * 2 * (C54 * C46 + 1e-16);
     const double C165 = xc_math::pow(xc_math::sqrt(4. * sigmaAa) / (2. * (C54 * C46 + 1e-16)), 2);
@@ -366,11 +362,11 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C192 = Pi * 4. * (C54 * C46 + 1e-16) * 2. * 2 * (C54 * C46 + 1e-16);
     const double C193 =
         C188 / xc_math::pow(C189 * 1.608, 2) + 3. * C191 * 0.804 * C54 / (C192 * 1.608);
-    matrix.upper[2] = -(C175 + C193);
+    upper[2] = -(C175 + C193);
 
-    matrix.upper[3] = 0;
+    upper[3] = 0;
 
-    matrix.upper[4] = 0;
+    upper[4] = 0;
 
     const double C47 = 2. * rhoB;
     const double C51 = C49 * C47;
@@ -499,11 +495,11 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C288 = 3. * (C284 + 1.) + 3. * C55 * 0.804 * C286 / (1.608 * C287);
     const double C289 =
         (C214 + C236 / (4. * Pi)) * C64 + (C278 * C67 + (C282 + C67 * C288 / (4. * Pi)));
-    matrix.upper[5] = -(C201 + C289);
+    upper[5] = -(C201 + C289);
 
-    matrix.upper[6] = 0;
+    upper[6] = 0;
 
-    matrix.upper[7] = 0;
+    upper[7] = 0;
 
     const double C290 = Pi * 4. * (C55 * C47 + 1e-16) * 2. * 2 * (C55 * C47 + 1e-16);
     const double C291 = xc_math::pow(xc_math::sqrt(4. * sigmaBb) / (2. * (C55 * C47 + 1e-16)), 2);
@@ -538,7 +534,7 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C318 = Pi * 4. * (C55 * C47 + 1e-16) * 2. * 2 * (C55 * C47 + 1e-16);
     const double C319 =
         C314 / xc_math::pow(C315 * 1.608, 2) + 3. * C317 * 0.804 * C55 / (C318 * 1.608);
-    matrix.upper[8] = -(C301 + C319);
+    upper[8] = -(C301 + C319);
 
     const double C320 = xc_math::pow(xc_math::sqrt(4. * sigmaAa) / (2. * (C54 * C46 + 1e-16)), 2);
     const double C321 = 1.7561197821161368 * xc_math::exp(-0.2195149727645171 * C320 / 0.804);
@@ -546,15 +542,15 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C323 = C322 * 4. * Pi * (C54 * C46 + 1e-16) * 2. * 2;
     const double C324 =
         C321 * -1.4119203048213739 * C54 * 3. * rhoA / (C323 * (C54 * C46 + 1e-16) * 1.608);
-    matrix.upper[9] = -C324;
+    upper[9] = -C324;
 
-    matrix.upper[10] = 0;
+    upper[10] = 0;
 
-    matrix.upper[11] = 0;
+    upper[11] = 0;
 
-    matrix.upper[12] = 0;
+    upper[12] = 0;
 
-    matrix.upper[13] = 0;
+    upper[13] = 0;
 
     const double C325 = xc_math::pow(xc_math::sqrt(4. * sigmaBb) / (2. * (C55 * C47 + 1e-16)), 2);
     const double C326 = 1.7561197821161368 * xc_math::exp(-0.2195149727645171 * C325 / 0.804);
@@ -562,7 +558,7 @@ EXCGRID_HD void RpbeExchangeSecondDerivatives(double rhoA,
     const double C328 = C327 * 4. * Pi * (C55 * C47 + 1e-16) * 2. * 2;
     const double C329 =
         C326 * -1.4119203048213739 * C55 * 3. * rhoB / (C328 * (C55 * C47 + 1e-16) * 1.608);
-    matrix.upper[14] = -C329;
+    upper[14] = -C329;
 }
 
 } // namespace excgrid::device::kernels

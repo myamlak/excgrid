@@ -70,9 +70,7 @@ EXCGRID_HD XcKernelValue SlaterExchange(double rhoA, double rhoB) {
     return result;
 }
 
-EXCGRID_HD void SlaterExchangeSecondDerivatives(double rhoA,
-                                                double rhoB,
-                                                PointSecondDerivativeMatrix& matrix) {
+EXCGRID_HD void SlaterExchangeSecondDerivatives(double rhoA, double rhoB, double (&upper)[3]) {
     [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
 
     if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
@@ -82,12 +80,12 @@ EXCGRID_HD void SlaterExchangeSecondDerivatives(double rhoA,
 
     const double C44 = 4. / 3.;
     const double C49 = 0.9305257363491 * C44 * (C44 - 1) * xc_math::pow(rhoA, C44 - 2);
-    matrix.upper[0] = -C49;
+    upper[0] = -C49;
 
-    matrix.upper[1] = 0.;
+    upper[1] = 0.;
 
     const double C50 = 0.9305257363491 * C44 * (C44 - 1) * xc_math::pow(rhoB, C44 - 2);
-    matrix.upper[2] = -C50;
+    upper[2] = -C50;
 }
 
 EXCGRID_HD void SlaterExchangeThirdDerivatives(double rhoA,
