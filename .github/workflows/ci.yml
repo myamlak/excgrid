@@ -556,6 +556,25 @@ jobs:
             cmake --build build --target excgrid-dispersion
             cmake --build build --target excgrid-d4-variant-energies
           done
+      - name: The papers variant must move a probe energy
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' \
+            'record probe/h2o 0.0 0 3' \
+            '8 0 0 0.74114171466667' \
+            '1 -1.4288218210000001 0 -0.37057085733333001' \
+            '1 1.4288218210000001 0 -0.37057085733333001' > probe.txt
+          energy() {
+            cmake -S . -B build -DEXCGRID_D4_CONVENTIONS="$1" > /dev/null
+            cmake --build build --target excgrid-d4-variant-energies > /dev/null
+            ./build/excgrid-d4-variant-energies "$1" < probe.txt | grep -o '"energy": [^,]*'
+          }
+          fixed_energy=$(energy fixed)
+          papers_energy=$(energy papers)
+          echo "fixed:  $fixed_energy"
+          echo "papers: $papers_energy"
+          test "$fixed_energy" != "$papers_energy"
 
   # -------------------------------------------------------------------------
   # The optional CUDA backend, compiled and device-linked with no GPU.

@@ -91,11 +91,13 @@ build.  For each variant, configure and build:
 The driver reads blocks of `record <collection>/<name> <charge> <uhf> <nat>`
 followed by `nat` lines of `Z x y z` in Bohr on standard input, evaluates
 PBE-D4 with the ATM three-body term on at that charge, and prints one JSON
-object per line.  The record's JSON carries the drivers' output for the nine
-variants, the charges block from mstore, and the excluded block:
+object per line.  The record's two evidence files are committed beside it, in
+`docs/records/d4-realistic-chemistry-0.26.1/records/`:
 
 - `d4_variant_energies.json`, sha256
   `02b4b1d8f39bb8740686bb2a221dc4f3b87ee075427510d7c59fab4f921e6fd9`;
+  the drivers' output for the nine variants, the charges block from mstore,
+  and the excluded block.
 - `dftd4_reference_energies.json`, sha256
   `bfd5cd3ea571e5732e9f42ec06a73f617a218fd064e3de40114c9975e4211eff`,
   from dftd4 4.3.1's Python interface (`DampingParam(method="pbe")`,
