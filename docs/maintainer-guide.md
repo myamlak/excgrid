@@ -73,6 +73,14 @@ must be non-trivial in size against its neighbours, and `python
 tools/regenerate.py --check` must be green before you commit — which is also
 what proves the other kernels were left alone.
 
+The same invocation also stages every `.ey` with `ExCppDevice := 1` and writes
+the device target of the same source and printer to
+`cuda/generated/<name>.cu` (a device-only namespace, `EXCGRID_HD` qualifiers,
+and a width-sized `double (&upper)[3|15|28]` second-derivative signature). The
+host outputs stay byte-identical — the device branches are gated in the
+skeletons — and `--check` diffs both trees. A device output is a codegen
+artifact and is never hand-edited.
+
 Two guards make an interrupted run safe and a hanging one loud. Generation
 builds into a sibling `<name>.cpp.partial` and renames it into place only once
 it is complete, pruned of its unreachable declarations, and formatted, so an interrupted generation cannot
@@ -541,6 +549,54 @@ Regenerate and re-certify only when a new size is added.
 (`tools/data/`, provenance in `D3_DATA_PROVENANCE.md`) into
 `src/d3_tables.inc` — a one-time transcription step per data change, never per
 build.
+
+## The CUDA backend
+
+The optional backend is configured with `-DEXCGRID_BUILD_CUDA=ON` and an
+explicit `-DEXCGRID_CUDA_ARCHITECTURES` (for example `75`); without the option
+the same public header answers the named `kCudaNotBuilt`. The CUDA translation
+units compile as C++20: NVCC 13.3 does not support C++23 with an MSVC host
+compiler, so the CUDA side is pinned below the host side's C++23. The tested
+pair is the record's; the CI job `cuda-build` compiles and device-links on a
+pinned `nvidia/cuda:13.3.1-devel-ubuntu24.04` image with no GPU and executes
+nothing.
+
+The acceptance is the parity harness (`excgrid-cuda-parity`, built only in a
+CUDA top-level build). On a real GPU it evaluates every registered functional
+on 100,000 deterministic points under two masks and both derivative tiers, and
+it gates against `cuda/tests/parity_bounds.txt`: one row per (functional,
+tier, channel), the gate `|d - h| <= max(rel_ceiling |h|, abs_ceiling)`, with
+the ceilings measured and rounded up to two significant figures. The bounds
+are generated, never hand-edited:
+
+```text
+excgrid-cuda-parity --json measurement.json          # a gated run
+excgrid-cuda-parity --no-gate --json measurement.json  # a fresh measurement
+python tools/gen_cuda_parity_bounds.py --json measurement.json \
+    --record docs/records/cuda-backend-0.25.0.md
+```
+
+The generator refuses a row outside the 0.19.0 cross-compiler bar unless it is
+a listed named exception, refuses a stale exception, and rewrites the record's
+generated section between its markers, so the prose cannot drift from the
+table. The record's `--check` mode verifies both outputs. The bounds ratchet
+(`tools/check_cuda_bounds_ratchet.py`, run by the CUDA job on pull requests)
+refuses a raised ceiling or a removed row unless the pull request's record diff
+names the row as `functional/tier/channel` with its old value, new value and
+cause; lowering a ceiling and adding a row are free.
+
+A row outside the 0.19.0 cross-compiler bar is a named exception; the
+condition probe (`tools/cuda_condition_probe.cpp`) is how the record attributes
+one: it reads `functional tier entry point` targets, reproduces the harness's
+point, and reports how far a one-ULP input perturbation moves the host value.
+A difference no larger than that response is amplification of last-digit
+arithmetic at an ill-conditioned point, not a composition defect.
+
+The compile-only job also runs the planted host-only-call control
+(`tools/check_cuda_negative_control.py`): a positive control compiles, a
+translation unit identical except one call to a non-constexpr host function
+must fail, and the failure must be the front end's host/device diagnostic
+naming the planted symbol with no other error line.
 
 ## Packaging
 
