@@ -87,14 +87,15 @@ EXCGRID_DISPERSION_EXPORT Result<D4EeqElement> D4EeqParameters(int atomicNumber)
 /// Bohr: the published single-bond radius (Pyykkö, Atsumi, Chem. Eur. J. 15
 /// (2009) 186) scaled by the model's 4/3 factor.
 /// \param atomicNumber The atomic number to look up.
-/// \returns The radius, or kUnsupported for an uncovered atomic number.
+/// \returns The radius, or kUnsupported past kD4MaxParameterAtomicNumber.
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<double> D4CovalentRadius(int atomicNumber);
 
 /// The Pauling electronegativity of one element, dimensionless: the factor the
 /// coordination number's electronegativity difference consumes.
 /// \param atomicNumber The atomic number to look up.
-/// \returns The electronegativity, or kUnsupported for an uncovered atomic number.
+/// \returns The electronegativity, or kUnsupported past
+/// kD4MaxParameterAtomicNumber.
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<double> D4PaulingElectronegativity(int atomicNumber);
 
@@ -120,7 +121,7 @@ EXCGRID_DISPERSION_EXPORT Result<std::vector<double>> D4PartialCharges(const Geo
 /// The element-specific chemical hardness of the D4 charge-scaling function, in
 /// Hartree: it sets the steepness of the scaling.
 /// \param atomicNumber The atomic number to look up.
-/// \returns The hardness, or kUnsupported for an uncovered atomic number.
+/// \returns The hardness, or kUnsupported past kD4MaxParameterAtomicNumber.
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<double> D4ChemicalHardness(int atomicNumber);
 
@@ -130,7 +131,7 @@ EXCGRID_DISPERSION_EXPORT Result<double> D4ChemicalHardness(int atomicNumber);
 /// \param effectiveNuclearCharge The atom's nuclear charge plus its partial charge.
 /// \param referenceEffectiveNuclearCharge The effective nuclear charge of the
 /// reference system being scaled.
-/// \returns The factor, or kUnsupported for an uncovered atomic number, or
+/// \returns The factor, or kUnsupported past kD4MaxParameterAtomicNumber, or
 /// kInvalidArgument for a non-positive effective nuclear charge.
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
@@ -140,8 +141,8 @@ EXCGRID_DISPERSION_EXPORT Result<double> D4ChargeScaling(int atomicNumber, doubl
 /// the tabulated ECP-stripped charge beyond it, plus the atom's partial charge.
 /// \param atomicNumber The atomic number.
 /// \param partialCharge The atom's partial charge, in units of the elementary charge.
-/// \returns The effective nuclear charge, or kUnsupported for an uncovered
-/// atomic number.
+/// \returns The effective nuclear charge, or kUnsupported past
+/// kD4MaxParameterAtomicNumber.
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<double> D4EffectiveNuclearCharge(int atomicNumber, double partialCharge);
 
