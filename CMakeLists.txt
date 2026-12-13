@@ -434,6 +434,12 @@ if (EXCGRID_BUILD_TESTS)
         tests/tpss_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
+    # The dispatch pin test compiles the device generated sources as plain C++
+    # and compares them against the library's own kernels; both compilations
+    # must follow the host numerical policy (contraction off), or arm64's
+    # default FMA contraction makes an ill-conditioned second-derivative entry
+    # differ beyond the pin rule.
+    excgrid_set_fp_contract_off(excgrid-tests)
     target_include_directories(excgrid-tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
     if (EXCGRID_BUILD_CUDA)
