@@ -30,4 +30,34 @@ EXCGRID_HD inline double tan(double value) { return std::tan(value); }
 EXCGRID_HD inline double max(double first, double second) { return first > second ? first : second; }
 EXCGRID_HD inline double min(double first, double second) { return first < second ? first : second; }
 
+// The recipe composition's arithmetic, rounded exactly as the host loop's
+// multiply-then-add: on the device the _rn intrinsics are never contracted,
+// whatever --fmad says; the CPU build (where the device sources compile as
+// plain C++ for the dispatch pin test) keeps the two operations in separate
+// non-inlined calls, so the compiler cannot fuse them across the boundary.
+#if defined(__CUDACC__)
+EXCGRID_HD inline double MulRn(double first, double second) {
+#if defined(__CUDA_ARCH__)
+    return __dmul_rn(first, second);
+#else
+    return first * second;
+#endif
+}
+EXCGRID_HD inline double AddRn(double first, double second) {
+#if defined(__CUDA_ARCH__)
+    return __dadd_rn(first, second);
+#else
+    return first + second;
+#endif
+}
+#else
+#if defined(_MSC_VER)
+#define EXCGRID_XC_MATH_NOINLINE __declspec(noinline) inline
+#else
+#define EXCGRID_XC_MATH_NOINLINE __attribute__((noinline)) inline
+#endif
+EXCGRID_XC_MATH_NOINLINE double MulRn(double first, double second) { return first * second; }
+EXCGRID_XC_MATH_NOINLINE double AddRn(double first, double second) { return first + second; }
+#endif
+
 } // namespace excgrid::xc_math

@@ -142,6 +142,92 @@ TEST(CudaBatchTest, TheDeviceEntryIsNamedNotBuiltInACpuOnlyBuild) {
     SoaBatch batch(kPoints);
     Fill(batch);
     excgrid::BatchPointOutputs outputs = batch.Outputs();
+
+    // pbe's second-derivative tier is five components wide: 15 packed entries.
+    std::vector<double> upper(15 * kPoints);
+    excgrid::xc::BatchSecondDerivativeOutputs second{upper, {}, 0};
+
+#if defined(EXCGRID_TEST_HAS_CUDA_BACKEND)
+    // A CUDA build's suite: the entry points must reach the backend, not the
+    // stub - kSuccess with the local GPU, kNoDevice without one.
+    EXPECT_NE(excgrid::xc::EvaluateBatchCuda(*functional, batch.Inputs(), outputs),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+    EXPECT_NE(excgrid::xc::EvaluateBatchCudaSecondDerivatives(*functional, batch.Inputs(),
+                                                              outputs, second),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+#else
     EXPECT_EQ(excgrid::xc::EvaluateBatchCuda(*functional, batch.Inputs(), outputs),
               excgrid::xc::XcStatus::kCudaNotBuilt);
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaSecondDerivatives(*functional, batch.Inputs(),
+                                                              outputs, second),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+#endif
+}
+
+TEST(CudaBatchTest, TheHostSecondDerivativeBatchEqualsTheScalarMaterialisingPath) {
+    for (const std::string_view name : {"slater", "pbe", "tpss"}) {
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        ASSERT_NE(functional, nullptr) << name;
+
+        SoaBatch batch(kPoints);
+        Fill(batch);
+        excgrid::BatchPointOutputs outputs = batch.Outputs();
+
+        const std::uint32_t activeBits =
+            batch.Inputs().mask.bits & functional->SecondDerivativeMask().bits;
+        const std::size_t components = excgrid::ComponentMask{activeBits}.ActiveCount();
+        const std::size_t entries = components * (components + 1) / 2;
+        ASSERT_GT(entries, 0) << name;
+
+        std::vector<double> upper(entries * kPoints);
+        excgrid::xc::BatchSecondDerivativeOutputs second{upper, {}, 0};
+
+        ASSERT_EQ(excgrid::xc::EvaluateBatchHostSecondDerivatives(
+                      *functional, batch.Inputs(), outputs, second),
+                  excgrid::xc::XcStatus::kSuccess)
+            << name;
+        EXPECT_EQ(second.entries, entries) << name;
+        EXPECT_EQ(second.mask.bits,
+                  batch.Inputs().mask.bits & functional->SecondDerivativeMask().bits)
+            << name;
+
+        for (std::size_t atom = 0; atom < kPoints; ++atom) {
+            excgrid::PointInputs inputs;
+            inputs.Set(excgrid::Component::RhoA, batch.rhoA[atom]);
+            inputs.Set(excgrid::Component::RhoB, batch.rhoB[atom]);
+            inputs.Set(excgrid::Component::SigmaAa, batch.sigmaAa[atom]);
+            inputs.Set(excgrid::Component::SigmaAb, batch.sigmaAb[atom]);
+            inputs.Set(excgrid::Component::SigmaBb, batch.sigmaBb[atom]);
+            inputs.Set(excgrid::Component::TauA, batch.tauA[atom]);
+            inputs.Set(excgrid::Component::TauB, batch.tauB[atom]);
+
+            excgrid::PointResult result;
+            excgrid::PointSecondDerivativeMatrix matrix;
+            ASSERT_EQ(functional->EvaluatePointMaterialising(inputs, result, matrix),
+                      excgrid::KernelStatus::kOk)
+                << name << " " << atom;
+
+            EXPECT_DOUBLE_EQ(outputs.exc[atom], result.exc) << name << " " << atom;
+
+            for (std::size_t k = 0; k < entries; ++k) {
+                EXPECT_DOUBLE_EQ(upper[k * kPoints + atom], matrix.upper[k])
+                    << name << " " << atom << " entry " << k;
+            }
+        }
+    }
+}
+
+TEST(CudaBatchTest, AShortSecondDerivativeBlockIsRefusedBeforeAnyPoint) {
+    const excgrid::XcFunctional* functional = excgrid::FindFunctional("pbe");
+    ASSERT_NE(functional, nullptr);
+
+    SoaBatch batch(kPoints);
+    Fill(batch);
+    excgrid::BatchPointOutputs outputs = batch.Outputs();
+
+    std::vector<double> upper(15 * kPoints - 1);
+    excgrid::xc::BatchSecondDerivativeOutputs second{upper, {}, 0};
+    EXPECT_EQ(excgrid::xc::EvaluateBatchHostSecondDerivatives(*functional, batch.Inputs(),
+                                                              outputs, second),
+              excgrid::xc::XcStatus::kInvalidSpan);
 }

@@ -29,6 +29,18 @@ bool SameValue(double first, double second) {
     return std::abs(first - second) <= std::max(1e-14 * std::abs(second), 1e-30);
 }
 
+bool NearSecondDerivative(double first, double second) {
+    // The second-tier pin is about composition identity - the same terms, in
+    // the same order, with the same weights and the LDA term widened into the
+    // GGA packing - not about device math.  The 0.19.0 contract's second-
+    // derivative bar is what a wrong term would have to slip under.
+    if (first == 0.0 && second == 0.0) {
+        return true;
+    }
+
+    return std::abs(first - second) <= std::max(1e-10 * std::abs(second), 1e-12);
+}
+
 std::vector<excgrid::PointInputs> SamplePoints() {
     std::vector<excgrid::PointInputs> points;
 
@@ -116,6 +128,48 @@ TEST(CudaDispatchTest, EveryCompositionIsBitwiseTheRegistryValue) {
             EXPECT_TRUE(SameValue(value.vtauB,
                                  result.first[excgrid::IndexOf(excgrid::Component::TauB)]))
                 << name;
+        }
+    }
+}
+
+TEST(CudaDispatchTest, EverySecondDerivativeCompositionMatchesTheRegistry) {
+    for (const std::string_view name : excgrid::FunctionalNames()) {
+        const std::string owned(name);
+        const int id = excgrid::device::FindDeviceFunctionalId(owned.c_str());
+        ASSERT_GE(id, 0) << name;
+
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        ASSERT_NE(functional, nullptr) << name;
+
+        const std::uint32_t tierBits = functional->SecondDerivativeMask().bits;
+        const std::size_t components = excgrid::ComponentMask{tierBits}.ActiveCount();
+        const std::size_t entries = components * (components + 1) / 2;
+        ASSERT_GT(entries, 0) << name;
+        ASSERT_EQ(excgrid::device::DeviceSecondDerivativeEntries(id),
+                  static_cast<int>(entries))
+            << name;
+
+        for (const excgrid::PointInputs& inputs : SamplePoints()) {
+            excgrid::PointResult result;
+            excgrid::PointSecondDerivativeMatrix matrix;
+            ASSERT_EQ(functional->EvaluatePointMaterialising(inputs, result, matrix),
+                      excgrid::KernelStatus::kOk)
+                << name;
+
+            double upper[28] = {};
+            excgrid::device::EvaluateFunctionalSecondDerivativesDevice(
+                id, inputs.Get(excgrid::Component::RhoA),
+                inputs.Get(excgrid::Component::RhoB),
+                inputs.Get(excgrid::Component::SigmaAa),
+                inputs.Get(excgrid::Component::SigmaAb),
+                inputs.Get(excgrid::Component::SigmaBb),
+                inputs.Get(excgrid::Component::TauA),
+                inputs.Get(excgrid::Component::TauB), upper);
+
+            for (std::size_t k = 0; k < entries; ++k) {
+                EXPECT_TRUE(NearSecondDerivative(upper[k], matrix.upper[k]))
+                    << name << " entry " << k;
+            }
         }
     }
 }
