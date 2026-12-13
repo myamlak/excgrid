@@ -218,8 +218,9 @@ from the reference coordination numbers in `src/d4_reference.inc` and
 `--check`-verifiable, and they must not be cited as the authors' published
 numbers.  **They are not fitted values**: a fit of the whole family against
 the published two-body energy of the caffeine fixture would reach that energy
-and is not taken; the shipped counts reproduce the published caffeine value
-to 1.0000000173 of it (`docs/records/dispersion-oracle-records-0.23.0.md`).
+and is not taken; the shipped counts reach a ratio of 1.0000000173 (1.7e-8
+relative) to the published caffeine value
+(`docs/records/dispersion-oracle-records-0.23.0.md`).
 
 One further number of the model is the second global of its charge-scaling
 function, the factor its element-specific chemical hardnesses are multiplied

@@ -187,9 +187,10 @@ EXCGRID_DISPERSION_EXPORT Result<double> D4TwoBodyEnergy(const Geometry& geometr
 inline constexpr int kD4ReferenceStateCount = 261;
 
 /// The D4 two-body dispersion energy, with equation 8's Gaussian counts supplied
-/// by the caller.  The counts are the model's one unpublished input; the set
-/// this library ships follows the reference program's deterministic rule for
-/// them, not a fit to reference energies (see src/d4_reference_counts.inc).
+/// by the caller.  The reference-weight counts are one of the model's
+/// unpublished inputs; the set this library ships follows the reference
+/// program's deterministic rule for them, not a fit to reference energies
+/// (see src/d4_reference_counts.inc).
 /// \param geometry The molecule, its positions in Bohr.
 /// \param parameters The functional's parameter set.
 /// \param gaussianCounts One count per reference state, in the reference
