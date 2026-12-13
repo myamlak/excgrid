@@ -434,12 +434,6 @@ if (EXCGRID_BUILD_TESTS)
         tests/tpss_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
-    # The dispatch pin test compiles the device generated sources as plain C++
-    # and compares them against the library's own kernels; both compilations
-    # must follow the host numerical policy (contraction off), or arm64's
-    # default FMA contraction makes an ill-conditioned second-derivative entry
-    # differ beyond the pin rule.
-    excgrid_set_fp_contract_off(excgrid-tests)
     target_include_directories(excgrid-tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
     if (EXCGRID_BUILD_CUDA)
@@ -472,6 +466,20 @@ if (EXCGRID_BUILD_TESTS)
             cuda/generated/vwn3_correlation.cu
             cuda/generated/vwn5_correlation.cu)
         set_source_files_properties(${device_generated_sources} PROPERTIES LANGUAGE CXX)
+        # The dispatch pin test compares these device kernels against the
+        # library's own, so they must follow the host numerical policy
+        # (contraction off); arm64's default FMA contraction would otherwise
+        # move an ill-conditioned second-derivative entry beyond the pin rule.
+        # The policy is set per source, not on the target: a target-wide
+        # contraction flag changes unrelated tests' own arithmetic (the grid
+        # partition reference trips its 1e-12 tolerance on contracted builds).
+        if (MSVC)
+            set_source_files_properties(${device_generated_sources} PROPERTIES
+                COMPILE_OPTIONS "/fp:precise")
+        else()
+            set_source_files_properties(${device_generated_sources} PROPERTIES
+                COMPILE_OPTIONS "-ffp-contract=off")
+        endif()
         target_sources(excgrid-tests PRIVATE ${device_generated_sources})
     endif()
 
