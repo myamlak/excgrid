@@ -568,7 +568,10 @@ jobs:
         run: |
           # The pull_request checkout is the synthetic merge commit and its
           # first parent is the base branch tip: diff against that, with no
-          # separate fetch (a fetch of a refspec failed here with git's 128).
+          # separate fetch.  The container runs as a different user than the
+          # checkout, so git requires the workspace marked safe first (the
+          # checkout action adds it only in its post-run cleanup).
+          git config --global --add safe.directory "$PWD"
           git rev-parse HEAD^1 > /dev/null
           python3 tools/check_cuda_bounds_ratchet.py --base HEAD^1
       - name: Record the toolkit (a tested pair, not a minimum claim)
