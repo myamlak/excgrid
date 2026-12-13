@@ -20,9 +20,10 @@ namespace excgrid {
 /// Bannwarth, Grimme, J. Chem. Phys. 150 (2019) 154122).  This group ships the
 /// two-body term, the Axilrod-Teller-Muto three-body term through
 /// D4Evaluate, and the parameter data they consume.  The reference-weight
-/// Gaussian counts are this library's documented neutral baseline; they are
-/// derived data, not the authors' unpublished values (see
-/// THIRD_PARTY_NOTICES.md).
+/// Gaussian counts follow the reference program's deterministic rule for the
+/// paper's equation 8 (see `src/d4_reference_counts.inc`); the paper states
+/// the rule and prints no value, and the counts are neither the authors'
+/// published numbers nor fitted parameters (see THIRD_PARTY_NOTICES.md).
 /// \{
 
 /// The D4 parameters of one functional, in its "bj-eeq-atm" form.
@@ -186,8 +187,9 @@ EXCGRID_DISPERSION_EXPORT Result<double> D4TwoBodyEnergy(const Geometry& geometr
 inline constexpr int kD4ReferenceStateCount = 261;
 
 /// The D4 two-body dispersion energy, with equation 8's Gaussian counts supplied
-/// by the caller.  The counts are the model's one unpublished input, so the set
-/// this library ships was fitted to reference energies rather than transcribed.
+/// by the caller.  The counts are the model's one unpublished input; the set
+/// this library ships follows the reference program's deterministic rule for
+/// them, not a fit to reference energies (see src/d4_reference_counts.inc).
 /// \param geometry The molecule, its positions in Bohr.
 /// \param parameters The functional's parameter set.
 /// \param gaussianCounts One count per reference state, in the reference
