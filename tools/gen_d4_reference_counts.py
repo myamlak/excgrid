@@ -7,9 +7,9 @@ set_refgw) derives them deterministically from the reference coordination
 numbers: every state is binned by round(CN), a bin of n states gives each of
 its members n(n+1)/2 Gaussian functions, and the bin of CN 0 starts with one
 state (the bare atom).  This project previously used its own neutral baseline
-of one function per state; the D4 oracle comparison (Q-658) shows that
-baseline costs about 3.5e-4 relative in the C6 coefficients against the
-reference, so the reference rule is adopted.  The numbers here are the rule's
+of one function per state; the D4 oracle comparison shows that baseline
+costs about 3.5e-4 relative in the C6 coefficients against the reference, so
+the reference rule is adopted.  The numbers here are the rule's
 values, not fitted parameters and not the authors' published values.
 
 The reference coordination numbers are read from the committed, generated
