@@ -686,7 +686,7 @@ Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
 // reference charge: zeta'(q) = zeta * (-beta exp(u)) * steepness * z_ref / z^2.
 Result<double> ChargeScalingDerivative(int atomicNumber, double effectiveCharge,
                                        double referenceEffectiveCharge) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -711,7 +711,7 @@ Result<double> ChargeScalingDerivative(int atomicNumber, double effectiveCharge,
 // g' = -beta steepness z_ref exp(u) [steepness z_ref / z^4 - 2 / z^3].
 Result<double> ChargeScalingSecondDerivative(int atomicNumber, double effectiveCharge,
                                              double referenceEffectiveCharge) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3133,7 +3133,7 @@ bool D4CoversElement(int atomicNumber) {
 }
 
 Result<D4EeqElement> D4EeqParameters(int atomicNumber) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3144,7 +3144,7 @@ Result<D4EeqElement> D4EeqParameters(int atomicNumber) {
 }
 
 Result<double> D4CovalentRadius(int atomicNumber) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3153,7 +3153,7 @@ Result<double> D4CovalentRadius(int atomicNumber) {
 }
 
 Result<double> D4PaulingElectronegativity(int atomicNumber) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3164,7 +3164,7 @@ Result<double> D4PaulingElectronegativity(int atomicNumber) {
 Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry) {
     for (const Atom& atom : geometry.atoms)
     {
-        if (!D4CoversElement(atom.atomicNumber))
+        if (atom.atomicNumber < 1 || atom.atomicNumber > kD4MaxParameterAtomicNumber)
         {
             return std::unexpected(ErrorCode::kUnsupported);
         }
@@ -3211,7 +3211,7 @@ Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry) {
 Result<std::vector<double>> D4PartialCharges(const Geometry& geometry, double totalCharge) {
     for (const Atom& atom : geometry.atoms)
     {
-        if (!D4CoversElement(atom.atomicNumber))
+        if (atom.atomicNumber < 1 || atom.atomicNumber > kD4MaxParameterAtomicNumber)
         {
             return std::unexpected(ErrorCode::kUnsupported);
         }
@@ -3233,7 +3233,7 @@ Result<std::vector<double>> D4PartialCharges(const Geometry& geometry, double to
 }
 
 Result<double> D4ChemicalHardness(int atomicNumber) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3243,7 +3243,7 @@ Result<double> D4ChemicalHardness(int atomicNumber) {
 
 Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
                                double referenceEffectiveNuclearCharge) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -3261,7 +3261,7 @@ Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
 }
 
 Result<double> D4EffectiveNuclearCharge(int atomicNumber, double partialCharge) {
-    if (!D4CoversElement(atomicNumber))
+    if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }

@@ -112,7 +112,12 @@ derivative. **The second tier is emitted from
 the same form**, so its largest statement (63 KB in VWN5 before) is now small
 too; a compact kernel keeps its statements and only the over-bound
 subexpressions gain tags, and tag numbering may shift when they do (cosmetic).
-The rewrite preserves the order of every operation, so no value moves. The
+The rewrite preserves the order of every operation, but it does not leave
+every value bit-identical: a pin-migration audit measured 3,573 of the 12,512
+materialised second-derivative entries moving, by at most 1.44e-12 relative,
+and three `tau_x` entries at guard points halving from values around 4e34.
+Those guard values sit where the analytic second derivative is zero; they are
+a property of the guard's own cancellation and are recorded as such. The
 program lists are Push-built and the tag sets are associations, because with
 thousands of declarations the bookkeeping itself had been quadratic (a 929 s CPU
 VWN5 run that produced nothing). `tools/regenerate.py` refuses a file holding a

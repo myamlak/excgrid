@@ -47,13 +47,36 @@ TEST(D4Test, PresetsResolveByMethodFamily) {
 TEST(D4Test, ElementRangeIsRefusedByName) {
     EXPECT_TRUE(excgrid::D4CoversElement(1));  // H
     EXPECT_TRUE(excgrid::D4CoversElement(6));  // C
-    EXPECT_TRUE(excgrid::D4CoversElement(86)); // Rn, the last tabulated element
+    EXPECT_TRUE(excgrid::D4CoversElement(85)); // At, the last element the reference data cover
 
-    // 87 is outside the published parameterization: refused, not extrapolated.
+    // 86 (Rn) is in the parameter tables but not in the reference-state data:
+    // the evaluator refuses it rather than extrapolating, and the predicate
+    // answers for the evaluator.
+    EXPECT_FALSE(excgrid::D4CoversElement(86));
     EXPECT_FALSE(excgrid::D4CoversElement(87));
     EXPECT_FALSE(excgrid::D4CoversElement(92));
     EXPECT_FALSE(excgrid::D4CoversElement(0));
     EXPECT_FALSE(excgrid::D4CoversElement(-1));
+}
+
+TEST(D4Test, ThePredicateMatchesTheEvaluatorAtRadon) {
+    // Radon is in the parameter tables but not in the reference-state data:
+    // the predicate and the evaluator agree that it cannot be evaluated, and
+    // the parameter lookups still answer for it.
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({1, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({86, {0.0, 0.0, 4.0}});
+
+    const auto parameters = excgrid::D4Preset("pbe");
+    ASSERT_TRUE(parameters.has_value());
+    excgrid::D4Request request;
+    const auto refused = excgrid::D4Evaluate(geometry, *parameters, request);
+    ASSERT_FALSE(refused.has_value());
+    EXPECT_EQ(refused.error(), excgrid::ErrorCode::kUnsupported);
+
+    EXPECT_TRUE(excgrid::D4EeqParameters(86).has_value());
+    EXPECT_TRUE(excgrid::D4ChemicalHardness(86).has_value());
+    EXPECT_TRUE(excgrid::D4EffectiveNuclearCharge(86, 0.0).has_value());
 }
 
 TEST(D4Test, DispersionKeySelectsTheModel) {
@@ -111,7 +134,7 @@ TEST(D4Test, EeqElementParametersAreThePublishedOnes) {
 }
 
 TEST(D4Test, EeqParametersRefuseWhatTheTableDoesNotCover) {
-    for (int z = 1; z <= excgrid::kD4MaxAtomicNumber; ++z)
+    for (int z = 1; z <= excgrid::kD4MaxParameterAtomicNumber; ++z)
     {
         EXPECT_TRUE(excgrid::D4EeqParameters(z).has_value()) << z;
     }

@@ -67,15 +67,18 @@ charge columns, because the three-body term takes no charge response).
 At 0.24.0 the gradient-versus-Hessian finite-difference ladder shows a
 step-independent error of 2.60e-9 (benzene, PBE) and 3.52e-9 (benzene, B3LYP)
 at every step, hidden by the 1e-8 bar then in force.  With the term the ladder
-worst is 9.6e-15 over the eight fixtures, two functionals and four steps, and
-the bar is now 1e-11: the old code fails it by more than two orders of
-magnitude, so the bar catches the missing term.
+stays below 5e-14 at every step over the eight fixtures and two functionals:
+3.9e-14 in the worst entry on MSVC and 4.7e-14 on GCC, the last digit being
+platform-dependent (the 8e-4 column's own worst is 9.6e-15).  The bar is now
+1e-11, and the old code fails it by more than two orders of magnitude, so the
+bar catches the missing term.
 
 Against the converged dftd4 4.3.1 finite-difference Hessians, benzene's worst
 entry falls from 2.59e-9 to 3.9e-11, inside the reference's own step
 disagreement of 2.9e-10.  An independent analytic Hessian (dftd4 pull request
-#410) agrees with this implementation to 2.7e-11 over seven molecules, as
-measured in the cross-check that produced these corrections.
+#410) agrees with this implementation to 3.95e-11 over seven molecules at the
+released full-precision reference data; the pre-release proof-tree cross-check
+that produced these corrections measured 2.7e-11 on the same seven.
 
 ## What this record does not claim
 

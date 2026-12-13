@@ -45,11 +45,21 @@ struct D4Parameters {
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<D4Parameters> D4Preset(std::string_view name);
 
-/// The largest atomic number the published D4 parameterization covers.
+/// The largest atomic number the D4 evaluator covers: the transcribed
+/// reference-state data stop at Z = 85, so an evaluation of any element past
+/// it is refused by name rather than extrapolated.
 /// \ingroup excgrid-d4
-inline constexpr int kD4MaxAtomicNumber = 86;
+inline constexpr int kD4MaxAtomicNumber = 85;
 
-/// Whether the published D4 parameterization covers an element.
+/// The largest atomic number the published parameter tables cover.  It is one
+/// past kD4MaxAtomicNumber: the electron-equilibration and hardness tables
+/// carry an entry for radon, but the reference-state data do not, so the
+/// parameter lookups answer for it while D4CoversElement and the evaluator
+/// refuse it.
+/// \ingroup excgrid-d4
+inline constexpr int kD4MaxParameterAtomicNumber = 86;
+
+/// Whether the D4 evaluator covers an element.
 /// \param atomicNumber The atomic number to test.
 /// \returns True for 1 <= Z <= kD4MaxAtomicNumber, false otherwise.
 /// \ingroup excgrid-d4
@@ -67,8 +77,9 @@ struct D4EeqElement {
 
 /// The published D4 electron-equilibration parameters of one element.
 /// \param atomicNumber The atomic number to look up.
-/// \returns The element's parameters, or kUnsupported for an uncovered atomic
-/// number (see D4CoversElement).
+/// \returns The element's parameters, or kUnsupported for an atomic number
+/// past kD4MaxParameterAtomicNumber.  This is a table lookup, so it answers
+/// for the one element the evaluator refuses (see D4CoversElement).
 /// \ingroup excgrid-d4
 EXCGRID_DISPERSION_EXPORT Result<D4EeqElement> D4EeqParameters(int atomicNumber);
 
