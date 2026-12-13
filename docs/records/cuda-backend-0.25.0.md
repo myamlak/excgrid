@@ -15,9 +15,12 @@ link job that claims nothing about execution.
 - `include/excgrid/cuda/xc_batch.hpp`: `EvaluateBatchHost`/`EvaluateBatchCuda`
   (first tier, 0.24.0) and the second-tier pair
   `EvaluateBatchHostSecondDerivatives`/`EvaluateBatchCudaSecondDerivatives`
-  over `BatchSecondDerivativeOutputs`.  A CPU-only build links the named
-  `kCudaNotBuilt` answers; the device path never falls back to the host
-  evaluator.
+  over `BatchSecondDerivativeOutputs`.  The second-derivative form is
+  materialised per point, with the per-functional mask and untouched outputs
+  on a refusal: a consumer contracts it against its own basis on its side, so
+  no contracted matrix-times-RHS batch form is published.  A CPU-only build
+  links the named `kCudaNotBuilt` answers; the device path never falls back to
+  the host evaluator.
 - `cuda/generated/*.cu`: the device target of all 18 generated kernels, the
   device-only namespace `excgrid::device::kernels`, `EXCGRID_HD` qualifiers,
   and a width-sized second-derivative signature
