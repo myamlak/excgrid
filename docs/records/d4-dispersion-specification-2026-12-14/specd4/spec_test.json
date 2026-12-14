@@ -1,0 +1,128 @@
+{
+ "as specified": {
+  "54 molecules (108 energies)": {
+   "worst": 8.596980142215188e-13,
+   "at": "rbh/two",
+   "above_1e6": 0,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 5.037833403326758e-12,
+   "at": "XH*1.5/Z58",
+   "above_1e6": 0,
+   "rows": 425
+  }
+ },
+ "no cap": {
+  "54 molecules (108 energies)": {
+   "worst": 0.0006716206456798348,
+   "at": "pbh4/atm",
+   "above_1e6": 90,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.0008094853252786467,
+   "at": "XF6/Z85",
+   "above_1e6": 336,
+   "rows": 425
+  }
+ },
+ "one Gaussian per state": {
+  "54 molecules (108 energies)": {
+   "worst": 0.03075367337046302,
+   "at": "csf/two",
+   "above_1e6": 100,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.031142750707571543,
+   "at": "XH*1.5/Z19",
+   "above_1e6": 393,
+   "rows": 425
+  }
+ },
+ "bin on refcovcn": {
+  "54 molecules (108 energies)": {
+   "worst": 8.596980142215188e-13,
+   "at": "rbh/two",
+   "above_1e6": 0,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.1571412411183971,
+   "at": "X2/Z56",
+   "above_1e6": 10,
+   "rows": 425
+  }
+ },
+ "no zero clip": {
+  "54 molecules (108 energies)": {
+   "worst": 8.596980142215188e-13,
+   "at": "rbh/two",
+   "above_1e6": 0,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.05809925371485443,
+   "at": "XH/Z3",
+   "above_1e6": 8,
+   "rows": 425
+  }
+ },
+ "secondary by own element": {
+  "54 molecules (108 energies)": {
+   "worst": 8.596980142215188e-13,
+   "at": "rbh/two",
+   "above_1e6": 0,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.06628757842480476,
+   "at": "XF6/Z41",
+   "above_1e6": 11,
+   "rows": 425
+  }
+ },
+ "use tabulated secq": {
+  "54 molecules (108 energies)": {
+   "worst": 8.596980142215188e-13,
+   "at": "rbh/two",
+   "above_1e6": 0,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.07014927795339533,
+   "at": "XF6/Z24",
+   "above_1e6": 1,
+   "rows": 425
+  }
+ },
+ "charged three-body C6": {
+  "54 molecules (108 energies)": {
+   "worst": 0.0013753121332638234,
+   "at": "s22_benzene_dimer_parallel/atm",
+   "above_1e6": 36,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 0.0006153187820644888,
+   "at": "XF6/Z57",
+   "above_1e6": 166,
+   "rows": 425
+  }
+ },
+ "eeq hardness in zeta": {
+  "54 molecules (108 energies)": {
+   "worst": 4.000487611753493,
+   "at": "h3o+/atm",
+   "above_1e6": 102,
+   "rows": 108
+  },
+  "85 elements (425 energies)": {
+   "worst": 2.0181099948955143,
+   "at": "X2/Z55",
+   "above_1e6": 417,
+   "rows": 425
+  }
+ }
+}

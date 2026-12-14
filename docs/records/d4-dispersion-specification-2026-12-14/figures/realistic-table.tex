@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{How far the energies move from the reference program on the
+mstore sets when the cap, the binning column, the clip, the two
+secondary-system conventions and the data precision are reverted (the count
+rule itself is kept), in cal/mol (per atom where marked). $N$ counts scored
+rows. In the dimer and ionic-liquid sets the monomer records are partners
+rather than rows, so 38 records score 28 dimers and 48 score 16 pairs. The
+last column is the single reverted rule that changes the set most.}
+\label{tab:realistic}
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+Set & Quantity & $N$ & MAD & Max & Dominant rule \\
+\midrule
+Heavy-element dimers & interaction & 28 & 0.07 & 0.61 & cap \\
+Ionic liquids & interaction & 16 & 0.16 & 0.44 & cap \\
+Artificial molecules & per atom & 60 & 0.57 & 7.6 & clip \\
+f-block compounds & per atom & 24 & 1.0 & 20.5 & binning \\
+Amino-acid conformers & conformer & 100 & 0.03 & 0.11 & cap \\
+Dinucleotide conformers & conformer & 24 & 0.36 & 0.55 & cap \\
+Butane-1,4-diol conformers & conformer & 65 & 0.03 & 0.06 & cap \\
+Radical-cation reactions & per atom & 41 & 0.02 & 0.06 & cap \\
+\bottomrule
+\end{tabular}
+\end{table}

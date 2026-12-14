@@ -1,0 +1,155 @@
+{
+ "summary": {
+  "tad_dftd4_version": "0.8.0",
+  "tad_multicharge_version": "0.5.0",
+  "torch_version": "2.15.0+cpu",
+  "solve_mode": "schur",
+  "solve_modes_tried": [
+   "schur",
+   "linear"
+  ],
+  "probe_set_worst_rel_energy_schur": 1.1921560563632325e-07,
+  "probe_set_worst_rel_energy_linear": 1.1921560563632325e-07,
+  "linear_solve_changes_agreement": false,
+  "probe_set_worst_rel_energy": 1.1921560563632325e-07,
+  "probe_set_gate_1e-8_met": false,
+  "max_abs_dq_probe": 1.9812225948712126e-07,
+  "max_abs_H_tad_minus_excgrid": 4.92625835144065e-11,
+  "max_abs_H_tad_minus_dftd4_fd": 4.504206886347907e-11,
+  "note": "tad-dftd4's EEQ charges differ from the reference's, so the energy gate fails; the Hessian comparison measures the implementations at the 1e-11 level."
+ },
+ "probe_set": [
+  {
+   "name": "H2O (control)",
+   "e_tad": -0.00019521053738202866,
+   "e_dftd4_431": -0.00019521055326538714,
+   "rel": 8.136526544854312e-08
+  },
+  {
+   "name": "CsF (control)",
+   "e_tad": -0.0005845390911480353,
+   "e_dftd4_431": -0.0005845390963937666,
+   "rel": 8.974132424317453e-09
+  },
+  {
+   "name": "VO",
+   "e_tad": -0.001411999515241252,
+   "e_dftd4_431": -0.0014119995019160625,
+   "rel": 9.437106357371667e-09
+  },
+  {
+   "name": "VCl4",
+   "e_tad": -0.008323710898683877,
+   "e_dftd4_431": -0.008323710939506603,
+   "rel": 4.904390085753716e-09
+  },
+  {
+   "name": "NiH",
+   "e_tad": -0.0004526791924388996,
+   "e_dftd4_431": -0.00045267913847248196,
+   "rel": 1.1921560563632325e-07
+  },
+  {
+   "name": "Ni(CO)4 core NiC4",
+   "e_tad": -0.0061065772873587,
+   "e_dftd4_431": -0.0061065770871494155,
+   "rel": 3.278584419017913e-08
+  },
+  {
+   "name": "YF3",
+   "e_tad": -0.0022109443124802776,
+   "e_dftd4_431": -0.002210944340974602,
+   "rel": 1.2887852486086103e-08
+  },
+  {
+   "name": "YCl3",
+   "e_tad": -0.004307127642331793,
+   "e_dftd4_431": -0.004307127643519515,
+   "rel": 2.7575727821799324e-10
+  },
+  {
+   "name": "BaO",
+   "e_tad": -0.0016448578414773468,
+   "e_dftd4_431": -0.0016448577984288992,
+   "rel": 2.61715314601764e-08
+  },
+  {
+   "name": "BaF2 (linear)",
+   "e_tad": -0.0013975382141856155,
+   "e_dftd4_431": -0.0013975382303845756,
+   "rel": 1.1591067628653602e-08
+  },
+  {
+   "name": "LaF3",
+   "e_tad": -0.0025200508230141644,
+   "e_dftd4_431": -0.002520050872945266,
+   "rel": 1.9813529119702855e-08
+  },
+  {
+   "name": "LaCl3",
+   "e_tad": -0.004461155577795456,
+   "e_dftd4_431": -0.004461155589550655,
+   "rel": 2.6350121641355934e-09
+  }
+ ],
+ "molecules": [
+  {
+   "name": "h2o",
+   "e_tad": -0.00019539878536493167,
+   "e_excgrid": -0.00019539880304454834,
+   "rel_energy": 9.047965695159516e-08,
+   "max_abs_dq": 1.1528724308540461e-07,
+   "max_abs_H_tad_minus_excgrid": 9.09060880635278e-12
+  },
+  {
+   "name": "benzene",
+   "e_tad": -0.01077447572917683,
+   "e_excgrid": -0.010774476065518537,
+   "rel_energy": 3.121652544190275e-08,
+   "max_abs_dq": 5.1325520666889446e-08,
+   "max_abs_H_tad_minus_excgrid": 4.92625835144065e-11
+  },
+  {
+   "name": "csf",
+   "e_tad": -0.000584539091147871,
+   "e_excgrid": -0.0005845390973443425,
+   "rel_energy": 1.0600610861547826e-08,
+   "max_abs_dq": 2.015783895359391e-08,
+   "max_abs_H_tad_minus_excgrid": 1.9862036023727452e-13
+  },
+  {
+   "name": "h3o+",
+   "e_tad": -0.00019957094364717135,
+   "e_excgrid": -0.00019957095315014737,
+   "rel_energy": 4.761702976153354e-08,
+   "max_abs_dq": 1.5606736458728676e-07,
+   "max_abs_H_tad_minus_excgrid": 4.564260197548707e-12
+  },
+  {
+   "name": "acetate-",
+   "e_tad": -0.004258284691611683,
+   "e_excgrid": -0.004258284907512917,
+   "rel_energy": 5.070145333447459e-08,
+   "max_abs_dq": 1.3820260863495193e-07,
+   "max_abs_H_tad_minus_excgrid": 2.685337662547112e-11
+  },
+  {
+   "name": "s22_water_dimer",
+   "e_tad": -0.0009970083836589175,
+   "e_excgrid": -0.0009970084043316382,
+   "rel_energy": 2.073475068707778e-08,
+   "max_abs_dq": 1.2689309669688953e-07,
+   "max_abs_H_tad_minus_excgrid": 4.494816492069771e-11,
+   "max_abs_H_tad_minus_dftd4_fd": 4.504206886347907e-11
+  },
+  {
+   "name": "s22_methane_dimer",
+   "e_tad": -0.0026373208214519315,
+   "e_excgrid": -0.0026373210597352773,
+   "rel_energy": 9.035052629114361e-08,
+   "max_abs_dq": 1.9812225948712126e-07,
+   "max_abs_H_tad_minus_excgrid": 1.6579559231587326e-11,
+   "max_abs_H_tad_minus_dftd4_fd": 2.2867901325264624e-11
+  }
+ ]
+}
