@@ -1,0 +1,30 @@
+% Table S1 of the supplementary material: timing of the analytic D4 Hessian
+% against central finite differences of the analytic gradient.  Values from
+% measurements/hessian_timing.json: analytic legs are medians of five runs;
+% the finite-difference entry is the median over five passes for systems up
+% to 30 atoms and one pass above that, at a step of 1e-3 bohr (the 5e-4 step
+% differs by about 10% in both time and ratio).  Compile inside the
+% supplementary document (booktabs and float required; [H] keeps the table
+% under its section heading).
+\begin{table}[H]
+\centering
+\caption{Timing of the analytic D4 Hessian against central finite
+differences of the same analytic gradient (PBE-D4, ATM on, one thread; Intel
+Core i7-9850H, MSVC 19.51, release build). Timings are wall-clock medians
+and are indicative and machine-dependent. The records behind the table are
+in \texttt{measurements/hessian\_timing.json}.}
+\label{tab:timing}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+System & Atoms & Analytic (s) & Finite differences (s) & Ratio \\
+\midrule
+Water & 3 & $3.1\times10^{-5}$ & $2.4\times10^{-4}$ & 7.9 \\
+Benzene & 12 & $7.7\times10^{-4}$ & $1.1\times10^{-2}$ & 14 \\
+Butane-1,4-diol (\texttt{b1}) & 16 & $1.9\times10^{-3}$ & $2.3\times10^{-2}$ & 12 \\
+UPU23 (\texttt{upu0a}, charge $-1$) & 59 & $5.9\times10^{-2}$ & $2.7$ & 47 \\
+Amylose (\texttt{Amylose8}) & 171 & $1.4$ & $184$ & 132 \\
+Polyalanine (\texttt{polyala\_20}) & 203 & $1.9$ & $263$ & 136 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,456 @@
+{
+ "method": "pbe-d4, ATM on",
+ "reference": "dftd4-4.3.1",
+ "sets": {
+  "amino20x4": {
+   "shape": "conformer",
+   "n": 100,
+   "variants": {
+    "fixed": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7993936810346243e-09,
+     "max": 2.084417725900146e-08
+    },
+    "papers": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7864064617223803e-05,
+     "max": 0.0001129573581423579
+    },
+    "ablate-cap": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.78659466668918e-05,
+     "max": 0.0001129705551154949
+    },
+    "ablate-counts": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7993936810346243e-09,
+     "max": 2.084417725900146e-08
+    },
+    "ablate-clip": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7993936810346243e-09,
+     "max": 2.084417725900146e-08
+    },
+    "ablate-xelement": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7993936810346243e-09,
+     "max": 2.084417725900146e-08
+    },
+    "ablate-charge": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 2.7993936810346243e-09,
+     "max": 2.084417725900146e-08
+    },
+    "ablate-precision": {
+     "kind": "conformer-relative",
+     "n": 100,
+     "mad": 7.715895169102322e-09,
+     "max": 5.8714532510732653e-08
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  },
+  "but14diol": {
+   "shape": "conformer",
+   "n": 65,
+   "variants": {
+    "fixed": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 2.1609521480442517e-09,
+     "max": 3.1614163845251743e-09
+    },
+    "papers": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 3.289990161829266e-05,
+     "max": 6.373556657878752e-05
+    },
+    "ablate-cap": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 3.288716492018102e-05,
+     "max": 6.371384057911431e-05
+    },
+    "ablate-counts": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 2.1609521480442517e-09,
+     "max": 3.1614163845251743e-09
+    },
+    "ablate-clip": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 2.1609521480442517e-09,
+     "max": 3.1614163845251743e-09
+    },
+    "ablate-xelement": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 2.1609521480442517e-09,
+     "max": 3.1614163845251743e-09
+    },
+    "ablate-charge": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 2.1609521480442517e-09,
+     "max": 3.1614163845251743e-09
+    },
+    "ablate-precision": {
+     "kind": "conformer-relative",
+     "n": 65,
+     "mad": 1.0850167267110018e-08,
+     "max": 1.9279344014648913e-08
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  },
+  "f_block": {
+   "shape": "absolute",
+   "n": 24,
+   "variants": {
+    "fixed": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 1.1399766353976314e-08,
+     "max": 4.774714769354322e-08
+    },
+    "papers": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 0.0010305492976667911,
+     "max": 0.020519276014659842
+    },
+    "ablate-cap": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 5.1978492868751606e-05,
+     "max": 0.0004788415888004471
+    },
+    "ablate-counts": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 0.0009785853178068673,
+     "max": 0.020510884962799382
+    },
+    "ablate-clip": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 1.1399766353976314e-08,
+     "max": 4.774714769354322e-08
+    },
+    "ablate-xelement": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 1.1399766353976314e-08,
+     "max": 4.774714769354322e-08
+    },
+    "ablate-charge": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 1.1399766353976314e-08,
+     "max": 4.774714769354322e-08
+    },
+    "ablate-precision": {
+     "kind": "per-atom",
+     "n": 24,
+     "mad": 1.2053305381782232e-08,
+     "max": 3.5063298352835846e-08
+    }
+   },
+   "dominant_convention": "ablate-counts"
+  },
+  "heavy28": {
+   "shape": "complex",
+   "n": 38,
+   "variants": {
+    "fixed": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.222417524640158e-09,
+     "max": 2.8852897438141034e-08
+    },
+    "papers": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 7.102649008442121e-05,
+     "max": 0.0006051790794750189
+    },
+    "ablate-cap": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 7.102831564997501e-05,
+     "max": 0.0006051767990319753
+    },
+    "ablate-counts": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.222417524640158e-09,
+     "max": 2.8852897438141034e-08
+    },
+    "ablate-clip": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.222417524640158e-09,
+     "max": 2.8852897438141034e-08
+    },
+    "ablate-xelement": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.222417524640158e-09,
+     "max": 2.8852897438141034e-08
+    },
+    "ablate-charge": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.222417524640158e-09,
+     "max": 2.8852897438141034e-08
+    },
+    "ablate-precision": {
+     "kind": "interaction",
+     "n": 28,
+     "mad": 9.642090233181222e-09,
+     "max": 3.411413449884799e-08
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  },
+  "il16": {
+   "shape": "complex",
+   "n": 48,
+   "variants": {
+    "fixed": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 7.596405867089545e-09,
+     "max": 1.3172594938462585e-08
+    },
+    "papers": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 0.0001569647621027644,
+     "max": 0.0004379057262863302
+    },
+    "ablate-cap": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 0.00015696231146520415,
+     "max": 0.0004379109296585064
+    },
+    "ablate-counts": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 7.596405867089545e-09,
+     "max": 1.3172594938462585e-08
+    },
+    "ablate-clip": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 7.596405867089545e-09,
+     "max": 1.3172594938462585e-08
+    },
+    "ablate-xelement": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 7.596405867089545e-09,
+     "max": 1.3172594938462585e-08
+    },
+    "ablate-charge": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 7.596405867089545e-09,
+     "max": 1.3172594938462585e-08
+    },
+    "ablate-precision": {
+     "kind": "interaction",
+     "n": 16,
+     "mad": 1.5039124786145198e-08,
+     "max": 3.821280934284506e-08
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  },
+  "mb16_43": {
+   "shape": "absolute",
+   "n": 60,
+   "variants": {
+    "fixed": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 4.326614258793331e-09,
+     "max": 2.1025303083234287e-08
+    },
+    "papers": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 0.0005743220343315022,
+     "max": 0.007633485937450703
+    },
+    "ablate-cap": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 9.130731206981373e-05,
+     "max": 0.0012865838915628194
+    },
+    "ablate-counts": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 4.326614258793331e-09,
+     "max": 2.1025303083234287e-08
+    },
+    "ablate-clip": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 0.0004868151550594954,
+     "max": 0.007617019688335866
+    },
+    "ablate-xelement": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 4.326614258793331e-09,
+     "max": 2.1025303083234287e-08
+    },
+    "ablate-charge": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 4.326614258793331e-09,
+     "max": 2.1025303083234287e-08
+    },
+    "ablate-precision": {
+     "kind": "per-atom",
+     "n": 60,
+     "mad": 6.677929188818834e-09,
+     "max": 2.990191869859586e-08
+    }
+   },
+   "dominant_convention": "ablate-clip"
+  },
+  "rc21": {
+   "shape": "absolute",
+   "n": 41,
+   "variants": {
+    "fixed": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.873369356092669e-09,
+     "max": 8.755435332704552e-09
+    },
+    "papers": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.0269728699919553e-05,
+     "max": 6.27321111935107e-05
+    },
+    "ablate-cap": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.0265826215116336e-05,
+     "max": 6.273167264631939e-05
+    },
+    "ablate-counts": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.873369356092669e-09,
+     "max": 8.755435332704552e-09
+    },
+    "ablate-clip": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.873369356092669e-09,
+     "max": 8.755435332704552e-09
+    },
+    "ablate-xelement": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.873369356092669e-09,
+     "max": 8.755435332704552e-09
+    },
+    "ablate-charge": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 2.873369356092669e-09,
+     "max": 8.755435332704552e-09
+    },
+    "ablate-precision": {
+     "kind": "per-atom",
+     "n": 41,
+     "mad": 7.015491534097468e-09,
+     "max": 2.5494855094428928e-08
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  },
+  "upu23": {
+   "shape": "conformer",
+   "n": 24,
+   "variants": {
+    "fixed": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 2.7968898729510475e-08,
+     "max": 3.84742335458986e-08
+    },
+    "papers": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 0.0003577315266990499,
+     "max": 0.0005514235374845554
+    },
+    "ablate-cap": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 0.0003576490474607751,
+     "max": 0.0005513306054012435
+    },
+    "ablate-counts": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 2.7968898729510475e-08,
+     "max": 3.84742335458986e-08
+    },
+    "ablate-clip": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 2.7968898729510475e-08,
+     "max": 3.84742335458986e-08
+    },
+    "ablate-xelement": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 2.7968898729510475e-08,
+     "max": 3.84742335458986e-08
+    },
+    "ablate-charge": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 2.7968898729510475e-08,
+     "max": 3.84742335458986e-08
+    },
+    "ablate-precision": {
+     "kind": "conformer-relative",
+     "n": 24,
+     "mad": 1.1045185659820035e-07,
+     "max": 1.5245679278504015e-07
+    }
+   },
+   "dominant_convention": "ablate-cap"
+  }
+ },
+ "dominant": {
+  "amino20x4": "ablate-cap",
+  "but14diol": "ablate-cap",
+  "f_block": "ablate-counts",
+  "heavy28": "ablate-cap",
+  "il16": "ablate-cap",
+  "mb16_43": "ablate-clip",
+  "rc21": "ablate-cap",
+  "upu23": "ablate-cap"
+ }
+}

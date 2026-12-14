@@ -1,0 +1,37 @@
+{
+ "method": "pbe",
+ "three_body": true,
+ "charge": 0.0,
+ "radius_angstrom": 0.95,
+ "probe_guard": 1.4916681462400413e-154,
+ "cases": {
+  "CH8": {
+   "n_atoms": 9,
+   "energy": -0.0030420014378283278,
+   "central_mcn_formula": 7.998422349835737,
+   "central_cn_formula": 7.440559357249824,
+   "central_cn_probe": 7.4405593572498265,
+   "central_charge": -0.24816683658953215,
+   "carbon_weight_sum": 3.0468968574577884e-36,
+   "guard_below_threshold": false,
+   "max_abs_hessian": 0.00013231315838803167,
+   "max_abs_diff_step_1e-3": 1.1121080020830244e-09,
+   "max_abs_diff_step_5e-4": 2.7803030856049776e-10,
+   "max_abs_diff_richardson": 5.140066974482216e-15
+  },
+  "CH14": {
+   "n_atoms": 15,
+   "energy": -0.008179157028424991,
+   "central_mcn_formula": 13.997239112212538,
+   "central_cn_formula": 13.020978875187192,
+   "central_cn_probe": 13.020978875187195,
+   "central_charge": -0.3702976498676438,
+   "carbon_weight_sum": 9.306809171638751e-225,
+   "guard_below_threshold": true,
+   "max_abs_hessian": 0.0002592084255018187,
+   "max_abs_diff_step_1e-3": 2.7066723173201947e-09,
+   "max_abs_diff_step_5e-4": 6.766566421761988e-10,
+   "max_abs_diff_richardson": 5.578166983768833e-14
+  }
+ }
+}

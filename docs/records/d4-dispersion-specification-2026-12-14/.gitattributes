@@ -1,0 +1,5 @@
+# Files whose SHA-256 the claims check binds must be LF in every export: the
+# recorded digests are over the LF bytes, and a Windows export can otherwise
+# carry CRLF. This file sits in the paper tree so the rule travels with it.
+measurement/*.cpp text eol=lf
+specd4/*.json text eol=lf

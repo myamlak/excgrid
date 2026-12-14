@@ -1,0 +1,69 @@
+[
+ {
+  "name": "h2o",
+  "nat": 3,
+  "e_excgrid": -0.00019539880304454834,
+  "e_pr410": -0.00019539880125392977,
+  "max_abs_excgrid_minus_pr410": 4.759910388475556e-13,
+  "max_abs_hessian": 5.3013429101868765e-05,
+  "pr410_symmetry": 6.776263578034403e-21
+ },
+ {
+  "name": "benzene",
+  "nat": 12,
+  "e_excgrid": -0.010774476065518531,
+  "e_pr410": -0.010774475896302989,
+  "max_abs_excgrid_minus_pr410": 3.94910046775266e-11,
+  "max_abs_hessian": 0.00012098425302070777,
+  "pr410_symmetry": 2.710505431213761e-20
+ },
+ {
+  "name": "csf",
+  "nat": 2,
+  "e_excgrid": -0.0005845390973443425,
+  "e_pr410": -0.0005845390963937439,
+  "max_abs_excgrid_minus_pr410": 1.813732625595638e-13,
+  "max_abs_hessian": 6.6637111889996596e-06,
+  "pr410_symmetry": 0.0
+ },
+ {
+  "name": "h3o+",
+  "nat": 4,
+  "e_excgrid": -0.00019957095315014737,
+  "e_pr410": -0.00019957095133226572,
+  "max_abs_excgrid_minus_pr410": 3.1407398925521746e-13,
+  "max_abs_hessian": 3.638264905777615e-05,
+  "pr410_symmetry": 3.809997536490297e-21
+ },
+ {
+  "name": "acetate-",
+  "nat": 7,
+  "e_excgrid": -0.004258284907512917,
+  "e_pr410": -0.004258284877395788,
+  "max_abs_excgrid_minus_pr410": 5.2581505433925944e-12,
+  "max_abs_hessian": 8.324297672376254e-05,
+  "pr410_symmetry": 1.3552527156068805e-20
+ },
+ {
+  "name": "s22_water_dimer",
+  "nat": 6,
+  "e_excgrid": -0.0009970084043316384,
+  "e_pr410": -0.0009970083974621007,
+  "max_abs_excgrid_minus_pr410": 9.420846196791892e-13,
+  "max_abs_hessian": 5.743358826199522e-05,
+  "pr410_symmetry": 2.371692252312041e-20,
+  "max_abs_pr410_minus_dftd4_431_fd": 1.2855385159160626e-15,
+  "max_abs_excgrid_minus_dftd4_431_fd": 9.424091755995227e-13
+ },
+ {
+  "name": "s22_methane_dimer",
+  "nat": 10,
+  "e_excgrid": -0.0026373210597352773,
+  "e_pr410": -0.0026373210502006338,
+  "max_abs_excgrid_minus_pr410": 6.2885709958609634e-12,
+  "max_abs_hessian": 0.00011873949402153095,
+  "pr410_symmetry": 8.258571235729428e-21,
+  "max_abs_pr410_minus_dftd4_431_fd": 5.285491534668826e-16,
+  "max_abs_excgrid_minus_dftd4_431_fd": 6.288342066572243e-12
+ }
+]
