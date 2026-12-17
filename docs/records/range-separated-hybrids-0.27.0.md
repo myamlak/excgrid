@@ -2,9 +2,9 @@
 
 This record carries the contract change for range-separated hybrids, the
 CAM-B3LYP recipe, the new short-range Becke 88 kernel and the evidence for
-excgrid 0.27.0.  The plan of record (Q-707) called this release 0.26.0; the
+excgrid 0.27.0.  The range-separated contract was planned for release 0.26.0; the
 0.26.0-0.26.5 releases carried the D4 fixes and deposit refreshes, so the
-range-separated work is 0.27.0.
+range-separated contract ships as 0.27.0.
 
 ## The contract
 
