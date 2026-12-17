@@ -278,10 +278,10 @@ KIND_NAMES = {
 }
 RULE_NAMES = {
     "ablate-cap": "cap",
-    "ablate-counts": "binning",
-    "ablate-clip": "clip",
-    "ablate-xelement": "xElement",
-    "ablate-charge": "reference charge",
+    "ablate-counts": "counting column",
+    "ablate-clip": "zero clip",
+    "ablate-xelement": "partner parameters",
+    "ablate-charge": "neutral partner reference",
     "ablate-precision": "data precision",
 }
 
@@ -295,18 +295,21 @@ def latex_table(result: dict) -> str:
     lines = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{How far the energies move from the reference program on the",
-        r"mstore sets when the cap, the binning column, the clip, the two",
-        r"secondary-system conventions and the data precision are reverted (the count",
-        r"rule itself is kept), in cal/mol (per atom where marked). $N$ counts scored",
-        r"rows. In the dimer and ionic-liquid sets the monomer records are partners",
-        r"rather than rows, so 38 records score 28 dimers and 48 score 16 pairs. The",
-        r"last column is the single reverted rule that changes the set most.}",
+        r"\caption{Mean and largest absolute change of D4 energies on the",
+        r"\textsc{mstore} sets, in cal/mol, when conventions 1 and 3--6 are omitted",
+        r"together (the reference data are also read at seven decimals, which changes",
+        r"these entries by less than $2\times10^{-4}$ cal/mol). For dimers and ionic",
+        r"liquids the",
+        r"quantity is the interaction energy, for conformers the energy relative to",
+        r"the lowest conformer. For sets of unrelated molecules it is the change of the",
+        r"total energy divided by the number of atoms. $N$ is the number of values; 38",
+        r"dimer records give 28 dimers and 48 ionic-liquid records give 16 pairs. The",
+        r"last column names the convention whose omission changes the set most.}",
         r"\label{tab:realistic}",
         r"\small",
-        r"\begin{tabular}{lrrrrl}",
+        r"\begin{tabular}{llrrrl}",
         r"\toprule",
-        r"Set & Quantity & $N$ & MAD & Max & Dominant rule \\",
+        r"Set & Quantity & $N$ & Mean & Max & Main convention \\",
         r"\midrule",
     ]
     for collection in SET_NAMES:
