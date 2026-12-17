@@ -7,7 +7,7 @@ Z=list(range(1,86)); fl=1e-10
 g=lambda v:[max(el[f"{z}|{v}"],fl) for z in Z]
 plt.rcParams.update({'font.size':8,'font.family':'serif'})
 fig,ax=plt.subplots(figsize=(7.0,2.7))
-ser=[('ablate-cap','(1) cap omitted','#4477AA','o',10),('ablate-counts','(3) counting column omitted','#EE6677','s',22),
+ser=[('ablate-cap','(1) cap omitted','#4477AA','o',10),('ablate-counts','(3) counting coordination number omitted','#EE6677','s',22),
      ('ablate-clip','(4) zero clip omitted','#228833','^',22),('ablate-xelement','(5) partner parameters by index omitted','#CCBB44','D',20),
      ('ablate-charge','(6) neutral partner reference omitted','#AA3377','v',22)]
 for v,lab,c,m,s in ser: ax.scatter(Z,g(v),s=s,c=c,marker=m,label=lab,linewidths=0.8,zorder=2)

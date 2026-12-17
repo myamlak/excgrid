@@ -2,15 +2,15 @@
 \centering
 \caption{Mean and largest absolute change of D4 energies on the
 \textsc{mstore} sets, in cal/mol, when conventions 1 and 3--6 are omitted
-together. (This variant also rounds the reference data to seven decimals,
-which changes the entries by less than $2\times10^{-4}$\,cal/mol.) For
+together. The variant without these conventions also uses reference data rounded to seven
+decimals, which changes the entries by less than $2\times10^{-4}$\,cal/mol. For
 dimers and ionic liquids the quantity is the interaction energy, for
 conformers the energy relative to the lowest conformer, and for the other
 sets the change of each total energy divided by its number of atoms. $N$ is
 the number of values: an interaction energy needs the complex and its
-fragments, so the 38 dimer structures yield 28 values and the 48 ionic-liquid
+fragments, some of which are shared, so the 38 dimer structures yield 28 values and the 48 ionic-liquid
 structures yield 16. The last column names the convention whose omission
-changes the set most.}
+changes the set most (names as in Table~\ref{tab:conventions}).}
 \label{tab:realistic}
 \small
 \begin{tabular}{llrrrl}
@@ -20,7 +20,7 @@ Set & Quantity & $N$ & Mean & Max & Main convention \\
 Heavy-element dimers & interaction & 28 & 0.07 & 0.61 & cap \\
 Ionic liquids & interaction & 16 & 0.16 & 0.44 & cap \\
 Artificial molecules & per atom & 60 & 0.57 & 7.6 & zero clip \\
-f-block compounds & per atom & 24 & 1.0 & 20.5 & counting column \\
+f-block compounds & per atom & 24 & 1.0 & 20.5 & counting coordination number \\
 Amino-acid conformers & conformer & 100 & 0.03 & 0.11 & cap \\
 Dinucleotide conformers & conformer & 24 & 0.36 & 0.55 & cap \\
 Butane-1,4-diol conformers & conformer & 65 & 0.03 & 0.06 & cap \\
