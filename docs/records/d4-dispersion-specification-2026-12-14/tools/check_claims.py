@@ -15,8 +15,8 @@ The claims bind to public sources only:
 * the paper's own supplement and prototype records, which ship with it: the
   two frequency JSONs, the methane grid-check records (`methane/gridcheck/`),
   and the specification-test record (`specd4/spec_test.json`, regenerated
-  from the v0.26.5 inputs; its inputs are checked against the tag below).
-  The tag v0.26.5 directory `docs/records/d4-dispersion-specification-2026-12-14/`
+  from the v0.26.6 inputs; its inputs are checked against the tag below).
+  The tag v0.26.6 directory `docs/records/d4-dispersion-specification-2026-12-14/`
   holds the same inputs and recorded outputs as a public deposit.
 
 Run from the paper directory:
@@ -39,7 +39,7 @@ from pathlib import Path
 TAG_ORACLE = "v0.24.0"
 ORACLE = "docs/records/dispersion-oracle-records-0.23.0.md"
 TAG_RELEASE = "v0.26.0"
-TAG_RELEASE_D = "v0.26.5"
+TAG_RELEASE_D = "v0.26.6"
 RELEASE = "docs/records/d4-conventions-and-hessian-0.26.0.md"
 
 # (label, manuscript token, oracle-record token)
@@ -297,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     if evidence_ok:
         resolved += 1
     else:
-        unresolved.append("realistic-chemistry evidence digests at v0.26.5")
+        unresolved.append("realistic-chemistry evidence digests at v0.26.6")
 
     # v0.26.1 release evidence shipped with the package: the test log (ladder,
     # symmetry, CsF) and the PR #410 run.
@@ -419,7 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     if inputs_ok:
         resolved += 1
     else:
-        unresolved.append("specification-test inputs match excgrid v0.26.5")
+        unresolved.append("specification-test inputs match excgrid v0.26.6")
 
     methane_ok = False
     try:
