@@ -1,22 +1,25 @@
 \begin{table}[t]
 \centering
-\caption{How far the energies move from the reference program on the
-mstore sets when the cap, the binning column, the clip, the two
-secondary-system conventions and the data precision are reverted (the count
-rule itself is kept), in cal/mol (per atom where marked). $N$ counts scored
-rows. In the dimer and ionic-liquid sets the monomer records are partners
-rather than rows, so 38 records score 28 dimers and 48 score 16 pairs. The
-last column is the single reverted rule that changes the set most.}
+\caption{Mean and largest absolute change of D4 energies on the
+\textsc{mstore} sets, in cal/mol, when conventions 1 and 3--6 are omitted
+together (the reference data are also read at seven decimals, which changes
+these entries by less than $2\times10^{-4}$ cal/mol). For dimers and ionic
+liquids the
+quantity is the interaction energy, for conformers the energy relative to
+the lowest conformer. For sets of unrelated molecules it is the change of the
+total energy divided by the number of atoms. $N$ is the number of values; 38
+dimer records give 28 dimers and 48 ionic-liquid records give 16 pairs. The
+last column names the convention whose omission changes the set most.}
 \label{tab:realistic}
 \small
-\begin{tabular}{lrrrrl}
+\begin{tabular}{llrrrl}
 \toprule
-Set & Quantity & $N$ & MAD & Max & Dominant rule \\
+Set & Quantity & $N$ & Mean & Max & Main convention \\
 \midrule
 Heavy-element dimers & interaction & 28 & 0.07 & 0.61 & cap \\
 Ionic liquids & interaction & 16 & 0.16 & 0.44 & cap \\
-Artificial molecules & per atom & 60 & 0.57 & 7.6 & clip \\
-f-block compounds & per atom & 24 & 1.0 & 20.5 & binning \\
+Artificial molecules & per atom & 60 & 0.57 & 7.6 & zero clip \\
+f-block compounds & per atom & 24 & 1.0 & 20.5 & counting column \\
 Amino-acid conformers & conformer & 100 & 0.03 & 0.11 & cap \\
 Dinucleotide conformers & conformer & 24 & 0.36 & 0.55 & cap \\
 Butane-1,4-diol conformers & conformer & 65 & 0.03 & 0.06 & cap \\
