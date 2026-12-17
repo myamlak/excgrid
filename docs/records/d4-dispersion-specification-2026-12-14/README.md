@@ -2,7 +2,7 @@
 
 This deposit holds the specification test and the measurement records behind the
 accompanying D4 dispersion specification manuscript. It is a record deposit, not a
-library release. The library is excgrid at version 0.26.4 (tag `v0.26.4`).
+library release. The library is excgrid at version 0.26.5 (tag `v0.26.5`).
 
 ## Contents
 
@@ -27,10 +27,10 @@ library release. The library is excgrid at version 0.26.4 (tag `v0.26.4`).
   claims-check drivers.
 
 Every record names the tool versions and inputs it was measured with; the main
-record-level provenance is excgrid 0.26.3 (tag `v0.26.3`); the 0.26.4 release
-changes only this deposit's paper-side scripts and the version string, not the
-library code. The measurements also used dftd4 v4.3.1 and multicharge at the
-commit pinned in `specd4/fetch_data.sh`.
+record-level provenance is excgrid 0.26.3 (tag `v0.26.3`); the 0.26.4 and 0.26.5
+releases change only this deposit's paper-side scripts and the version string,
+not the library code. The measurements also used dftd4 v4.3.1 and multicharge at
+the commit pinned in `specd4/fetch_data.sh`.
 
 ## Running the specification test
 

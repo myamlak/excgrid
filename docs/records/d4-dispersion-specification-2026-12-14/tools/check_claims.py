@@ -15,8 +15,8 @@ The claims bind to public sources only:
 * the paper's own supplement and prototype records, which ship with it: the
   two frequency JSONs, the methane grid-check records (`methane/gridcheck/`),
   and the specification-test record (`specd4/spec_test.json`, regenerated
-  from the v0.26.4 inputs; its inputs are checked against the tag below).
-  The tag v0.26.4 directory `docs/records/d4-dispersion-specification-2026-12-14/`
+  from the v0.26.5 inputs; its inputs are checked against the tag below).
+  The tag v0.26.5 directory `docs/records/d4-dispersion-specification-2026-12-14/`
   holds the same inputs and recorded outputs as a public deposit.
 
 Run from the paper directory:
@@ -39,7 +39,7 @@ from pathlib import Path
 TAG_ORACLE = "v0.24.0"
 ORACLE = "docs/records/dispersion-oracle-records-0.23.0.md"
 TAG_RELEASE = "v0.26.0"
-TAG_RELEASE_D = "v0.26.4"
+TAG_RELEASE_D = "v0.26.5"
 RELEASE = "docs/records/d4-conventions-and-hessian-0.26.0.md"
 
 # (label, manuscript token, oracle-record token)
@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
                         and "LaCl" in tex
                         and "400 structures" in tex
                         and "factor of 3.4" in tex
-                        and "metal hydrides and fluorides" in tex
+                        and "small metal compounds" in tex
                         and release_text is not None and "Cr 2.4" in release_text)
     except (OSError, ValueError, KeyError, TypeError):
         realistic_ok = False
@@ -297,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     if evidence_ok:
         resolved += 1
     else:
-        unresolved.append("realistic-chemistry evidence digests at v0.26.4")
+        unresolved.append("realistic-chemistry evidence digests at v0.26.5")
 
     # v0.26.1 release evidence shipped with the package: the test log (ladder,
     # symmetry, CsF) and the PR #410 run.
@@ -419,7 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     if inputs_ok:
         resolved += 1
     else:
-        unresolved.append("specification-test inputs match excgrid v0.26.4")
+        unresolved.append("specification-test inputs match excgrid v0.26.5")
 
     methane_ok = False
     try:
@@ -454,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
             and f"${min(intra_tot):+.1f}$ to ${max(intra_tot):+.1f}$" in tex
             and f"${min(intra_first):+.2f}$ to ${max(intra_first):+.2f}$" in tex
             and f"{f[6]:.0f} to {f[-1]:.0f}" in tex
-            and "2.6 to 5.2" in tex and "4 to 12\\%" in tex
+            and "2.6 to 4.9" in tex and "4 to 12\\%" in tex
             and abs(max(pct) - 12.4) < 1.0 and abs(min(pct) - 3.8) < 0.5
             and abs(float(mb["max_gradient_total"]) - 8.2e-7) < 1e-8
             
