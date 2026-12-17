@@ -493,6 +493,35 @@ def tpss_x_energy():
     return channel(rhoA, sigmaAa, tauA) + channel(rhoB, sigmaBb, tauB)
 
 
+def sr_becke88_w033_energy():
+    """xc_defs/excgrid_defs.ys SrB88 functions, called by sr_becke88_exchange_w033.ey."""
+    beta = dec("0.0042")
+    omega = sp.Rational(33, 100)
+    k0 = 3 * (sp.Rational(3, 4) / sp.pi) ** sp.Rational(1, 3)
+    sqrt_pi = sp.sqrt(sp.pi)
+    series_coeffs = [
+        sp.Rational(1, 9), -sp.Rational(1, 60), sp.Rational(1, 420),
+        -sp.Rational(1, 3240), sp.Rational(1, 27720), -sp.Rational(1, 262080),
+        sp.Rational(1, 2721600), -sp.Rational(1, 30844800), sp.Rational(1, 379209600),
+        -sp.Rational(1, 5029516800), sp.Rational(1, 71610739200),
+        -sp.Rational(1, 1089728640000)]
+
+    def channel(rho, sigma):
+        x = sp.sqrt(sigma) / (rho + TINY) ** sp.Rational(4, 3)
+        k_val = k0 + 2 * beta * x**2 / (1 + 6 * beta * x * sp.asinh(x))
+        a = omega / (2 * sp.sqrt(9 * sp.pi / k_val) * (rho + TINY) ** sp.Rational(1, 3))
+        g = (-sp.Rational(3, 2) * (sp.Rational(3, 4) / sp.pi) ** sp.Rational(1, 3)
+             - beta * x**2 / (1 + 6 * beta * x * sp.asinh(x)))
+        closed = 1 - sp.Rational(8, 3) * a * (
+            sqrt_pi * sp.erf(1 / (2 * a))
+            + (2 * a - 4 * a**3) * sp.exp(-1 / (4 * a**2)) - 3 * a + 4 * a**3)
+        tt = 1 / (2 * a)
+        series = sum(c * tt ** (2 * k) for k, c in enumerate(series_coeffs, start=1))
+        return rho ** sp.Rational(4, 3) * g * sp.Piecewise((closed, a < 1), (series, True))
+
+    return channel(rhoA, sigmaAa) + channel(rhoB, sigmaBb)
+
+
 # The groups are the plan's three-way split: the PR-blocking group is the LDA and
 # simple-GGA set measured at a few minutes; the advisory group is the expensive
 # GGA correlation set; the nightly group is the tau tier.
@@ -503,6 +532,7 @@ KERNELS = [
     ("vwn3", LDA_COMPONENTS, vwn3_energy, "blocking"),
     ("pw92", LDA_COMPONENTS, pw92_energy, "blocking"),
     ("becke88", GGA_COMPONENTS, becke88_energy, "blocking"),
+    ("sr_becke88_w033", GGA_COMPONENTS, sr_becke88_w033_energy, "blocking"),
     ("pw91_x", GGA_COMPONENTS, pw91_exchange_energy, "blocking"),
     ("pbe_x", GGA_COMPONENTS, pbe_exchange_energy, "blocking"),
     ("revpbe_x", GGA_COMPONENTS, revpbe_exchange_energy, "blocking"),

@@ -177,7 +177,8 @@ int main() {
             continue;
         }
 
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
 
         if (functional == nullptr)
         {

@@ -629,7 +629,7 @@ int main(int argc, char** argv) {
 
     for (const std::string_view name : names)
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
 
         if (functional == nullptr)
         {

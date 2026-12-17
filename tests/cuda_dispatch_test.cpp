@@ -1,7 +1,8 @@
 // The device dispatch table against the host registry: every registered name
-// resolves to a device identifier, and each functional's composed kernel value
-// is bitwise the registry's own value at sample points - the device path runs
-// the same generated kernels with the same weights in the same order.
+// resolves to a device identifier (a host-only row for the names without a
+// device arm, which the batch entry refuses), and each function with a device
+// arm composes bitwise the registry's own value at sample points - the device
+// path runs the same generated kernels with the same weights in the same order.
 
 #include "excgrid/kernel.hpp"
 #include "xc_dispatch.cuh"
@@ -65,15 +66,20 @@ std::vector<excgrid::PointInputs> SamplePoints() {
 
 } // namespace
 
-TEST(CudaDispatchTest, EveryRegisteredNameResolvesToADeviceEntry) {
+TEST(CudaDispatchTest, EveryRegisteredNameResolvesOrIsHostOnly) {
     const std::span<const std::string_view> names = excgrid::FunctionalNames();
     std::vector<int> identifiers;
+    std::vector<std::string_view> hostOnly;
 
     for (const std::string_view name : names) {
         const std::string owned(name);
         const int id = excgrid::device::FindDeviceFunctionalId(owned.c_str());
         EXPECT_GE(id, 0) << name;
         identifiers.push_back(id);
+
+        if (excgrid::device::DeviceIsHostOnly(id)) {
+            hostOnly.push_back(name);
+        }
     }
 
     for (std::size_t i = 0; i < identifiers.size(); ++i) {
@@ -81,6 +87,32 @@ TEST(CudaDispatchTest, EveryRegisteredNameResolvesToADeviceEntry) {
             EXPECT_NE(identifiers[i], identifiers[j]) << names[i] << " vs " << names[j];
         }
     }
+
+    // The host-only rows are the documented names without a device arm: the
+    // range-separated composite and the short-range kernel it weights (erf
+    // bounds are unmeasured on the device).  The device refuses them by name
+    // and never falls back to the host evaluator.
+    ASSERT_EQ(hostOnly.size(), 2u);
+    EXPECT_EQ(hostOnly[0], "sr_becke88_w033");
+    EXPECT_EQ(hostOnly[1], "cam_b3lyp");
+}
+
+TEST(CudaDispatchTest, HostOnlyRowsHaveNoDeviceArm) {
+    const int id = excgrid::device::FindDeviceFunctionalId("cam_b3lyp");
+    ASSERT_GE(id, 0);
+    EXPECT_TRUE(excgrid::device::DeviceIsHostOnly(id));
+    EXPECT_EQ(excgrid::device::DeviceSecondDerivativeEntries(id), 0);
+
+    const int pbe = excgrid::device::FindDeviceFunctionalId("pbe");
+    ASSERT_GE(pbe, 0);
+    EXPECT_FALSE(excgrid::device::DeviceIsHostOnly(pbe));
+
+    // The generated host arm of a host-only id composes nothing.
+    const excgrid::XcKernelValue value = excgrid::device::EvaluateFunctionalDevice(
+        id, 0.4, 0.2, 0.3, 0.05, 0.1, 0.1, 0.1);
+    EXPECT_EQ(value.exc, 0.0);
+    EXPECT_EQ(value.vrhoA, 0.0);
+    EXPECT_EQ(value.vsigmaBb, 0.0);
 }
 
 TEST(CudaDispatchTest, EveryCompositionIsBitwiseTheRegistryValue) {
@@ -89,8 +121,12 @@ TEST(CudaDispatchTest, EveryCompositionIsBitwiseTheRegistryValue) {
         const int id = excgrid::device::FindDeviceFunctionalId(owned.c_str());
         ASSERT_GE(id, 0) << name;
 
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
+
+        if (excgrid::device::DeviceIsHostOnly(id)) {
+            continue;
+        }
 
         for (const excgrid::PointInputs& inputs : SamplePoints()) {
             excgrid::PointResult result;
@@ -138,8 +174,12 @@ TEST(CudaDispatchTest, EverySecondDerivativeCompositionMatchesTheRegistry) {
         const int id = excgrid::device::FindDeviceFunctionalId(owned.c_str());
         ASSERT_GE(id, 0) << name;
 
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
+
+        if (excgrid::device::DeviceIsHostOnly(id)) {
+            continue;
+        }
 
         const std::uint32_t tierBits = functional->SecondDerivativeMask().bits;
         const std::size_t components = excgrid::ComponentMask{tierBits}.ActiveCount();

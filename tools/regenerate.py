@@ -45,6 +45,7 @@ import check_freshness
 # (xc_defs source, generated output); a new functional also adds its output to the library sources.
 FUNCTIONALS = [
     ("slater_exchange.ey", "slater_exchange.cpp"),
+    ("sr_becke88_exchange_w033.ey", "sr_becke88_exchange_w033.cpp"),
     ("vwn5_correlation.ey", "vwn5_correlation.cpp"),
     ("vwn3_correlation.ey", "vwn3_correlation.cpp"),
     ("pw92_correlation.ey", "pw92_correlation.cpp"),
@@ -86,7 +87,9 @@ TIER_SUFFIXES = ("SecondDerivatives", "ThirdDerivatives")
 
 # Stops a NON-TERMINATING expansion, not a slow healthy one; --kernel-timeout opts a long run in.
 # Measured 2026-12-01 (serial, both tiers normalised, third tier under the merged chain map):
-# the slowest healthy kernel is tpss_correlation at 889 s, so 3600 s keeps a 4x margin.
+# the slowest healthy kernel was tpss_correlation at 889 s.  Measured 2026-12-17:
+# sr_becke88_exchange_w033 expanded in 1125.8 s (host) and 1117.7 s (device pass); it
+# is the slowest healthy kernel, so 3600 s keeps a 3.2x margin.
 KERNEL_TIMEOUT_SECONDS = 3600
 
 
@@ -129,9 +132,11 @@ YACAS_ERROR_MARKERS = (
 )
 
 #: What a captured expansion must carry to be a kernel; it cannot see an error spliced into one value.
+#: The spin-piecewise skeleton accumulates each spin channel into the result
+#: (`result.exc += ...`) instead of assigning it, so an accumulating assignment counts too.
 KERNEL_SHAPE = (
     re.compile(r"^namespace excgrid", re.MULTILINE),
-    re.compile(r"^[ \t]*result\.[A-Za-z]+ =", re.MULTILINE),
+    re.compile(r"^[ \t]*result\.[A-Za-z]+ [+-]?=", re.MULTILINE),
 )
 
 
@@ -246,8 +251,11 @@ def normalize_and_format(path, clang_format):
 # chunk temporary (`C17_3`, `T4_0`) whose name is a tag plus a chunk index.
 DECLARATION = re.compile(
     r"^(?P<indent>[ \t]*)const double (?P<tag>[CT]\d+(?:_\d+)?) =(?P<rest>.*)$")
-# The output assignment a group's declarations feed: a field or an indexed member of an output object.
-ASSIGNMENT_START = re.compile(r"^[ \t]*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[0-9]+\])* =")
+# The output assignment a group's declarations feed: a field or an indexed member of an output
+# object.  A spin-piecewise channel accumulates (`result.exc += ...`), so a compound assignment
+# is a root too.
+ASSIGNMENT_START = re.compile(
+    r"^[ \t]*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[0-9]+\])* [+-]?=")
 TAG = re.compile(r"\b[CT]\d+(?:_\d+)?\b")
 
 

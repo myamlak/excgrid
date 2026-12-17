@@ -144,15 +144,22 @@ Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
 | `pw92` | LDA correlation | |
 | `svwn`, `spw92` | LDA composite | Slater + VWN5, Slater + PW92 |
 | `becke88`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`, `pbesol_x` | GGA exchange | |
+| `sr_becke88_w033` | GGA exchange, short-range | Becke 88 attenuated by the ITYH form at omega = 0.33 bohr^-1 |
 | `lyp`, `pbe_c`, `pw91_c`, `p86` | GGA correlation | |
 | `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol` | GGA composite | |
-| `b3lyp`, `pbe0`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` | hybrid | see `ExchangeFraction()` |
+| `b3lyp`, `pbe0`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` | hybrid | see `ExactExchangeParts()` |
+| `cam_b3lyp` | range-separated hybrid | 0.35 B88 + 0.46 short-range B88 + 0.19 VWN5 + 0.81 LYP; exact exchange {0.19, 0.46, 0.33} |
 | `tau_x` | meta-GGA exchange | second-order tau expansion; internal evidence only |
 | `tpss_x`, `tpss_c`, `tpss` | meta-GGA exchange, correlation and composite | TPSS; Libxc point-checked |
 
-A hybrid's exact-exchange fraction is reported by `ExchangeFraction()`, which
-the caller routes through its own Hartree–Fock path — excgrid evaluates only
-the density-functional part.
+A hybrid's exact exchange is reported by `ExactExchangeParts()` as
+`{fullRange, longRange, omega}`: the caller builds `fullRange K[1/r] +
+longRange K[erf(omega r)/r]` through its own Fock path.  A global hybrid has
+`longRange = omega = 0`, and `ExchangeFraction()` is its full-range fraction.
+A range-separated name is resolved only through `ResolveFunctional(name,
+ConsumerSupport{.rangeSeparatedExchange = true})`; the plain `FindFunctional`
+refuses it, so a caller that builds only full-range exchange cannot silently
+build the wrong operator.  excgrid evaluates only the density-functional part.
 
 ## Documentation
 

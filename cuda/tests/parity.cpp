@@ -21,6 +21,7 @@
 
 #include "excgrid/cuda/xc_batch.hpp"
 #include "excgrid/kernel.hpp"
+#include "xc_dispatch.cuh"
 
 #include <algorithm>
 #include <bit>
@@ -423,6 +424,13 @@ int main(int argc, char** argv) {
 
     for (const std::string_view nameView : excgrid::FunctionalNames()) {
         const std::string name(nameView);
+        // Host-only rows have no device arm (the device refuses them by name),
+        // and range-separated names are not resolved by the plain lookup; the
+        // parity harness compares only functionals the device can evaluate.
+        const int deviceId = excgrid::device::FindDeviceFunctionalId(name.c_str());
+        if (deviceId < 0 || excgrid::device::DeviceIsHostOnly(deviceId)) {
+            continue;
+        }
         const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
         if (functional == nullptr) {
             continue;

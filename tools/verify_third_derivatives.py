@@ -137,7 +137,12 @@ FUNCTIONALS = [
     ("pbe", "pbe", "GGA"),
     ("pbe0", "pbe0", "GGA"),
     ("b3lyp", "b3lyp5", "GGA"),
+    ("sr_becke88_w033", "gga_x_ityh", "GGA"),
+    ("cam_b3lyp", "camb3lyp", "GGA"),
 ]
+
+#: Libxc's range-separation parameter for the kernels that carry one (bohr^-1).
+LIBXC_OMEGA = {"gga_x_ityh": 0.33}
 
 #: The registry names outside the 0.15.0 tranche: the probe must refuse every
 #: one by name, through the empty ThirdDerivativeMask.
@@ -287,7 +292,8 @@ def packed_unique(tensor, active):
 
 def libxc_tensor(libxc_name, xctype, point, deriv):
     rho = point_array(xctype, point)
-    _, _, fxc, kxc = pyscf_libxc.eval_xc(libxc_name, rho, spin=1, deriv=deriv)
+    _, _, fxc, kxc = pyscf_libxc.eval_xc(libxc_name, rho, spin=1, deriv=deriv,
+                                         omega=LIBXC_OMEGA.get(libxc_name))
     # deriv=2 fills the third slot (fxc); deriv=3 fills the fourth (kxc).
     partials = fxc if deriv == 2 else kxc
     specs = (SPECS if deriv == 3 else SECOND_SPECS)[xctype]

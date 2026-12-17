@@ -52,10 +52,14 @@ number`, ...) or lacks the kernel shape (an `excgrid` namespace line plus a
 `tools/regenerate_test.py` drives both reproduced exit-0 failures through it.
 
 Before assuming a functional's form fits, check which skeleton it needs. There
-are three: the LDA and GGA shapes, and — for a functional that reads the
-reserved tau slots — `xc_defs/excgrid_meta_gga_skeleton.ey`, which emits the
-seven-argument order-1 kernel where the other two emit a narrower one. All
-three emit the functional's second-derivative matrix from the same expression.
+are five: the LDA and GGA shapes; `xc_defs/excgrid_gga_piecewise_skeleton.ey`
+for a GGA with one branch; `xc_defs/excgrid_gga_spin_piecewise_skeleton.ey` for
+a spin-separable GGA whose two spin channels branch independently (each channel
+fills only its own rows, and the cross-spin entries are exact zeros); and — for
+a functional that reads the reserved tau slots —
+`xc_defs/excgrid_meta_gga_skeleton.ey`, which emits the seven-argument order-1
+kernel where the others emit a narrower one. All five emit the functional's
+second-derivative matrix from the same expression.
 The tau tier's own example is `xc_defs/tau_x.ey`, and it is four lines: the rule
 is in `excgrid_defs.ys`, the `.ey` is the call plus `ExKernelGenerate` with its
 seven named components.
@@ -247,7 +251,8 @@ Every kernel skeleton emits the order-1 kernel, and every source carries the
 **materialised second derivatives** beside it; a source that leaves
 `athirdTierEnabled` at its default also carries the **symmetric third tensor**.
 `xc_defs/excgrid_lda_skeleton.ey`, `xc_defs/excgrid_gga_skeleton.ey`,
-`xc_defs/excgrid_gga_piecewise_skeleton.ey` and
+`xc_defs/excgrid_gga_piecewise_skeleton.ey`,
+`xc_defs/excgrid_gga_spin_piecewise_skeleton.ey` and
 `xc_defs/excgrid_meta_gga_skeleton.ey` expand one expression into all three
 tiers, because the contract crosses them (`PointSecondDerivativeMatrix` is what
 an analytic gradient reaches for, `PointThirdDerivativeTensor` what a TDDFT
@@ -255,9 +260,10 @@ gradient reaches for). The order-1 tier (energy density + first derivatives) is
 what plain Vxc assembly consumes.
 
 **The third tier is per functional, not per skeleton.** The 0.15.0 tranche sets
-`athirdTierEnabled := True` (the default) in six drivers — `slater_exchange`,
-`vwn5_correlation`, `becke88_exchange`, `pbe_exchange`, `pbe_correlation`,
-`lyp_correlation` — and `False` in every other driver. A source outside the
+`athirdTierEnabled := True` (the default) in the tranche's drivers —
+`slater_exchange`, `vwn5_correlation`, `becke88_exchange`, `pbe_exchange`,
+`pbe_correlation`, `lyp_correlation`, and since 0.27.0
+`sr_becke88_exchange_w033` — and `False` in every other driver. A source outside the
 tranche emits no third function at all; the registry leaves its
 `ThirdDerivativeMask()` empty and the functional refuses the third tier by
 name. A later tranche flips one driver to `True`, adds its declaration, its
@@ -486,7 +492,7 @@ of the emitted C++.
 A recipe takes a tier only when every one of its terms has one, so a hybrid
 built on a declined correlation refuses as a whole rather than returning the sum
 of the terms it happens to have. Every shipped recipe's terms all carry the
-second tier; only `pbe`, `pbe0` and `b3lyp` carry the third pointers, and
+second tier; only `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third pointers, and
 `tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` check
 b3lyp's materialised matrix and tensor against the weighted sum of its four
 terms rather than trusting the composition.
@@ -495,16 +501,21 @@ terms rather than trusting the composition.
 
 The times below are one serial run of each kernel's `.ey` through
 `tools/regenerate.py` on the development machine (vendored Yacas 1.8.0,
-clang-format 22.1.3, 2026-12-01), after both tiers were put in the size-bounded
-normal form and the third tier under the merged chain map. They are the number
-a `--kernel-timeout` bound has to rest on: the default is 3600 s because the
-slowest healthy kernel is tpss_correlation at 889 s, and the whole serial run
-is about 26 minutes (about twice that in the `--check` mode the CI gate uses,
-which regenerates into a temp directory), well inside the freshness job's
-120-minute bound.
+clang-format 22.1.3, 2026-12-01; `sr_becke88_exchange_w033` measured
+2026-12-17), after both tiers were put in the size-bounded normal form and the
+third tier under the merged chain map. They are the number a `--kernel-timeout`
+bound has to rest on: the default is 3600 s because the slowest healthy kernel
+is sr_becke88_exchange_w033 at 1125.8 s (its device pass measured 1117.7 s;
+the two passes ran concurrently on separate processes),
+and the whole serial run is about 45 minutes (about twice that in the `--check`
+mode the CI gate uses, which regenerates into a temp directory): about 90
+minutes on the development machine against the freshness job's 120-minute
+bound, while the hosted Windows runner took about 30 minutes for the
+eighteen-kernel gate.
 
 | Kernel | Seconds | Third tier |
 |---|---|---|
+| sr_becke88_exchange_w033 | 1125.8 | yes |
 | tpss_correlation | 888.6 | no |
 | pbe_correlation | 231.5 | yes |
 | vwn5_correlation | 123.9 | yes |
@@ -527,7 +538,9 @@ which regenerates into a temp directory), well inside the freshness job's
 tpss_correlation is the one kernel with no third tier over ten minutes: its
 tau-tier second-derivative expressions are the largest in the tree, and the
 normal form splits them into thousands of declarations. It is a candidate for
-a hand-derived or further-factored tier in a later change.
+a hand-derived or further-factored tier in a later change. sr_becke88_exchange_w033
+is slower still and carries a third tier: its closed-form attenuation is
+differentiated symbolically through the error function.
 
 
 ## Regenerating the angular tables

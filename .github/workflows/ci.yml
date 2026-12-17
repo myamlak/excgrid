@@ -260,6 +260,9 @@ jobs:
       - name: Libxc point checks (pyscf)
         if: matrix.oracle == 1
         run: python3 tools/verify_pyscf.py
+      - name: CAM-B3LYP composition and wrong-split control (pyscf)
+        if: matrix.oracle == 1
+        run: python3 tools/verify_rsh_controls.py
       - name: Third-derivative Libxc point checks (pyscf, deriv=3)
         if: matrix.oracle == 1
         run: python3 tools/verify_third_derivatives.py
@@ -366,6 +369,8 @@ jobs:
           if-no-files-found: error
       - name: Libxc point checks (pyscf)
         run: python3 tools/verify_pyscf.py
+      - name: CAM-B3LYP composition and wrong-split control (pyscf)
+        run: python3 tools/verify_rsh_controls.py
 
   # -------------------------------------------------------------------------
   # windows-11-arm, MSVC arm64.
@@ -499,15 +504,19 @@ jobs:
   # 22.1.3 + the reachability prune and came back byte-identical.  The wheel
   # exists for win_amd64 (PyPI index, 2026-09-17).
   #
-  # TIMEOUT 120 MINUTES against a measured gate run of about 50 minutes: the
-  # full serial regeneration takes about 26 minutes on the development machine
-  # (2026-12-01), and the gate's --check mode regenerates into a temp directory
-  # and takes about twice that.  The derivative tiers are still the gate's long
-  # pole.  The driver keeps its default 3600 s per-kernel bound: the slowest
-  # healthy kernel measured is tpss_correlation at 889 s, so the bound stops a
-  # non-terminating expansion by name long before the job timeout, and the job
-  # timeout remains the backstop.  The timings are recorded in
-  # docs/maintainer-guide.md.
+  # TIMEOUT 120 MINUTES.  The eighteen kernels measured 2026-12-01 took about
+  # 26 minutes serial on the development machine (about 50 minutes in the
+  # gate's --check mode, which regenerates into a temp directory), and the
+  # hosted Windows runner took about 30 minutes for that gate on 2026-12-17.
+  # The 2026-12-17 measurement adds sr_becke88_exchange_w033 at 1125.8 s host
+  # and 1117.7 s device: about 45 minutes serial and about 90 minutes in
+  # --check mode on the development machine, still inside the bound.  The
+  # derivative tiers are the gate's long pole.  The driver keeps its default
+  # 3600 s per-kernel bound: the slowest healthy kernel measured is
+  # sr_becke88_exchange_w033 at 1125.8 s (tpss_correlation was 889 s), so the
+  # bound keeps a 3.2x margin and stops a non-terminating expansion by name
+  # long before the job timeout, which remains the backstop.  The timings are
+  # recorded in docs/maintainer-guide.md.
   # -------------------------------------------------------------------------
   codegen-freshness:
     name: codegen-freshness (vendored Yacas 1.8.0, clang-format 22.1.3)

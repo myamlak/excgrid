@@ -20,6 +20,7 @@ EXCGRID_HD inline double sqrt(double value) { return std::sqrt(value); }
 EXCGRID_HD inline double exp(double value) { return std::exp(value); }
 EXCGRID_HD inline double log(double value) { return std::log(value); }
 EXCGRID_HD inline double asinh(double value) { return std::asinh(value); }
+EXCGRID_HD inline double erf(double value) { return std::erf(value); }
 EXCGRID_HD inline double atan(double value) { return std::atan(value); }
 EXCGRID_HD inline double abs(double value) { return value < 0.0 ? -value : value; }
 EXCGRID_HD inline double cos(double value) { return std::cos(value); }

@@ -54,6 +54,10 @@ void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
 
 ComponentMask XcFunctional::SecondDerivativeMask() const noexcept { return {}; }
 
+ExactExchange XcFunctional::ExactExchangeParts() const noexcept {
+    return {ExchangeFraction(), 0.0, 0.0};
+}
+
 KernelStatus XcFunctional::EvaluatePointWithSecondDerivatives(const PointInputs&,
                                                               std::span<const double>,
                                                               PointResult&,

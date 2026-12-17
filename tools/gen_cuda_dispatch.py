@@ -90,6 +90,9 @@ def parse_table():
             continue
 
         parts = line.split()
+        if len(parts) == 2 and parts[1] == "host-only":
+            rows.append((parts[0], 0.0, [], True))
+            continue
         if len(parts) != 3:
             raise SystemExit(f"line {number}: expected name, exchange fraction and terms")
 
@@ -102,7 +105,7 @@ def parse_table():
                 raise SystemExit(f"line {number}: kernel {kernel} has no known arity")
             kernel_terms.append((kernel, float(weight)))
 
-        rows.append((name, float(exchange), kernel_terms))
+        rows.append((name, float(exchange), kernel_terms, False))
     return rows
 
 
@@ -132,7 +135,7 @@ def render_cuh(rows):
         "/// device receives only this integer.",
         "enum class FunctionalId : int {",
     ]
-    for index, (name, _, _) in enumerate(rows):
+    for index, (name, _, _, _) in enumerate(rows):
         lines.append(f"    k{name.capitalize().replace('_', '')} = {index}, // {name}")
     lines += [
         "};",
@@ -146,7 +149,7 @@ def render_cuh(rows):
         "    };",
         "    static constexpr Row kRows[] = {",
     ]
-    for index, (name, _, _) in enumerate(rows):
+    for index, (name, _, _, _) in enumerate(rows):
         lines.append(f'        {{"{name}", {index}}},')
     lines += [
         "    };",
@@ -172,8 +175,8 @@ def render_cuh(rows):
         "EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {",
         "    switch (id) {",
     ]
-    for index, (name, exchange, _) in enumerate(rows):
-        lines.append(f"    case {index}: return {exchange!r};")
+    for index, (name, exchange, _, host_only) in enumerate(rows):
+        lines.append(f"    case {index}: return {exchange!r};" + (" // host-only" if host_only else ""))
     lines += [
         "    default: return 0.0;",
         "    }",
@@ -184,10 +187,26 @@ def render_cuh(rows):
         "EXCGRID_HD inline int DeviceSecondDerivativeEntries(int id) noexcept {",
         "    switch (id) {",
     ]
-    for index, (name, _, terms) in enumerate(rows):
-        lines.append(f"    case {index}: return {ENTRIES[row_width(terms)]}; // {name}")
+    for index, (name, _, terms, host_only) in enumerate(rows):
+        if host_only:
+            lines.append(f"    case {index}: return 0; // {name} (host-only)")
+        else:
+            lines.append(f"    case {index}: return {ENTRIES[row_width(terms)]}; // {name}")
     lines += [
         "    default: return 0;",
+        "    }",
+        "}",
+        "",
+        "/// Whether a device identifier is a host-only row: a registered name with",
+        "/// no device arm, which every device entry refuses by name.",
+        "EXCGRID_HD inline bool DeviceIsHostOnly(int id) noexcept {",
+        "    switch (id) {",
+    ]
+    for index, (name, _, _, host_only) in enumerate(rows):
+        if host_only:
+            lines.append(f"    case {index}: return true; // {name}")
+    lines += [
+        "    default: return false;",
         "    }",
         "}",
         "",
@@ -198,7 +217,7 @@ def render_cuh(rows):
         "namespace excgrid::device::kernels {",
         "",
     ]
-    kernels = sorted({kernel for _, _, terms in rows for kernel, _ in terms})
+    kernels = sorted({kernel for _, _, terms, _ in rows for kernel, _ in terms})
     for kernel in kernels:
         kind = ARITY[kernel]
         lines.append(f"EXCGRID_HD XcKernelValue {kernel}{SIGNATURES[kind]};")
@@ -246,7 +265,11 @@ def render_cu(rows):
         "",
         "    switch (id) {",
     ]
-    for index, (name, _, terms) in enumerate(rows):
+    for index, (name, _, terms, host_only) in enumerate(rows):
+        if host_only:
+            lines.append(f"    case {index}: // {name}: host-only, no device arm")
+            lines.append("        break;")
+            continue
         lines.append(f"    case {index}: // {name}")
         for kernel, weight in terms:
             kind = ARITY[kernel]
@@ -266,7 +289,11 @@ def render_cu(rows):
         "    switch (id) {",
     ]
 
-    for index, (name, _, terms) in enumerate(rows):
+    for index, (name, _, terms, host_only) in enumerate(rows):
+        if host_only:
+            lines.append(f"    case {index}: // {name}: host-only, no device arm")
+            lines.append("        break;")
+            continue
         kind = row_width(terms)
         entries = ENTRIES[kind]
         lines.append(f"    case {index}: {{ // {name}")

@@ -54,6 +54,15 @@ The formulas and data the kernels implement:
   23, 5048).
 - B3LYP: A. D. Becke, J. Chem. Phys. 98 (1993) 5648; P. J. Stephens et
   al., J. Phys. Chem. 98 (1994) 11623.
+- CAM-B3LYP: T. Yanai, D. P. Tew, N. C. Handy, *A new hybrid
+  exchange-correlation functional using the Coulomb-attenuating method
+  (CAM-B3LYP)*, Chem. Phys. Lett. 393 (2004) 51.
+- Short-range Becke88 exchange: H. Iikura, T. Tsuneda, S. Yanai,
+  K. Hirao, *A long-range correction scheme for generalized-gradient-approximation
+  exchange functionals*, J. Chem. Phys. 115 (2001) 3540; Y. Tawada,
+  T. Tsuneda, S. Yanai, T. Yanai, K. Hirao, *A long-range-corrected
+  time-dependent density functional theory*, J. Chem. Phys. 120 (2004)
+  8425.
 - PBE0: C. Adamo, V. Barone, J. Chem. Phys. 110 (1999) 6158.
 - Radial quadrature: C. W. Murray, N. C. Handy, G. J. Laming, Mol. Phys.
   78 (1993) 997.

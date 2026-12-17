@@ -5,6 +5,12 @@
 // Numerical guard: keeps spin-edge subexpressions finite during differentiation.
 X'Tiny := 1e-16;
 
+// yacas 1.8 carries no derivative rule for the error function, and the head is
+// protected until unprotected (as the library's own extensions do).  The chain
+// rule: d/du erf(u) = (2/sqrt(pi)) exp(-u^2).
+UnProtect(Deriv);
+2 # (Deriv(_var)Erf(_x)) <-- (Deriv(var) x) * 2 / Sqrt(Pi) * Exp(-(x^2));
+
 // Dirac/Slater exchange constant, spin-resolved form:
 //   e_x(rhoA, rhoB) = -Cx (rhoA^(4/3) + rhoB^(4/3)),  Cx = (3/4)(6/pi)^(1/3)
 X'Cx := N((3. / 4.) * (6. / Pi)^(1. / 3.));
@@ -135,6 +141,35 @@ X'Becke88Exchange(rhoA, rhoB, gaa, gab, gbb) := [
     xB := X'X(rhoB, gbb);
     rhoA^(4. / 3.) * g(xA, beta) + rhoB^(4. / 3.) * g(xB, beta);
 ];
+
+// Short-range Becke 1988 exchange at omega = 0.33 bohr^-1 (Iikura, Tsuneda,
+// Yanai, Hirao, J. Chem. Phys. 115, 3540 (2001); attenuation function of
+// Tawada et al., J. Chem. Phys. 120, 8425 (2004)).  One spin channel:
+//   e_sigma = rho^(4/3) g(x) F(a),  g the B88 exchange energy factor,
+//   K = -2 g,  k = sqrt(9 pi / K) rho^(1/3),  a = omega / (2 k),
+//   F(a) = 1 - (8/3) a [sqrt(pi) erf(1/(2a)) + (2a - 4a^3) exp(-1/(4a^2)) - 3a + 4a^3].
+// F(a) cancels in binary64 for large a (which is low density); the branch for
+// a >= 1 is the even series in t = 1/(2a) whose exact rational coefficients
+// are the Taylor expansion of F around t = 0, here to t^24:
+X'SrB88FClosed(a) :=
+    1. - (8. / 3.) * a *
+        (Sqrt(Pi) * Erf(1. / (2. * a)) + (2. * a - 4. * a^3) * Exp(-1. / (4. * a^2))
+         - 3. * a + 4. * a^3);
+
+X'SrB88FSeries(a) := [
+    Local(t);
+    t := 1. / (2. * a);
+    (1. / 9.) * t^2 - (1. / 60.) * t^4 + (1. / 420.) * t^6 - (1. / 3240.) * t^8
+    + (1. / 27720.) * t^10 - (1. / 262080.) * t^12 + (1. / 2721600.) * t^14
+    - (1. / 30844800.) * t^16 + (1. / 379209600.) * t^18 - (1. / 5029516800.) * t^20
+    + (1. / 71610739200.) * t^22 - (1. / 1089728640000.) * t^24;
+];
+
+// The K of the attenuation, -2 times the B88 energy factor:
+// K(x) = 3 (3/(4 pi))^(1/3) + 2 beta x^2 / (1 + 6 beta x asinh(x)).
+X'SrB88K(x) :=
+    3. * (3. / (4. * Pi))^(1. / 3.)
+    + 2. * 0.0042 * x^2 / (1. + 6. * 0.0042 * x * X'Asinh(x));
 
 // Perdew-Wang 1991 exchange: Fx(s) with s the reduced gradient.
 X'Pw91Fx(s) :=
