@@ -7,7 +7,7 @@ this library is a numerical artifact whose numbers are its contract.
 ## What this project is
 
 A standalone C++23 library for density-functional integrations: molecular
-block-grid construction, per-point exchange-correlation kernels, and D3
+block-grid construction, per-point exchange-correlation kernels, and D3/D4
 dispersion. It has no dependencies beyond the standard library, and it
 deliberately does not know about basis sets, density matrices, or
 self-consistent fields. See the [README](README.md) and the frozen boundary

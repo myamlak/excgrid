@@ -1,21 +1,29 @@
 # excgrid
 
-A C++23 library for density-functional integrations: it builds molecular
-integration grids and evaluates exchange-correlation energy densities on them.
+A C++23 library for density-functional integrations: molecular integration grids,
+exchange–correlation kernels, and Grimme D3/D4 dispersion.
 
 It has no dependencies beyond the standard library, and it is deliberately
-narrow. It gives you points, weights, and per-point XC energy densities —
-not basis sets, not density matrices, not a self-consistent field.
+narrow. It gives you points, weights, per-point XC energy densities and
+dispersion energies with their derivatives — not basis sets, not density
+matrices, not a self-consistent field.
 
-- **Molecular block grids** — Murray-Handy-Laming radial quadrature,
-  Lebedev-Laikov angular quadrature, Becke/SSF fuzzy-cell partition,
-  weight trimming, and spatially compact block re-batching.
-- **XC kernels** — the energy density and its first and second derivatives,
-  for 23 LDA/GGA/hybrid recipes and three meta-GGA entries that also read the
-  kinetic-energy density, plus a third-derivative contraction tier for the
-  0.15.0 tranche ([full list below](#functionals)).
-- **D3 dispersion** — the Grimme DFT-D3 zero-damping energy and analytic
-  coordinate gradients.
+- **Molecular block grids** — Murray–Handy–Laming radial quadrature,
+  Lebedev–Laikov angular quadrature, Becke/SSF fuzzy-cell partition, weight
+  trimming and spatially compact block re-batching, with the pre-defined grid
+  levels and the geometric derivatives of the grid points and weights (first
+  and second order in the nuclear coordinates).
+- **XC kernels** — the energy density and its first derivatives, a
+  second-derivative tier for every functional, and a third-derivative
+  contraction tier for the shipped tranche: 33 LDA, GGA, hybrid and meta-GGA
+  recipes ([full list below](#functionals)), generated from committed symbolic
+  sources.
+- **D3 dispersion** — the Grimme DFT-D3 correction in its zero-damping and
+  Becke–Johnson forms: energies and analytic coordinate gradients.
+- **D4 dispersion** — the charge- and coordination-number-dependent D4 model:
+  two-body term and Axilrod–Teller–Muto three-body term, analytic coordinate
+  gradient, and the analytic coordinate Hessian including charge response, for
+  the 85 elements H–At and 107 fitted parameter sets.
 
 **Full API documentation: <https://myamlak.github.io/excgrid/>**
 
@@ -27,6 +35,13 @@ cd excgrid
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
+```
+
+The test suite fetches GoogleTest through CMake's FetchContent, so the first
+configure needs network access. To install the libraries and headers:
+
+```sh
+cmake --install build --prefix /path/to/prefix
 ```
 
 ## Using the library
@@ -89,46 +104,63 @@ int main() {
 
 Functionals are resolved by name, never by an enum — your schema carries the
 string, so a new release cannot renumber your choices. `FunctionalNames()`
-lists every shipped name.
+lists every shipped name. The `XcFunctional` class also exposes the
+derivative tiers (`EvaluatePointWithSecondDerivatives`,
+`EvaluatePointWithThirdDerivatives`, and their materialised twins); the
+refusal rules for unsupported components are in
+[docs/kernel-api.md](docs/kernel-api.md).
+
+For dispersion, `D3Preset` and `D3Evaluate` (or `GrimmeD3`) cover zero-damping
+and Becke–Johnson D3; `D4Preset` and `D4Evaluate` cover D4 with the requested
+derivative order (0 energy, 1 gradient, 2 Hessian), the optional three-body
+term and total charge. `D4CoversElement` answers the element coverage
+(Z = 1–85; heavier elements are refused by name rather than extrapolated).
 
 ## Consuming it from CMake
 
-There is no packaged `find_package(excgrid)` yet. Embed the source tree and
-link the target:
+After `cmake --install`, a consumer uses the package directly:
 
 ```cmake
-add_subdirectory(excgrid)          # or FetchContent_Declare + MakeAvailable
-target_link_libraries(myapp PRIVATE excgrid::excgrid)
+find_package(excgrid REQUIRED COMPONENTS grid xc dispersion)
+target_link_libraries(myapp PRIVATE excgrid::grid excgrid::xc excgrid::dispersion)
 ```
 
-The target requires C++23 and carries its own include directory, so
-`#include "excgrid/grid.hpp"` works without further setup.
+The package exports `excgrid::grid`, `excgrid::xc`, `excgrid::dispersion`, the
+optional `excgrid::xc-device` and the umbrella `excgrid::excgrid` (all three
+CPU components); all components are always installed, and `COMPONENTS` selects
+what the caller requires. The tree also works embedded with
+`add_subdirectory(excgrid)` (or FetchContent) and the same targets.
+
+Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
+`EXCGRID_BUILD_CUDA` (OFF) builds the optional CUDA XC evaluator;
+`BUILD_SHARED_LIBS` (OFF) builds the component libraries shared.
 
 ## Functionals
 
 | Name | Kind | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `slater` | LDA exchange | Slater/Dirac |
 | `vwn5`, `vwn3` | LDA correlation | interpolation-V and RPA parameters |
 | `pw92` | LDA correlation | |
 | `svwn`, `spw92` | LDA composite | Slater + VWN5, Slater + PW92 |
-| `becke88`, `pw91`, `pbe`, `revpbe`, `rpbe`, `mpw91`, `pbesol` | GGA exchange | |
+| `becke88`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`, `pbesol_x` | GGA exchange | |
 | `lyp`, `pbe_c`, `pw91_c`, `p86` | GGA correlation | |
-| `tau_x` | meta-GGA exchange | second-order tau expansion; internal evidence only |
-| `tpss_x`, `tpss_c` | meta-GGA exchange, correlation | TPSS; Libxc point-checked |
+| `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol` | GGA composite | |
 | `b3lyp`, `pbe0`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` | hybrid | see `ExchangeFraction()` |
+| `tau_x` | meta-GGA exchange | second-order tau expansion; internal evidence only |
+| `tpss_x`, `tpss_c`, `tpss` | meta-GGA exchange, correlation and composite | TPSS; Libxc point-checked |
 
 A hybrid's exact-exchange fraction is reported by `ExchangeFraction()`, which
-the caller routes through its own Hartree-Fock path — excgrid evaluates only
+the caller routes through its own Hartree–Fock path — excgrid evaluates only
 the density-functional part.
 
 ## Documentation
 
 | Document | What it covers |
-|---|---|
-| [docs/kernel-api.md](docs/kernel-api.md) | The frozen boundary contract: types, units, preconditions |
-| [docs/maintainer-guide.md](docs/maintainer-guide.md) | Adding a functional; the codegen pipeline |
+| --- | --- |
+| [docs/kernel-api.md](docs/kernel-api.md) | The frozen boundary contract: types, units, preconditions, derivative tiers |
 | [docs/mainpage.md](docs/mainpage.md) | The published formulas the kernels implement |
+| [docs/maintainer-guide.md](docs/maintainer-guide.md) | Adding a functional; the codegen pipeline; the D4 reference data |
 | [CITATION.bib](CITATION.bib) | BibTeX for those references |
 | API reference | Built by Doxygen; published to GitHub Pages on each release tag |
 
@@ -140,11 +172,13 @@ cmake --build build --target excgrid-docs   # writes build/doxygen/html
 
 ## Verification
 
-Three things are checked, and they check different things:
+Several things are checked, and they check different things:
 
 - **The test suite** (`ctest`) — quadrature exactness, partition and trimming
-  behaviour, D3 energies and gradients, and per-kernel accuracy against
-  finite differences and exact conditions that need no external reference.
+  behaviour, grid derivatives, D3 and D4 energies, gradients and Hessians
+  (including the reference-data conventions and the analytic charge-response
+  Hessian), and per-kernel accuracy against finite differences and exact
+  conditions that need no external reference.
 - **Libxc point checks** (Linux leg) — every shipped kernel is compared
   against pyscf/Libxc at sampled points, first and third derivatives included
   (the third check assembles Libxc's `eval_xc(deriv=3)` tensor).
@@ -155,10 +189,11 @@ Three things are checked, and they check different things:
 - **The zero-warning Doxygen gate** — a Doxygen warning fails the build, so
   the API reference cannot silently rot. It catches a misspelled or missing
   `\param`, an undocumented struct member, and an undocumented class or enum.
-  It does not catch a public function that carries no doc comment and no
-  `\ingroup`, which is why every public entry belongs to a documented group.
 
 See [.github/workflows/ci.yml](.github/workflows/ci.yml) for the exact matrix.
+The D4 convention test, its records and the scripts behind the accompanying
+paper are in
+[docs/records/d4-dispersion-specification-2026-12-14/](docs/records/d4-dispersion-specification-2026-12-14/).
 
 ## Codegen (maintainers)
 

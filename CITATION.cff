@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: excgrid
-version: 0.16.0
+version: 0.26.5
 authors:
   - family-names: Makowski
     given-names: Marcin
@@ -15,4 +15,5 @@ abstract: >-
   schema naming what a kernel reads; and Yacas-code-generated LDA, GGA,
   hybrid and meta-GGA energy-density kernels with first derivatives, a
   second-derivative tier for every functional and a third-derivative tier for
-  the 0.15.0 tranche. D3 and D4 dispersion are included.
+  the 0.15.0 tranche. D3 and D4 dispersion are included, with analytic
+  coordinate gradients and the analytic D4 Hessian including charge response.
