@@ -1611,9 +1611,9 @@ const PureFunctional kPw92("pw92", false, &Pw92Correlation, nullptr,
 // object built from it.
 constexpr std::array<HybridFunctional::Term, 2> kSvwnTerms = {{
     {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives,
-     nullptr, nullptr, nullptr},
+     nullptr, &SlaterExchangeThirdDerivatives, nullptr},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 1.0,
-     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
+     &Vwn5CorrelationSecondDerivatives, nullptr, &Vwn5CorrelationThirdDerivatives, nullptr},
 }};
 static_assert(FoldingRuleHolds(kSvwnTerms, 0.0),
               "svwn: the folding rule is violated - the DFT exchange weights must sum to "

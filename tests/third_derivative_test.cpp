@@ -267,11 +267,12 @@ const std::array<std::string_view, 35> kEveryShippedName = {
 };
 
 // The tranche of record: the six 0.15.0 kernels, sr_becke88_w033 (0.27.0), and
-// the composites whose every term is one of them.  Everything else publishes an
-// empty ThirdDerivativeMask and refuses by name.
-const std::array<std::string_view, 11> kEveryThirdTieredName = {
-    "slater", "vwn5", "becke88", "sr_becke88_w033", "pbe_x", "pbe_c", "lyp", "pbe", "pbe0",
-    "b3lyp", "cam_b3lyp",
+// the composites whose every term is one of them (including svwn, whose two
+// LSDA terms are slater and vwn5).  Everything else publishes an empty
+// ThirdDerivativeMask and refuses by name.
+const std::array<std::string_view, 12> kEveryThirdTieredName = {
+    "slater", "vwn5", "svwn", "becke88", "sr_becke88_w033", "pbe_x", "pbe_c", "lyp", "pbe",
+    "pbe0", "b3lyp", "cam_b3lyp",
 };
 
 } // namespace
@@ -501,13 +502,16 @@ TEST(ThirdDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
         }
     }
 
-    // The six kernels and the three composites whose terms are all covered.
+    // The covered composites and the uncovered controls.
     EXPECT_EQ(Find("slater")->ThirdDerivativeMask().ActiveCount(), 2u);
+    EXPECT_EQ(Find("slater")->ThirdDerivativeMask().bits,
+              Find("slater")->RequiredMask().bits);
     EXPECT_EQ(Find("pbe_x")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("pbe")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("b3lyp")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("tau_x")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().ActiveCount(), 0u);
+    EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().ActiveCount(), 2u);
+    EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().bits, Find("svwn")->RequiredMask().bits);
     EXPECT_EQ(Find("bhandhlyp")->ThirdDerivativeMask().ActiveCount(), 0u);
 
     // A functional outside the tranche refuses through both entry points, and
