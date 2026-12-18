@@ -109,4 +109,97 @@ EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchCudaSecondDerivatives(
     const XcFunctional& functional, const BatchPointInputs& inputs,
     BatchPointOutputs& outputs, BatchSecondDerivativeOutputs& second) noexcept;
 
+/// The device-resident SoA view of one batch's inputs: raw device pointers for
+/// the same seven components and the same mask as BatchPointInputs, plus the
+/// point count (a raw pointer carries no length).  The caller owns every
+/// buffer; the call never allocates, copies or synchronises.
+/// \ingroup excgrid-xc-device
+struct DeviceBatchPointInputs {
+    const double* rhoA = nullptr;    ///< Device array: alpha-spin density, per point.
+    const double* rhoB = nullptr;    ///< Device array: beta-spin density, per point.
+    const double* sigmaAa = nullptr; ///< Device array: grad(rhoA) . grad(rhoA), per point.
+    const double* sigmaAb = nullptr; ///< Device array: grad(rhoA) . grad(rhoB), per point.
+    const double* sigmaBb = nullptr; ///< Device array: grad(rhoB) . grad(rhoB), per point.
+    const double* tauA = nullptr;    ///< Device array: alpha kinetic-energy density, per point.
+    const double* tauB = nullptr;    ///< Device array: beta kinetic-energy density, per point.
+    ComponentMask mask{};            ///< The request's mask, uniform for the batch.
+    std::size_t count = 0;           ///< The batch's point count.
+
+    /// \returns The batch's point count.
+    [[nodiscard]] std::size_t size() const noexcept { return count; }
+};
+
+/// The device-resident SoA view of one batch's outputs: raw device pointers
+/// for the eight derivative arrays and the per-point status, each the length
+/// of the inputs' count.  The caller owns every buffer.
+/// \ingroup excgrid-xc-device
+struct DeviceBatchPointOutputs {
+    double* exc = nullptr;       ///< Device array: energy density, per point.
+    double* vrhoA = nullptr;     ///< Device array: de/d rhoA, per point.
+    double* vrhoB = nullptr;     ///< Device array: de/d rhoB, per point.
+    double* vsigmaAa = nullptr;  ///< Device array: de/d sigmaAa, per point.
+    double* vsigmaAb = nullptr;  ///< Device array: de/d sigmaAb, per point.
+    double* vsigmaBb = nullptr;  ///< Device array: de/d sigmaBb, per point.
+    double* vtauA = nullptr;     ///< Device array: de/d tauA, per point.
+    double* vtauB = nullptr;     ///< Device array: de/d tauB, per point.
+    KernelStatus* pointStatus = nullptr; ///< Device array: the per-point outcome.
+};
+
+/// The device-resident second-derivative output block: a raw device pointer
+/// for the packed entry-major upper triangle (the same layout as
+/// BatchSecondDerivativeOutputs::upper) plus the host-side mask and entry
+/// count written by the call.  The caller owns the device buffer.
+/// \ingroup excgrid-xc-device
+struct DeviceBatchSecondDerivativeOutputs {
+    double* upper = nullptr; ///< Device array of entries * count values, entry-major.
+    ComponentMask mask{};    ///< Written by the call: what the entries are over.
+    std::size_t entries = 0; ///< Written by the call: n(n+1)/2.
+};
+
+/// The device-resident first-tier batch evaluation.  Every pointer in
+/// \p inputs and \p outputs is a caller-owned device pointer (the status
+/// array included); \p stream is an opaque cudaStream_t, or null for the
+/// default stream.  The call validates the pointers and mask, resolves the
+/// functional, launches the same generated kernel as EvaluateBatchCuda on
+/// the stream and returns after the launch without copying or synchronising.
+/// The per-point device status is written kOk by the kernel.  A missing
+/// pointer or a mask missing a required component refuses with kInvalidSpan
+/// before any launch; a host-only row refuses with kInvalidFunctional; a
+/// CPU-only build answers kCudaNotBuilt; a missing device refuses with
+/// kNoDevice; a launch error refuses with kLaunchFailure.  Asynchronous
+/// runtime faults surface on the caller's stream.
+/// \param functional The resolved functional.
+/// \param inputs The device-resident component arrays, mask and point count.
+/// \param outputs The device-resident output arrays and status.
+/// \param stream Opaque cudaStream_t; null selects the default stream.
+/// \returns kSuccess, kCudaNotBuilt in a CPU-only build, or the named failure.
+/// \ingroup excgrid-xc-device
+EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchCudaResident(
+    const XcFunctional& functional, const DeviceBatchPointInputs& inputs,
+    DeviceBatchPointOutputs& outputs, void* stream = nullptr) noexcept;
+
+/// The device-resident second-derivative batch evaluation.  Like
+/// EvaluateBatchCudaResident, every pointer is a caller-owned device pointer,
+/// \p stream is an opaque cudaStream_t (null for the default stream), and
+/// nothing is allocated, copied or synchronised.  The first-derivative
+/// outputs and the packed second-derivative entries are produced by one
+/// launch of the same kernel EvaluateBatchCudaSecondDerivatives uses; the
+/// device status array receives kOk per point.  A tier-coverage refusal is
+/// still a per-point outcome (the status array is filled with the refusal on
+/// the stream and the call answers kSuccess), the scalar coverage rule is the
+/// host path's rule, and every structural, functional, device, order and
+/// launch refusal keeps its name (kNoDevice when no device exists, including
+/// on the coverage path).
+/// \param functional The resolved functional.
+/// \param inputs The device-resident component arrays, mask and point count.
+/// \param outputs The device-resident first-derivative output arrays and status.
+/// \param second The device-resident packed second-derivative output block.
+/// \param stream Opaque cudaStream_t; null selects the default stream.
+/// \returns kSuccess, kCudaNotBuilt in a CPU-only build, or the named failure.
+/// \ingroup excgrid-xc-device
+EXCGRID_XC_DEVICE_EXPORT XcStatus EvaluateBatchCudaResidentSecondDerivatives(
+    const XcFunctional& functional, const DeviceBatchPointInputs& inputs,
+    DeviceBatchPointOutputs& outputs, DeviceBatchSecondDerivativeOutputs& second,
+    void* stream = nullptr) noexcept;
+
 } // namespace excgrid::xc

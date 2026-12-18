@@ -65,7 +65,8 @@ __global__ void EvaluateBatchKernel(int functionalId, unsigned int maskBits, con
                                     const double* tauA, const double* tauB, double* exc,
                                     double* vrhoA, double* vrhoB, double* vsigmaAa,
                                     double* vsigmaAb, double* vsigmaBb, double* vtauA,
-                                    double* vtauB, std::size_t count) {
+                                    double* vtauB, excgrid::KernelStatus* pointStatus,
+                                    std::size_t count) {
     const std::size_t index = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (index >= count) {
@@ -89,6 +90,10 @@ __global__ void EvaluateBatchKernel(int functionalId, unsigned int maskBits, con
     vsigmaBb[index] = value.vsigmaBb;
     vtauA[index] = value.vtauA;
     vtauB[index] = value.vtauB;
+
+    if (pointStatus != nullptr) {
+        pointStatus[index] = excgrid::KernelStatus::kOk;
+    }
 }
 
 __global__ void EvaluateBatchSecondDerivativeKernel(
@@ -96,7 +101,7 @@ __global__ void EvaluateBatchSecondDerivativeKernel(
     const double* sigmaAa, const double* sigmaAb, const double* sigmaBb, const double* tauA,
     const double* tauB, double* exc, double* vrhoA, double* vrhoB, double* vsigmaAa,
     double* vsigmaAb, double* vsigmaBb, double* vtauA, double* vtauB, double* upper,
-    std::size_t count, int entries) {
+    excgrid::KernelStatus* pointStatus, std::size_t count, int entries) {
     const std::size_t index = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (index >= count) {
@@ -134,6 +139,21 @@ __global__ void EvaluateBatchSecondDerivativeKernel(
     for (int k = 0; k < entries; ++k) {
         upper[static_cast<std::size_t>(k) * count + index] = local[k];
     }
+
+    if (pointStatus != nullptr) {
+        pointStatus[index] = excgrid::KernelStatus::kOk;
+    }
+}
+
+__global__ void FillStatusKernel(excgrid::KernelStatus* pointStatus, std::size_t count,
+                                 excgrid::KernelStatus value) {
+    const std::size_t index = blockIdx.x * blockDim.x + threadIdx.x;
+
+    if (index >= count) {
+        return;
+    }
+
+    pointStatus[index] = value;
 }
 
 // 0 success, 2 allocation, 3 launch, 4 runtime; the host wrapper maps them.
@@ -164,7 +184,8 @@ int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* c
             functionalId, maskBits, deviceInputs[0], deviceInputs[1], deviceInputs[2],
             deviceInputs[3], deviceInputs[4], deviceInputs[5], deviceInputs[6],
             deviceOutputs[0], deviceOutputs[1], deviceOutputs[2], deviceOutputs[3],
-            deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7], count);
+            deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7], nullptr,
+            count);
     }
 
     if (cudaGetLastError() != cudaSuccess) {
@@ -228,7 +249,7 @@ int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits
             deviceInputs[3], deviceInputs[4], deviceInputs[5], deviceInputs[6],
             deviceOutputs[0], deviceOutputs[1], deviceOutputs[2], deviceOutputs[3],
             deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7],
-            deviceUpper, count, entries);
+            deviceUpper, nullptr, count, entries);
     }
 
     if (cudaGetLastError() != cudaSuccess) {
@@ -262,6 +283,62 @@ cleanup:
     }
 
     return status;
+}
+
+// The resident launches: the same point kernel on caller-owned device
+// buffers, on the caller's stream, with no allocation, copy or synchronisation.
+// 0 success, 3 launch; the host wrapper maps them.
+int LaunchEvaluateBatchResident(int functionalId, unsigned int maskBits,
+                                const double* const* inputs, double* const* outputs,
+                                excgrid::KernelStatus* pointStatus, std::size_t count,
+                                void* stream) {
+    if (count == 0) {
+        return 0;
+    }
+
+    constexpr int kThreads = 256;
+    const unsigned int blocks = static_cast<unsigned int>((count + kThreads - 1) / kThreads);
+    cudaStream_t cudaStream = static_cast<cudaStream_t>(stream);
+    EvaluateBatchKernel<<<blocks, kThreads, 0, cudaStream>>>(
+        functionalId, maskBits, inputs[0], inputs[1], inputs[2], inputs[3], inputs[4], inputs[5],
+        inputs[6], outputs[0], outputs[1], outputs[2], outputs[3], outputs[4], outputs[5],
+        outputs[6], outputs[7], pointStatus, count);
+
+    return cudaGetLastError() == cudaSuccess ? 0 : 3;
+}
+
+int LaunchEvaluateBatchResidentSecondDerivatives(int functionalId, unsigned int maskBits,
+                                                 const double* const* inputs,
+                                                 double* const* outputs, double* upper,
+                                                 excgrid::KernelStatus* pointStatus,
+                                                 std::size_t count, int entries, void* stream) {
+    if (count == 0) {
+        return 0;
+    }
+
+    constexpr int kThreads = 256;
+    const unsigned int blocks = static_cast<unsigned int>((count + kThreads - 1) / kThreads);
+    cudaStream_t cudaStream = static_cast<cudaStream_t>(stream);
+    EvaluateBatchSecondDerivativeKernel<<<blocks, kThreads, 0, cudaStream>>>(
+        functionalId, maskBits, inputs[0], inputs[1], inputs[2], inputs[3], inputs[4], inputs[5],
+        inputs[6], outputs[0], outputs[1], outputs[2], outputs[3], outputs[4], outputs[5],
+        outputs[6], outputs[7], upper, pointStatus, count, entries);
+
+    return cudaGetLastError() == cudaSuccess ? 0 : 3;
+}
+
+int LaunchFillStatus(excgrid::KernelStatus* pointStatus, std::size_t count,
+                     excgrid::KernelStatus value, void* stream) {
+    if (count == 0) {
+        return 0;
+    }
+
+    constexpr int kThreads = 256;
+    const unsigned int blocks = static_cast<unsigned int>((count + kThreads - 1) / kThreads);
+    cudaStream_t cudaStream = static_cast<cudaStream_t>(stream);
+    FillStatusKernel<<<blocks, kThreads, 0, cudaStream>>>(pointStatus, count, value);
+
+    return cudaGetLastError() == cudaSuccess ? 0 : 3;
 }
 
 } // namespace excgrid::device

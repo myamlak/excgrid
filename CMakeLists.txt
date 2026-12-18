@@ -502,6 +502,8 @@ if (EXCGRID_BUILD_TESTS)
         # The kCudaNotBuilt checks are CPU-build assertions; a CUDA build's
         # suite must instead see the backend answer (kSuccess or kNoDevice).
         target_compile_definitions(excgrid-tests PRIVATE EXCGRID_TEST_HAS_CUDA_BACKEND=1)
+        # The device-resident parity test allocates and copies its own buffers.
+        target_link_libraries(excgrid-tests PRIVATE CUDA::cudart)
     endif()
     if (NOT EXCGRID_BUILD_CUDA)
         # The device dispatch and the generated device kernels compile as plain
