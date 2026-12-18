@@ -489,7 +489,6 @@ TEST(GridDerivativeProviderTest, ConsumerAssemblesTheTotalDerivative) {
                 << ", difference " << coarse << " (at half the step: " << fine << ")";
         }
     }
-
     RecordProperty("worst_error", Scientific(worst));
     RecordProperty("resolution", Scientific(resolution));
     RecordProperty("gradient_magnitude", Scientific(Magnitude(*analytic)));
@@ -863,6 +862,160 @@ TEST(GridDerivativeProviderTest, AParamsProviderRefusesALevelledGrid) {
     ASSERT_TRUE(grid.has_value());
     const excgrid::Result<BlockGridDerivativeProvider> provider =
         BlockGridDerivativeProvider::Create(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    const DerivativeRequest request =
+        MakeRequest(geometry, DerivativePart::kWeights, DerivativeOrder::kFirst);
+    std::size_t refusals = 0;
+
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+
+        if (provider->Evaluate(block, request, buffers.View(block)) ==
+            DerivativeStatus::kRefusedUndifferentiableGrid)
+        {
+            ++refusals;
+        }
+    }
+
+    EXPECT_GT(refusals, 0u);
+}
+
+namespace {
+
+// A pruned level with a small schedule, exercising all three SG-1 row groups.
+constexpr std::array<excgrid::AngularRegion, 9> kSmallPrunedSchedule = {{
+    {0.25, 6, excgrid::kPruningRowHydrogenHelium},
+    {0.9, 14, excgrid::kPruningRowHydrogenHelium},
+    {std::numeric_limits<double>::infinity(), 26, excgrid::kPruningRowHydrogenHelium},
+    {0.1667, 6, excgrid::kPruningRowLithiumNeon},
+    {0.9, 14, excgrid::kPruningRowLithiumNeon},
+    {std::numeric_limits<double>::infinity(), 26, excgrid::kPruningRowLithiumNeon},
+    {0.1, 6, excgrid::kPruningRowHeavier},
+    {0.4, 14, excgrid::kPruningRowHeavier},
+    {std::numeric_limits<double>::infinity(), 26, excgrid::kPruningRowHeavier},
+}};
+
+constexpr excgrid::GridLevelDefinition kSmallPrunedLevel{3, 20, 26, "small-pruned",
+                                                         kSmallPrunedSchedule};
+
+// One atom from each SG-1 row group.
+[[nodiscard]] Geometry ThreeRows() {
+    Geometry geometry;
+    geometry.atoms.push_back({1, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({8, {0.24, 1.43, 1.11}});
+    geometry.atoms.push_back({18, {-0.17, -1.35, 2.67}});
+    return geometry;
+}
+
+struct GradientCheck {
+    double worst = 0.0;
+    double resolution = 0.0;
+    double magnitude = 0.0;
+    double terms = 0.0;
+};
+
+// Compares the provider's analytic gradient of the Field quadrature against a
+// Richardson-extrapolated finite difference of the pruned energy at the 0.18.0
+// resolution bound.
+void ExpectPrunedGradientMatchesFiniteDifferences(const Geometry& geometry,
+                                                  const GridParams& params,
+                                                  const excgrid::GridLevelDefinition& definition,
+                                                  GradientCheck& check) {
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {definition};
+    std::vector<excgrid::AtomGridLevel> assignments;
+
+    for (std::size_t atom = 0; atom < geometry.atoms.size(); ++atom)
+    {
+        assignments.push_back({atom, definition.id});
+    }
+
+    const excgrid::GridLevelSet levels{definitions, assignments};
+    const std::size_t width = 3U * geometry.atoms.size();
+
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params, levels);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<std::unique_ptr<GridDerivativeProvider>> provider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, levels, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    const std::optional<std::vector<double>> analytic =
+        InterfaceGradient(geometry, **provider, *grid);
+    ASSERT_TRUE(analytic.has_value());
+    EXPECT_EQ(analytic->size(), width);
+    EXPECT_GT(Magnitude(*analytic), 1e-3);
+
+    const double terms = QuadratureMagnitude(*grid);
+    ASSERT_GT(terms, 1e-3);
+    const double resolution = 300.0 * std::numeric_limits<double>::epsilon() * terms / kStep;
+
+    double worst = 0.0;
+    for (std::size_t atom = 0; atom < geometry.atoms.size(); ++atom)
+    {
+        for (std::size_t component = 0; component < 3; ++component)
+        {
+            const auto sample = [&](double amount) {
+                const excgrid::Result<BlockGrid> built =
+                    BlockGrid::Create(Displaced(geometry, atom, component, amount), params, levels);
+                EXPECT_TRUE(built.has_value());
+                return built.has_value() ? QuadratureTotal(*built) : 0.0;
+            };
+
+            const double coarse = (sample(kStep) - sample(-kStep)) / (2.0 * kStep);
+            const double fine = (sample(0.5 * kStep) - sample(-0.5 * kStep)) / kStep;
+            const double extrapolated = (4.0 * coarse - fine) / 3.0;
+            const std::size_t coordinate = 3U * atom + component;
+            const double error = std::abs((*analytic)[coordinate] - extrapolated);
+
+            worst = std::max(worst, error);
+            EXPECT_LE(error, resolution)
+                << "coordinate " << coordinate << ": analytic " << (*analytic)[coordinate]
+                << ", finite difference " << extrapolated;
+        }
+    }
+    check = {worst, resolution, Magnitude(*analytic), terms};
+}
+
+} // namespace
+
+// The shipped fine-pruned level through the public provider: every point is
+// recovered against its shell's angular basis, and the assembled gradient is
+// the derivative of the pruned quadrature.
+TEST(GridDerivativeProviderTest, ProviderWithShippedPrunedLevelMatchesFiniteDifferences) {
+    GradientCheck check;
+    ExpectPrunedGradientMatchesFiniteDifferences(Triatomic(), BlockParams(),
+                                                 excgrid::kFinePrunedGridLevelDefinition, check);
+    RecordProperty("worst_error", Scientific(check.worst));
+    RecordProperty("resolution", Scientific(check.resolution));
+    RecordProperty("gradient_magnitude", Scientific(check.magnitude));
+    RecordProperty("term_magnitude", Scientific(check.terms));
+}
+
+// The same check on a small pruned schedule with an atom from each row group.
+TEST(GridDerivativeProviderTest, ProviderWithPrunedLevelCoversAllThreeRows) {
+    GradientCheck check;
+    ExpectPrunedGradientMatchesFiniteDifferences(ThreeRows(), BlockParams(), kSmallPrunedLevel,
+                                                 check);
+    RecordProperty("worst_error", Scientific(check.worst));
+    RecordProperty("resolution", Scientific(check.resolution));
+    RecordProperty("gradient_magnitude", Scientific(check.magnitude));
+    RecordProperty("term_magnitude", Scientific(check.terms));
+}
+
+// A provider built from the common parameters alone refuses a pruned grid.
+TEST(GridDerivativeProviderTest, AParamsProviderRefusesAPrunedGrid) {
+    const Geometry geometry = Triatomic();
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {excgrid::kFinePrunedGridLevelDefinition}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 3}, {1, 3}, {2, 3}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const excgrid::Result<BlockGrid> grid =
+        BlockGrid::Create(geometry, GridParams{}, levels);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, GridParams{}, DerivativeOrder::kFirst);
     ASSERT_TRUE(provider.has_value());
 
     const DerivativeRequest request =

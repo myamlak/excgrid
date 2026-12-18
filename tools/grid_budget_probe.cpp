@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <numbers>
 #include <string_view>
 #include <vector>
@@ -340,7 +341,7 @@ constexpr std::array<Candidate, 10> kCandidates = {{
     {120u, 434u},
 }};
 
-excgrid::GridLevelSet AllAt(excgrid::GridLevelDefinition& definition,
+excgrid::GridLevelSet AllAt(const excgrid::GridLevelDefinition& definition,
                             const excgrid::Geometry& geometry,
                             std::vector<excgrid::AtomGridLevel>& assignments) {
     assignments.clear();
@@ -509,6 +510,187 @@ int main(int argc, char** argv) {
                 }
             }
         }
+
+        return 0;
+    }
+
+    if (mode == "--pruned")
+    {
+        // The version-2 measurement: fine-pruned against fine on every fixture,
+        // plus the pre-registered over-pruned control (the valence region at 194).
+        constexpr std::array<excgrid::AngularRegion, 15> kOverPrunedSchedule = {{
+            {0.25, 50, excgrid::kPruningRowHydrogenHelium},
+            {0.5, 86, excgrid::kPruningRowHydrogenHelium},
+            {1.0, 350, excgrid::kPruningRowHydrogenHelium},
+            {4.5, 194, excgrid::kPruningRowHydrogenHelium},
+            {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowHydrogenHelium},
+            {0.1667, 50, excgrid::kPruningRowLithiumNeon},
+            {0.5, 86, excgrid::kPruningRowLithiumNeon},
+            {0.9, 350, excgrid::kPruningRowLithiumNeon},
+            {3.5, 194, excgrid::kPruningRowLithiumNeon},
+            {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowLithiumNeon},
+            {0.1, 50, excgrid::kPruningRowHeavier},
+            {0.4, 86, excgrid::kPruningRowHeavier},
+            {0.8, 350, excgrid::kPruningRowHeavier},
+            {2.5, 194, excgrid::kPruningRowHeavier},
+            {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowHeavier},
+        }};
+        excgrid::GridLevelDefinition overPruned{3, 90, 350, "over-pruned", kOverPrunedSchedule};
+
+        std::printf("%-14s %10s %10s %10s %8s %12s %12s %12s %12s %10s\n", "fixture",
+                    "legacy", "fine", "pruned", "reduct%", "fineSmooth", "prunedSmooth",
+                    "fineNarrow", "prunedNarrow", "worseFine");
+
+        for (const Fixture& fixture : fixtures)
+        {
+            const excgrid::Geometry& geometry = fixture.geometry;
+            const std::vector<TestFunction> suite = Suite(geometry);
+            const auto legacy = excgrid::BlockGrid::Create(geometry);
+            std::vector<excgrid::AtomGridLevel> assignments;
+            const auto fine = excgrid::BlockGrid::Create(
+                geometry, excgrid::GridParams{},
+                AllAt(excgrid::kFineGridLevelDefinition, geometry, assignments));
+            const excgrid::GridLevelDefinition prunedDefinition = excgrid::kFinePrunedGridLevelDefinition;
+            std::vector<excgrid::AtomGridLevel> prunedAssignments;
+            const auto pruned = excgrid::BlockGrid::Create(
+                geometry, excgrid::GridParams{}, AllAt(prunedDefinition, geometry, prunedAssignments));
+
+            if (!legacy || !fine || !pruned)
+            {
+                std::printf("%-14s refused\n", fixture.name);
+                continue;
+            }
+
+            double fineSmooth = 0.0, prunedSmooth = 0.0, fineNarrow = 0.0, prunedNarrow = 0.0;
+            std::size_t worse = 0;
+            const char* worstPrunedName = "";
+
+            for (const TestFunction& function : suite)
+            {
+                const double fineError = RelativeError(Integral(*fine, function), function.truth);
+                const double prunedError = RelativeError(Integral(*pruned, function), function.truth);
+
+                if (function.narrow)
+                {
+                    fineNarrow = fineError;
+                    prunedNarrow = prunedError;
+                    continue;
+                }
+
+                fineSmooth = std::max(fineSmooth, fineError);
+                if (prunedError > prunedSmooth)
+                {
+                    prunedSmooth = prunedError;
+                    worstPrunedName = function.name;
+                }
+                if (prunedError > fineError)
+                {
+                    ++worse;
+                }
+            }
+
+            const double reduction =
+                100.0 * (1.0 - static_cast<double>(pruned->TotalPointCount()) /
+                                   static_cast<double>(fine->TotalPointCount()));
+            std::printf("%-14s %10zu %10zu %10zu %8.1f %17.12e %17.12e %12.6e %12.6e %10zu %s\n",
+                        fixture.name, legacy->TotalPointCount(), fine->TotalPointCount(),
+                        pruned->TotalPointCount(), reduction, fineSmooth, prunedSmooth, fineNarrow,
+                        prunedNarrow, worse, worstPrunedName);
+
+            std::vector<excgrid::AtomGridLevel> overAssignments;
+            const auto over = excgrid::BlockGrid::Create(
+                geometry, excgrid::GridParams{}, AllAt(overPruned, geometry, overAssignments));
+
+            if (over)
+            {
+                double overSmooth = 0.0, overNarrow = 0.0;
+                std::size_t overWorse = 0;
+
+                for (const TestFunction& function : suite)
+                {
+                    const double error = RelativeError(Integral(*over, function), function.truth);
+                    if (function.narrow)
+                    {
+                        overNarrow = error;
+                    }
+                    else
+                    {
+                        overSmooth = std::max(overSmooth, error);
+                    }
+                }
+
+                std::printf("  over-pruned (valence 194): %zu points, smooth %.3e, narrow %.3e\n",
+                            over->TotalPointCount(), overSmooth, overNarrow);
+            }
+        }
+
+        // Rotational invariance: the same suite on water and on rigidly rotated
+        // water, compared index by index (the functions rotate with the geometry).
+        const auto drift = [&](const excgrid::GridLevelDefinition& definition, const char* name) {
+            std::vector<excgrid::AtomGridLevel> waterAssignments;
+            std::vector<excgrid::AtomGridLevel> rotatedAssignments;
+            const auto waterGrid =
+                definition.id == excgrid::kLegacyGridLevel
+                    ? excgrid::BlockGrid::Create(fixtures[0].geometry)
+                    : excgrid::BlockGrid::Create(fixtures[0].geometry, excgrid::GridParams{},
+                                                 AllAt(definition, fixtures[0].geometry,
+                                                       waterAssignments));
+            const auto rotatedGrid =
+                definition.id == excgrid::kLegacyGridLevel
+                    ? excgrid::BlockGrid::Create(fixtures[1].geometry)
+                    : excgrid::BlockGrid::Create(fixtures[1].geometry, excgrid::GridParams{},
+                                                 AllAt(definition, fixtures[1].geometry,
+                                                       rotatedAssignments));
+
+            if (!waterGrid || !rotatedGrid)
+            {
+                std::printf("rotation drift %-8s refused\n", name);
+                return;
+            }
+
+            const std::vector<TestFunction> waterSuite = Suite(fixtures[0].geometry);
+            const std::vector<TestFunction> rotatedSuite = Suite(fixtures[1].geometry);
+            double smooth = 0.0;
+            double narrow = 0.0;
+
+            for (std::size_t f = 0; f < waterSuite.size(); ++f)
+            {
+                // The suite's stress functions carry a lab-axis harmonic about
+                // a moved frame, so they are not rotationally covariant.  The
+                // drift uses the functions whose terms all rotate with the
+                // geometry.
+                bool covariant = true;
+                for (const Term& term : waterSuite[f].terms)
+                {
+                    if (term.harmonic != 0)
+                    {
+                        covariant = false;
+                    }
+                }
+                if (!covariant)
+                {
+                    continue;
+                }
+                const double left = Integral(*waterGrid, waterSuite[f]);
+                const double right = Integral(*rotatedGrid, rotatedSuite[f]);
+                const double difference = std::abs(left - right) / std::max(std::abs(waterSuite[f].truth), 1.0);
+
+                if (waterSuite[f].narrow)
+                {
+                    narrow = difference;
+                }
+                else
+                {
+                    smooth = std::max(smooth, difference);
+                }
+            }
+
+            std::printf("rotation drift %-8s smooth %.6e narrow %.6e\n", name, smooth, narrow);
+        };
+
+        drift(excgrid::kLegacyGridLevelDefinition, "legacy");
+        drift(excgrid::kFineGridLevelDefinition, "fine");
+        drift(excgrid::kFinePrunedGridLevelDefinition, "pruned");
 
         return 0;
     }

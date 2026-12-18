@@ -367,32 +367,74 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     std::vector<RadialGrid> radials;
     std::vector<std::vector<std::array<double, 3>>> nodes(catalog);
     std::vector<std::vector<double>> weights(catalog);
+    std::vector<std::vector<AngularBasis>> levelBases(catalog);
     radials.reserve(catalog);
 
     for (std::size_t i = 0; i < catalog; ++i)
     {
-        auto radial = RadialGrid::Create(resolved->catalog[i].radialPoints, params.alpha,
-                                         params.radialExponent);
+        const GridLevelDefinition& level = resolved->catalog[i];
+        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent);
 
         if (!radial)
         {
             return std::unexpected(radial.error());
         }
 
-        auto angular = AngularGrid::Create(resolved->catalog[i].angularPoints);
-
-        if (!angular)
+        if (level.pruning.empty())
         {
-            return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+            auto angular = AngularGrid::Create(level.angularPoints);
+
+            if (!angular)
+            {
+                return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+            }
+
+            nodes[i].resize(angular->Size());
+            weights[i].resize(angular->Size());
+
+            for (std::size_t t = 0; t < angular->Size(); ++t)
+            {
+                nodes[i][t] = angular->Point(t);
+                weights[i][t] = angular->Weight(t);
+            }
         }
-
-        nodes[i].resize(angular->Size());
-        weights[i].resize(angular->Size());
-
-        for (std::size_t t = 0; t < angular->Size(); ++t)
+        else
         {
-            nodes[i][t] = angular->Point(t);
-            weights[i][t] = angular->Weight(t);
+            std::vector<std::size_t> sizes;
+
+            for (const AngularRegion& region : level.pruning)
+            {
+                if (std::find(sizes.begin(), sizes.end(), region.angularPoints) == sizes.end())
+                {
+                    sizes.push_back(region.angularPoints);
+                }
+            }
+
+            std::sort(sizes.begin(), sizes.end());
+            levelBases[i].reserve(sizes.size());
+
+            for (const std::size_t size : sizes)
+            {
+                auto angular = AngularGrid::Create(size);
+
+                if (!angular)
+                {
+                    return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+                }
+
+                AngularBasis basis;
+                basis.angularPoints = angular->Size();
+                basis.nodes.resize(angular->Size());
+                basis.weights.resize(angular->Size());
+
+                for (std::size_t t = 0; t < angular->Size(); ++t)
+                {
+                    basis.nodes[t] = angular->Point(t);
+                    basis.weights[t] = angular->Weight(t);
+                }
+
+                levelBases[i].push_back(std::move(basis));
+            }
         }
 
         radials.push_back(std::move(*radial));
@@ -403,7 +445,32 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
         const std::size_t index = resolved->perAtom[a];
-        perAtom[a] = AtomQuadrature{&radials[index], nodes[index], weights[index]};
+        const GridLevelDefinition& level = resolved->catalog[index];
+        AtomQuadrature quadrature;
+        quadrature.radial = &radials[index];
+        quadrature.level = &level;
+        quadrature.atomicNumber = geometry.atoms[a].atomicNumber;
+
+        if (level.pruning.empty())
+        {
+            quadrature.nodes = nodes[index];
+            quadrature.nodeWeights = weights[index];
+        }
+        else
+        {
+            const std::optional<double> radius =
+                internal::BraggSlaterRadius(geometry.atoms[a].atomicNumber);
+
+            if (!radius)
+            {
+                return std::unexpected(ErrorCode::kMissingBraggSlaterRadius);
+            }
+
+            quadrature.bases = levelBases[index];
+            quadrature.braggSlaterRadius = *radius;
+        }
+
+        perAtom[a] = quadrature;
     }
 
     GridBuildRecord record;
@@ -417,6 +484,25 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         record.atoms[a].level = level.id;
         record.atoms[a].radialPoints = level.radialPoints;
         record.atoms[a].angularPoints = level.angularPoints;
+    }
+
+    std::vector<bool> used(catalog, false);
+
+    for (const std::size_t index : resolved->perAtom)
+    {
+        used[index] = true;
+    }
+
+    for (std::size_t i = 0; i < catalog; ++i)
+    {
+        if (used[i] && !resolved->catalog[i].pruning.empty())
+        {
+            GridLevelScheduleRecord schedule;
+            schedule.level = resolved->catalog[i].id;
+            schedule.regions.assign(resolved->catalog[i].pruning.begin(),
+                                    resolved->catalog[i].pruning.end());
+            record.levelSchedules.push_back(std::move(schedule));
+        }
     }
 
     return Build(geometry, params, perAtom, std::move(record));
@@ -460,7 +546,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
             continue;
         }
 
-        if (resolved->catalog[i].angularPoints != rule.points.size())
+        if (!resolved->catalog[i].pruning.empty() ||
+            resolved->catalog[i].angularPoints != rule.points.size())
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
@@ -481,7 +568,13 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
         const std::size_t index = resolved->perAtom[a];
-        perAtom[a] = AtomQuadrature{&*radials[index], rule.points, rule.weights};
+        AtomQuadrature quadrature;
+        quadrature.radial = &*radials[index];
+        quadrature.nodes = rule.points;
+        quadrature.nodeWeights = rule.weights;
+        quadrature.level = &resolved->catalog[index];
+        quadrature.atomicNumber = geometry.atoms[a].atomicNumber;
+        perAtom[a] = quadrature;
     }
 
     GridBuildRecord record;
@@ -521,22 +614,69 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         const std::array<double, 3>& center = geometry.atoms[a].position;
 
         record.atoms[a].atomIndex = a;
-        record.atoms[a].rawProductPoints = quadrature.radial->Size() * quadrature.nodes.size();
+        const bool pruned = quadrature.level != nullptr && !quadrature.level->pruning.empty();
+        auto& histogram = record.atoms[a].shellHistogram;
+        std::size_t rawProduct = 0;
 
         for (std::size_t r = 0; r < quadrature.radial->Size(); ++r)
         {
             const double radius = quadrature.radial->Points()[r];
             const double radialWeight = quadrature.radial->Weights()[r] * radius * radius;
 
+            std::span<const std::array<double, 3>> shellNodes = quadrature.nodes;
+            std::span<const double> shellWeights = quadrature.nodeWeights;
+
+            if (pruned)
+            {
+                const std::size_t count =
+                    internal::ShellAngularPoints(*quadrature.level, quadrature.atomicNumber, radius,
+                                                 quadrature.braggSlaterRadius);
+                bool found = false;
+
+                for (const AngularBasis& basis : quadrature.bases)
+                {
+                    if (basis.angularPoints == count)
+                    {
+                        shellNodes = basis.nodes;
+                        shellWeights = basis.weights;
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+                }
+            }
+
+            rawProduct += shellNodes.size();
+            bool seen = false;
+
+            for (std::pair<std::size_t, std::size_t>& entry : histogram)
+            {
+                if (entry.first == shellNodes.size())
+                {
+                    entry.second += 1;
+                    seen = true;
+                    break;
+                }
+            }
+
+            if (!seen)
+            {
+                histogram.push_back({shellNodes.size(), 1});
+            }
+
             BuildShellWindow(geometry, a, radius, scratch.windowMargin, scratch.window);
 
-            for (std::size_t t = 0; t < quadrature.nodes.size(); ++t)
+            for (std::size_t t = 0; t < shellNodes.size(); ++t)
             {
-                const std::array<double, 3>& node = quadrature.nodes[t];
+                const std::array<double, 3>& node = shellNodes[t];
                 const std::array<double, 3> position = {center[0] + radius * node[0],
                                                         center[1] + radius * node[1],
                                                         center[2] + radius * node[2]};
-                const double weight = (radialWeight * quadrature.nodeWeights[t]) *
+                const double weight = (radialWeight * shellWeights[t]) *
                                       OwnerPartitionWeight(position, geometry, scratch, a);
 
                 if (std::abs(weight) >= params.trimWeight)
@@ -546,6 +686,13 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                 }
             }
         }
+
+        std::sort(histogram.begin(), histogram.end(),
+                  [](const std::pair<std::size_t, std::size_t>& left,
+                     const std::pair<std::size_t, std::size_t>& right) {
+                      return left.first < right.first;
+                  });
+        record.atoms[a].rawProductPoints = rawProduct;
     }
 
     std::vector<Block> blocks;
@@ -636,6 +783,13 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
     }
 
     record.blockCount = blocks.size();
+    record.totalRawPoints = 0;
+
+    for (const AtomGridRecord& atom : record.atoms)
+    {
+        record.totalRawPoints += atom.rawProductPoints;
+    }
+
     record.totalRetainedPoints = count;
     record.blockTarget = params.blockTarget;
     record.trimWeight = params.trimWeight;
