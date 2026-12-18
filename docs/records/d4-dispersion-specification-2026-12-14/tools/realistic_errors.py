@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Realistic-chemistry error aggregation for the D4 convention variants.
+"""Error aggregation over the mstore test collection for the D4 convention variants.
 
 Reads one energies file produced elsewhere (the fixed build, the `papers`
 variant, the single-convention ablations, and the dftd4 4.3.1 reference; all

@@ -39,7 +39,7 @@ from pathlib import Path
 TAG_ORACLE = "v0.24.0"
 ORACLE = "docs/records/dispersion-oracle-records-0.23.0.md"
 TAG_RELEASE = "v0.26.0"
-TAG_RELEASE_D = "v0.26.6"
+TAG_RELEASE_D = "v0.26.7"
 RELEASE = "docs/records/d4-conventions-and-hessian-0.26.0.md"
 
 # (label, manuscript token, oracle-record token)
