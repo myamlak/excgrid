@@ -594,10 +594,13 @@ The optional backend is configured with `-DEXCGRID_BUILD_CUDA=ON` and an
 explicit `-DEXCGRID_CUDA_ARCHITECTURES` (for example `75`); without the option
 the same public header answers the named `kCudaNotBuilt`. The CUDA translation
 units compile as C++20: NVCC 13.3 does not support C++23 with an MSVC host
-compiler, so the CUDA side is pinned below the host side's C++23. The tested
-pair is the record's; the CI job `cuda-build` compiles and device-links on a
-pinned `nvidia/cuda:13.3.1-devel-ubuntu24.04` image with no GPU and executes
-nothing.
+compiler, so the CUDA side is pinned below the host side's C++23. Because
+`std::expected` is C++23, `kernel.hpp` omits the `Result`-returning
+`ResolveFunctional` declaration (and `error.hpp`) from the `__CUDACC__` pass;
+the device path uses the generated dispatch table and never resolves names at
+runtime. The tested pair is the record's; the CI job `cuda-build` compiles and
+device-links on a pinned `nvidia/cuda:13.3.1-devel-ubuntu24.04` image with no
+GPU and executes nothing.
 
 The acceptance is the parity harness (`excgrid-cuda-parity`, built only in a
 CUDA top-level build). On a real GPU it evaluates every registered functional

@@ -8,7 +8,11 @@
 #include <string_view>
 
 #include "excgrid/components.hpp"
+// CUDA translation units compile as C++20 (CMakeLists.txt CUDA_STANDARD 20), where
+// std::expected does not exist; the device path never resolves names at runtime.
+#if !defined(__CUDACC__)
 #include "excgrid/error.hpp"
+#endif
 
 namespace excgrid {
 
@@ -519,8 +523,10 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
 /// \returns The functional, kUnknownFunctional for a name not in the registry,
 /// or kUnsupported for a range-separated name the consumer cannot build.
 /// \ingroup excgrid-kernel
+#if !defined(__CUDACC__)
 [[nodiscard]] EXCGRID_XC_EXPORT Result<const XcFunctional*> ResolveFunctional(
     std::string_view name, ConsumerSupport support) noexcept;
+#endif
 
 /// Resolves a functional by its shipped name for a consumer that builds
 /// full-range exchange only: a range-separated name is refused (nullptr), so
