@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace excgrid {
@@ -156,9 +157,20 @@ struct AtomGridRecord {
     std::size_t atomIndex = 0;      ///< The atom's index.
     std::uint16_t level = 0;        ///< Its level ID (kLegacyGridLevel for the legacy path).
     std::size_t radialPoints = 0;   ///< Radial points the level gave it.
-    std::size_t angularPoints = 0;  ///< Angular points the level gave it.
-    std::size_t rawProductPoints = 0; ///< radial x angular, before the trim.
+    std::size_t angularPoints = 0;  ///< Maximum angular points the level gave it.
+    std::size_t rawProductPoints = 0; ///< Radial times the resolved per-shell angular count, before the trim.
     std::size_t retainedPoints = 0; ///< Points of this atom in the final grid.
+    /// Per-shell angular count histogram: (angular points, number of shells),
+    /// ascending by angular count.  Unpruned levels carry one entry.
+    std::vector<std::pair<std::size_t, std::size_t>> shellHistogram;
+};
+
+/// One used level's pruning schedule, copied into the build record so a
+/// pruned run is reproducible without the catalog source.
+/// \ingroup excgrid-grid
+struct GridLevelScheduleRecord {
+    std::uint16_t level = 0;             ///< The level ID.
+    std::vector<AngularRegion> regions;  ///< Its schedule regions, in catalog order.
 };
 
 /// What the final grid was built from: the per-atom facts, the common
@@ -168,7 +180,9 @@ struct AtomGridRecord {
 /// \ingroup excgrid-grid
 struct GridBuildRecord {
     std::vector<AtomGridRecord> atoms; ///< One row per atom, in input order.
+    std::vector<GridLevelScheduleRecord> levelSchedules; ///< Pruning schedules of the used pruned levels.
     std::size_t blockCount = 0;        ///< Blocks in the final grid.
+    std::size_t totalRawPoints = 0;    ///< Sum of the atoms' raw product points, before the trim.
     std::size_t totalRetainedPoints = 0; ///< Points in the final grid.
     std::size_t blockTarget = 0;         ///< The re-batching target the build used.
     double trimWeight = 0.0;             ///< The weight threshold the build used.
@@ -272,12 +286,24 @@ private:
     // partition and the re-batching cannot drift between them.  The seed
     // record carries each atom's level identity and counts; the build fills
     // in what only the final point set can report.
-    /// One atom's resolved quadrature: the radial grid and the angular nodes
-    /// its level selected.
+    /// One angular basis a pruned level can select: its size and its nodes.
+    struct AngularBasis {
+        std::size_t angularPoints = 0;                 ///< Its Lebedev size.
+        std::vector<std::array<double, 3>> nodes;      ///< Unit-sphere nodes.
+        std::vector<double> weights;                   ///< One weight per node.
+    };
+
+    /// One atom's resolved quadrature: the radial grid, the angular nodes its
+    /// level selected (unpruned), or the pruning schedule and the angular bases
+    /// it chooses from (pruned).
     struct AtomQuadrature {
         const RadialGrid* radial = nullptr; ///< The atom's radial grid.
-        std::span<const std::array<double, 3>> nodes; ///< Its angular nodes.
+        std::span<const std::array<double, 3>> nodes; ///< The single angular basis (unpruned).
         std::span<const double> nodeWeights;          ///< One weight per node.
+        const GridLevelDefinition* level = nullptr;   ///< The level definition when a level set is used.
+        std::span<const AngularBasis> bases = {};     ///< The level's angular bases (pruned).
+        int atomicNumber = 0;                         ///< The element, for the SG-1 row group.
+        double braggSlaterRadius = 0.0;               ///< R_BS(Z) in Bohr (pruned levels).
     };
 
     static Result<BlockGrid> Build(const Geometry& geometry,

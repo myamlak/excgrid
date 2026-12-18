@@ -128,10 +128,22 @@ struct PointId {
                                                   const GridBasis& basis,
                                                   const PointId& id);
 
+/// The point a build would generate for an identity with a chosen angular
+/// basis (a pruned shell picks its angular rule per radial shell).
+[[nodiscard]] std::array<double, 3> PointPosition(const Geometry& geometry,
+                                                  const RadialGrid& radial,
+                                                  const AngularGrid& angular,
+                                                  const PointId& id);
+
 /// The quadrature factor of a point: its radial weight times rho^2 times its
 /// angular weight, all of it independent of the geometry.
 /// \returns The factor q, so that the point's grid weight is q * W_owner.
 [[nodiscard]] double PointQuadrature(const GridBasis& basis, const PointId& id);
+
+/// The quadrature factor for a chosen angular basis.
+[[nodiscard]] double PointQuadrature(const RadialGrid& radial,
+                                     const AngularGrid& angular,
+                                     const PointId& id);
 
 /// The coordinate derivatives of one grid point: its owner's 3 x 3 identity
 /// block inside a 3 x 3N frame, and a second derivative identically zero.
@@ -158,6 +170,15 @@ void EvaluatePointCoordinates(std::size_t owner,
 /// \param out Receives the weight and its derivatives.
 void EvaluatePointWeight(const Geometry& geometry,
                          const GridBasis& basis,
+                         const PointId& id,
+                         DerivativeScratch& scratch,
+                         PointWeightDerivatives& out);
+
+/// Evaluates one point with a chosen angular basis (a pruned shell picks its
+/// angular rule per radial shell).
+void EvaluatePointWeight(const Geometry& geometry,
+                         const RadialGrid& radial,
+                         const AngularGrid& angular,
                          const PointId& id,
                          DerivativeScratch& scratch,
                          PointWeightDerivatives& out);

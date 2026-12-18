@@ -160,21 +160,34 @@ Result<GridBasis> MakeGridBasis(const GridParams& params) {
 }
 
 std::array<double, 3> PointPosition(const Geometry& geometry,
-                                    const GridBasis& basis,
+                                    const RadialGrid& radial,
+                                    const AngularGrid& angular,
                                     const PointId& id) {
     const std::array<double, 3>& center = geometry.atoms[id.atom].position;
-    const double radius = basis.radial.Points()[id.radial];
-    const std::array<double, 3> node = basis.angular.Point(id.angular);
+    const double radius = radial.Points()[id.radial];
+    const std::array<double, 3> node = angular.Point(id.angular);
 
     return {center[0] + radius * node[0],
             center[1] + radius * node[1],
             center[2] + radius * node[2]};
 }
 
-double PointQuadrature(const GridBasis& basis, const PointId& id) {
-    const double radius = basis.radial.Points()[id.radial];
+std::array<double, 3> PointPosition(const Geometry& geometry,
+                                    const GridBasis& basis,
+                                    const PointId& id) {
+    return PointPosition(geometry, basis.radial, basis.angular, id);
+}
 
-    return basis.radial.Weights()[id.radial] * radius * radius * basis.angular.Weight(id.angular);
+double PointQuadrature(const RadialGrid& radial,
+                       const AngularGrid& angular,
+                       const PointId& id) {
+    const double radius = radial.Points()[id.radial];
+
+    return radial.Weights()[id.radial] * radius * radius * angular.Weight(id.angular);
+}
+
+double PointQuadrature(const GridBasis& basis, const PointId& id) {
+    return PointQuadrature(basis.radial, basis.angular, id);
 }
 
 void EvaluatePointCoordinates(std::size_t owner,
@@ -200,14 +213,16 @@ void EvaluatePointCoordinates(std::size_t owner,
 }
 
 void EvaluatePointWeight(const Geometry& geometry,
-                         const GridBasis& basis,
+                         const RadialGrid& radial,
+                         const AngularGrid& angular,
                          const PointId& id,
                          DerivativeScratch& scratch,
                          PointWeightDerivatives& out) {
-    EvaluatePartitionWeight(geometry, PointPosition(geometry, basis, id), id.atom, scratch, out);
+    EvaluatePartitionWeight(geometry, PointPosition(geometry, radial, angular, id), id.atom,
+                            scratch, out);
 
     // q is constant in the geometry: it scales the value and every derivative alike.
-    const double quadrature = PointQuadrature(basis, id);
+    const double quadrature = PointQuadrature(radial, angular, id);
     out.value *= quadrature;
 
     for (double& entry : out.first)
@@ -235,6 +250,14 @@ void EvaluatePointWeight(const Geometry& geometry,
             }
         }
     }
+}
+
+void EvaluatePointWeight(const Geometry& geometry,
+                         const GridBasis& basis,
+                         const PointId& id,
+                         DerivativeScratch& scratch,
+                         PointWeightDerivatives& out) {
+    EvaluatePointWeight(geometry, basis.radial, basis.angular, id, scratch, out);
 }
 
 void EvaluatePartitionWeight(const Geometry& geometry,

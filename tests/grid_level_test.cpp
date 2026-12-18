@@ -7,7 +7,10 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <limits>
+#include <span>
 
 namespace {
 
@@ -169,9 +172,14 @@ TEST(GridLevelTest, TheBuildRecordDescribesTheFinalGrid) {
         EXPECT_EQ(atom.rawProductPoints, 75u * 302u);
         EXPECT_GT(atom.retainedPoints, 0u);
         EXPECT_LE(atom.retainedPoints, atom.rawProductPoints);
+        ASSERT_EQ(atom.shellHistogram.size(), 1u);
+        EXPECT_EQ(atom.shellHistogram[0].first, 302u);
+        EXPECT_EQ(atom.shellHistogram[0].second, 75u);
         retained += atom.retainedPoints;
     }
 
+    EXPECT_TRUE(record.levelSchedules.empty());
+    EXPECT_EQ(record.totalRawPoints, 75u * 302u * 3u);
     EXPECT_EQ(retained, grid->TotalPointCount());
     EXPECT_EQ(record.totalRetainedPoints, grid->TotalPointCount());
     EXPECT_EQ(record.blockCount, grid->BlockCount());
@@ -288,4 +296,199 @@ TEST(GridLevelTest, TheCustomRuleOverloadChecksTheRuleSizeExplicitly) {
         excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, mismatchedSet);
     ASSERT_FALSE(refused.has_value());
     EXPECT_EQ(refused.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    // A pruned level is never served through the custom-rule overload, even
+    // when its maximum angular count equals the rule's size.
+    constexpr std::array<excgrid::AngularRegion, 3> kPrunedFifty = {{
+        {std::numeric_limits<double>::infinity(), 50, excgrid::kPruningRowHydrogenHelium},
+        {std::numeric_limits<double>::infinity(), 50, excgrid::kPruningRowLithiumNeon},
+        {std::numeric_limits<double>::infinity(), 50, excgrid::kPruningRowHeavier},
+    }};
+    const std::array<excgrid::GridLevelDefinition, 1> pruned = {
+        {{2, 75, 50, "pruned-rule", kPrunedFifty}}};
+    const excgrid::GridLevelSet prunedSet{pruned, assignments};
+    const auto prunedRefused =
+        excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, prunedSet);
+    ASSERT_FALSE(prunedRefused.has_value());
+    EXPECT_EQ(prunedRefused.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+TEST(GridLevelTest, TheBuildRecordCarriesThePruningSchedule) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {excgrid::kFinePrunedGridLevelDefinition}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 3}, {1, 3}, {2, 3}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_TRUE(grid.has_value());
+
+    const excgrid::GridBuildRecord& record = grid->BuildRecord();
+    ASSERT_EQ(record.levelSchedules.size(), 1u);
+    EXPECT_EQ(record.levelSchedules[0].level, 3u);
+    ASSERT_EQ(record.levelSchedules[0].regions.size(),
+              excgrid::kFinePrunedAngularSchedule.size());
+
+    for (std::size_t i = 0; i < excgrid::kFinePrunedAngularSchedule.size(); ++i)
+    {
+        const excgrid::AngularRegion& actual = record.levelSchedules[0].regions[i];
+        const excgrid::AngularRegion& expected = excgrid::kFinePrunedAngularSchedule[i];
+        EXPECT_EQ(actual.rowGroup, expected.rowGroup);
+        EXPECT_EQ(actual.angularPoints, expected.angularPoints);
+        EXPECT_EQ(actual.upperRadiusRatio, expected.upperRadiusRatio);
+    }
+
+    std::size_t totalRaw = 0;
+    std::size_t totalRetained = 0;
+
+    for (const excgrid::AtomGridRecord& atom : record.atoms)
+    {
+        EXPECT_EQ(atom.level, 3u);
+        EXPECT_EQ(atom.radialPoints, 90u);
+        EXPECT_EQ(atom.angularPoints, 434u);
+        ASSERT_GT(atom.shellHistogram.size(), 1u);
+        EXPECT_LT(atom.shellHistogram.size(), 90u);
+
+        std::size_t shells = 0;
+        std::size_t raw = 0;
+        std::size_t previous = 0;
+
+        for (const auto& [angular, count] : atom.shellHistogram)
+        {
+            EXPECT_GE(angular, previous);
+            EXPECT_LE(angular, 434u);
+            EXPECT_GT(count, 0u);
+            previous = angular;
+            shells += count;
+            raw += angular * count;
+        }
+
+        EXPECT_EQ(shells, 90u);
+        EXPECT_EQ(raw, atom.rawProductPoints);
+        EXPECT_LT(raw, 90u * 434u);
+        EXPECT_LE(atom.retainedPoints, atom.rawProductPoints);
+        totalRaw += atom.rawProductPoints;
+        totalRetained += atom.retainedPoints;
+    }
+
+    EXPECT_EQ(record.totalRawPoints, totalRaw);
+    EXPECT_EQ(record.totalRetainedPoints, totalRetained);
+    EXPECT_EQ(record.totalRetainedPoints, grid->TotalPointCount());
+    EXPECT_GT(record.totalRawPoints, record.totalRetainedPoints);
+
+    // A mixed grid records only the pruned level that is actually used; the
+    // legacy atom's histogram still has its single angular count.
+    const std::array<excgrid::AtomGridLevel, 3> mixedAssignments = {{{0, 3}, {1, 1}, {2, 1}}};
+    const excgrid::GridLevelSet mixed{definitions, mixedAssignments};
+    const auto mixedGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, mixed);
+    ASSERT_TRUE(mixedGrid.has_value());
+    const excgrid::GridBuildRecord& mixedRecord = mixedGrid->BuildRecord();
+    ASSERT_EQ(mixedRecord.levelSchedules.size(), 1u);
+    EXPECT_EQ(mixedRecord.levelSchedules[0].level, 3u);
+    EXPECT_EQ(mixedRecord.atoms[0].level, 3u);
+    EXPECT_EQ(mixedRecord.atoms[1].level, 1u);
+    ASSERT_EQ(mixedRecord.atoms[1].shellHistogram.size(), 1u);
+    EXPECT_EQ(mixedRecord.atoms[1].shellHistogram[0].first, 302u);
+    EXPECT_EQ(mixedRecord.atoms[1].shellHistogram[0].second, 75u);
+}
+
+TEST(GridLevelTest, AMalformedPruningScheduleIsRefused) {
+    const excgrid::Geometry geometry = Water();
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+
+    const auto attempt = [&](std::size_t maximum,
+                             std::span<const excgrid::AngularRegion> schedule) {
+        const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+            {{2, 20, maximum, "bad-pruned", schedule}}};
+        const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+        const excgrid::GridLevelSet levels{definitions, assignments};
+        return excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    };
+
+    {
+        // Only one row group: hydrogen-helium.
+        constexpr std::array<excgrid::AngularRegion, 1> schedule = {
+            {kInf, 26, excgrid::kPruningRowHydrogenHelium}};
+        const auto result = attempt(26, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+    {
+        // The hydrogen-helium row never closes at +infinity.
+        constexpr std::array<excgrid::AngularRegion, 4> schedule = {{
+            {0.25, 6, excgrid::kPruningRowHydrogenHelium},
+            {0.5, 26, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 26, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto result = attempt(26, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+    {
+        // Bounds must strictly increase within a row.
+        constexpr std::array<excgrid::AngularRegion, 5> schedule = {{
+            {0.5, 6, excgrid::kPruningRowHydrogenHelium},
+            {0.25, 14, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 26, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 26, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto result = attempt(26, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+    {
+        // A non-Lebedev angular size.
+        constexpr std::array<excgrid::AngularRegion, 3> schedule = {{
+            {kInf, 300, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 434, excgrid::kPruningRowLithiumNeon},
+            {kInf, 434, excgrid::kPruningRowHeavier},
+        }};
+        const auto result = attempt(434, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kAngularSizeUnavailable);
+    }
+    {
+        // A region larger than the level's declared maximum.
+        constexpr std::array<excgrid::AngularRegion, 3> schedule = {{
+            {kInf, 26, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 50, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto result = attempt(26, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+    {
+        // The declared maximum is not attained by any region.
+        constexpr std::array<excgrid::AngularRegion, 3> schedule = {{
+            {kInf, 26, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 26, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto result = attempt(50, schedule);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+    {
+        // A zero angular size and an unknown row group.
+        constexpr std::array<excgrid::AngularRegion, 3> zero = {{
+            {kInf, 0, excgrid::kPruningRowHydrogenHelium},
+            {kInf, 26, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto zeroResult = attempt(26, zero);
+        ASSERT_FALSE(zeroResult.has_value());
+        EXPECT_EQ(zeroResult.error(), excgrid::ErrorCode::kInvalidArgument);
+
+        constexpr std::array<excgrid::AngularRegion, 3> badRow = {{
+            {kInf, 26, 3},
+            {kInf, 26, excgrid::kPruningRowLithiumNeon},
+            {kInf, 26, excgrid::kPruningRowHeavier},
+        }};
+        const auto rowResult = attempt(26, badRow);
+        ASSERT_FALSE(rowResult.has_value());
+        EXPECT_EQ(rowResult.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
 }

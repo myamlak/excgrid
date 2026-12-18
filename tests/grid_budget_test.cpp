@@ -23,11 +23,17 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <iomanip>
+#include <limits>
+#include <map>
 #include <numbers>
+#include <sstream>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -282,6 +288,192 @@ excgrid::Result<excgrid::BlockGrid> BuildAt(const excgrid::Geometry& geometry,
     return excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
 }
 
+std::string Scientific(double value) {
+    std::ostringstream text;
+    text << std::scientific << std::setprecision(3) << value;
+    return text.str();
+}
+
+struct BudgetErrors {
+    double smooth = 0.0;
+    double narrow = 0.0;
+};
+
+BudgetErrors WorstErrors(const excgrid::BlockGrid& grid,
+                         const std::vector<TestFunction>& suite) {
+    BudgetErrors errors;
+
+    for (const TestFunction& function : suite)
+    {
+        const double error = RelativeError(Integral(grid, function), function.truth);
+
+        if (function.narrow)
+        {
+            errors.narrow = error;
+        }
+        else
+        {
+            errors.smooth = std::max(errors.smooth, error);
+        }
+    }
+
+    return errors;
+}
+
+struct PointWeight {
+    std::array<double, 3> position{};
+    double weight = 0.0;
+};
+
+std::vector<PointWeight> CollectPoints(const excgrid::BlockGrid& grid) {
+    std::vector<PointWeight> points;
+    points.reserve(grid.TotalPointCount());
+
+    for (const excgrid::Block& block : grid.Blocks())
+    {
+        for (std::size_t p = 0; p < block.pointCount; ++p)
+        {
+            points.push_back({block.points[p], block.weights[p]});
+        }
+    }
+
+    return points;
+}
+
+using BucketKey = std::array<long long, 3>;
+
+BucketKey Quantize(const std::array<double, 3>& position) {
+    constexpr double kScale = 1e7;
+    return {std::llround(position[0] * kScale), std::llround(position[1] * kScale),
+            std::llround(position[2] * kScale)};
+}
+
+std::map<BucketKey, std::vector<PointWeight>> Bucketize(
+    const std::vector<PointWeight>& points) {
+    std::map<BucketKey, std::vector<PointWeight>> buckets;
+
+    for (const PointWeight& point : points)
+    {
+        buckets[Quantize(point.position)].push_back(point);
+    }
+
+    return buckets;
+}
+
+struct SymmetryStats {
+    double worstPosition = 0.0;
+    double worstWeightRelative = 0.0;
+};
+
+// The pruned grid maps onto itself under every signed-axis operation in
+// \p group: same point count, same weights to 1e-14, same positions.
+void ExpectPointSetInvariant(const excgrid::Geometry& geometry,
+                             const excgrid::GridLevelDefinition& definition,
+                             std::span<const std::array<int, 3>> group,
+                             SymmetryStats* stats = nullptr) {
+    const auto grid = BuildAt(geometry, definition);
+    ASSERT_TRUE(grid.has_value());
+    const std::vector<PointWeight> points = CollectPoints(*grid);
+    const auto original = Bucketize(points);
+    double worstPosition = 0.0;
+    double worstWeightRelative = 0.0;
+
+    for (const std::array<int, 3>& signs : group)
+    {
+        SCOPED_TRACE(::testing::Message()
+                     << "signs " << signs[0] << ' ' << signs[1] << ' ' << signs[2]);
+        std::vector<PointWeight> transformed;
+        transformed.reserve(points.size());
+
+        for (const PointWeight& point : points)
+        {
+            PointWeight moved;
+            moved.position = {static_cast<double>(signs[0]) * point.position[0],
+                              static_cast<double>(signs[1]) * point.position[1],
+                              static_cast<double>(signs[2]) * point.position[2]};
+            moved.weight = point.weight;
+            transformed.push_back(moved);
+        }
+
+        const auto image = Bucketize(transformed);
+        EXPECT_EQ(image.size(), original.size());
+
+        std::size_t matched = 0;
+        for (const auto& [key, leftBucket] : original)
+        {
+            const auto found = image.find(key);
+            ASSERT_NE(found, image.end())
+                << "no image bucket for " << key[0] << ' ' << key[1] << ' ' << key[2];
+            const std::vector<PointWeight>& rightBucket = found->second;
+            ASSERT_EQ(rightBucket.size(), leftBucket.size());
+            std::vector<bool> used(rightBucket.size(), false);
+
+            for (const PointWeight& point : leftBucket)
+            {
+                std::size_t best = rightBucket.size();
+                double bestPosition = 1e9;
+                for (std::size_t candidate = 0; candidate < rightBucket.size(); ++candidate)
+                {
+                    if (used[candidate])
+                    {
+                        continue;
+                    }
+                    const PointWeight& other = rightBucket[candidate];
+                    const double dx = std::abs(point.position[0] - other.position[0]);
+                    const double dy = std::abs(point.position[1] - other.position[1]);
+                    const double dz = std::abs(point.position[2] - other.position[2]);
+                    const double distance = std::max({dx, dy, dz});
+                    if (distance < bestPosition)
+                    {
+                        bestPosition = distance;
+                        best = candidate;
+                    }
+                }
+                ASSERT_LT(best, rightBucket.size())
+                    << "unmatched point in bucket " << key[0] << ' ' << key[1] << ' ' << key[2];
+                used[best] = true;
+                const double weightDifference =
+                    std::abs(point.weight - rightBucket[best].weight);
+                worstPosition = std::max(worstPosition, bestPosition);
+                worstWeightRelative = std::max(
+                    worstWeightRelative,
+                    weightDifference /
+                        std::max({1.0, std::abs(point.weight), std::abs(rightBucket[best].weight)}));
+                ++matched;
+            }
+        }
+
+        EXPECT_EQ(matched, points.size());
+    }
+
+    if (stats != nullptr)
+    {
+        stats->worstPosition = worstPosition;
+        stats->worstWeightRelative = worstWeightRelative;
+    }
+    EXPECT_LE(worstPosition, 1e-11);
+    EXPECT_LE(worstWeightRelative, 1e-14);
+}
+
+excgrid::Geometry AlignedWaterC2v() {
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({8, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.0, 1.437, 0.943}});
+    geometry.atoms.push_back({1, {0.0, -1.437, 0.943}});
+    return geometry;
+}
+
+excgrid::Geometry AlignedEthyleneD2h() {
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({6, {1.237, 0.0, 0.0}});
+    geometry.atoms.push_back({6, {-1.237, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {2.043, 0.987, 0.0}});
+    geometry.atoms.push_back({1, {2.043, -0.987, 0.0}});
+    geometry.atoms.push_back({1, {-2.043, 0.987, 0.0}});
+    geometry.atoms.push_back({1, {-2.043, -0.987, 0.0}});
+    return geometry;
+}
+
 } // namespace
 
 // The contract: on every fixture, the fine level's worst-case smooth-function
@@ -371,4 +563,205 @@ TEST(GridBudgetTest, AWrongLevelAssignmentIsCaught) {
     // error over the correct one's.
     EXPECT_GE(legacyError / fineError, 10.0);
     EXPECT_GE(wrongAngularError / fineError, 10.0);
+}
+
+// ---- version 2: the pruned level -------------------------------------------
+
+// The pre-registered version-2 contract: the pruned level's worst smooth error
+// does not exceed fine's on every fixture, its interstitial probe stays within
+// the same capped bar form, and benzene keeps at least 30% fewer points.
+TEST(GridBudgetTest, ThePrunedLevelMeetsTheVersionTwoContract) {
+    bool sawBenzene = false;
+
+    for (const Fixture& fixture : Fixtures())
+    {
+        SCOPED_TRACE(fixture.name);
+        const std::vector<TestFunction> suite = Suite(fixture.geometry);
+
+        const auto fine = BuildAt(fixture.geometry, excgrid::kFineGridLevelDefinition);
+        ASSERT_TRUE(fine.has_value());
+        const auto pruned = BuildAt(fixture.geometry, excgrid::kFinePrunedGridLevelDefinition);
+        ASSERT_TRUE(pruned.has_value());
+
+        const BudgetErrors fineErrors = WorstErrors(*fine, suite);
+        const BudgetErrors prunedErrors = WorstErrors(*pruned, suite);
+
+        EXPECT_LE(prunedErrors.smooth, fineErrors.smooth)
+            << "pruned worst smooth error " << prunedErrors.smooth << " exceeds fine "
+            << fineErrors.smooth;
+        EXPECT_LE(prunedErrors.narrow, std::max(2.0 * fineErrors.narrow, 0.05))
+            << "pruned interstitial error " << prunedErrors.narrow << " exceeds its bar (fine "
+            << fineErrors.narrow << ")";
+        EXPECT_LT(prunedErrors.smooth, 1e-3)
+            << "pruned worst smooth error " << prunedErrors.smooth;
+
+        if (fixture.name == "benzene")
+        {
+            sawBenzene = true;
+            EXPECT_LE(pruned->TotalPointCount() * 10, fine->TotalPointCount() * 7)
+                << "benzene reduction below 30%: pruned " << pruned->TotalPointCount()
+                << " vs fine " << fine->TotalPointCount();
+            RecordProperty("benzene_pruned_points", std::to_string(pruned->TotalPointCount()));
+            RecordProperty("benzene_fine_points", std::to_string(fine->TotalPointCount()));
+        }
+    }
+
+    EXPECT_TRUE(sawBenzene);
+}
+
+// Pre-registered negative control: the over-pruned schedule (the literal
+// NWChem-shaped low counts with the valence region at 194) must fail the
+// version-2 contract on at least one fixture.
+TEST(GridBudgetTest, AnOverPrunedScheduleFailsTheContract) {
+    constexpr std::array<excgrid::AngularRegion, 15> kOverPrunedSchedule = {{
+        {0.25, 50, excgrid::kPruningRowHydrogenHelium},
+        {0.5, 86, excgrid::kPruningRowHydrogenHelium},
+        {1.0, 350, excgrid::kPruningRowHydrogenHelium},
+        {4.5, 194, excgrid::kPruningRowHydrogenHelium},
+        {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowHydrogenHelium},
+        {0.1667, 50, excgrid::kPruningRowLithiumNeon},
+        {0.5, 86, excgrid::kPruningRowLithiumNeon},
+        {0.9, 350, excgrid::kPruningRowLithiumNeon},
+        {3.5, 194, excgrid::kPruningRowLithiumNeon},
+        {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowLithiumNeon},
+        {0.1, 50, excgrid::kPruningRowHeavier},
+        {0.4, 86, excgrid::kPruningRowHeavier},
+        {0.8, 350, excgrid::kPruningRowHeavier},
+        {2.5, 194, excgrid::kPruningRowHeavier},
+        {std::numeric_limits<double>::infinity(), 350, excgrid::kPruningRowHeavier},
+    }};
+    const excgrid::GridLevelDefinition overPruned{3, 90, 350, "over-pruned",
+                                                  kOverPrunedSchedule};
+
+    std::size_t failedFixtures = 0;
+    for (const Fixture& fixture : Fixtures())
+    {
+        SCOPED_TRACE(fixture.name);
+        const std::vector<TestFunction> suite = Suite(fixture.geometry);
+        const auto fine = BuildAt(fixture.geometry, excgrid::kFineGridLevelDefinition);
+        ASSERT_TRUE(fine.has_value());
+        const auto over = BuildAt(fixture.geometry, overPruned);
+        ASSERT_TRUE(over.has_value());
+
+        const BudgetErrors fineErrors = WorstErrors(*fine, suite);
+        const BudgetErrors overErrors = WorstErrors(*over, suite);
+        const bool fails = overErrors.smooth > fineErrors.smooth ||
+                           overErrors.narrow > std::max(2.0 * fineErrors.narrow, 0.05);
+        if (fails)
+        {
+            ++failedFixtures;
+        }
+        if (fixture.name == "water")
+        {
+            EXPECT_GT(overErrors.smooth, fineErrors.smooth)
+                << "the over-pruned control is not caught on water";
+        }
+    }
+
+    EXPECT_EQ(failedFixtures, Fixtures().size());
+}
+
+// Rotational invariance: on the rotationally covariant members of the suite
+// (the stress functions carry a lab-axis harmonic about a moved frame), the
+// pruned grid's water-versus-rotated drift stays within the version-1 bar of
+// the legacy grid's drift.
+TEST(GridBudgetTest, ThePrunedLevelIsRotationallyInvariant) {
+    const std::vector<Fixture> fixtures = Fixtures();
+    const Fixture& waterFixture = fixtures[0];
+    const Fixture& rotatedFixture = fixtures[1];
+    ASSERT_EQ(waterFixture.name, "water");
+    ASSERT_EQ(rotatedFixture.name, "water_rotated");
+
+    const auto waterLegacy = excgrid::BlockGrid::Create(waterFixture.geometry);
+    ASSERT_TRUE(waterLegacy.has_value());
+    const auto rotatedLegacy = excgrid::BlockGrid::Create(rotatedFixture.geometry);
+    ASSERT_TRUE(rotatedLegacy.has_value());
+    const auto waterPruned =
+        BuildAt(waterFixture.geometry, excgrid::kFinePrunedGridLevelDefinition);
+    ASSERT_TRUE(waterPruned.has_value());
+    const auto rotatedPruned =
+        BuildAt(rotatedFixture.geometry, excgrid::kFinePrunedGridLevelDefinition);
+    ASSERT_TRUE(rotatedPruned.has_value());
+
+    const std::vector<TestFunction> waterSuite = Suite(waterFixture.geometry);
+    const std::vector<TestFunction> rotatedSuite = Suite(rotatedFixture.geometry);
+    ASSERT_EQ(waterSuite.size(), rotatedSuite.size());
+
+    double legacySmooth = 0.0;
+    double legacyNarrow = 0.0;
+    double prunedSmooth = 0.0;
+    double prunedNarrow = 0.0;
+
+    for (std::size_t f = 0; f < waterSuite.size(); ++f)
+    {
+        bool covariant = true;
+        for (const Term& term : waterSuite[f].terms)
+        {
+            if (term.harmonic != 0)
+            {
+                covariant = false;
+            }
+        }
+        if (!covariant)
+        {
+            continue;
+        }
+
+        const double legacyDrift =
+            std::abs(Integral(*waterLegacy, waterSuite[f]) -
+                     Integral(*rotatedLegacy, rotatedSuite[f])) /
+            std::max(std::abs(waterSuite[f].truth), 1.0);
+        const double prunedDrift =
+            std::abs(Integral(*waterPruned, waterSuite[f]) -
+                     Integral(*rotatedPruned, rotatedSuite[f])) /
+            std::max(std::abs(waterSuite[f].truth), 1.0);
+
+        if (waterSuite[f].narrow)
+        {
+            legacyNarrow = legacyDrift;
+            prunedNarrow = prunedDrift;
+        }
+        else
+        {
+            legacySmooth = std::max(legacySmooth, legacyDrift);
+            prunedSmooth = std::max(prunedSmooth, prunedDrift);
+        }
+    }
+
+    EXPECT_LE(prunedSmooth, legacySmooth)
+        << "pruned rotational drift " << prunedSmooth << " exceeds legacy " << legacySmooth;
+    EXPECT_LE(prunedNarrow, std::max(2.0 * legacyNarrow, 0.05))
+        << "pruned narrow rotational drift " << prunedNarrow << " exceeds its bar (legacy "
+        << legacyNarrow << ")";
+    RecordProperty("legacy_smooth_drift", Scientific(legacySmooth));
+    RecordProperty("pruned_smooth_drift", Scientific(prunedSmooth));
+}
+
+// Point-group symmetry: in the aligned frame every operation is a signed axis
+// flip, the Lebedev rules are octahedrally invariant and the schedule depends
+// only on Z and r/R_BS, so the pruned point set maps onto itself exactly.
+TEST(GridBudgetTest, ThePrunedGridIsInvariantUnderItsPointGroup) {
+    constexpr std::array<std::array<int, 3>, 4> kC2v = {{
+        {{1, 1, 1}},
+        {{-1, 1, 1}},
+        {{1, -1, 1}},
+        {{-1, -1, 1}},
+    }};
+    SymmetryStats waterStats;
+    ExpectPointSetInvariant(AlignedWaterC2v(), excgrid::kFinePrunedGridLevelDefinition, kC2v,
+                            &waterStats);
+
+    constexpr std::array<std::array<int, 3>, 8> kD2h = {{
+        {{1, 1, 1}},   {{1, 1, -1}},   {{1, -1, 1}},   {{1, -1, -1}},
+        {{-1, 1, 1}},  {{-1, 1, -1}},  {{-1, -1, 1}},  {{-1, -1, -1}},
+    }};
+    SymmetryStats ethyleneStats;
+    ExpectPointSetInvariant(AlignedEthyleneD2h(), excgrid::kFinePrunedGridLevelDefinition, kD2h,
+                            &ethyleneStats);
+
+    RecordProperty("water_worst_position", Scientific(waterStats.worstPosition));
+    RecordProperty("water_worst_weight_relative", Scientific(waterStats.worstWeightRelative));
+    RecordProperty("ethylene_worst_position", Scientific(ethyleneStats.worstPosition));
+    RecordProperty("ethylene_worst_weight_relative",
+                   Scientific(ethyleneStats.worstWeightRelative));
 }

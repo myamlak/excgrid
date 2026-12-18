@@ -414,7 +414,7 @@ molecule type). Output contract ([`include/excgrid/grid.hpp`](../include/excgrid
 ### 5.1 Grid levels
 
 A build may resolve a **level** per atom: `GridLevelId`,
-`GridLevelDefinition{id, radialPoints, angularPoints, name}`,
+`GridLevelDefinition{id, radialPoints, angularPoints, name, pruning}`,
 `AtomGridLevel{atomIndex, level}` and `GridLevelSet{definitions, assignments}`
 ([`include/excgrid/grid_level.hpp`](../include/excgrid/grid_level.hpp)). An
 empty assignment span means the legacy level (`kLegacyGridLevel` = 1, 75 x 302)
@@ -422,12 +422,13 @@ for every atom; an explicit assignment must name exactly one entry per atom.
 The legacy `Create(geometry, params)` overload keeps its own code path and its
 output is bitwise unchanged.
 
-The catalog carries two levels:
+The catalog carries three levels:
 
 | ID | Definition | Points per atom |
 |---|---|---|
 | 1 | `kLegacyGridLevelDefinition` ("legacy") | 75 radial x 302 angular |
 | 2 | `kFineGridLevelDefinition` ("fine") | 90 radial x 434 angular |
+| 3 | `kFinePrunedGridLevelDefinition` ("fine-pruned") | 90 radial, shell-wise angular schedule |
 
 The fine level was frozen by an accuracy contract, not chosen: on a fixed,
 analytically integrable integrand suite over six fixtures (water, rotated
@@ -438,25 +439,57 @@ wrong-level control and the owner's 2026-12-03 decision are in
 `docs/records/grid-levels-0.17.0.md`; the contract itself is asserted by
 `tests/grid_budget_test.cpp`.
 
+A level may also carry a shell-wise angular **pruning** schedule: a non-empty
+`std::span<const AngularRegion>` on `GridLevelDefinition`, where
+`AngularRegion{upperRadiusRatio, angularPoints, rowGroup}` assigns shells with
+`r / R_BS(Z)` at or below `upperRadiusRatio` (and above the previous region's
+bound in the same row group) the given Lebedev count. The row groups are
+hydrogen-helium (`kPruningRowHydrogenHelium`, Z <= 2), lithium-neon
+(`kPruningRowLithiumNeon`, 3 <= Z <= 10) and heavier (`kPruningRowHeavier`,
+Z > 10), with the SG-1 bounds 0.25/0.5/1.0/4.5, 0.1667/0.5/0.9/3.5 and
+0.1/0.4/0.8/2.5, each ending at +infinity. Every row must be present and
+closed, its bounds strictly increasing, every count a shipped Lebedev size not
+above `angularPoints`, and the maximum count equal to `angularPoints`; a
+malformed schedule refuses with `kInvalidArgument`, an unshipped size with
+`kAngularSizeUnavailable`. An empty schedule is the unpruned level and leaves
+the legacy and fine grids bitwise unchanged.
+
+`kFinePrunedGridLevelDefinition` (id 3, "fine-pruned") is the shipped pruned
+level: 90 radial points with the SG-1/NWChem shell-wise schedule in units of
+the atom's Bragg-Slater radius. Its counts are 110/194/434/434/434 for H-He and
+Li-Ne and 86/302/302/434/434 for heavier elements (434 in the valence and outer
+regions). The budget suite version 2, the negative control, the rotation and
+symmetry checks and the provider evidence are in
+`docs/records/grid-pruning-0.28.0.md`; the contract itself is asserted by
+`tests/grid_budget_test.cpp`.
+
 `BlockGrid::BuildRecord()` states the final grid: each atom's level ID, both
-point counts, the raw radial x angular product and the retained points, plus
-the block count, total points, re-batching target, trim threshold and whether
-a caller-supplied angular rule was used. The record states the final grid,
-never a provisional one a caller evaluated before choosing its levels.
+point counts, the raw radial x angular product (for a pruned level, radial
+times the resolved per-shell angular count), the retained points and a
+per-shell angular-count histogram `(angular points, shells)`; plus the schedule
+of every used pruned level (`levelSchedules`, so a pruned run is reproducible
+without the catalog source), total raw and retained points, block count,
+re-batching target, trim threshold and whether a caller-supplied angular rule
+was used. The record states the final grid, never a provisional one a caller
+evaluated before choosing its levels.
 
 Refusals are by name: `kUnknownLevel` for an assignment without a definition,
-`kAngularSizeUnavailable` for a non-Lebedev angular count,
-`kInvalidArgument` for a malformed assignment or a custom rule whose size
-disagrees with a used level, and `kMissingBraggSlaterRadius` for an element
-outside the 46-entry Bragg-Slater table — there is no silent 1.0 A fallback,
-and the derivative provider refuses the same geometries.
+`kAngularSizeUnavailable` for a non-Lebedev angular count or an unshipped
+pruning size, `kInvalidArgument` for a malformed assignment, a malformed
+pruning schedule, a custom rule whose size disagrees with a used level, or a
+custom rule on a used pruned level (pruning is Lebedev-only), and
+`kMissingBraggSlaterRadius` for an element outside the 46-entry Bragg-Slater
+table — there is no silent 1.0 A fallback, and the derivative provider refuses
+the same geometries.
 
 `CreateGridDerivativeProvider(geometry, params, levels, order)` builds the
-derivative provider for a levelled grid: each point's product-grid identity is
-recovered against its own atom's level quadrature, so the gradient path
-differentiates the same grid the energy was reported on. A provider built from
-`params` alone cannot describe a levelled grid and refuses a levelled block
-with `kRefusedUndifferentiableGrid` — never a wrong derivative.
+derivative provider for a levelled grid, including a pruned level: each point's
+radial index comes from its distance, the shell's angular size from `r/R_BS(Z)`
+and the schedule, and its angular node by alignment against that size's basis.
+The gradient path therefore differentiates the same grid the energy was
+reported on. A provider built from `params` alone cannot describe a levelled
+grid and refuses a levelled block with `kRefusedUndifferentiableGrid` — never a
+wrong derivative.
 
 ## 6. D3 dispersion
 

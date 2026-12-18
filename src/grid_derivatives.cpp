@@ -56,14 +56,58 @@ constexpr double kIdentityTolerance = 1e-12;
 /// block is called a different grid's.
 constexpr double kWeightTolerance = 1e-10;
 
+/// One atom's angular basis set: a single basis for an unpruned level, or one
+/// per distinct angular size of a pruning schedule (ascending by size).
+struct AtomBasis {
+    std::vector<derivs::GridBasis> bases; ///< The angular bases; radial is the same in each.
+    std::vector<std::vector<double>> nodes; ///< Flat angular nodes per basis.
+    std::vector<AngularRegion> pruning; ///< Copied schedule; empty for an unpruned level.
+    std::uint8_t rowGroup = 0; ///< The atom's SG-1 row group.
+    double braggSlaterRadius = 0.0; ///< R_BS(Z) in Bohr.
+
+    /// The basis index for a shell at \p radius.
+    [[nodiscard]] std::size_t Select(double radius) const noexcept {
+        if (pruning.empty())
+        {
+            return 0;
+        }
+
+        const double ratio = radius / braggSlaterRadius;
+        for (const AngularRegion& region : pruning)
+        {
+            if (region.rowGroup == rowGroup && ratio <= region.upperRadiusRatio)
+            {
+                for (std::size_t i = 0; i < bases.size(); ++i)
+                {
+                    if (bases[i].angular.Size() == region.angularPoints)
+                    {
+                        return i;
+                    }
+                }
+                return 0;
+            }
+        }
+        return 0;
+    }
+};
+
+[[nodiscard]] std::vector<double> FlatNodes(const AngularGrid& angular) {
+    std::vector<double> flat(3U * angular.Size());
+    for (std::size_t node = 0; node < angular.Size(); ++node)
+    {
+        const std::array<double, 3> direction = angular.Point(node);
+        std::copy(direction.begin(), direction.end(), flat.begin() + (3U * node));
+    }
+    return flat;
+}
+
 /// Recovers the product-grid identity of a block point from its position; the
 /// identity is accepted only when rebuilding the position reproduces the point.
-/// \param nodes The angular nodes, flat, three per node.
+/// \param atomBasis The owner atom's angular bases and pruning schedule.
 /// \param out Receives the identity, when there is one.
 /// \returns Whether the point is one of this grid's.
 [[nodiscard]] bool RecoverIdentity(const Geometry& geometry,
-                                   const derivs::GridBasis& basis,
-                                   std::span<const double> nodes,
+                                   const AtomBasis& atomBasis,
                                    const Block& block,
                                    std::size_t index,
                                    derivs::PointId& out) {
@@ -79,7 +123,7 @@ constexpr double kWeightTolerance = 1e-10;
         return false;
     }
 
-    const std::span<const double> radii = basis.radial.Points();
+    const std::span<const double> radii = atomBasis.bases.front().radial.Points();
     const auto above = std::lower_bound(radii.begin(), radii.end(), distance);
     std::size_t radial = 0;
     if (above == radii.begin())
@@ -99,9 +143,14 @@ constexpr double kWeightTolerance = 1e-10;
     out.atom = atom;
     out.radial = radial;
 
+    const std::size_t basisIndex = atomBasis.Select(radii[radial]);
+    const derivs::GridBasis& basis = atomBasis.bases[basisIndex];
+    const std::vector<double>& nodes = atomBasis.nodes[basisIndex];
+
     const auto reproduces = [&](std::size_t angular) {
         out.angular = angular;
-        const std::array<double, 3> rebuilt = derivs::PointPosition(geometry, basis, out);
+        const std::array<double, 3> rebuilt =
+            derivs::PointPosition(geometry, basis.radial, basis.angular, out);
         for (std::size_t k = 0; k < 3; ++k)
         {
             if (std::abs(rebuilt[k] - point[k]) > kIdentityTolerance * (1.0 + std::abs(point[k])))
@@ -133,29 +182,17 @@ constexpr double kWeightTolerance = 1e-10;
 
 /// The geometry, the quadratures, the trim threshold and the work arrays.
 struct BlockGridDerivativeProvider::State {
-    State(Geometry molecule, std::vector<derivs::GridBasis> perAtomBasis, double threshold,
+    State(Geometry molecule, std::vector<AtomBasis> perAtomBasis, double threshold,
           derivs::DerivativeOrder depth, derivs::DerivativeScratch work) :
         geometry(std::move(molecule)),
         basis(std::move(perAtomBasis)),
         trimWeight(threshold),
         order(depth),
         scratch(std::move(work)) {
-        nodes.resize(basis.size());
-        for (std::size_t atom = 0; atom < basis.size(); ++atom)
-        {
-            nodes[atom].resize(3U * basis[atom].angular.Size());
-            for (std::size_t node = 0; node < basis[atom].angular.Size(); ++node)
-            {
-                const std::array<double, 3> direction = basis[atom].angular.Point(node);
-                std::copy(direction.begin(), direction.end(),
-                          nodes[atom].begin() + (3U * node));
-            }
-        }
     }
 
     Geometry geometry; ///< The molecule, as the grid was built for it.
-    std::vector<derivs::GridBasis> basis; ///< One atom's quadrature half each.
-    std::vector<std::vector<double>> nodes; ///< Per atom, the angular nodes, flat.
+    std::vector<AtomBasis> basis; ///< One atom's angular bases each.
     double trimWeight = 0.0; ///< The build's threshold for keeping a point.
     derivs::DerivativeOrder order = derivs::DerivativeOrder::kFirst; ///< What to compute.
 
@@ -185,12 +222,15 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Ge
     }
 
     // Every atom carries the same quadrature half on this path.
-    std::vector<derivs::GridBasis> perAtom;
+    std::vector<AtomBasis> perAtom;
     perAtom.reserve(geometry.atoms.size());
 
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
-        perAtom.push_back(*basis);
+        AtomBasis atomBasis;
+        atomBasis.nodes.push_back(FlatNodes(basis->angular));
+        atomBasis.bases.push_back(*basis);
+        perAtom.push_back(std::move(atomBasis));
     }
 
     return BlockGridDerivativeProvider(std::make_unique<State>(
@@ -209,8 +249,24 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         return std::unexpected(resolved.error());
     }
 
-    // One quadrature half per catalog entry, then one per atom.
-    std::vector<derivs::GridBasis> byLevel;
+    const derivs::DerivativeOrder depth = order == DerivativeOrder::kSecond
+                                              ? derivs::DerivativeOrder::kSecond
+                                              : derivs::DerivativeOrder::kFirst;
+
+    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
+    if (!scratch)
+    {
+        return std::unexpected(scratch.error());
+    }
+
+    // One set of angular bases per catalog entry, then one per atom.
+    struct LevelBases {
+        std::vector<derivs::GridBasis> bases;
+        std::vector<std::vector<double>> nodes;
+        std::vector<AngularRegion> pruning;
+    };
+
+    std::vector<LevelBases> byLevel;
     byLevel.reserve(resolved->catalog.size());
 
     for (const GridLevelDefinition& level : resolved->catalog)
@@ -222,32 +278,57 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
             return std::unexpected(radial.error());
         }
 
-        auto angular = AngularGrid::Create(level.angularPoints);
+        LevelBases entry;
+        entry.pruning.assign(level.pruning.begin(), level.pruning.end());
 
-        if (!angular)
+        std::vector<std::size_t> sizes;
+
+        if (level.pruning.empty())
         {
-            return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+            sizes.push_back(level.angularPoints);
+        }
+        else
+        {
+            for (const AngularRegion& region : level.pruning)
+            {
+                if (std::find(sizes.begin(), sizes.end(), region.angularPoints) == sizes.end())
+                {
+                    sizes.push_back(region.angularPoints);
+                }
+            }
+            std::sort(sizes.begin(), sizes.end());
         }
 
-        byLevel.push_back({std::move(*radial), std::move(*angular)});
+        for (const std::size_t size : sizes)
+        {
+            auto angular = AngularGrid::Create(size);
+
+            if (!angular)
+            {
+                return std::unexpected(ErrorCode::kAngularSizeUnavailable);
+            }
+
+            derivs::GridBasis gridBasis{*radial, std::move(*angular)};
+            entry.nodes.push_back(FlatNodes(gridBasis.angular));
+            entry.bases.push_back(std::move(gridBasis));
+        }
+
+        byLevel.push_back(std::move(entry));
     }
 
-    const derivs::DerivativeOrder depth = order == DerivativeOrder::kSecond
-                                              ? derivs::DerivativeOrder::kSecond
-                                              : derivs::DerivativeOrder::kFirst;
-
-    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
-    if (!scratch)
-    {
-        return std::unexpected(scratch.error());
-    }
-
-    std::vector<derivs::GridBasis> perAtom;
+    std::vector<AtomBasis> perAtom;
     perAtom.reserve(geometry.atoms.size());
 
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
-        perAtom.push_back(byLevel[resolved->perAtom[a]]);
+        const LevelBases& level = byLevel[resolved->perAtom[a]];
+        AtomBasis atomBasis;
+        atomBasis.bases = level.bases;
+        atomBasis.nodes = level.nodes;
+        atomBasis.pruning = level.pruning;
+        atomBasis.rowGroup = internal::PruningRowGroup(geometry.atoms[a].atomicNumber);
+        atomBasis.braggSlaterRadius = scratch->radius[a];
+        perAtom.push_back(std::move(atomBasis));
     }
 
     return BlockGridDerivativeProvider(std::make_unique<State>(
@@ -309,8 +390,8 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         for (std::size_t index = 0; index < block.pointCount; ++index)
         {
             const std::size_t owner = block.atomIndex[index];
-            if (!RecoverIdentity(state.geometry, state.basis[owner], state.nodes[owner], block,
-                                 index, state.identity[index]))
+            if (!RecoverIdentity(state.geometry, state.basis[owner], block, index,
+                                 state.identity[index]))
             {
                 return DerivativeStatus::kRefusedUndifferentiableGrid;
             }
@@ -338,7 +419,11 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
 
         if (weights)
         {
-            derivs::EvaluatePointWeight(state.geometry, state.basis[owner],
+            const AtomBasis& atomBasis = state.basis[owner];
+            const std::size_t basisIndex = atomBasis.Select(
+                atomBasis.bases.front().radial.Points()[state.identity[index].radial]);
+            const derivs::GridBasis& basis = atomBasis.bases[basisIndex];
+            derivs::EvaluatePointWeight(state.geometry, basis.radial, basis.angular,
                                         state.identity[index], state.scratch, state.weight);
             const double carried = block.weights[index];
 
