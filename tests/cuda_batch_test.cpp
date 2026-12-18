@@ -10,10 +10,15 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <string_view>
 #include <vector>
+
+#if defined(EXCGRID_TEST_HAS_CUDA_BACKEND)
+#include <cuda_runtime.h>
+#endif
 
 namespace {
 
@@ -70,6 +75,36 @@ constexpr std::array<excgrid::Component, 7> kFirstComponents = {
     excgrid::Component::SigmaBb, excgrid::Component::TauA,
     excgrid::Component::TauB,
 };
+
+#if defined(EXCGRID_TEST_HAS_CUDA_BACKEND)
+struct DeviceBlock {
+    void* pointer = nullptr;
+
+    explicit DeviceBlock(std::size_t bytes) {
+        if (cudaMalloc(&pointer, bytes) != cudaSuccess) {
+            pointer = nullptr;
+        }
+    }
+
+    ~DeviceBlock() {
+        if (pointer != nullptr) {
+            cudaFree(pointer);
+        }
+    }
+
+    DeviceBlock(const DeviceBlock&) = delete;
+    DeviceBlock& operator=(const DeviceBlock&) = delete;
+
+    template <typename T>
+    T* As() const {
+        return static_cast<T*>(pointer);
+    }
+};
+
+bool SameBits(double left, double right) {
+    return std::bit_cast<std::uint64_t>(left) == std::bit_cast<std::uint64_t>(right);
+}
+#endif
 
 } // namespace
 
@@ -162,6 +197,28 @@ TEST(CudaBatchTest, TheDeviceEntryIsNamedNotBuiltInACpuOnlyBuild) {
                                                               outputs, second),
               excgrid::xc::XcStatus::kCudaNotBuilt);
 #endif
+
+    excgrid::xc::DeviceBatchPointInputs residentInputs;
+    residentInputs.mask = excgrid::ComponentMask::Collinear();
+    residentInputs.count = 0;
+    excgrid::xc::DeviceBatchPointOutputs residentOutputs;
+    excgrid::xc::DeviceBatchSecondDerivativeOutputs residentSecond;
+
+#if defined(EXCGRID_TEST_HAS_CUDA_BACKEND)
+    EXPECT_NE(excgrid::xc::EvaluateBatchCudaResident(*functional, residentInputs,
+                                                     residentOutputs),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+    EXPECT_NE(excgrid::xc::EvaluateBatchCudaResidentSecondDerivatives(
+                  *functional, residentInputs, residentOutputs, residentSecond),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+#else
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResident(*functional, residentInputs,
+                                                     residentOutputs),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResidentSecondDerivatives(
+                  *functional, residentInputs, residentOutputs, residentSecond),
+              excgrid::xc::XcStatus::kCudaNotBuilt);
+#endif
 }
 
 TEST(CudaBatchTest, TheHostSecondDerivativeBatchEqualsTheScalarMaterialisingPath) {
@@ -231,3 +288,243 @@ TEST(CudaBatchTest, AShortSecondDerivativeBlockIsRefusedBeforeAnyPoint) {
                                                               outputs, second),
               excgrid::xc::XcStatus::kInvalidSpan);
 }
+
+#if defined(EXCGRID_TEST_HAS_CUDA_BACKEND)
+// The resident entry points validate pointers, masks and the second-derivative
+// block before any launch, and a host-only functional is refused by name.
+TEST(CudaBatchTest, TheResidentEntryPointsValidateShapeBeforeLaunch) {
+    const excgrid::XcFunctional* functional = excgrid::FindFunctional("pbe");
+    ASSERT_NE(functional, nullptr);
+
+    excgrid::xc::DeviceBatchPointInputs inputs;
+    inputs.mask = excgrid::ComponentMask::Collinear();
+    inputs.count = 4;
+    excgrid::xc::DeviceBatchPointOutputs outputs;
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResident(*functional, inputs, outputs),
+              excgrid::xc::XcStatus::kInvalidSpan);
+
+    inputs.mask = {};
+    inputs.count = 0;
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResident(*functional, inputs, outputs),
+              excgrid::xc::XcStatus::kInvalidSpan);
+
+    double scratch[4] = {};
+    excgrid::KernelStatus statuses[4] = {};
+    inputs.mask = excgrid::ComponentMask::Collinear();
+    inputs.count = 4;
+    inputs.rhoA = scratch;
+    inputs.rhoB = scratch;
+    inputs.sigmaAa = scratch;
+    inputs.sigmaAb = scratch;
+    inputs.sigmaBb = scratch;
+    inputs.tauA = scratch;
+    inputs.tauB = scratch;
+    outputs.exc = scratch;
+    outputs.vrhoA = scratch;
+    outputs.vrhoB = scratch;
+    outputs.vsigmaAa = scratch;
+    outputs.vsigmaAb = scratch;
+    outputs.vsigmaBb = scratch;
+    outputs.vtauA = scratch;
+    outputs.vtauB = scratch;
+    outputs.pointStatus = statuses;
+
+    excgrid::xc::DeviceBatchSecondDerivativeOutputs second;
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResidentSecondDerivatives(
+                  *functional, inputs, outputs, second),
+              excgrid::xc::XcStatus::kInvalidSpan);
+
+    const excgrid::Result<const excgrid::XcFunctional*> resolved =
+        excgrid::ResolveFunctional("cam_b3lyp", excgrid::ConsumerSupport{true});
+    ASSERT_TRUE(resolved.has_value());
+    const excgrid::XcFunctional* hostOnly = *resolved;
+    ASSERT_NE(hostOnly, nullptr);
+
+    excgrid::xc::DeviceBatchPointInputs emptyInputs;
+    emptyInputs.mask = excgrid::ComponentMask::Collinear();
+    emptyInputs.count = 0;
+    excgrid::xc::DeviceBatchPointOutputs emptyOutputs;
+    EXPECT_EQ(excgrid::xc::EvaluateBatchCudaResident(*hostOnly, emptyInputs, emptyOutputs),
+              excgrid::xc::XcStatus::kInvalidFunctional);
+}
+
+// The resident entry points run the same kernels on caller-owned device
+// buffers on the caller's stream; their outputs, statuses and packed matrices
+// are bit-identical to the copying entry points on the same inputs.
+TEST(CudaBatchTest, TheResidentDeviceBatchMatchesTheCopyBatchBitwise) {
+    int deviceCount = 0;
+    if (cudaGetDeviceCount(&deviceCount) != cudaSuccess || deviceCount <= 0) {
+        GTEST_SKIP() << "no CUDA device";
+    }
+
+    cudaStream_t stream = nullptr;
+    ASSERT_EQ(cudaStreamCreate(&stream), cudaSuccess);
+    struct StreamGuard {
+        cudaStream_t value;
+        ~StreamGuard() {
+            if (value != nullptr) {
+                cudaStreamDestroy(value);
+            }
+        }
+    } guard{stream};
+
+    for (const std::string_view name : {"slater", "pbe", "tpss"}) {
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        ASSERT_NE(functional, nullptr) << name;
+
+        SoaBatch copyBatch(kPoints);
+        Fill(copyBatch);
+        excgrid::BatchPointOutputs copyOutputs = copyBatch.Outputs();
+        ASSERT_EQ(excgrid::xc::EvaluateBatchCuda(*functional, copyBatch.Inputs(), copyOutputs),
+                  excgrid::xc::XcStatus::kSuccess)
+            << name;
+
+        SoaBatch copySecondBatch(kPoints);
+        Fill(copySecondBatch);
+        excgrid::BatchPointOutputs copySecondOutputs = copySecondBatch.Outputs();
+        const std::uint32_t activeBits =
+            copyBatch.Inputs().mask.bits & functional->SecondDerivativeMask().bits;
+        const std::size_t components = excgrid::ComponentMask{activeBits}.ActiveCount();
+        const std::size_t entries = components * (components + 1) / 2;
+        std::vector<double> copyUpper(entries * kPoints);
+        excgrid::xc::BatchSecondDerivativeOutputs copySecond{copyUpper, {}, 0};
+        ASSERT_EQ(excgrid::xc::EvaluateBatchCudaSecondDerivatives(
+                      *functional, copySecondBatch.Inputs(), copySecondOutputs, copySecond),
+                  excgrid::xc::XcStatus::kSuccess)
+            << name;
+
+        constexpr std::size_t kInputs = 7;
+        constexpr std::size_t kOutputs = 8;
+        const std::size_t totalDoubles = (kInputs + kOutputs + entries) * kPoints;
+        DeviceBlock doubles(totalDoubles * sizeof(double));
+        DeviceBlock statuses(kPoints * sizeof(excgrid::KernelStatus));
+        ASSERT_NE(doubles.pointer, nullptr) << name;
+        ASSERT_NE(statuses.pointer, nullptr) << name;
+
+        double* base = doubles.As<double>();
+        double* rawInputs[kInputs] = {};
+        const std::array<const std::vector<double>*, kInputs> hostInputs = {
+            &copyBatch.rhoA,    &copyBatch.rhoB,    &copyBatch.sigmaAa, &copyBatch.sigmaAb,
+            &copyBatch.sigmaBb, &copyBatch.tauA,    &copyBatch.tauB};
+
+        for (std::size_t i = 0; i < kInputs; ++i) {
+            rawInputs[i] = base + i * kPoints;
+            ASSERT_EQ(cudaMemcpy(rawInputs[i], hostInputs[i]->data(),
+                                 kPoints * sizeof(double), cudaMemcpyHostToDevice),
+                      cudaSuccess)
+                << name;
+        }
+
+        double* rawOutputs[kOutputs] = {};
+        const std::array<const std::vector<double>*, kOutputs> referenceOutputs = {
+            &copyBatch.exc,      &copyBatch.vrhoA,    &copyBatch.vrhoB,
+            &copyBatch.vsigmaAa, &copyBatch.vsigmaAb, &copyBatch.vsigmaBb,
+            &copyBatch.vtauA,    &copyBatch.vtauB};
+
+        for (std::size_t i = 0; i < kOutputs; ++i) {
+            rawOutputs[i] = base + (kInputs + i) * kPoints;
+        }
+
+        double* rawUpper = base + (kInputs + kOutputs) * kPoints;
+        excgrid::KernelStatus* rawStatus = statuses.As<excgrid::KernelStatus>();
+
+        excgrid::xc::DeviceBatchPointInputs deviceInputs;
+        deviceInputs.rhoA = rawInputs[0];
+        deviceInputs.rhoB = rawInputs[1];
+        deviceInputs.sigmaAa = rawInputs[2];
+        deviceInputs.sigmaAb = rawInputs[3];
+        deviceInputs.sigmaBb = rawInputs[4];
+        deviceInputs.tauA = rawInputs[5];
+        deviceInputs.tauB = rawInputs[6];
+        deviceInputs.mask = copyBatch.Inputs().mask;
+        deviceInputs.count = kPoints;
+
+        excgrid::xc::DeviceBatchPointOutputs deviceOutputs;
+        deviceOutputs.exc = rawOutputs[0];
+        deviceOutputs.vrhoA = rawOutputs[1];
+        deviceOutputs.vrhoB = rawOutputs[2];
+        deviceOutputs.vsigmaAa = rawOutputs[3];
+        deviceOutputs.vsigmaAb = rawOutputs[4];
+        deviceOutputs.vsigmaBb = rawOutputs[5];
+        deviceOutputs.vtauA = rawOutputs[6];
+        deviceOutputs.vtauB = rawOutputs[7];
+        deviceOutputs.pointStatus = rawStatus;
+
+        ASSERT_EQ(excgrid::xc::EvaluateBatchCudaResident(
+                      *functional, deviceInputs, deviceOutputs, static_cast<void*>(stream)),
+                  excgrid::xc::XcStatus::kSuccess)
+            << name;
+        ASSERT_EQ(cudaStreamSynchronize(stream), cudaSuccess) << name;
+
+        for (std::size_t channel = 0; channel < kOutputs; ++channel) {
+            std::vector<double> resident(kPoints);
+            ASSERT_EQ(cudaMemcpy(resident.data(), rawOutputs[channel],
+                                 kPoints * sizeof(double), cudaMemcpyDeviceToHost),
+                      cudaSuccess)
+                << name;
+            for (std::size_t i = 0; i < kPoints; ++i) {
+                ASSERT_TRUE(SameBits(resident[i], (*referenceOutputs[channel])[i]))
+                    << name << " channel " << channel << " point " << i;
+            }
+        }
+
+        std::vector<excgrid::KernelStatus> residentStatus(kPoints);
+        ASSERT_EQ(cudaMemcpy(residentStatus.data(), rawStatus,
+                             kPoints * sizeof(excgrid::KernelStatus), cudaMemcpyDeviceToHost),
+                  cudaSuccess)
+            << name;
+        for (std::size_t i = 0; i < kPoints; ++i) {
+            EXPECT_EQ(residentStatus[i], copyOutputs.pointStatus[i])
+                << name << " point " << i;
+        }
+
+        excgrid::xc::DeviceBatchSecondDerivativeOutputs deviceSecond;
+        deviceSecond.upper = rawUpper;
+        ASSERT_EQ(excgrid::xc::EvaluateBatchCudaResidentSecondDerivatives(
+                      *functional, deviceInputs, deviceOutputs, deviceSecond,
+                      static_cast<void*>(stream)),
+                  excgrid::xc::XcStatus::kSuccess)
+            << name;
+        EXPECT_EQ(deviceSecond.entries, entries) << name;
+        EXPECT_EQ(deviceSecond.mask.bits, activeBits) << name;
+        ASSERT_EQ(cudaStreamSynchronize(stream), cudaSuccess) << name;
+
+        const std::array<const std::vector<double>*, kOutputs> secondReferences = {
+            &copySecondBatch.exc,      &copySecondBatch.vrhoA,
+            &copySecondBatch.vrhoB,    &copySecondBatch.vsigmaAa,
+            &copySecondBatch.vsigmaAb, &copySecondBatch.vsigmaBb,
+            &copySecondBatch.vtauA,    &copySecondBatch.vtauB};
+
+        for (std::size_t channel = 0; channel < kOutputs; ++channel) {
+            std::vector<double> resident(kPoints);
+            ASSERT_EQ(cudaMemcpy(resident.data(), rawOutputs[channel],
+                                 kPoints * sizeof(double), cudaMemcpyDeviceToHost),
+                      cudaSuccess)
+                << name;
+            for (std::size_t i = 0; i < kPoints; ++i) {
+                ASSERT_TRUE(SameBits(resident[i], (*secondReferences[channel])[i]))
+                    << name << " second channel " << channel << " point " << i;
+            }
+        }
+
+        ASSERT_EQ(cudaMemcpy(residentStatus.data(), rawStatus,
+                             kPoints * sizeof(excgrid::KernelStatus), cudaMemcpyDeviceToHost),
+                  cudaSuccess)
+            << name;
+        for (std::size_t i = 0; i < kPoints; ++i) {
+            EXPECT_EQ(residentStatus[i], copySecondOutputs.pointStatus[i])
+                << name << " second point " << i;
+        }
+
+        std::vector<double> residentUpper(entries * kPoints);
+        ASSERT_EQ(cudaMemcpy(residentUpper.data(), rawUpper,
+                             entries * kPoints * sizeof(double), cudaMemcpyDeviceToHost),
+                  cudaSuccess)
+            << name;
+        for (std::size_t i = 0; i < entries * kPoints; ++i) {
+            ASSERT_TRUE(SameBits(residentUpper[i], copyUpper[i]))
+                << name << " upper entry " << i;
+        }
+    }
+}
+#endif

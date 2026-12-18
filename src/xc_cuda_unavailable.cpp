@@ -17,4 +17,15 @@ XcStatus EvaluateBatchCudaSecondDerivatives(const XcFunctional&, const BatchPoin
     return XcStatus::kCudaNotBuilt;
 }
 
+XcStatus EvaluateBatchCudaResident(const XcFunctional&, const DeviceBatchPointInputs&,
+                                   DeviceBatchPointOutputs&, void*) noexcept {
+    return XcStatus::kCudaNotBuilt;
+}
+
+XcStatus EvaluateBatchCudaResidentSecondDerivatives(
+    const XcFunctional&, const DeviceBatchPointInputs&, DeviceBatchPointOutputs&,
+    DeviceBatchSecondDerivativeOutputs&, void*) noexcept {
+    return XcStatus::kCudaNotBuilt;
+}
+
 } // namespace excgrid::xc

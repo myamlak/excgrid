@@ -33,6 +33,38 @@ int main() {
         return 1;
     }
 
+    excgrid::xc::DeviceBatchPointInputs residentInputs;
+    residentInputs.rhoA = rhoA.data();
+    residentInputs.rhoB = rhoB.data();
+    residentInputs.sigmaAa = zero.data();
+    residentInputs.sigmaAb = zero.data();
+    residentInputs.sigmaBb = zero.data();
+    residentInputs.tauA = zero.data();
+    residentInputs.tauB = zero.data();
+    residentInputs.mask = excgrid::ComponentMask::Collinear();
+    residentInputs.count = count;
+
+    excgrid::xc::DeviceBatchPointOutputs residentOutputs;
+    residentOutputs.exc = exc.data();
+    residentOutputs.vrhoA = zero.data();
+    residentOutputs.vrhoB = zero.data();
+    residentOutputs.vsigmaAa = zero.data();
+    residentOutputs.vsigmaAb = zero.data();
+    residentOutputs.vsigmaBb = zero.data();
+    residentOutputs.vtauA = zero.data();
+    residentOutputs.vtauB = zero.data();
+    residentOutputs.pointStatus = status.data();
+    excgrid::xc::DeviceBatchSecondDerivativeOutputs residentSecond;
+
+    if (excgrid::xc::EvaluateBatchCudaResident(*functional, residentInputs, residentOutputs)
+            != excgrid::xc::XcStatus::kCudaNotBuilt
+        || excgrid::xc::EvaluateBatchCudaResidentSecondDerivatives(
+               *functional, residentInputs, residentOutputs, residentSecond)
+               != excgrid::xc::XcStatus::kCudaNotBuilt) {
+        std::printf("unexpected resident status\n");
+        return 1;
+    }
+
     std::printf("device consumer ok: kCudaNotBuilt\n");
     return 0;
 }

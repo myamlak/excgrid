@@ -20,6 +20,20 @@ int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits
                                          const double* const* inputs, double* const* outputs,
                                          double* upper, std::size_t count, int entries);
 
+int LaunchEvaluateBatchResident(int functionalId, unsigned int maskBits,
+                                const double* const* inputs, double* const* outputs,
+                                excgrid::KernelStatus* pointStatus, std::size_t count,
+                                void* stream);
+
+int LaunchEvaluateBatchResidentSecondDerivatives(int functionalId, unsigned int maskBits,
+                                                 const double* const* inputs,
+                                                 double* const* outputs, double* upper,
+                                                 excgrid::KernelStatus* pointStatus,
+                                                 std::size_t count, int entries, void* stream);
+
+int LaunchFillStatus(excgrid::KernelStatus* pointStatus, std::size_t count,
+                     excgrid::KernelStatus value, void* stream);
+
 } // namespace excgrid::device
 
 namespace excgrid::xc {
@@ -40,6 +54,32 @@ bool ShapeIsValid(const BatchPointInputs& inputs, const BatchPointOutputs& outpu
         && outputs.pointStatus.size() == count;
 
     return lengths && (inputs.mask.bits & required.bits) == required.bits;
+}
+
+bool DeviceShapeIsValid(const DeviceBatchPointInputs& inputs,
+                        const DeviceBatchPointOutputs& outputs,
+                        ComponentMask required) noexcept {
+    if ((inputs.mask.bits & required.bits) != required.bits)
+    {
+        return false;
+    }
+
+    if (inputs.count == 0)
+    {
+        return true;
+    }
+
+    const bool inputsPresent = inputs.rhoA != nullptr && inputs.rhoB != nullptr &&
+                               inputs.sigmaAa != nullptr && inputs.sigmaAb != nullptr &&
+                               inputs.sigmaBb != nullptr && inputs.tauA != nullptr &&
+                               inputs.tauB != nullptr;
+    const bool outputsPresent = outputs.exc != nullptr && outputs.vrhoA != nullptr &&
+                                outputs.vrhoB != nullptr && outputs.vsigmaAa != nullptr &&
+                                outputs.vsigmaAb != nullptr && outputs.vsigmaBb != nullptr &&
+                                outputs.vtauA != nullptr && outputs.vtauB != nullptr &&
+                                outputs.pointStatus != nullptr;
+
+    return inputsPresent && outputsPresent;
 }
 
 int ResolveFunctionalId(const XcFunctional& functional) noexcept {
@@ -193,6 +233,121 @@ XcStatus EvaluateBatchCudaSecondDerivatives(const XcFunctional& functional,
     }
 
     return XcStatus::kSuccess;
+}
+
+XcStatus EvaluateBatchCudaResident(const XcFunctional& functional,
+                                   const DeviceBatchPointInputs& inputs,
+                                   DeviceBatchPointOutputs& outputs, void* stream) noexcept {
+    if (!DeviceShapeIsValid(inputs, outputs, functional.RequiredMask()))
+    {
+        return XcStatus::kInvalidSpan;
+    }
+
+    const int functionalId = ResolveFunctionalId(functional);
+
+    if (functionalId < 0 || device::DeviceIsHostOnly(functionalId))
+    {
+        return XcStatus::kInvalidFunctional;
+    }
+
+    int deviceCount = 0;
+    if (cudaGetDeviceCount(&deviceCount) != cudaSuccess || deviceCount <= 0)
+    {
+        return XcStatus::kNoDevice;
+    }
+
+    if (inputs.count == 0)
+    {
+        return XcStatus::kSuccess;
+    }
+
+    const double* deviceInputs[7] = {inputs.rhoA,     inputs.rhoB,     inputs.sigmaAa,
+                                     inputs.sigmaAb,  inputs.sigmaBb,  inputs.tauA,
+                                     inputs.tauB};
+    double* deviceOutputs[8] = {outputs.exc,      outputs.vrhoA,    outputs.vrhoB,
+                                outputs.vsigmaAa, outputs.vsigmaAb, outputs.vsigmaBb,
+                                outputs.vtauA,    outputs.vtauB};
+
+    return MapLaunchStatus(device::LaunchEvaluateBatchResident(
+        functionalId, inputs.mask.bits, deviceInputs, deviceOutputs, outputs.pointStatus,
+        inputs.count, stream));
+}
+
+XcStatus EvaluateBatchCudaResidentSecondDerivatives(
+    const XcFunctional& functional, const DeviceBatchPointInputs& inputs,
+    DeviceBatchPointOutputs& outputs, DeviceBatchSecondDerivativeOutputs& second,
+    void* stream) noexcept {
+    if (!DeviceShapeIsValid(inputs, outputs, functional.RequiredMask()))
+    {
+        return XcStatus::kInvalidSpan;
+    }
+
+    const ComponentMask active{inputs.mask.bits & functional.SecondDerivativeMask().bits};
+    const std::size_t components = active.ActiveCount();
+    const std::size_t entries = components * (components + 1) / 2;
+
+    if (entries != 0 && inputs.count != 0 && second.upper == nullptr)
+    {
+        return XcStatus::kInvalidSpan;
+    }
+
+    const int functionalId = ResolveFunctionalId(functional);
+
+    if (functionalId < 0 || device::DeviceIsHostOnly(functionalId))
+    {
+        return XcStatus::kInvalidFunctional;
+    }
+
+    if (device::DeviceSecondDerivativeEntries(functionalId) != static_cast<int>(entries))
+    {
+        return XcStatus::kUnsupportedDerivativeOrder;
+    }
+
+    second.mask = active;
+    second.entries = entries;
+
+    const KernelStatus coverage =
+        SecondDerivativeStatus(inputs.mask, functional.RequiredMask(),
+                               functional.SecondDerivativeMask());
+
+    if (coverage != KernelStatus::kOk)
+    {
+        int deviceCount = 0;
+        if (cudaGetDeviceCount(&deviceCount) != cudaSuccess || deviceCount <= 0)
+        {
+            return XcStatus::kNoDevice;
+        }
+
+        if (inputs.count == 0)
+        {
+            return XcStatus::kSuccess;
+        }
+
+        return MapLaunchStatus(
+            device::LaunchFillStatus(outputs.pointStatus, inputs.count, coverage, stream));
+    }
+
+    int deviceCount = 0;
+    if (cudaGetDeviceCount(&deviceCount) != cudaSuccess || deviceCount <= 0)
+    {
+        return XcStatus::kNoDevice;
+    }
+
+    if (inputs.count == 0)
+    {
+        return XcStatus::kSuccess;
+    }
+
+    const double* deviceInputs[7] = {inputs.rhoA,     inputs.rhoB,     inputs.sigmaAa,
+                                     inputs.sigmaAb,  inputs.sigmaBb,  inputs.tauA,
+                                     inputs.tauB};
+    double* deviceOutputs[8] = {outputs.exc,      outputs.vrhoA,    outputs.vrhoB,
+                                outputs.vsigmaAa, outputs.vsigmaAb, outputs.vsigmaBb,
+                                outputs.vtauA,    outputs.vtauB};
+
+    return MapLaunchStatus(device::LaunchEvaluateBatchResidentSecondDerivatives(
+        functionalId, inputs.mask.bits, deviceInputs, deviceOutputs, second.upper,
+        outputs.pointStatus, inputs.count, static_cast<int>(entries), stream));
 }
 
 } // namespace excgrid::xc
