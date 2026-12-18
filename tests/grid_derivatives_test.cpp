@@ -1033,5 +1033,6 @@ TEST(GridDerivativeProviderTest, AParamsProviderRefusesAPrunedGrid) {
         }
     }
 
-    EXPECT_GT(refusals, 0u);
+    EXPECT_GT(grid->BlockCount(), 0u);
+    EXPECT_EQ(refusals, grid->BlockCount());
 }

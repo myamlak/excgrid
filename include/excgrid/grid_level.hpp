@@ -14,7 +14,7 @@ namespace excgrid {
 /// \ingroup excgrid-grid
 using GridLevelId = std::uint16_t;
 
-/// The legacy level: 75 radial points by 302 Lebedev angular points â€” the
+/// The legacy level: 75 radial points by 302 Lebedev angular points — the
 /// point grid every consumer has always received.
 /// \ingroup excgrid-grid
 inline constexpr GridLevelId kLegacyGridLevel = 1;

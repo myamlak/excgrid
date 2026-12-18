@@ -118,12 +118,12 @@ pre-registered 30% threshold.
 ### Negative control
 
 The over-pruned schedule (50, 86, 350, 194, 350 on all rows) fails the smooth
-contract on every multi-atom fixture: water 41,533 points, smooth 6.060e-05
-and narrow 4.761e-03; rotated water 41,658, 6.757e-05, 7.022e-03; ammonia
-50,580, 6.529e-04, 7.691e-02; methane 58,472, 9.340e-04, 1.283e-01; benzene
-122,842, 1.165e-04, 3.865e-01; palladium 14,580, 4.333e-12 smooth and 0.752
-narrow. Water's smooth error alone is 13x fine's, and benzene's narrow error
-exceeds its bar.
+contract on every fixture: water 41,533 points, smooth 6.060e-05 and narrow
+4.761e-03; rotated water 41,658, 6.757e-05, 7.022e-03; ammonia 50,580,
+6.529e-04, 7.691e-02; methane 58,472, 9.340e-04, 1.283e-01; benzene 122,842,
+1.165e-04, 3.865e-01; palladium 14,580, 4.333e-12 smooth (above fine's
+4.309e-12) and 0.752 narrow. Water's smooth error alone is 13x fine's, and
+benzene's narrow error exceeds its bar.
 
 ### Rotational invariance
 

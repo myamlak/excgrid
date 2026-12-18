@@ -520,7 +520,7 @@ TEST(GridBudgetTest, TheFineLevelNeverRegresses) {
     }
 }
 
-// The wrong-level control (§6.3): the pre-registered interstitial integrand on
+// The wrong-level control (Â§6.3): the pre-registered interstitial integrand on
 // the rotated-water fixture.  The correct assignment meets the control budget
 // of 1e-4; both wrong assignments -- the legacy level where the fine level is
 // required, and 90 x 350 -- exceed it tenfold.
@@ -658,7 +658,7 @@ TEST(GridBudgetTest, AnOverPrunedScheduleFailsTheContract) {
         }
     }
 
-    EXPECT_GT(failedFixtures, 0u);
+    EXPECT_EQ(failedFixtures, Fixtures().size());
 }
 
 // Rotational invariance: on the rotationally covariant members of the suite
