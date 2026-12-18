@@ -7,6 +7,7 @@
 # value on sample points, and no two names collide.
 #
 # Format: name exchange_fraction kernel:weight,kernel:weight,...
+# or:     name host-only        (a registered name with no device arm)
 # A kernel is a generated XcKernelValue function: the LDA kernels take
 # (rhoA, rhoB), the GGA kernels the five collinear inputs, and the tau
 # kernels (tau_x, tpss_x, tpss_c) all seven.
@@ -24,6 +25,8 @@ pw92 0.0 Pw92Correlation:1.0
 svwn 0.0 SlaterExchange:1.0,Vwn5Correlation:1.0
 spw92 0.0 SlaterExchange:1.0,Pw92Correlation:1.0
 becke88 0.0 Becke88Exchange:1.0
+# Host-only: the short-range exchange uses erf, whose device bounds are unmeasured.
+sr_becke88_w033 host-only
 pw91_x 0.0 Pw91Exchange:1.0
 pbe_x 0.0 PbeExchange:1.0
 revpbe_x 0.0 RevPbeExchange:1.0
@@ -41,6 +44,9 @@ rpbe 0.0 RpbeExchange:1.0,PbeCorrelation:1.0
 mpw91 0.0 MPw91Exchange:1.0,Pw91Correlation:1.0
 pbesol 0.0 PbeSolExchange:1.0,PbeCorrelation:1.0
 b3lyp 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,LypCorrelation:0.81
+# Host-only: a range-separated name has no device arm, and the device API
+# refuses it by name (kInvalidFunctional) rather than falling back to the host.
+cam_b3lyp host-only
 pbe0 0.25 PbeExchange:0.75,PbeCorrelation:1.0
 b3pw91 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,Pw91Correlation:0.81
 mpw1pw91 0.25 MPw91Exchange:0.75,Pw91Correlation:1.0

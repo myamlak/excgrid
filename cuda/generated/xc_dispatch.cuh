@@ -18,32 +18,34 @@ enum class FunctionalId : int {
     kSvwn = 4, // svwn
     kSpw92 = 5, // spw92
     kBecke88 = 6, // becke88
-    kPw91x = 7, // pw91_x
-    kPbex = 8, // pbe_x
-    kRevpbex = 9, // revpbe_x
-    kRpbex = 10, // rpbe_x
-    kMpw91x = 11, // mpw91_x
-    kPbesolx = 12, // pbesol_x
-    kLyp = 13, // lyp
-    kPbec = 14, // pbe_c
-    kPw91c = 15, // pw91_c
-    kP86 = 16, // p86
-    kPbe = 17, // pbe
-    kPw91 = 18, // pw91
-    kRevpbe = 19, // revpbe
-    kRpbe = 20, // rpbe
-    kMpw91 = 21, // mpw91
-    kPbesol = 22, // pbesol
-    kB3lyp = 23, // b3lyp
-    kPbe0 = 24, // pbe0
-    kB3pw91 = 25, // b3pw91
-    kMpw1pw91 = 26, // mpw1pw91
-    kBhandhlyp = 27, // bhandhlyp
-    kB3p86 = 28, // b3p86
-    kTaux = 29, // tau_x
-    kTpssx = 30, // tpss_x
-    kTpssc = 31, // tpss_c
-    kTpss = 32, // tpss
+    kSrbecke88w033 = 7, // sr_becke88_w033
+    kPw91x = 8, // pw91_x
+    kPbex = 9, // pbe_x
+    kRevpbex = 10, // revpbe_x
+    kRpbex = 11, // rpbe_x
+    kMpw91x = 12, // mpw91_x
+    kPbesolx = 13, // pbesol_x
+    kLyp = 14, // lyp
+    kPbec = 15, // pbe_c
+    kPw91c = 16, // pw91_c
+    kP86 = 17, // p86
+    kPbe = 18, // pbe
+    kPw91 = 19, // pw91
+    kRevpbe = 20, // revpbe
+    kRpbe = 21, // rpbe
+    kMpw91 = 22, // mpw91
+    kPbesol = 23, // pbesol
+    kB3lyp = 24, // b3lyp
+    kCamb3lyp = 25, // cam_b3lyp
+    kPbe0 = 26, // pbe0
+    kB3pw91 = 27, // b3pw91
+    kMpw1pw91 = 28, // mpw1pw91
+    kBhandhlyp = 29, // bhandhlyp
+    kB3p86 = 30, // b3p86
+    kTaux = 31, // tau_x
+    kTpssx = 32, // tpss_x
+    kTpssc = 33, // tpss_c
+    kTpss = 34, // tpss
 };
 
 /// Resolves a registered name to its device identifier, or -1 when the
@@ -61,32 +63,34 @@ inline int FindDeviceFunctionalId(const char* name) noexcept {
         {"svwn", 4},
         {"spw92", 5},
         {"becke88", 6},
-        {"pw91_x", 7},
-        {"pbe_x", 8},
-        {"revpbe_x", 9},
-        {"rpbe_x", 10},
-        {"mpw91_x", 11},
-        {"pbesol_x", 12},
-        {"lyp", 13},
-        {"pbe_c", 14},
-        {"pw91_c", 15},
-        {"p86", 16},
-        {"pbe", 17},
-        {"pw91", 18},
-        {"revpbe", 19},
-        {"rpbe", 20},
-        {"mpw91", 21},
-        {"pbesol", 22},
-        {"b3lyp", 23},
-        {"pbe0", 24},
-        {"b3pw91", 25},
-        {"mpw1pw91", 26},
-        {"bhandhlyp", 27},
-        {"b3p86", 28},
-        {"tau_x", 29},
-        {"tpss_x", 30},
-        {"tpss_c", 31},
-        {"tpss", 32},
+        {"sr_becke88_w033", 7},
+        {"pw91_x", 8},
+        {"pbe_x", 9},
+        {"revpbe_x", 10},
+        {"rpbe_x", 11},
+        {"mpw91_x", 12},
+        {"pbesol_x", 13},
+        {"lyp", 14},
+        {"pbe_c", 15},
+        {"pw91_c", 16},
+        {"p86", 17},
+        {"pbe", 18},
+        {"pw91", 19},
+        {"revpbe", 20},
+        {"rpbe", 21},
+        {"mpw91", 22},
+        {"pbesol", 23},
+        {"b3lyp", 24},
+        {"cam_b3lyp", 25},
+        {"pbe0", 26},
+        {"b3pw91", 27},
+        {"mpw1pw91", 28},
+        {"bhandhlyp", 29},
+        {"b3p86", 30},
+        {"tau_x", 31},
+        {"tpss_x", 32},
+        {"tpss_c", 33},
+        {"tpss", 34},
     };
 
     for (const Row& row : kRows) {
@@ -116,7 +120,7 @@ EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {
     case 4: return 0.0;
     case 5: return 0.0;
     case 6: return 0.0;
-    case 7: return 0.0;
+    case 7: return 0.0; // host-only
     case 8: return 0.0;
     case 9: return 0.0;
     case 10: return 0.0;
@@ -132,16 +136,18 @@ EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {
     case 20: return 0.0;
     case 21: return 0.0;
     case 22: return 0.0;
-    case 23: return 0.2;
-    case 24: return 0.25;
-    case 25: return 0.2;
+    case 23: return 0.0;
+    case 24: return 0.2;
+    case 25: return 0.0; // host-only
     case 26: return 0.25;
-    case 27: return 0.5;
-    case 28: return 0.2;
-    case 29: return 0.0;
-    case 30: return 0.0;
+    case 27: return 0.2;
+    case 28: return 0.25;
+    case 29: return 0.5;
+    case 30: return 0.2;
     case 31: return 0.0;
     case 32: return 0.0;
+    case 33: return 0.0;
+    case 34: return 0.0;
     default: return 0.0;
     }
 }
@@ -157,33 +163,45 @@ EXCGRID_HD inline int DeviceSecondDerivativeEntries(int id) noexcept {
     case 4: return 3; // svwn
     case 5: return 3; // spw92
     case 6: return 15; // becke88
-    case 7: return 15; // pw91_x
-    case 8: return 15; // pbe_x
-    case 9: return 15; // revpbe_x
-    case 10: return 15; // rpbe_x
-    case 11: return 15; // mpw91_x
-    case 12: return 15; // pbesol_x
-    case 13: return 15; // lyp
-    case 14: return 15; // pbe_c
-    case 15: return 15; // pw91_c
-    case 16: return 15; // p86
-    case 17: return 15; // pbe
-    case 18: return 15; // pw91
-    case 19: return 15; // revpbe
-    case 20: return 15; // rpbe
-    case 21: return 15; // mpw91
-    case 22: return 15; // pbesol
-    case 23: return 15; // b3lyp
-    case 24: return 15; // pbe0
-    case 25: return 15; // b3pw91
-    case 26: return 15; // mpw1pw91
-    case 27: return 15; // bhandhlyp
-    case 28: return 15; // b3p86
-    case 29: return 28; // tau_x
-    case 30: return 28; // tpss_x
-    case 31: return 28; // tpss_c
-    case 32: return 28; // tpss
+    case 7: return 0; // sr_becke88_w033 (host-only)
+    case 8: return 15; // pw91_x
+    case 9: return 15; // pbe_x
+    case 10: return 15; // revpbe_x
+    case 11: return 15; // rpbe_x
+    case 12: return 15; // mpw91_x
+    case 13: return 15; // pbesol_x
+    case 14: return 15; // lyp
+    case 15: return 15; // pbe_c
+    case 16: return 15; // pw91_c
+    case 17: return 15; // p86
+    case 18: return 15; // pbe
+    case 19: return 15; // pw91
+    case 20: return 15; // revpbe
+    case 21: return 15; // rpbe
+    case 22: return 15; // mpw91
+    case 23: return 15; // pbesol
+    case 24: return 15; // b3lyp
+    case 25: return 0; // cam_b3lyp (host-only)
+    case 26: return 15; // pbe0
+    case 27: return 15; // b3pw91
+    case 28: return 15; // mpw1pw91
+    case 29: return 15; // bhandhlyp
+    case 30: return 15; // b3p86
+    case 31: return 28; // tau_x
+    case 32: return 28; // tpss_x
+    case 33: return 28; // tpss_c
+    case 34: return 28; // tpss
     default: return 0;
+    }
+}
+
+/// Whether a device identifier is a host-only row: a registered name with
+/// no device arm, which every device entry refuses by name.
+EXCGRID_HD inline bool DeviceIsHostOnly(int id) noexcept {
+    switch (id) {
+    case 7: return true; // sr_becke88_w033
+    case 25: return true; // cam_b3lyp
+    default: return false;
     }
 }
 

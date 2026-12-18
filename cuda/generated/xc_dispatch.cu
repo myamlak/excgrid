@@ -36,100 +36,104 @@ EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rh
     case 6: // becke88
         value += 1.0 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 7: // pw91_x
+    case 7: // sr_becke88_w033: host-only, no device arm
+        break;
+    case 8: // pw91_x
         value += 1.0 * kernels::Pw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 8: // pbe_x
+    case 9: // pbe_x
         value += 1.0 * kernels::PbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 9: // revpbe_x
+    case 10: // revpbe_x
         value += 1.0 * kernels::RevPbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 10: // rpbe_x
+    case 11: // rpbe_x
         value += 1.0 * kernels::RpbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 11: // mpw91_x
+    case 12: // mpw91_x
         value += 1.0 * kernels::MPw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 12: // pbesol_x
+    case 13: // pbesol_x
         value += 1.0 * kernels::PbeSolExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 13: // lyp
+    case 14: // lyp
         value += 1.0 * kernels::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 14: // pbe_c
+    case 15: // pbe_c
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 15: // pw91_c
+    case 16: // pw91_c
         value += 1.0 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 16: // p86
+    case 17: // p86
         value += 1.0 * kernels::P86Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 17: // pbe
+    case 18: // pbe
         value += 1.0 * kernels::PbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 18: // pw91
+    case 19: // pw91
         value += 1.0 * kernels::Pw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 19: // revpbe
+    case 20: // revpbe
         value += 1.0 * kernels::RevPbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 20: // rpbe
+    case 21: // rpbe
         value += 1.0 * kernels::RpbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 21: // mpw91
+    case 22: // mpw91
         value += 1.0 * kernels::MPw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 22: // pbesol
+    case 23: // pbesol
         value += 1.0 * kernels::PbeSolExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 23: // b3lyp
+    case 24: // b3lyp
         value += 0.08 * kernels::SlaterExchange(rhoA, rhoB);
         value += 0.72 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 0.19 * kernels::Vwn5Correlation(rhoA, rhoB);
         value += 0.81 * kernels::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 24: // pbe0
+    case 25: // cam_b3lyp: host-only, no device arm
+        break;
+    case 26: // pbe0
         value += 0.75 * kernels::PbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 25: // b3pw91
+    case 27: // b3pw91
         value += 0.08 * kernels::SlaterExchange(rhoA, rhoB);
         value += 0.72 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 0.19 * kernels::Vwn5Correlation(rhoA, rhoB);
         value += 0.81 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 26: // mpw1pw91
+    case 28: // mpw1pw91
         value += 0.75 * kernels::MPw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 27: // bhandhlyp
+    case 29: // bhandhlyp
         value += 0.5 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 28: // b3p86
+    case 30: // b3p86
         value += 0.08 * kernels::SlaterExchange(rhoA, rhoB);
         value += 0.72 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 0.19 * kernels::Vwn5Correlation(rhoA, rhoB);
         value += 0.81 * kernels::P86Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 29: // tau_x
+    case 31: // tau_x
         value += 1.0 * kernels::TauXExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 30: // tpss_x
+    case 32: // tpss_x
         value += 1.0 * kernels::TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 31: // tpss_c
+    case 33: // tpss_c
         value += 1.0 * kernels::TpssCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 32: // tpss
+    case 34: // tpss
         value += 1.0 * kernels::TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         value += 1.0 * kernels::TpssCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
@@ -232,7 +236,9 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 7: { // pw91_x
+    case 7: // sr_becke88_w033: host-only, no device arm
+        break;
+    case 8: { // pw91_x
         double part[15] = {};
         kernels::Pw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -240,7 +246,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 8: { // pbe_x
+    case 9: { // pbe_x
         double part[15] = {};
         kernels::PbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -248,7 +254,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 9: { // revpbe_x
+    case 10: { // revpbe_x
         double part[15] = {};
         kernels::RevPbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -256,7 +262,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 10: { // rpbe_x
+    case 11: { // rpbe_x
         double part[15] = {};
         kernels::RpbeExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -264,7 +270,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 11: { // mpw91_x
+    case 12: { // mpw91_x
         double part[15] = {};
         kernels::MPw91ExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -272,7 +278,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 12: { // pbesol_x
+    case 13: { // pbesol_x
         double part[15] = {};
         kernels::PbeSolExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -280,7 +286,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 13: { // lyp
+    case 14: { // lyp
         double part[15] = {};
         kernels::LypCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -288,7 +294,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 14: { // pbe_c
+    case 15: { // pbe_c
         double part[15] = {};
         kernels::PbeCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -296,7 +302,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 15: { // pw91_c
+    case 16: { // pw91_c
         double part[15] = {};
         kernels::Pw91CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -304,7 +310,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 16: { // p86
+    case 17: { // p86
         double part[15] = {};
         kernels::P86CorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, part);
         for (int k = 0; k < 15; ++k) {
@@ -312,7 +318,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 17: { // pbe
+    case 18: { // pbe
         double sum[15] = {};
 
         {
@@ -336,7 +342,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 18: { // pw91
+    case 19: { // pw91
         double sum[15] = {};
 
         {
@@ -360,7 +366,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 19: { // revpbe
+    case 20: { // revpbe
         double sum[15] = {};
 
         {
@@ -384,7 +390,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 20: { // rpbe
+    case 21: { // rpbe
         double sum[15] = {};
 
         {
@@ -408,7 +414,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 21: { // mpw91
+    case 22: { // mpw91
         double sum[15] = {};
 
         {
@@ -432,7 +438,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 22: { // pbesol
+    case 23: { // pbesol
         double sum[15] = {};
 
         {
@@ -456,7 +462,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 23: { // b3lyp
+    case 24: { // b3lyp
         double sum[15] = {};
 
         {
@@ -496,7 +502,9 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 24: { // pbe0
+    case 25: // cam_b3lyp: host-only, no device arm
+        break;
+    case 26: { // pbe0
         double sum[15] = {};
 
         {
@@ -520,7 +528,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 25: { // b3pw91
+    case 27: { // b3pw91
         double sum[15] = {};
 
         {
@@ -560,7 +568,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 26: { // mpw1pw91
+    case 28: { // mpw1pw91
         double sum[15] = {};
 
         {
@@ -584,7 +592,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 27: { // bhandhlyp
+    case 29: { // bhandhlyp
         double sum[15] = {};
 
         {
@@ -608,7 +616,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 28: { // b3p86
+    case 30: { // b3p86
         double sum[15] = {};
 
         {
@@ -648,7 +656,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 29: { // tau_x
+    case 31: { // tau_x
         double part[28] = {};
         kernels::TauXExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -656,7 +664,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 30: { // tpss_x
+    case 32: { // tpss_x
         double part[28] = {};
         kernels::TpssExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -664,7 +672,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 31: { // tpss_c
+    case 33: { // tpss_c
         double part[28] = {};
         kernels::TpssCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -672,7 +680,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 32: { // tpss
+    case 34: { // tpss
         double sum[28] = {};
 
         {

@@ -22,24 +22,78 @@ namespace {
 TEST(RegistryTest, EveryNameResolves) {
     for (std::string_view name : excgrid::FunctionalNames())
     {
-        EXPECT_NE(excgrid::FindFunctional(name), nullptr) << name;
+        EXPECT_NE(excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr),
+                  nullptr)
+            << name;
     }
 
     EXPECT_EQ(excgrid::FindFunctional("nosuch"), nullptr);
+    EXPECT_EQ(excgrid::ResolveFunctional("nosuch", {}).error(),
+              excgrid::ErrorCode::kUnknownFunctional);
+}
+
+TEST(RegistryTest, RangeSeparatedNamesNeedTheConsumerSupport) {
+    // A consumer that builds full-range exchange only never receives a
+    // range-separated functional; the one that can build the erf operator does.
+    EXPECT_EQ(excgrid::FindFunctional("cam_b3lyp"), nullptr);
+    EXPECT_EQ(excgrid::ResolveFunctional("cam_b3lyp", {}).error(),
+              excgrid::ErrorCode::kUnsupported);
+
+    const auto resolved =
+        excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchange = true});
+    ASSERT_TRUE(resolved.has_value());
+    const excgrid::ExactExchange exact = (*resolved)->ExactExchangeParts();
+    EXPECT_DOUBLE_EQ(exact.fullRange, 0.19);
+    EXPECT_DOUBLE_EQ(exact.longRange, 0.46);
+    EXPECT_DOUBLE_EQ(exact.omega, 0.33);
+    EXPECT_DOUBLE_EQ((*resolved)->ExchangeFraction(), 0.19);
+    EXPECT_TRUE((*resolved)->IsRangeSeparated());
+
+    const excgrid::XcFunctional* b3lyp = excgrid::FindFunctional("b3lyp");
+    ASSERT_NE(b3lyp, nullptr);
+    EXPECT_FALSE(b3lyp->IsRangeSeparated());
+    EXPECT_DOUBLE_EQ(b3lyp->ExactExchangeParts().longRange, 0.0);
+    EXPECT_DOUBLE_EQ(b3lyp->ExactExchangeParts().omega, 0.0);
+}
+
+TEST(RegistryTest, CamB3LypIsTheWeightedSumOfItsFourKernels) {
+    const auto cam = excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchange = true});
+    ASSERT_TRUE(cam.has_value());
+
+    const double rhoA = 0.3;
+    const double rhoB = 0.22;
+    const double sigmaAa = 0.4;
+    const double sigmaAb = 0.15;
+    const double sigmaBb = 0.25;
+
+    const excgrid::XcKernelValue value =
+        (*cam)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+    const excgrid::XcKernelValue expect =
+        0.35 * excgrid::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
+        0.46 * excgrid::SrBecke88ExchangeW033(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
+        0.19 * excgrid::Vwn5Correlation(rhoA, rhoB) +
+        0.81 * excgrid::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+
+    EXPECT_NEAR(value.exc, expect.exc, 1e-14);
+    EXPECT_NEAR(value.vrhoA, expect.vrhoA, 1e-14);
+    EXPECT_NEAR(value.vrhoB, expect.vrhoB, 1e-14);
+    EXPECT_NEAR(value.vsigmaAa, expect.vsigmaAa, 1e-14);
+    EXPECT_NEAR(value.vsigmaBb, expect.vsigmaBb, 1e-14);
+    EXPECT_NEAR(value.vsigmaAb, expect.vsigmaAb, 1e-14);
 }
 
 TEST(RegistryTest, ShippedSurface) {
     const std::vector<std::string_view> names(excgrid::FunctionalNames().begin(),
                                               excgrid::FunctionalNames().end());
 
-    EXPECT_EQ(names.size(), 33);
+    EXPECT_EQ(names.size(), 35);
 
     for (const char* expected :
-         {"slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+         {"slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
           "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
           "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-          "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
-          "tpss"})
+          "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+          "tpss_c", "tpss"})
     {
         EXPECT_NE(std::find(names.begin(), names.end(), expected), names.end()) << expected;
     }
@@ -106,9 +160,15 @@ TEST(RegistryTest, LdaComposites) {
 
 /// The role a shipped kernel plays in a recipe.  A property of the kernel,
 /// never of a functional.
-enum class KernelRole { LdaExchange, GgaExchange, LdaCorrelation, GgaCorrelation };
+enum class KernelRole {
+    LdaExchange,
+    GgaExchange,
+    ShortRangeGgaExchange,
+    LdaCorrelation,
+    GgaCorrelation
+};
 
-constexpr std::size_t kKernelCount = 15;
+constexpr std::size_t kKernelCount = 16;
 constexpr std::size_t kProbeComponentCount = 6;
 constexpr std::size_t kProbeDensityCount = 6;
 constexpr std::size_t kProbeGradientCount = 6;
@@ -141,6 +201,8 @@ const std::array<UniverseKernel, kKernelCount> kKernelUniverse = {{
     {"vwn3", KernelRole::LdaCorrelation, &excgrid::Vwn3Correlation, nullptr},
     {"pw92", KernelRole::LdaCorrelation, &excgrid::Pw92Correlation, nullptr},
     {"becke88", KernelRole::GgaExchange, nullptr, &excgrid::Becke88Exchange},
+    {"sr_b88_w033", KernelRole::ShortRangeGgaExchange, nullptr,
+     &excgrid::SrBecke88ExchangeW033},
     {"pw91_x", KernelRole::GgaExchange, nullptr, &excgrid::Pw91Exchange},
     {"pbe_x", KernelRole::GgaExchange, nullptr, &excgrid::PbeExchange},
     {"revpbe_x", KernelRole::GgaExchange, nullptr, &excgrid::RevPbeExchange},
@@ -373,17 +435,18 @@ WeightRecovery RecoverKernelWeights(const excgrid::XcFunctional& functional) {
 
 struct ExchangePartition {
     double ldaExchange = 0.0; ///< weight on the LSDA exchange kernel
-    double ggaExchange = 0.0; ///< summed weight on the GGA exchange kernels
-    double exactExchangeFraction = 0.0; ///< the HF fraction the recipe declares
+    double ggaExchange = 0.0; ///< summed weight on the full-range GGA exchange kernels
+    double shortRangeGgaExchange = 0.0; ///< summed weight on the short-range GGA exchange kernels
+    excgrid::ExactExchange exactExchange{}; ///< the exact exchange the recipe declares
     double fitResidual = 0.0;
     bool solved = false;
 
-    /// The published LSDA coefficient: 1 - exact-exchange fraction.
+    /// The full-range DFT exchange weight the exact exchange leaves: 1 - fullRange - longRange.
     [[nodiscard]] double ClosingExchange() const {
-        return 1.0 - exactExchangeFraction;
+        return 1.0 - exactExchange.fullRange - exactExchange.longRange;
     }
 
-    /// The published LSDA coefficient minus the GGA-exchange coefficient.
+    /// The LSDA coefficient the full-range partition requires minus the GGA-exchange weight.
     [[nodiscard]] double ClosingLdaExchange() const {
         return ClosingExchange() - ggaExchange;
     }
@@ -393,7 +456,7 @@ struct ExchangePartition {
     }
 
     [[nodiscard]] bool CarriesDftExchange() const {
-        return DftExchange() > kWeightTolerance;
+        return DftExchange() > kWeightTolerance || shortRangeGgaExchange > kWeightTolerance;
     }
 };
 
@@ -402,7 +465,7 @@ ExchangePartition MeasureExchangePartition(const excgrid::XcFunctional& function
     ExchangePartition partition;
     partition.fitResidual = recovery.fitResidual;
     partition.solved = recovery.solved;
-    partition.exactExchangeFraction = functional.ExchangeFraction();
+    partition.exactExchange = functional.ExactExchangeParts();
 
     for (std::size_t kernel = 0; kernel < kKernelCount; ++kernel)
     {
@@ -414,6 +477,9 @@ ExchangePartition MeasureExchangePartition(const excgrid::XcFunctional& function
         case KernelRole::GgaExchange:
             partition.ggaExchange += recovery.weights[kernel];
             break;
+        case KernelRole::ShortRangeGgaExchange:
+            partition.shortRangeGgaExchange += recovery.weights[kernel];
+            break;
         case KernelRole::LdaCorrelation:
         case KernelRole::GgaCorrelation:
             break;
@@ -424,7 +490,9 @@ ExchangePartition MeasureExchangePartition(const excgrid::XcFunctional& function
 }
 
 [[nodiscard]] bool PartitionCloses(const ExchangePartition& partition) {
-    return std::abs(partition.DftExchange() - partition.ClosingExchange()) < kWeightTolerance;
+    return std::abs(partition.DftExchange() - partition.ClosingExchange()) < kWeightTolerance
+           && std::abs(partition.shortRangeGgaExchange - partition.exactExchange.longRange)
+                  < kWeightTolerance;
 }
 
 /// A test-local recipe: the guard must reject the pre-fix recipe through the same path.
@@ -519,10 +587,12 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
     int checked = 0;
     int checkedWithExactExchange = 0;
     int exemptedTauTier = 0;
+    int standaloneShortRange = 0;
 
     for (std::string_view name : excgrid::FunctionalNames())
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
 
         ASSERT_NE(functional, nullptr) << name;
 
@@ -555,9 +625,22 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
             continue;
         }
 
+        // A stand-alone short-range exchange kernel (no exact exchange and no
+        // full-range DFT exchange) is not a hybrid recipe: its complete partition is
+        // one short-range GGA exchange kernel, which the hybrid folding rule does not
+        // cover because it has no long-range exact-exchange partner.
+        if (partition.exactExchange.fullRange == 0.0 && partition.exactExchange.longRange == 0.0 &&
+            partition.DftExchange() <= kWeightTolerance &&
+            partition.shortRangeGgaExchange > kWeightTolerance)
+        {
+            EXPECT_NEAR(partition.shortRangeGgaExchange, 1.0, kWeightTolerance) << name;
+            ++standaloneShortRange;
+            continue;
+        }
+
         ++checked;
 
-        if (partition.exactExchangeFraction > 0.0)
+        if (partition.exactExchange.fullRange > 0.0)
         {
             ++checkedWithExactExchange;
         }
@@ -565,12 +648,18 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
         EXPECT_NEAR(partition.ldaExchange, partition.ClosingLdaExchange(), kWeightTolerance)
             << name << ": the recipe carries " << partition.ldaExchange
             << " of the LSDA exchange kernel, but with " << partition.ggaExchange
-            << " of full GGA exchange kernels and an exact-exchange fraction of "
-            << partition.exactExchangeFraction << " the folding rule requires "
-            << partition.ClosingLdaExchange()
-            << " (= 1 - exchangeFraction - ggaExchange). A published LSDA coefficient "
+            << " of full-range GGA exchange kernels and exact exchange {"
+            << partition.exactExchange.fullRange << ", " << partition.exactExchange.longRange
+            << "} the folding rule requires " << partition.ClosingLdaExchange()
+            << " (= 1 - fullRange - longRange - ggaExchange). A published LSDA coefficient "
                "multiplied onto a FULL GGA kernel double counts the LSDA exchange: see the "
                "HybridFunctional note in excgrid/src/kernels_registry.cpp.";
+
+        EXPECT_NEAR(partition.shortRangeGgaExchange, partition.exactExchange.longRange,
+                    kWeightTolerance)
+            << name << ": the recipe carries " << partition.shortRangeGgaExchange
+            << " of short-range GGA exchange kernels, but its exact exchange declares a "
+            << "long-range fraction of " << partition.exactExchange.longRange;
     }
 
     EXPECT_GT(checked, 0) << "the guard examined no exchange at all";
@@ -582,6 +671,8 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
     EXPECT_GT(exemptedTauTier, 0)
         << "the guard exempted no entry from the tau tier: none is registered, or the exemption "
            "is no longer keyed on RequiredMask";
+    EXPECT_GT(standaloneShortRange, 0)
+        << "no stand-alone short-range exchange kernel was seen";
 }
 
 TEST(RegistryFoldingGuard, TheGuardRejectsTheUnfoldedRecipeShape) {

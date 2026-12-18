@@ -8,6 +8,11 @@
 #include <string_view>
 
 #include "excgrid/components.hpp"
+// CUDA translation units compile as C++20 (CMakeLists.txt CUDA_STANDARD 20), where
+// std::expected does not exist; the device path never resolves names at runtime.
+#if !defined(__CUDACC__)
+#include "excgrid/error.hpp"
+#endif
 
 namespace excgrid {
 
@@ -354,6 +359,25 @@ struct BatchPointOutputs {
     [[nodiscard]] std::size_t size() const noexcept { return exc.size(); }
 };
 
+/// The exact (Hartree-Fock-like) exchange a functional requires the consumer to build:
+///     K_total = fullRange * K[1/r] + longRange * K[erf(omega r)/r].
+/// A global hybrid has longRange == 0 and omega == 0.  The consumer builds both
+/// operators from these three numbers and never derives a coefficient itself.
+/// Libxc's (cam_alpha, cam_beta, cam_omega) is (fullRange + longRange, -longRange, omega).
+/// \ingroup excgrid-kernel
+struct ExactExchange {
+    double fullRange = 0.0; ///< Fraction of full-range 1/r exchange.
+    double longRange = 0.0; ///< Extra fraction of long-range erf(omega r)/r exchange.
+    double omega = 0.0;     ///< Range-separation parameter, bohr^-1; 0 iff longRange == 0.
+};
+
+/// What the consumer can build.  A consumer that does not declare
+/// rangeSeparatedExchange never receives a range-separated functional.
+/// \ingroup excgrid-kernel
+struct ConsumerSupport {
+    bool rangeSeparatedExchange = false; ///< Can build K[erf(omega r)/r].
+};
+
 /// A named, composed XC functional.
 /// \ingroup excgrid-kernel
 class EXCGRID_XC_EXPORT XcFunctional {public:
@@ -364,9 +388,23 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     [[nodiscard]] virtual bool UsesGradient() const = 0;
 
     /// The exact-exchange fraction the consumer routes through its own
-    /// Hartree-Fock path.
-    /// \returns The fraction in [0, 1].
+    /// Hartree-Fock path: the full-range part of ExactExchangeParts().
+    /// A range-separated functional's long-range part is not in this scalar;
+    /// read ExactExchangeParts() instead of reconstructing it.
+    /// \returns The full-range exact-exchange fraction in [0, 1].
     [[nodiscard]] virtual double ExchangeFraction() const = 0;
+
+    /// The exact exchange this functional's semilocal part was fitted with:
+    /// a global hybrid has longRange == 0 and omega == 0.  The default
+    /// implementation returns {ExchangeFraction(), 0, 0}.
+    /// \returns The three coefficients the consumer builds its exchange from.
+    [[nodiscard]] virtual ExactExchange ExactExchangeParts() const noexcept;
+
+    /// Whether the functional needs the long-range operator K[erf(omega r)/r].
+    /// \returns True when longRange != 0.
+    [[nodiscard]] bool IsRangeSeparated() const noexcept {
+        return ExactExchangeParts().longRange != 0.0;
+    }
 
     /// The components this functional reads.
     /// \returns Its required mask.
@@ -476,9 +514,25 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
                            double sigmaBb) const noexcept;
 };
 
-/// Resolves a functional by its shipped name; null when unknown.
+/// Resolves a functional that the consumer can build.  A range-separated name
+/// needs ConsumerSupport::rangeSeparatedExchange; without it the name is
+/// refused, so a consumer that reads only ExchangeFraction() cannot silently
+/// build the wrong exchange.
 /// \param name The functional name.
-/// \returns The functional, or nullptr.
+/// \param support What the consumer can build.
+/// \returns The functional, kUnknownFunctional for a name not in the registry,
+/// or kUnsupported for a range-separated name the consumer cannot build.
+/// \ingroup excgrid-kernel
+#if !defined(__CUDACC__)
+[[nodiscard]] EXCGRID_XC_EXPORT Result<const XcFunctional*> ResolveFunctional(
+    std::string_view name, ConsumerSupport support) noexcept;
+#endif
+
+/// Resolves a functional by its shipped name for a consumer that builds
+/// full-range exchange only: a range-separated name is refused (nullptr), so
+/// a consumer that predates the range-separated contract cannot receive one.
+/// \param name The functional name.
+/// \returns The functional, or nullptr when unknown or range-separated.
 /// \ingroup excgrid-kernel
 EXCGRID_XC_EXPORT const XcFunctional* FindFunctional(std::string_view name) noexcept;
 

@@ -1,0 +1,235 @@
+// The excgrid GGA SPIN-PIECEWISE kernel skeleton (fresh authorship; BSD-3-Clause).
+// A spin-piecewise kernel is a short-range exchange whose two spin channels branch
+// independently: the energy is e_alpha(rhoA, sigmaAa) + e_beta(rhoB, sigmaBb), each
+// channel carrying its own if/else over two branch bodies.  The cross-spin
+// derivatives are identically zero, so a channel writes only its own entries of
+// the GGA 15-entry second-derivative matrix and 35-entry third-derivative tensor.
+<?  // Appended to the banner only when the source asks for a tier, so a
+    // functional shipping order 1 alone carries no claim that it has one.
+    ForEach(emit, ExTierEmissionGuard(Length(asecondAlpha1) + Length(asecondAlpha2)
+                                      + Length(asecondBeta1) + Length(asecondBeta2))) [
+        If (Length(athirdAlpha1) + Length(athirdAlpha2) > 0,
+            WriteString("// It also emits the functional's SECOND- and THIRD-DERIVATIVE tiers: one" : Nl() :
+                        "// function each, filling the contract's materialised matrix and symmetric" : Nl() :
+                        "// third tensor from the same expressions as the kernel." : Nl()),
+            WriteString("// It also emits the functional's SECOND-DERIVATIVE tier: one function filling" : Nl() :
+                        "// the contract's materialised matrix, from the same expressions as the kernel." : Nl()));
+        WriteString("// The matrix is the contract's upper triangle, row-major over the five" : Nl());
+        WriteString("// components the kernel takes, in identifier order - the GGA tier's whole" : Nl());
+        WriteString("// span.  A spin channel fills only its own rows and columns; the cross-spin" : Nl());
+        WriteString("// entries are exact zeros." : Nl());
+    ]; ?>// The banner and the kernel.hpp include are emitted by the calling .ey, which
+// always precedes this skeleton, so they are not repeated here.
+
+<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl())); ?>
+#include "excgrid/internal/asinh_over_x.hpp"
+#include "excgrid/internal/sr_b88_sigma.hpp"
+#include <cmath>
+#include <limits>
+<? If(ExCppDevice = 1, WriteString("namespace excgrid::device::kernels {"), WriteString("namespace excgrid {")); ?>
+
+<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA,
+                                       double rhoB,
+                                       double sigmaAa,
+                                       double sigmaAb,
+                                       double sigmaBb)
+{
+<? WriteString(ExUnusedParamSilence({{rhoA, "rhoA"}, {rhoB, "rhoB"}, {sigmaAa, "sigmaAa"}, {sigmaAb, "sigmaAb"}, {sigmaBb, "sigmaBb"}},
+                                    {e1A, adeDr1A, adeG1A, e2A, adeDr2A, adeG2A,
+                                     e1B, adeDr1B, adeG1B, e2B, adeDr2B, adeG2B},
+                                    {aecsl1A, adeDrcsl1A, adeGcsl1A, aecsl2A, adeDrcsl2A, adeGcsl2A,
+                                     aecsl1B, adeDrcsl1B, adeGcsl1B, aecsl2B, adeDrcsl2B, adeGcsl2B})); ?>
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
+    [[maybe_unused]] constexpr double SigmaGuard = 1e-300;
+
+    XcKernelValue result;
+
+    if (rhoA + rhoB < 2. * eps)
+    {
+        return result;
+    }
+
+    if (<? WriteString(ExCppForm(aspinCondA)); ?>)
+    {
+<?  ForEach(d, Reverse(aecsl1A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.exc += <? WriteString(ExCppForm(e1A)); ?>;
+
+<?  ForEach(d, Reverse(adeDrcsl1A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vrhoA += <? WriteString(ExCppForm(adeDr1A)); ?>;
+
+<?  ForEach(d, Reverse(adeGcsl1A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vsigmaAa += <? WriteString(ExCppForm(adeG1A)); ?>;
+    }
+    else
+    {
+<?  ForEach(d, Reverse(aecsl2A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.exc += <? WriteString(ExCppForm(e2A)); ?>;
+
+<?  ForEach(d, Reverse(adeDrcsl2A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vrhoA += <? WriteString(ExCppForm(adeDr2A)); ?>;
+
+<?  ForEach(d, Reverse(adeGcsl2A)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vsigmaAa += <? WriteString(ExCppForm(adeG2A)); ?>;
+    }
+
+    if (<? WriteString(ExCppForm(aspinCondB)); ?>)
+    {
+<?  ForEach(d, Reverse(aecsl1B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.exc += <? WriteString(ExCppForm(e1B)); ?>;
+
+<?  ForEach(d, Reverse(adeDrcsl1B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vrhoB += <? WriteString(ExCppForm(adeDr1B)); ?>;
+
+<?  ForEach(d, Reverse(adeGcsl1B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vsigmaBb += <? WriteString(ExCppForm(adeG1B)); ?>;
+    }
+    else
+    {
+<?  ForEach(d, Reverse(aecsl2B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.exc += <? WriteString(ExCppForm(e2B)); ?>;
+
+<?  ForEach(d, Reverse(adeDrcsl2B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vrhoB += <? WriteString(ExCppForm(adeDr2B)); ?>;
+
+<?  ForEach(d, Reverse(adeGcsl2B)) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ]; ?>
+        result.vsigmaBb += <? WriteString(ExCppForm(adeG2B)); ?>;
+    }
+
+    return result;
+}
+
+<?  ForEach(emit2, ExTierEmissionGuard(Length(asecondAlpha1) + Length(asecondAlpha2)
+                                        + Length(asecondBeta1) + Length(asecondBeta2))) [
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "SecondDerivatives(double rhoA," : Nl());
+        WriteString("                                              double rhoB," : Nl());
+        WriteString("                                              double sigmaAa," : Nl());
+        WriteString("                                              double sigmaAb," : Nl());
+        WriteString("                                              double sigmaBb," : Nl());
+        WriteString(If(ExCppDevice = 1,
+                       "                                              double (&upper)[15])" : Nl(),
+                       "                                              PointSecondDerivativeMatrix& matrix)" : Nl()));
+        WriteString("{" : Nl());
+        WriteString(ExUnusedParamSilence({{rhoA, "rhoA"}, {rhoB, "rhoB"}, {sigmaAa, "sigmaAa"}, {sigmaAb, "sigmaAb"}, {sigmaBb, "sigmaBb"}},
+                                          {e1A, adeDr1A, adeG1A, e2A, adeDr2A, adeG2A,
+                                           e1B, adeDr1B, adeG1B, e2B, adeDr2B, adeG2B},
+                                          {aecsl1A, adeDrcsl1A, adeGcsl1A, aecsl2A, adeDrcsl2A, adeGcsl2A,
+                                           aecsl1B, adeDrcsl1B, adeGcsl1B, aecsl2B, adeDrcsl2B, adeGcsl2B}));
+        WriteString(Nl());
+        WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
+        If (atierNeedsGuard, WriteString("    [[maybe_unused]] constexpr double SigmaGuard = 1e-300;" : Nl()));
+        WriteString(Nl());
+        WriteString("    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())" : Nl());
+        WriteString("    {" : Nl());
+        WriteString("        return;" : Nl());
+        WriteString("    }" : Nl());
+        WriteString(Nl());
+        ForEach(i, 0 .. 14) [
+            WriteString(If(ExCppDevice = 1, "    upper[", "    matrix.upper[") : String(i) : "] = 0.;" : Nl());
+        ];
+        WriteString(Nl());
+        WriteString("    if (" : ExCppForm(aspinCondA) : ")" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, asecondAlpha1) [
+            ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    else" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, asecondAlpha2) [
+            ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    if (" : ExCppForm(aspinCondB) : ")" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, asecondBeta1) [
+            ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    else" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, asecondBeta2) [
+            ForEach(d, Reverse(entry[5])) [ WriteString("        const double " : ExCppForm(d) : ";" : Nl()); ];
+            WriteString(If(ExCppDevice = 1, "        upper[", "        matrix.upper[") : String(entry[3]) : "] = " : ExCppForm(entry[4]) : ";" : Nl());
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("}" : Nl());
+        WriteString(Nl());
+    ]; ?>
+<?  ForEach(emit3, ExTierEmissionGuard(Length(athirdAlpha1) + Length(athirdAlpha2)
+                                       + Length(athirdBeta1) + Length(athirdBeta2))) [
+        WriteString(If(ExCppDevice = 1, "EXCGRID_HD void ", "void ") : fname : "ThirdDerivatives(double rhoA," : Nl());
+        WriteString("                                              double rhoB," : Nl());
+        WriteString("                                              double sigmaAa," : Nl());
+        WriteString("                                              double sigmaAb," : Nl());
+        WriteString("                                              double sigmaBb," : Nl());
+        WriteString("                                              PointThirdDerivativeTensor& tensor)" : Nl());
+        WriteString("{" : Nl());
+        WriteString(ExUnusedParamSilence({{rhoA, "rhoA"}, {rhoB, "rhoB"}, {sigmaAa, "sigmaAa"}, {sigmaAb, "sigmaAb"}, {sigmaBb, "sigmaBb"}},
+                                          Concat(Concat(ExEntryExprs(athirdAlpha1),
+                                                        ExEntryExprs(athirdAlpha2)),
+                                                 Concat(ExEntryExprs(athirdBeta1),
+                                                        ExEntryExprs(athirdBeta2))),
+                                          Concat(Concat(ExEntryLists(athirdAlpha1),
+                                                        ExEntryLists(athirdAlpha2)),
+                                                 Concat(ExEntryLists(athirdBeta1),
+                                                        ExEntryLists(athirdBeta2)))));
+        WriteString(Nl());
+        WriteString("    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;" : Nl());
+        // The third tier differentiates the guarded radical three times, and its
+        // emitted s^4 chains underflow a 1e-300 guard to 0/0; the larger guard
+        // here is still invisible above sigma ~ 1e-29.
+        If (atierNeedsGuard, WriteString("    [[maybe_unused]] constexpr double SigmaGuard = 1e-45;" : Nl()));
+        WriteString(Nl());
+        WriteString("    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())" : Nl());
+        WriteString("    {" : Nl());
+        WriteString("        return;" : Nl());
+        WriteString("    }" : Nl());
+        WriteString(Nl());
+        ForEach(i, 0 .. 34) [
+            WriteString("    tensor.upper[" : String(i) : "] = 0.;" : Nl());
+        ];
+        WriteString(Nl());
+        WriteString("    if (" : ExCppForm(aspinCondA) : ")" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, athirdAlpha1) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "        "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "        ");
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    else" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, athirdAlpha2) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "        "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "        ");
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    if (" : ExCppForm(aspinCondB) : ")" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, athirdBeta1) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "        "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "        ");
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("    else" : Nl());
+        WriteString("    {" : Nl());
+        ForEach(entry, athirdBeta2) [
+            ForEach(d, Reverse(entry[6])) [ ExEmitThirdDeclaration(d, "        "); ];
+            ExEmitThirdAssignment(entry[4], entry[5], "        ");
+            WriteString(Nl());
+        ];
+        WriteString("    }" : Nl());
+        WriteString("}" : Nl());
+        WriteString(Nl());
+    ]; ?>
+} // namespace excgrid

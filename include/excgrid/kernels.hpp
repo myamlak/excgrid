@@ -128,6 +128,18 @@ XcKernelValue PbeSolExchange(
 XcKernelValue LypCorrelation(
     double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
 
+/// Short-range Becke 1988 GGA exchange at omega = 0.33 bohr^-1 (Iikura, Tsuneda,
+/// Yanai, Hirao 2001 with the Tawada attenuation function); spin-separable.
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \returns The energy density and its first derivatives.
+/// \ingroup excgrid-kernels
+XcKernelValue SrBecke88ExchangeW033(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb);
+
 /// Perdew-Burke-Ernzerhof 1996 GGA correlation.
 /// \param rhoA The alpha-spin density.
 /// \param rhoB The beta-spin density.
@@ -309,6 +321,16 @@ EXCGRID_XC_EXPORT void Pw91CorrelationSecondDerivatives(double rhoA, double rhoB
 EXCGRID_XC_EXPORT void P86CorrelationSecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
                                      double sigmaBb, PointSecondDerivativeMatrix& matrix);
 
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param matrix Filled with the upper triangle over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+EXCGRID_XC_EXPORT void SrBecke88ExchangeW033SecondDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                     double sigmaBb, PointSecondDerivativeMatrix& matrix);
+
 /// \}
 /// \ingroup excgrid-kernels
 
@@ -377,6 +399,16 @@ EXCGRID_XC_EXPORT void PbeCorrelationThirdDerivatives(double rhoA, double rhoB, 
 /// \ingroup excgrid-kernels
 EXCGRID_XC_EXPORT void LypCorrelationThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
                                     double sigmaBb, PointThirdDerivativeTensor& tensor);
+
+/// \param rhoA The alpha-spin density.
+/// \param rhoB The beta-spin density.
+/// \param sigmaAa grad(rhoA) . grad(rhoA).
+/// \param sigmaAb grad(rhoA) . grad(rhoB).
+/// \param sigmaBb grad(rhoB) . grad(rhoB).
+/// \param tensor Filled with the upper simplex over rhoA..sigmaBb.
+/// \ingroup excgrid-kernels
+EXCGRID_XC_EXPORT void SrBecke88ExchangeW033ThirdDerivatives(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
+                                     double sigmaBb, PointThirdDerivativeTensor& tensor);
 
 /// \}
 /// \ingroup excgrid-kernels

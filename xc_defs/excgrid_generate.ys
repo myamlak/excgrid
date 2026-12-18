@@ -565,6 +565,151 @@ ExPiecewiseKernelGenerate(fname, cond, eLow, eHigh, args) := [
                            args[1], args[2], args[3], args[4], args[5], args[6]);
 ];
 
+// --- The spin-piecewise GGA tier -------------------------------------------
+// A short-range exchange that branches on the range-separation ratio of each
+// spin channel separately: a_alpha and a_beta differ, so the two channels take
+// independent branches.  The energy is e_alpha(rhoA, sigmaAa) + e_beta(rhoB,
+// sigmaBb); the cross-spin dependence is identically zero, so a channel fills
+// only its own entries of the GGA 15-entry matrix and 35-entry tensor.
+
+// A source may supply a first derivative verbatim, keyed by its variable atom
+// (the sigma channel of a range-separated exchange, whose generic derivative
+// writes F + (a/2) F' as a cancelling difference).  See ExSpinBranch.
+ahandDerivedFirstEntries := {};
+
+Function("ExHandDerivedFirstEntry", {v})
+[
+    Local(found);
+    found := {};
+    ForEach(h, ahandDerivedFirstEntries)
+        [ If (h[1] = v, found := h[2]); ];
+    found;
+];
+
+// One spin channel's branch: the energy and its two first derivatives through
+// the straight-line path's cancellations and sigma-edge guard.  A hand-supplied
+// first derivative replaces the symbolic one untouched.
+ExSpinBranch(e, r, g) := [
+    Local(deDr, deG);
+    deDr := Deriv(r) e;
+    deG := ExHandDerivedFirstEntry(g);
+    If (deG = {},
+    [
+        deG := Deriv(g) e;
+        deG := ExCancelRadical(deG);
+        deG := ExGuardSigmaRadical(deG, g, {});
+    ]);
+    deDr := ExCancelDensityPower(deDr, r, {});
+
+    {e, ecsl} := CSE(e);
+    deDr := ExSubstituteTagged(ecsl, deDr);
+
+    {deDr, deDrcsl} := CSE(deDr);
+    {deG, deGcsl} := CSE(deG);
+
+    {e, ExAssignments(ecsl), deDr, ExAssignments(deDrcsl), deG, ExAssignments(deGcsl)};
+];
+
+// A spin channel's second-tier entries, re-indexed from the two-variable local
+// packing (r, g) into the five-component GGA upper triangle.
+ExSpinSecondEntries(entries, rComp, gComp) := [
+    Local(out, comps, e);
+    out := {};
+    comps := {rComp, gComp};
+    ForEach(e, entries)
+    [
+        out := Concat(out, {{e[1], e[2],
+            ExUpperTriangleIndex(comps[e[1] + 1], comps[e[2] + 1], 5), e[4], e[5]}});
+    ];
+    out;
+];
+
+// The spin channel's third-tier entries, re-indexed into the five-component
+// upper simplex.
+ExSpinThirdEntries(entries, rComp, gComp) := [
+    Local(out, comps, e);
+    out := {};
+    comps := {rComp, gComp};
+    ForEach(e, entries)
+    [
+        out := Concat(out, {{e[1], e[2], e[3],
+            ExThirdTensorIndex(comps[e[1] + 1], comps[e[2] + 1], comps[e[3] + 1]),
+            e[5], e[6]}});
+    ];
+    out;
+];
+
+// The spin-piecewise entry point.  condA and condB select the first branch of
+// each spin; aspinHandLow and aspinHandHigh are the hand-derived sigma-sigma
+// second entries of each branch (alpha and beta together), set by the source.
+// The GGA components are rhoA 0, rhoB 1, sigmaAa 2, sigmaAb 3, sigmaBb 4.
+ExSpinPiecewiseGgaGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB,
+                           rA, gA, rB, gB, tier) := [
+    Local(b1, b2, b3, b4);
+
+    aspinCondA := condA;
+    aspinCondB := condB;
+
+    asecondAlpha1 := {}; asecondAlpha2 := {};
+    asecondBeta1 := {}; asecondBeta2 := {};
+    athirdAlpha1 := {}; athirdAlpha2 := {};
+    athirdBeta1 := {}; athirdBeta2 := {};
+    atierNeedsGuard := (tier = TierGuard);
+
+    If (Not (tier = False),
+        [
+            ahandDerivedEntries := aspinHandLow;
+            asecondAlpha1 := ExSpinSecondEntries(
+                ExSecondDerivativeEntries(eLowA, {rA, gA}, {gA}, tier), 0, 2);
+            asecondBeta1 := ExSpinSecondEntries(
+                ExSecondDerivativeEntries(eLowB, {rB, gB}, {gB}, tier), 1, 4);
+            ahandDerivedEntries := aspinHandHigh;
+            asecondAlpha2 := ExSpinSecondEntries(
+                ExSecondDerivativeEntries(eHighA, {rA, gA}, {gA}, tier), 0, 2);
+            asecondBeta2 := ExSpinSecondEntries(
+                ExSecondDerivativeEntries(eHighB, {rB, gB}, {gB}, tier), 1, 4);
+        ]);
+
+    b1 := ExSpinBranch(eLowA, rA, gA);
+    e1A := b1[1]; aecsl1A := b1[2]; adeDr1A := b1[3]; adeDrcsl1A := b1[4];
+    adeG1A := b1[5]; adeGcsl1A := b1[6];
+
+    b2 := ExSpinBranch(eHighA, rA, gA);
+    e2A := b2[1]; aecsl2A := b2[2]; adeDr2A := b2[3]; adeDrcsl2A := b2[4];
+    adeG2A := b2[5]; adeGcsl2A := b2[6];
+
+    b3 := ExSpinBranch(eLowB, rB, gB);
+    e1B := b3[1]; aecsl1B := b3[2]; adeDr1B := b3[3]; adeDrcsl1B := b3[4];
+    adeG1B := b3[5]; adeGcsl1B := b3[6];
+
+    b4 := ExSpinBranch(eHighB, rB, gB);
+    e2B := b4[1]; aecsl2B := b4[2]; adeDr2B := b4[3]; adeDrcsl2B := b4[4];
+    adeG2B := b4[5]; adeGcsl2B := b4[6];
+
+    If (athirdTierEnabled And Not (tier = False),
+        [
+            ahandDerivedEntries := aspinHandLow;
+            athirdAlpha1 := ExSpinThirdEntries(
+                ExThirdDerivativeEntries(eLowA, {rA, gA}, {gA}, tier), 0, 2);
+            athirdBeta1 := ExSpinThirdEntries(
+                ExThirdDerivativeEntries(eLowB, {rB, gB}, {gB}, tier), 1, 4);
+            ahandDerivedEntries := aspinHandHigh;
+            athirdAlpha2 := ExSpinThirdEntries(
+                ExThirdDerivativeEntries(eHighA, {rA, gA}, {gA}, tier), 0, 2);
+            athirdBeta2 := ExSpinThirdEntries(
+                ExThirdDerivativeEntries(eHighB, {rB, gB}, {gB}, tier), 1, 4);
+        ]);
+
+    PatchLoad("excgrid_gga_spin_piecewise_skeleton.ey");
+];
+
+// The spin-piecewise entry point the `.ey` calls; args is unpacked here as in
+// the piecewise entry: {rhoA, sigmaAa, rhoB, sigmaBb, tier}.
+ExSpinPiecewiseKernelGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB, args) := [
+    ExSpinPiecewiseGgaGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB,
+                               args[1], args[2], args[3], args[4], args[5]);
+];
+
 // --- The meta-GGA (tau-dependent) tier -------------------------------------
 // The seven variables a meta-GGA reads: the five the GGA tier differentiates in, plus
 // the two kinetic-energy densities the contract reserves as identifiers 5 and 6.
@@ -1205,7 +1350,8 @@ Function("ExHandPairForTriple", {a, b, c})
 // entry writes (they are opaque symbols that the C++ printer maps to exact
 // helpers).  Deriv leaves them as unevaluated Deriv nodes; this walk supplies
 // the chain rule: A(x) = asinh(x)/x has A'(x) = 2 x AsinhOverXDerivX2(x) and
-// AsinhOverXDerivX2 has its own first derivative, AsinhOverXDeriv2X2.
+// AsinhOverXDerivX2 has its own first derivative, AsinhOverXDeriv2X2.  The
+// sigma-bracket helpers carry the same rules: B0 -> B1 -> B2.
 Function("ExRewriteHelperDerivNode", {v, a})
 [
     Local(la, w);
@@ -1213,19 +1359,32 @@ Function("ExRewriteHelperDerivNode", {v, a})
         UnList({Deriv, v, a}),
         [
             la := Listify(a);
+            If ((Length(la) = 2) And (la[1] = X'SrB88B0),
+                [
+                    w := la[2];
+                    X'SrB88B1(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                ],
+            If ((Length(la) = 2) And (la[1] = X'SrB88B1),
+                [
+                    w := la[2];
+                    X'SrB88B2(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                ],
             If ((Length(la) = 2) And (la[1] = X'AsinhOverX),
                 [
                     w := la[2];
                     2*w*X'AsinhOverXDeriv(w) * ExRewriteHelperDerivs(Deriv(v) w);
                 ],
-                If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv),
-                    [
-                        w := la[2];
-                        2*w*X'AsinhOverXDeriv2(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                    ],
-                    UnList({Deriv, v, ExRewriteHelperDerivs(a)})
-                )
-            );
+            If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv),
+                [
+                    w := la[2];
+                    2*w*X'AsinhOverXDeriv2(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                ],
+            If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv2),
+                [
+                    w := la[2];
+                    2*w*X'AsinhOverXDeriv3(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                ],
+                UnList({Deriv, v, ExRewriteHelperDerivs(a)}))))));
         ]
     );
 ];

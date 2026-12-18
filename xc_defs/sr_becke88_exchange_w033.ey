@@ -1,0 +1,126 @@
+// excgrid codegen source: the short-range Becke 1988 GGA exchange at omega = 0.33
+// bohr^-1, the short-range partner of CAM-B3LYP.  Iikura, Tsuneda, Yanai, Hirao,
+// J. Chem. Phys. 115, 3540 (2001); attenuation function of Tawada et al.,
+// J. Chem. Phys. 120, 8425 (2004).
+//   e_sigma = rho^(4/3) g(x) F(a),  g the B88 exchange factor, K = -2 g,
+//   k = sqrt(9 pi / K) rho^(1/3),  a = omega / (2 k),
+//   F(a) = 1 - (8/3) a [sqrt(pi) erf(1/(2a)) + (2a - 4a^3) exp(-1/(4a^2)) - 3a + 4a^3].
+// Spin-separable: each channel branches on its own a.  The closed form cancels
+// for a >= 1 (low density), so that branch uses the exact t = 1/(2a) series.
+
+// <? WriteString("Auto-generated file, do not modify"); ?>
+#include "excgrid/kernel.hpp"
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_generate.ys");
+
+    hOmega := 0.33;
+    hBeta := 0.0042;
+    hK0 := 3. * (3. / (4. * Pi))^(1. / 3.);
+
+    hxA := X'X(rhoA, sigmaAa);
+    hxB := X'X(rhoB, sigmaBb);
+    huA := hxA^2;
+    huB := hxB^2;
+    hwA := X'AsinhOverX(hxA);
+    hwB := X'AsinhOverX(hxB);
+    hw1A := X'AsinhOverXDeriv(hxA);
+    hw1B := X'AsinhOverXDeriv(hxB);
+    hw2A := X'AsinhOverXDeriv2(hxA);
+    hw2B := X'AsinhOverXDeriv2(hxB);
+
+    // The K of the attenuation as a function of u = x^2, with its u-derivatives
+    // through the helpers: K = K0 + 2 beta u / D, D = 1 + 6 beta u W(u).
+    hDA := 1. + 6. * hBeta * huA * hwA;
+    hDB := 1. + 6. * hBeta * huB * hwB;
+    hKA := hK0 + 2. * hBeta * huA / hDA;
+    hKB := hK0 + 2. * hBeta * huB / hDB;
+    hDuA := 6. * hBeta * (hwA + huA * hw1A);
+    hDuB := 6. * hBeta * (hwB + huB * hw1B);
+    hDuuA := 6. * hBeta * (2. * hw1A + huA * hw2A);
+    hDuuB := 6. * hBeta * (2. * hw1B + huB * hw2B);
+    hKuA := 2. * hBeta * (1. / hDA - huA * hDuA / hDA^2);
+    hKuB := 2. * hBeta * (1. / hDB - huB * hDuB / hDB^2);
+    hKuuA := 2. * hBeta * (-2. * hDuA / hDA^2 - huA * hDuuA / hDA^2
+                           + 2. * huA * hDuA^2 / hDA^3);
+    hKuuB := 2. * hBeta * (-2. * hDuB / hDB^2 - huB * hDuuB / hDB^2
+                           + 2. * huB * hDuB^2 / hDB^3);
+
+    // The range-separation ratio a = omega rho^(1/3) sqrt(K / (9 pi)), and its
+    // u-derivatives: a_u = a Ku/(2 K), a_uu = a (Kuu/(2 K) - Ku^2/(4 K^2)).
+    // The hand-entry side (helpers); the expression side below uses the plain
+    // X'Asinh form the generator differentiates symbolically.
+    haA := hOmega / (2. * Sqrt(9. * Pi / hKA) * (rhoA + X'Tiny)^(1. / 3.));
+    haB := hOmega / (2. * Sqrt(9. * Pi / hKB) * (rhoB + X'Tiny)^(1. / 3.));
+    hAeA := hOmega / (2. * Sqrt(9. * Pi / X'SrB88K(hxA)) * (rhoA + X'Tiny)^(1. / 3.));
+    hAeB := hOmega / (2. * Sqrt(9. * Pi / X'SrB88K(hxB)) * (rhoB + X'Tiny)^(1. / 3.));
+    hauA := haA * hKuA / (2. * hKA);
+    hauB := haB * hKuB / (2. * hKB);
+    hauuA := haA * (hKuuA / (2. * hKA) - hKuA^2 / (4. * hKA^2));
+    hauuB := haB * (hKuuB / (2. * hKB) - hKuB^2 / (4. * hKB^2));
+
+    // F(a), symbolically in a placeholder, for the two branch energies.
+    hFcSym := X'SrB88FClosed(za);
+    hFsSym := X'SrB88FSeries(za);
+    hFcA := (hFcSym Where za == hAeA);
+    hFcB := (hFcSym Where za == hAeB);
+    hFsA := (hFsSym Where za == hAeA);
+    hFsB := (hFsSym Where za == hAeB);
+
+    // Branch conditions: a < 1 uses the closed form, a >= 1 the series.
+    hCondA := hAeA < 1.;
+    hCondB := hAeB < 1.;
+
+    // The energies of the two branches, as expressions for the generator.
+    hClosedA := rhoA^(4. / 3.) * X'Becke88Fx(hxA, hBeta) * hFcA;
+    hClosedB := rhoB^(4. / 3.) * X'Becke88Fx(hxB, hBeta) * hFcB;
+    hSeriesA := rhoA^(4. / 3.) * X'Becke88Fx(hxA, hBeta) * hFsA;
+    hSeriesB := rhoB^(4. / 3.) * X'Becke88Fx(hxB, hBeta) * hFsB;
+
+    // The sigma channel by hand.  The generic symbolic derivative writes
+    //   de/dsigma = rho^(4/3) (dg/dsigma) [F(a) + (a/2) F'(a)]
+    // whose bracket cancels at large a (F and (a/2) F' are opposite to leading
+    // order) and near a = 1 in the closed form.  The bracket is the helper
+    // B0(a), branch-aware at a = 0.5; its a-derivatives B1, B2 serve the
+    // second entries obtained by differentiating this first derivative.
+    // With u = x^2 and D = 1 + 6 beta u W(u):
+    //   dg/dsigma = -beta / (2 (rho+Tiny)^(8/3)) [2 D - 6 beta u (W + 1/sqrt(1+u))] / D^2.
+    hrA := 1. / Sqrt(1. + huA);
+    hrB := 1. / Sqrt(1. + huB);
+    hSigA := -hBeta * rhoA^(4. / 3.) / (2. * (rhoA + X'Tiny)^(8. / 3.)) *
+        (2. * hDA - 6. * hBeta * huA * (hwA + hrA)) / hDA^2 * X'SrB88B0(haA);
+    hSigB := -hBeta * rhoB^(4. / 3.) / (2. * (rhoB + X'Tiny)^(8. / 3.)) *
+        (2. * hDB - 6. * hBeta * huB * (hwB + hrB)) / hDB^2 * X'SrB88B0(haB);
+
+    ahandDerivedFirstEntries := {{sigmaAa, hSigA}, {sigmaBb, hSigB}};
+
+    // The second entries of the sigma-containing pairs: one derivative of the
+    // hand first derivative (rho-sigma) and two (sigma-sigma).  The chain rule
+    // for the helpers B0 -> B1 -> B2 and AsinhOverX lives in the generator.
+    hSigRhoA := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(rhoA) hSigA));
+    hSigSigA := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(sigmaAa) hSigA));
+    hSigRhoB := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(rhoB) hSigB));
+    hSigSigB := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(sigmaBb) hSigB));
+
+    aspinHandLow := {{rhoA, sigmaAa, hSigRhoA}, {sigmaAa, sigmaAa, hSigSigA},
+                     {rhoB, sigmaBb, hSigRhoB}, {sigmaBb, sigmaBb, hSigSigB}};
+    aspinHandHigh := aspinHandLow;
+
+    // The hand sigma derivative passes through x = Sqrt(sigma), so its symbolic
+    // derivative carries matching Sqrt(sigma) factors in numerator and denominator;
+    // ExCancelSumQuotients cancels them (without it, CSE prints them separately and
+    // the zero-gradient corner is 0/0).  The same cleaning makes the (sigma,sigma,sigma)
+    // third entry one derivative of the cleaned hand pair, supplied verbatim.
+    hSig3A := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(sigmaAa) hSigSigA));
+    hSig3B := ExCancelSumQuotients(ExRewriteHelperDerivs(Deriv(sigmaBb) hSigSigB));
+    ahandDerivedThirdEntries := {{sigmaAa, sigmaAa, sigmaAa, hSig3A},
+                                 {sigmaBb, sigmaBb, sigmaBb, hSig3B}};
+
+    ExSpinPiecewiseKernelGenerate("SrBecke88ExchangeW033",
+                                  hCondA, hClosedA, hSeriesA,
+                                  hCondB, hClosedB, hSeriesB,
+                                  {rhoA, sigmaAa, rhoB, sigmaBb, TierGuard});
+?>

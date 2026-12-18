@@ -31,6 +31,11 @@ Function("ExCppFormBracketIf", {pred, string})
 112 # ExCppForm(x_IsNumber, _p) <-- String(x);
 200 # ExCppForm(x_IsAtom, _p) <-- String(x);
 100 # ExCppForm(x_IsString, _p) <-- ConcatStrings("\"", x, "\"");
+// A branch condition the expansion folded before printing (the short-range kernel
+// generated at omega = 0 has a identically zero) arrives as the atom True or False.
+// Literal patterns only: IsBoolean also matches an unevaluated comparison like a < 1.
+100 # ExCppForm(True, _p) <-- "true";
+100 # ExCppForm(False, _p) <-- "false";
 
 // Binary arithmetic with precedence-driven bracketing.  yacas 1.8 gives equal left and
 // right precedence per operator, so operand levels are set strictly below the level that
@@ -91,13 +96,20 @@ LocalSymbols(exCppFormMathFunctions, exCppFormMathFunctionsDevice) [
     {
       {"Sqrt", "std::sqrt"}, {"Exp", "std::exp"}, {"Ln", "std::log"},
       {"ArcSinh", "std::asinh"}, {"ArcTan", "std::atan"}, {"Abs", "std::abs"},
+      {"Erf", "std::erf"},
       {"Cos", "std::cos"}, {"Sin", "std::sin"}, {"ArcCos", "std::acos"},
       {"ArcSin", "std::asin"}, {"Tan", "std::tan"}, {"Max", "std::max"},
       {"Min", "std::min"},
       // The two stable asinh ratios a hand-supplied tier entry writes.
       {"X'AsinhOverX", "excgrid::internal::AsinhOverX"},
       {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"},
-      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"}
+      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"},
+      {"X'AsinhOverXDeriv3", "excgrid::internal::AsinhOverXDeriv3X2"},
+      // The sigma-channel bracket of the short-range exchange and its a-derivatives
+      // (two-branch helpers).
+      {"X'SrB88B0", "excgrid::internal::SrB88B0"},
+      {"X'SrB88B1", "excgrid::internal::SrB88B1"},
+      {"X'SrB88B2", "excgrid::internal::SrB88B2"}
     };
     // The device form routes the math through the host/device wrappers; the
     // AsinhOverX helpers are device-callable under the same qualified names.
@@ -105,12 +117,19 @@ LocalSymbols(exCppFormMathFunctions, exCppFormMathFunctionsDevice) [
     {
       {"Sqrt", "xc_math::sqrt"}, {"Exp", "xc_math::exp"}, {"Ln", "xc_math::log"},
       {"ArcSinh", "xc_math::asinh"}, {"ArcTan", "xc_math::atan"}, {"Abs", "xc_math::abs"},
+      {"Erf", "xc_math::erf"},
       {"Cos", "xc_math::cos"}, {"Sin", "xc_math::sin"}, {"ArcCos", "xc_math::acos"},
       {"ArcSin", "xc_math::asin"}, {"Tan", "xc_math::tan"}, {"Max", "xc_math::max"},
       {"Min", "xc_math::min"},
       {"X'AsinhOverX", "excgrid::internal::AsinhOverX"},
       {"X'AsinhOverXDeriv", "excgrid::internal::AsinhOverXDerivX2"},
-      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"}
+      {"X'AsinhOverXDeriv2", "excgrid::internal::AsinhOverXDeriv2X2"},
+      {"X'AsinhOverXDeriv3", "excgrid::internal::AsinhOverXDeriv3X2"},
+      // The sigma-channel bracket of the short-range exchange and its a-derivatives
+      // (two-branch helpers).
+      {"X'SrB88B0", "excgrid::internal::SrB88B0"},
+      {"X'SrB88B1", "excgrid::internal::SrB88B1"},
+      {"X'SrB88B2", "excgrid::internal::SrB88B2"}
     };
 
     ExCppFormMathFunctions() :=

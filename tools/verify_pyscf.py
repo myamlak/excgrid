@@ -63,9 +63,14 @@ FUNCTIONALS = [
     ("pw91_c", "gga_c_pw91", {NAN_TOTAL}),
     ("p86", "gga_c_p86", {NAN_TOTAL}),
     ("b3lyp", "b3lyp5", set()),
+    ("sr_becke88_w033", "gga_x_ityh", set()),
+    ("cam_b3lyp", "camb3lyp", set()),
     ("pbe0", "pbe0", {NAN_TOTAL}),
     ("bhandhlyp", "bhandhlyp", set()),
 ]
+
+# Libxc's range-separation parameter for the kernels that carry one (bohr^-1).
+LIBXC_OMEGA = {"sr_becke88_w033": 0.33}
 
 # The six slots compared, in the probe's own order (tools/kernel_probe.cpp).  The probe also
 # prints the tau derivatives after them; those are zero for every LDA/GGA kernel here.
@@ -140,7 +145,7 @@ def gradient_components(s_aa, s_ab, s_bb):
     return (g_ax, 0.0, 0.0), (g_bx, g_by, 0.0)
 
 
-def reference_values(libxc_name, rho_a, rho_b, s_aa, s_ab, s_bb):
+def reference_values(libxc_name, rho_a, rho_b, s_aa, s_ab, s_bb, omega=None):
     """One Libxc evaluation at one point, in the kernels' units and names."""
     xctype = pyscf_libxc.xc_type(libxc_name)
     if xctype == "LDA":
@@ -152,7 +157,7 @@ def reference_values(libxc_name, rho_a, rho_b, s_aa, s_ab, s_bb):
     else:
         raise ValueError(f"{libxc_name}: xctype {xctype} has no layout here")
 
-    exc, vxc, _, _ = pyscf_libxc.eval_xc(libxc_name, rho, spin=1, deriv=1)
+    exc, vxc, _, _ = pyscf_libxc.eval_xc(libxc_name, rho, spin=1, deriv=1, omega=omega)
     values = {"exc": float(exc[0]) * (rho_a + rho_b),
               "vrhoA": float(vxc[0][0, 0]),
               "vrhoB": float(vxc[0][0, 1])}
@@ -180,7 +185,8 @@ def compare(name, libxc_name, rules, probe, points, stats, variant=False):
 
     for point, row in zip(points, rows):
         rho_a, rho_b, s_aa, s_ab, s_bb = point
-        refs = reference_values(libxc_name, rho_a, rho_b, s_aa, s_ab, s_bb)
+        refs = reference_values(libxc_name, rho_a, rho_b, s_aa, s_ab, s_bb,
+                                LIBXC_OMEGA.get(name))
         allowed = degenerate_slots(rules, s_aa, s_ab, s_bb)
         where = f"rho=({rho_a}, {rho_b}) sigma=({s_aa}, {s_ab}, {s_bb})"
 

@@ -80,13 +80,17 @@ namespace excgrid {
     using LdaKernel = XcKernelValue (*)(double rhoA, double rhoB);
     using GgaKernel = XcKernelValue (*)(double rhoA, double rhoB,
                                          double sigmaAa, double sigmaAb, double sigmaBb);
+    struct ExactExchange { double fullRange, longRange, omega; };
+    struct ConsumerSupport { bool rangeSeparatedExchange = false; };
     class XcFunctional;   // abstract: RequiredMask(), UsesGradient(), ExchangeFraction(),
+                          // ExactExchangeParts(), IsRangeSeparated(),
                           // SecondDerivativeMask(), ThirdDerivativeMask(),
                           // EvaluatePoint(...), EvaluatePointWithSecondDerivatives(...),
                           // EvaluatePointMaterialising(...),
                           // EvaluatePointWithThirdDerivatives(...),
                           // EvaluatePointMaterialisingThirdDerivatives(...)
-    const XcFunctional* FindFunctional(std::string_view name);
+    const XcFunctional* FindFunctional(std::string_view name);   // full-range consumers
+    Result<const XcFunctional*> ResolveFunctional(std::string_view name, ConsumerSupport support);
     std::span<const std::string_view> FunctionalNames();
     SchemaVersion ContractVersion();
     std::string_view DescribeStatus(KernelStatus status);
@@ -104,8 +108,9 @@ namespace excgrid {
 - **A functional is evaluated per point through a record, not positionally**:
   `EvaluatePoint(inputs, result)` over `PointInputs` and `PointResult`.
   `RequiredMask()` states the components it reads, `UsesGradient()` whether the
-  sigma slots are among them, and `ExchangeFraction()` the exact-exchange
-  fraction the consumer routes through its own Fock path.
+  sigma slots are among them, and `ExactExchangeParts()` the exact exchange the
+  consumer routes through its own Fock path: `fullRange K[1/r] + longRange
+  K[erf(omega r)/r]`.  `ExchangeFraction()` is the full-range part alone.
 - **Four derivative tiers cross the contract, and `Request` names the requests**:
   `kFirstDerivatives` — the energy density and the first derivatives, in
   `PointResult`; `kSecondDerivativeContraction` — those plus
@@ -239,7 +244,11 @@ of equal length; empty batches are valid no-ops) and eight output arrays plus
 ## 4. Functional naming and coverage
 
 `FindFunctional` resolves a **name string** (never an enum — enums drift with
-repo releases; the consumer's schema carries the string). The shipped set:
+repo releases; the consumer's schema carries the string) for a consumer that
+builds full-range exchange only: a range-separated name is refused (nullptr).
+`ResolveFunctional(name, support)` is the gate: `kUnknownFunctional` for a name
+not in the registry, `kUnsupported` for a range-separated name asked without
+`ConsumerSupport::rangeSeparatedExchange`. The shipped set:
 
 LDA: `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` (= slater + vwn5), `spw92` (= slater + pw92).
 GGA exchange halves: `becke88`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`,
@@ -252,18 +261,24 @@ Full functionals (R14 — a family name means the full functional): `pbe` (= `pb
 Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c`; `tpss` is the combined TPSS
 entry (exchange + correlation at unit weight), and the halves remain entries of
 their own.
-Hybrids (composition + an exact-exchange fraction; the HF part is the CONSUMER's
-Fock-side concern — `ExchangeFraction()` states the fraction): `b3lyp`, `pbe0`,
-`b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86`.
+GGA exchange, short-range: `sr_becke88_w033` (Becke 88 attenuated by the ITYH
+form at omega = 0.33 bohr^-1; the range-separated partner `cam_b3lyp` weights at
+0.46).
+Hybrids (composition + exact exchange; the HF part is the CONSUMER's Fock-side
+concern — `ExactExchangeParts()` states it): `b3lyp`, `pbe0`, `b3pw91`,
+`mpw1pw91`, `bhandhlyp`, `b3p86` are global (`longRange = omega = 0`);
+`cam_b3lyp` is range-separated and needs `ResolveFunctional` with
+`ConsumerSupport::rangeSeparatedExchange`.
 
 **Third-derivative coverage is per functional, through
-`ThirdDerivativeMask()`.** The 0.15.0 tranche ships it for exactly:
+`ThirdDerivativeMask()`.** The tranche of record (0.15.0's six kernels, and
+since 0.27.0 `sr_becke88_w033`) ships it for exactly:
 
 | Served | Mask width |
 |---|---|
 | `slater`, `vwn5` | 2 |
-| `becke88`, `pbe_x`, `pbe_c`, `lyp` | 5 |
-| `pbe`, `pbe0`, `b3lyp` (every term covered) | 5 |
+| `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp` | 5 |
+| `pbe`, `pbe0`, `b3lyp`, `cam_b3lyp` (every term covered) | 5 |
 
 Every other registry name publishes an empty mask and refuses the third tier
 with `kRefusedUnsupportedCapability`. `svwn` and `bhandhlyp` are complete
@@ -277,7 +292,8 @@ PBE-variant exchange kernels (`pw91_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
 `tpss`). A later tranche adds a name only with its own finite-difference and
 Libxc rows, plus a SymPy row once the planned derivative probe exists. The second-derivative tier is unaffected: it remains shipped
 for every functional. The evidence and the release record are in
-`docs/records/xc-third-derivative-0.15.0.md`.
+`docs/records/xc-third-derivative-0.15.0.md`, with the 0.27.0 additions in
+`docs/records/range-separated-hybrids-0.27.0.md`.
 
 **`tau_x` is the tier's first kernel and, with `tpss_x`, `tpss_c` and the
 combined `tpss`, one of the four shipped entries that read the kinetic-energy
@@ -354,6 +370,13 @@ modern majority convention; pyscf exposes the same functional as `b3lyp5`).
 | `mpw1pw91` | 0.75 mpw91_x + pw91_c | 0.25 |
 | `bhandhlyp` | 0.50 becke88 + 1.00 lyp | 0.50 |
 | `b3p86` | 0.08 slater + 0.72 becke88 + 0.19 vwn5 + 0.81 p86 | 0.20 |
+| `cam_b3lyp` | 0.35 becke88 + 0.46 sr_becke88_w033 + 0.19 vwn5 + 0.81 lyp | {0.19, 0.46, 0.33} |
+
+`cam_b3lyp` is Yanai-Tew-Handy CAM-B3LYP (Libxc id 433): exact exchange
+`0.19 K[1/r] + 0.46 K[erf(0.33 r)/r]`, which is Libxc's `(cam_alpha, cam_beta,
+cam_omega) = (0.65, -0.46, 0.33)`.  Its VWN is VWN5 (Libxc 433); Libxc's own
+B3LYP (402) uses VWN3 instead - compare `cam_b3lyp` against `camb3lyp`, not
+against a bare "B3LYP" from another program.
 
 **Read the 0.08 as arithmetic, not as a typo.** The B3LYP family is published as
 `0.80 E_x^LSDA + 0.72 dE_x^B88`, where `dE_x^B88 = E_x^B88 - E_x^LSDA` is the B88

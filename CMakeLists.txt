@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.26.7 LANGUAGES CXX)
+project(excgrid VERSION 0.27.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -96,6 +96,7 @@ excgrid_component(xc
     generated/revpbe_exchange.cpp
     generated/rpbe_exchange.cpp
     generated/slater_exchange.cpp
+    generated/sr_becke88_exchange_w033.cpp
     generated/tau_x.cpp
     generated/tpss_correlation.cpp
     generated/tpss_exchange.cpp
@@ -193,6 +194,7 @@ if (EXCGRID_BUILD_CUDA)
         cuda/generated/revpbe_exchange.cu
         cuda/generated/rpbe_exchange.cu
         cuda/generated/slater_exchange.cu
+        cuda/generated/sr_becke88_exchange_w033.cu
         cuda/generated/tau_x.cu
         cuda/generated/tpss_correlation.cu
         cuda/generated/tpss_exchange.cu
@@ -355,6 +357,8 @@ install(FILES
 if (EXCGRID_BUILD_CUDA AND EXCGRID_TOP_LEVEL)
     add_executable(excgrid-cuda-parity cuda/tests/parity.cpp)
     target_link_libraries(excgrid-cuda-parity PRIVATE excgrid-xc-device)
+    target_include_directories(excgrid-cuda-parity PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
     target_compile_features(excgrid-cuda-parity PRIVATE cxx_std_23)
     target_compile_definitions(excgrid-cuda-parity PRIVATE
         EXCGRID_CUDA_PARITY_BOUNDS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/cuda/tests/parity_bounds.txt")
@@ -485,6 +489,8 @@ if (EXCGRID_BUILD_TESTS)
         tests/meta_gga_reference_test.cpp
         tests/radial_grid_test.cpp
         tests/registry_test.cpp
+        tests/data/generated/sr_b88_omega0_test.cpp
+        tests/sr_b88_test.cpp
         tests/second_derivative_test.cpp
         tests/third_derivative_test.cpp
         tests/tpss_test.cpp)
@@ -516,6 +522,7 @@ if (EXCGRID_BUILD_TESTS)
             cuda/generated/revpbe_exchange.cu
             cuda/generated/rpbe_exchange.cu
             cuda/generated/slater_exchange.cu
+            cuda/generated/sr_becke88_exchange_w033.cu
             cuda/generated/tau_x.cu
             cuda/generated/tpss_correlation.cu
             cuda/generated/tpss_exchange.cu

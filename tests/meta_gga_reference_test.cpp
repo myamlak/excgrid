@@ -364,7 +364,7 @@ TEST_F(MetaGgaReferenceTest, TheRegistryResolvesTheReferenceAndRequiresTau) {
 
     for (const std::string_view name : excgrid::FunctionalNames())
     {
-        const XcFunctional* functional = excgrid::FindFunctional(name);
+        const XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
 
         if (functional->RequiredMask().Test(Component::TauA) ||

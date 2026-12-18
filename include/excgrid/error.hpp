@@ -18,6 +18,7 @@ enum class ErrorCode {
     kAngularSizeUnavailable, ///< A level requests an angular count the build does not ship.
     kMissingBraggSlaterRadius, ///< An atom's Z has no tabulated Bragg-Slater radius: refused,
                                ///< never a silent 1.0 A fallback.
+    kUnknownFunctional, ///< The functional name is not in the registry.
 };
 
 /// The library's result type.

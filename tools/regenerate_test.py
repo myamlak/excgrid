@@ -3,8 +3,9 @@
 
 Checks: a healthy expansion is accepted; the two reproduced exit-0 failures (a
 missing defs directory, a .ey calling an undefined rule) are refused with the
-target byte-identical and no .partial left; and inspect_expansion() decides both
-without yacas.
+target byte-identical and no .partial left; inspect_expansion() decides both
+without yacas and accepts the accumulating-assignment kernel form; and the
+reachability prune keeps a temporary feeding an accumulating assignment.
 
 Exit status: 0 every check passed, 1 a check failed, 2 the vendored yacas is
 absent so checks 1-3 could not run - which is not a pass.
@@ -79,6 +80,25 @@ XcKernelValue SlaterExchange(double rhoA, double rhoB) {
 } // namespace excgrid
 """
 
+#: A kernel whose channels accumulate into the result (the spin-piecewise skeleton).
+ACCUMULATING_PAYLOAD = """// excgrid codegen source: a spin-piecewise kernel.
+
+// Auto-generated file, do not modify
+#include "excgrid/kernel.hpp"
+
+namespace excgrid {
+
+XcKernelValue Accumulating(double rhoA, double rhoB) {
+    XcKernelValue result;
+
+    result.exc += - 0.9305257363491 * std::pow(rhoA, 4. / 3.);
+    result.vrhoA += - 3.7221029453964 * std::pow(rhoA, 1. / 3.) / 3.;
+    return result;
+}
+
+} // namespace excgrid
+"""
+
 
 def _yacas_and_root():
     """(yacas path, scripts_root) as regenerate.regenerate() builds them, or None."""
@@ -117,14 +137,25 @@ def _run():
     if regenerate.inspect_expansion(HEALTHY_PAYLOAD, ""):
         failures.append("4. PREDICATE: the healthy payload was refused: "
                         f"{regenerate.inspect_expansion(HEALTHY_PAYLOAD, '')}")
+    if regenerate.inspect_expansion(ACCUMULATING_PAYLOAD, ""):
+        failures.append("4. PREDICATE: the accumulating payload was refused: "
+                        f"{regenerate.inspect_expansion(ACCUMULATING_PAYLOAD, '')}")
     if not regenerate.inspect_expansion("", ""):
         failures.append("4. PREDICATE: EMPTY output was accepted as a kernel")
+
+    # 5. THE PRUNE, yacas-free: a temporary feeding an accumulating assignment is reachable.
+    checks += 1
+    accumulating_body = (
+        "    const double C1 = rhoA + 1.;\n"
+        "    result.exc += C1;\n")
+    if regenerate.prune_unreachable_temporaries(accumulating_body) != accumulating_body:
+        failures.append("5. PRUNE: a temporary feeding `result.exc += ...` was dropped")
 
     live = _yacas_and_root()
     if live is None:
         print("regenerate self-test: CANNOT STATE - the vendored yacas "
               "(tools/yacas/bin/yacas.exe) is not present, so checks 1-3 did not run "
-              f"({checks} of 4 checks run, {len(failures)} failed)")
+              f"({checks} of 5 checks run, {len(failures)} failed)")
         return 2
     yacas, scripts_root = live
 
@@ -185,7 +216,7 @@ def _run():
             print(f"  {line}")
         return 1
     print(f"regenerate self-test: {checks}/{checks} checks pass "
-          "(healthy-control, error-with-exit-0 x2, predicate)")
+          "(healthy-control, error-with-exit-0 x2, predicate, prune)")
     return 0
 
 

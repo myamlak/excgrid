@@ -195,21 +195,21 @@ std::array<std::pair<excgrid::Component, double>, excgrid::kComponentCapacity> G
              {excgrid::Component::TauB, TauUniform(kRhoB)}}};
 }
 
-const std::array<std::string_view, 33> kEveryShippedName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+const std::array<std::string_view, 35> kEveryShippedName = {
+    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
-    "tpss",
+    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+    "tpss_c", "tpss",
 };
 
 // Every shipped name carries a second-derivative tier; mpw91_x, and the entries built on it, is the one analytically divergent corner.
-const std::array<std::string_view, 33> kEveryTieredName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+const std::array<std::string_view, 35> kEveryTieredName = {
+    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
-    "tpss",
+    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+    "tpss_c", "tpss",
 };
 
 const std::array<std::string_view, 0> kEveryUntieredName = {};
@@ -344,7 +344,7 @@ TEST(SecondDerivativeTest, TheMatrixIsTheDerivativeOfTheKernelsOwnFirstDerivativ
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const TierPoint point = MakePoint(functional->RequiredMask(), supplied);
@@ -367,7 +367,7 @@ TEST(SecondDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const auto cornerInputs = [](double sigma) {
@@ -497,7 +497,7 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const excgrid::ComponentMask spanned = functional->SecondDerivativeMask();
@@ -512,7 +512,7 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     for (const std::string_view name : kEveryUntieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const excgrid::ComponentMask spanned = functional->SecondDerivativeMask();

@@ -139,7 +139,8 @@ PointInputs ZeroGradientPoint(const XcFunctional& functional, double sigma) {
 }
 
 const XcFunctional* Find(std::string_view name) {
-    const XcFunctional* functional = excgrid::FindFunctional(name);
+    const XcFunctional* functional =
+        excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
     EXPECT_NE(functional, nullptr) << name;
     return functional;
 }
@@ -257,19 +258,20 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
     }
 }
 
-const std::array<std::string_view, 33> kEveryShippedName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "pw91_x",
+const std::array<std::string_view, 35> kEveryShippedName = {
+    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "pbe0",   "b3pw91",  "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",  "tpss_c",
-    "tpss",
+    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+    "tpss_c", "tpss",
 };
 
-// The 0.15.0 tranche: the six kernels whose evidence is in this release, plus
+// The tranche of record: the six 0.15.0 kernels, sr_becke88_w033 (0.27.0), and
 // the composites whose every term is one of them.  Everything else publishes an
 // empty ThirdDerivativeMask and refuses by name.
-const std::array<std::string_view, 9> kEveryThirdTieredName = {
-    "slater", "vwn5", "becke88", "pbe_x", "pbe_c", "lyp", "pbe", "pbe0", "b3lyp",
+const std::array<std::string_view, 11> kEveryThirdTieredName = {
+    "slater", "vwn5", "becke88", "sr_becke88_w033", "pbe_x", "pbe_c", "lyp", "pbe", "pbe0",
+    "b3lyp", "cam_b3lyp",
 };
 
 } // namespace

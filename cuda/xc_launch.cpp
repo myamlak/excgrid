@@ -81,7 +81,8 @@ XcStatus EvaluateBatchCuda(const XcFunctional& functional, const BatchPointInput
 
     const int functionalId = ResolveFunctionalId(functional);
 
-    if (functionalId < 0) {
+    // A host-only row has no device arm: refused by name, never fallen back.
+    if (functionalId < 0 || device::DeviceIsHostOnly(functionalId)) {
         return XcStatus::kInvalidFunctional;
     }
 
@@ -135,7 +136,8 @@ XcStatus EvaluateBatchCudaSecondDerivatives(const XcFunctional& functional,
 
     const int functionalId = ResolveFunctionalId(functional);
 
-    if (functionalId < 0) {
+    // A host-only row has no device arm: refused by name, never fallen back.
+    if (functionalId < 0 || device::DeviceIsHostOnly(functionalId)) {
         return XcStatus::kInvalidFunctional;
     }
 
