@@ -34,7 +34,7 @@ the Libxc oracle rows as the two-component LDA combination `LDA_X+VWN5`; every
 other uncovered registry name remains in the refused list.  The numeric
 contract covers tiers 1 and 2 only and its reference is unchanged.
 
-Local runs: Windows MSVC Release ctest 248/248; WSL gcc 15.2.0
+Local runs: Windows MSVC Release ctest 257/257 on the v0.28.0 base; WSL gcc 15.2.0
 `ThirdDerivativeTest` 11/11, including the now twelve-name loops with `svwn`;
 `tools/verify_third_derivatives.py` passes with `svwn` 72 entries compared, 0
 zero-gradient corners, worst 2.50e-14, and the refused tranche 23/23.  The CI
