@@ -1,0 +1,113 @@
+// The excgrid interval-tier generator pass (TierInterval): turns a closed-shell
+// monomial energy-density expression into a straight-line templated C++ program.
+// The program is evaluated once over the numeric types of
+// include/excgrid/interval/ (double, Interval, Taylor2<Interval, N>); derivatives
+// come from the number type, not from expanding derivative trees.
+
+RuleBase("ExIntervalForm", {expression});
+RuleBase("ExIntervalForm", {expression, precedence});
+
+ExIntervalFormMaxPrec() := 60000;
+
+Function("ExIntervalFormBracketIf", {pred, string})
+[
+    Check(IsBoolean(pred) And IsString(string),
+          "ExIntervalForm internal error: non-boolean and/or non-string argument");
+    If(pred, ConcatStrings("(", string, ")"), string);
+];
+
+100 # ExIntervalForm(_x) <-- ExIntervalForm(x, ExIntervalFormMaxPrec());
+110 # ExIntervalForm(x_IsInteger, _p) <-- String(x);
+111 # ExIntervalForm(x_IsNumber, _p) <-- String(x);
+200 # ExIntervalForm(x_IsAtom, _p) <-- String(x);
+
+// Rational powers of a single node become the interval tier's powr primitive.
+110 # ExIntervalForm(_x ^ (_a / _b), _p) <--
+    ConcatStrings("numeric::powr(", ExIntervalForm(x, ExIntervalFormMaxPrec()), ", ",
+                  String(a), ", ", String(b), ")");
+// Any other power is not part of the interval program grammar.
+110 # ExIntervalForm(_x ^ _y, _p) <--
+    ConcatStrings("numeric::powr(", ExIntervalForm(x, ExIntervalFormMaxPrec()), ", ",
+                  ExIntervalForm(y, ExIntervalFormMaxPrec()), ", 1)");
+
+100 # ExIntervalForm(_x + _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("+"),
+        ConcatStrings(ExIntervalForm(x, OpPrecedence("+") - 1), " + ",
+                      ExIntervalForm(y, OpPrecedence("+") - 1)));
+
+100 # ExIntervalForm(_x - _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("+"),
+        ConcatStrings(ExIntervalForm(x, OpPrecedence("+") - 1), " - ",
+                      ExIntervalForm(y, OpPrecedence("+") - 1)));
+
+100 # ExIntervalForm(_x * _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("*"),
+        ConcatStrings(ExIntervalForm(x, OpPrecedence("+") - 1), " * ",
+                      ExIntervalForm(y, OpPrecedence("+") - 1)));
+
+100 # ExIntervalForm(_x / _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("*"),
+        ConcatStrings(ExIntervalForm(x, OpPrecedence("+") - 1), " / ",
+                      ExIntervalForm(y, OpPrecedence("*") - 1)));
+
+100 # ExIntervalForm(+ _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("+"),
+        ConcatStrings(" + ", ExIntervalForm(y, OpPrecedence("+") - 1)));
+
+100 # ExIntervalForm(- _y, _p) <--
+    ExIntervalFormBracketIf(p < OpPrecedence("+"),
+        ConcatStrings(" - ", ExIntervalForm(y, OpPrecedence("+") - 1)));
+
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 3 And Type(expr) = "IPowr") <--
+    ConcatStrings("numeric::powr(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ", ",
+                  ExIntervalForm(Listify(expr)[3], ExIntervalFormMaxPrec()), ", ",
+                  ExIntervalForm(Listify(expr)[4], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "Sqrt") <--
+    ConcatStrings("numeric::sqrt(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "Ln") <--
+    ConcatStrings("numeric::log(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "Log1p") <--
+    ConcatStrings("numeric::log1p(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "Exp") <--
+    ConcatStrings("numeric::exp(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "ArcTan") <--
+    ConcatStrings("numeric::atan(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+
+Function("ExIntervalPreamble", {})
+[
+    WriteString("// Auto-generated file, do not modify" : Nl());
+    WriteString("// Templated closed-shell energy-density programs for the interval tier," : Nl());
+    WriteString("// emitted by the TierInterval pass from the monomialized energy expressions." : Nl());
+    WriteString("#pragma once" : Nl());
+    WriteString(Nl());
+    WriteString("#include \"excgrid/interval/taylor2.hpp\"" : Nl());
+    WriteString(Nl());
+    WriteString("namespace excgrid::generated {" : Nl());
+    WriteString(Nl());
+];
+
+Function("ExIntervalEpilogue", {})
+[
+    WriteString("} // namespace excgrid::generated" : Nl());
+];
+
+Function("ExIntervalFunction", {fname, e})
+[
+    Local(eexpr, ecsl, d);
+    {eexpr, ecsl} := CSE(e);
+    WriteString("/// " : fname : " energy density over any interval-tier number type." : Nl());
+    WriteString("template <class Num>" : Nl());
+    WriteString("[[nodiscard]] inline Num " : fname : "(const Num& rho, const Num& sigma) noexcept {" : Nl());
+    ForEach(d, ecsl) [
+        WriteString("    const Num " : String(d[1]) : " = " : ExIntervalForm(d[2]) : ";" : Nl());
+    ];
+    WriteString("    return " : ExIntervalForm(eexpr) : ";" : Nl());
+    WriteString("}" : Nl());
+    WriteString(Nl());
+];

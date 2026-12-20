@@ -1,0 +1,17 @@
+// excgrid interval-tier source: closed-shell PBE energy-density programs.
+// Emitted by the TierInterval pass as generated/pbe_energy.hpp.
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_interval_defs.ys");
+    Use("excgrid_generate.ys");
+    Use("excgrid_interval_generate.ys");
+
+    ExIntervalPreamble();
+    ExIntervalFunction("PbeExchangeEnergy", X'IntPbeExchange(rho, sigma));
+    ExIntervalFunction("PbeCorrelationEnergy", X'IntPbeCorrelation(rho, sigma));
+    ExIntervalFunction("PbeEnergy", X'IntPbe(rho, sigma));
+    ExIntervalEpilogue();
+?>

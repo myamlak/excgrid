@@ -491,6 +491,46 @@ reported on. A provider built from `params` alone cannot describe a levelled
 grid and refuses a levelled block with `kRefusedUndifferentiableGrid` — never a
 wrong derivative.
 
+## 5b. Interval remainder tier
+
+`include/excgrid/xc_remainder.hpp` is an additive, closed-shell API that
+encloses the beyond-quadratic remainder `R3` of a functional's energy density
+along every admissible perturbation path at one point:
+
+```cpp
+namespace excgrid {
+    struct RemainderDirection { double a, b, gradNorm; };
+    struct RemainderBoundOptions {
+        int topOrder = 6;
+        double densityFloor = 1e-14;
+        int fallbackPathPieces = 8;
+        int fallbackLadderRungs = 8;
+    };
+    struct RemainderBound { double lower; std::uint8_t route; };
+    std::string_view XcIntervalTierVersion();
+    Result<RemainderBound> XcRemainderLowerBound(
+        std::string_view functional, double rho, double sigma,
+        const RemainderDirection& direction, const RemainderBoundOptions& = {});
+    Result<void> XcRemainderLowerBoundBatch(...);
+}
+```
+
+The direction ranges are the S-metric bounds `a = 2 sqrt(2) s |psi|^2` and
+`b = 4 sqrt(2) s |psi| |grad psi|_F` computed at radius `s`; `lower <= 0`
+satisfies `R3 >= lower` for every admissible perturbation of radius at most
+`s`. `route` is `0` for the centred Lagrange enclosure, `1` for the
+path-piece/zeroth-order fallback and `2` when both are non-finite at that
+point. The shipped interval programs cover `pbe`, `pbe_x` and `pbe_c`; other
+registry names return `kUnsupported` and unknown names `kUnknownFunctional`.
+
+The runtime under `include/excgrid/interval/` (`Interval`, `Taylor2<T, N>`)
+rounds every operation outward in round-to-nearest mode and needs no
+floating-point rounding-mode control. The generated straight-line programs are
+emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
+`xc_defs/*_interval.ey`). The evidence, the water top-order and radius rows,
+the diffuse-basis tightness failure and the validity checks are in
+`docs/records/xc-interval-tier-0.29.0.md`.
+
 ## 6. D3 dispersion
 
 `excgrid::GrimmeD3` (the energy and its gradient, a `D3Result`) and

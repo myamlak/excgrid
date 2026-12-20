@@ -18,6 +18,10 @@ matrices, not a self-consistent field.
   contraction tier for the shipped tranche: 33 LDA, GGA, hybrid and meta-GGA
   recipes ([full list below](#functionals)), generated from committed symbolic
   sources.
+- **Interval remainder tier** — outward-rounded interval arithmetic and a
+  bivariate truncated Taylor type, with straight-line templated closed-shell
+  energy programs and an API enclosing the beyond-quadratic XC energy remainder
+  at a grid point (`include/excgrid/xc_remainder.hpp`).
 - **D3 dispersion** — the Grimme DFT-D3 correction in its zero-damping and
   Becke–Johnson forms: energies and analytic coordinate gradients.
 - **D4 dispersion** — the charge- and coordination-number-dependent D4 model:

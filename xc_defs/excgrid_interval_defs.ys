@@ -1,0 +1,37 @@
+// Closed-shell monomial forms for the interval-tier energy programs.
+// The inputs are the total density rho and sigma = |grad rho|^2; the spin-resolved
+// expressions are restricted to rhoA = rhoB = rho/2 and sigmaAa = sigmaAb = sigmaBb = sigma/4.
+// Constants use the same published parametrizations as excgrid_defs.ys.
+
+X'IntCx := N(-(3. / 4.) * (3. / Pi)^(1. / 3.));
+X'IntKf := N((3. * Pi^2)^(1. / 3.));
+X'IntCrs := N((3. / (4. * Pi))^(1. / 3.));
+X'IntKs := N(2. * (3. * Pi^2)^(1. / 6.) / Sqrt(Pi));
+X'IntGamma := N((1. - Ln(2.)) / Pi^2);
+
+X'IntPbeExchange(rho, sigma) := [
+    Local(exUnif, kfRho, s2, fx);
+    exUnif := X'IntCx * IPowr(rho, 1, 3);
+    kfRho := X'IntKf * IPowr(rho, 4, 3);
+    s2 := 0.25 * sigma / (kfRho + X'Tiny)^2;
+    fx := (1. + 0.804) - 0.804 / (1. + (0.2195149727645171 / 0.804) * s2);
+    rho * exUnif * fx;
+];
+
+X'IntPbeCorrelation(rho, sigma) := [
+    Local(rs, srs, den, ec, ksRho, t2, bb, xx, dd, eps);
+    rs := X'IntCrs * IPowr(rho, -1, 3);
+    srs := Sqrt(rs);
+    den := 2. * 0.0310907 * (7.5957 * srs + 3.5876 * rs + 1.6382 * rs * srs
+                              + 0.49294 * rs * rs);
+    ec := -2. * 0.0310907 * (1. + 0.21370 * rs) * Ln(1. + 1. / den);
+    ksRho := X'IntKs * IPowr(rho, 7, 6);
+    t2 := 0.25 * sigma / (ksRho + X'Tiny)^2;
+    bb := Exp(-ec / X'IntGamma) - 1.;
+    xx := (0.06672455060314922 / X'IntGamma) * t2;
+    dd := xx * (xx + bb) + bb * bb;
+    eps := -(bb * bb * bb) / (dd * (1. + bb));
+    rho * X'IntGamma * Log1p(eps);
+];
+
+X'IntPbe(rho, sigma) := X'IntPbeExchange(rho, sigma) + X'IntPbeCorrelation(rho, sigma);
