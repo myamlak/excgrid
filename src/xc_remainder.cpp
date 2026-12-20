@@ -373,7 +373,13 @@ template <ProgramKind K, int N>
     }
     if (rho == 0.0)
     {
-        return RemainderBound{0.0, kRemainderRouteCentred};
+        // At zero density only the trivial constant path leaves R3 == 0; any
+        // non-zero direction can leave rho = 0 and is refused explicitly.
+        if (direction.a == 0.0 && direction.b == 0.0)
+        {
+            return RemainderBound{0.0, kRemainderRouteCentred};
+        }
+        return RemainderBound{0.0, kRemainderRouteRefused};
     }
     const auto run = [&]<ProgramKind K>() -> Result<RemainderBound> {
         switch (options.topOrder)

@@ -265,6 +265,14 @@ TEST(XcRemainderApi, VersionAndPointZero) {
     ASSERT_TRUE(bound.has_value());
     EXPECT_DOUBLE_EQ(bound->lower, 0.0);
     EXPECT_EQ(bound->route, excgrid::kRemainderRouteCentred);
+    const auto movingDensity = XcRemainderLowerBound("pbe", 0.0, 0.0, {1e-3, 1e-3, 0.0});
+    ASSERT_TRUE(movingDensity.has_value());
+    EXPECT_EQ(movingDensity->route, excgrid::kRemainderRouteRefused);
+    EXPECT_LE(movingDensity->lower, 0.0);
+    const auto movingGradient = XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, 0.8});
+    ASSERT_TRUE(movingGradient.has_value());
+    EXPECT_EQ(movingGradient->route, excgrid::kRemainderRouteRefused);
+    EXPECT_LE(movingGradient->lower, 0.0);
 }
 
 TEST(XcRemainderApi, RefusesUnknownAndUnsupportedFunctionals) {

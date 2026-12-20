@@ -34,7 +34,10 @@ project table) are follow-up work, and open-shell is outside this release.
   A point whose box lower edge reaches `densityFloor` (`rho - a <= floor`) uses the
   fallback, whose path boxes run down to `max(rho - t a, 0)`; a path box that
   reaches zero and is non-finite on both routes is returned as route 2 (refused).
-  The centred route is used when the box is above the floor and finite.
+  The centred route is used when the box is above the floor and finite.  At
+  `rho == 0` only the trivial zero-direction case (`a == 0` and `b == 0`) returns
+  the direct zero bound; any non-zero direction returns route 2 refused, since
+  the path can leave zero density and `R3 = 0` is not a guaranteed lower bound.
 - The `TierInterval` generation pass: `xc_defs/excgrid_interval_generate.ys`,
   `xc_defs/excgrid_interval_defs.ys` and `xc_defs/pbe_interval.ey` emit
   `generated/pbe_energy.hpp` (straight-line templated closed-shell PBE exchange,
@@ -157,11 +160,10 @@ screened.
 The H2O and CO rows are explicitly refused because boxes reaching zero
 (`rho - a <= densityFloor`) are routed out under the floor rule: 4 refused
 points for H2O and 1235 for CO; the `C_xc` shown for them is the partial sum
-over the non-refused points and no total is claimed. Before the floor-reaching
-boxes were routed to refusal, the same H2O log1p row gave a finite
-`C_xc = 3.070925e152`, routes 53376 / 4 / 0, fallback share `6.68e-155`, and
-per-point maximum `7.68e151`; the CO row gave `9.497583e129`, routes
-34661 / 1235 / 0, fallback share `5.41e-128`. Without log1p, on the final
+over the non-refused points and no total is claimed. On the pre-floor-fix runtime the
+same H2O log1p row gave a finite `C_xc = 3.070925e152`, routes 53376 / 4 / 0,
+fallback share `6.68e-155`, and per-point maximum `7.68e151`; the CO row gave
+`9.497583e129`, routes 34661 / 1235 / 0, fallback share `5.41e-128`. Without log1p, on the final
 runtime H2O gives partial centred `C_xc = 8.845915e195` with routes
 53372 / 4 / 4 (4 refused), fallback share `3.73e-197` (raw routes count before
 floor routing 53372 / 8 / 0 with `C_xc = 2.879023e204`). The remaining diffuse

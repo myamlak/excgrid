@@ -703,10 +703,13 @@ def run_alkane_rows(probe, jobs, radii):
                           "routes": [m["routes_centred"], m["routes_fallback"],
                                      m["routes_refused"]]}
         xs = np.array([rows[f"C{n}H{2 * n + 2}"]["n_atoms"] for n in range(4, 11)], dtype=float)
-        ys = np.array([rows[f"C{n}H{2 * n + 2}"]["C_xc_per_atom"] for n in range(4, 11)],
-                      dtype=float)
-        slope = (float(np.polyfit(np.log(xs), np.log(np.maximum(ys, 1e-300)), 1)[0])
-                 if np.all(ys > 0) else None)
+        per_atom = [rows[f"C{n}H{2 * n + 2}"]["C_xc_per_atom"] for n in range(4, 11)]
+        if any(value is None for value in per_atom):
+            slope = None
+        else:
+            ys = np.array(per_atom, dtype=float)
+            slope = (float(np.polyfit(np.log(xs), np.log(np.maximum(ys, 1e-300)), 1)[0])
+                     if np.all(ys > 0) else None)
         out[f"s_{radius:.6g}"] = {"provisional_radius": radius, "rows": rows,
                                   "per_atom_loglog_slope": slope}
     return out
