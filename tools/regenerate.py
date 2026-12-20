@@ -66,6 +66,11 @@ FUNCTIONALS = [
 ]
 
 ROOT = Path(__file__).resolve().parent.parent
+
+#: The interval-tier programs emitted by the TierInterval pass (same .ey defs, header outputs).
+INTERVAL_FUNCTIONALS = [
+    ("pbe_interval.ey", "pbe_energy.hpp"),
+]
 DEFS_DIR = ROOT / "xc_defs"
 GENERATED_DIR = ROOT / "generated"
 DEVICE_GENERATED_DIR = ROOT / "cuda" / "generated"
@@ -140,7 +145,15 @@ KERNEL_SHAPE = (
 )
 
 
-def inspect_expansion(stdout_text, stderr_text):
+#: What a TierInterval header must carry; an error string cannot match it.
+INTERVAL_SHAPE = (
+    re.compile(r"^namespace excgrid", re.MULTILINE),
+    re.compile(r"^template <class Num>", re.MULTILINE),
+    re.compile(r"^\[\[nodiscard\]\] inline Num \w+\(", re.MULTILINE),
+)
+
+
+def inspect_expansion(stdout_text, stderr_text, shape=KERNEL_SHAPE):
     """The reasons a captured expansion is not a kernel; an empty list means it is.
 
     The child's EXIT STATUS is not evidence: yacas reports an expansion error on
@@ -154,10 +167,10 @@ def inspect_expansion(stdout_text, stderr_text):
                     problems.append(
                         f"yacas wrote {marker!r} to {stream_name}: {line.strip()}")
                     break
-    for shape in KERNEL_SHAPE:
-        if not shape.search(stdout_text):
+    for pattern in shape:
+        if not pattern.search(stdout_text):
             problems.append(
-                f"the captured output has no line matching {shape.pattern!r}, "
+                f"the captured output has no line matching {pattern.pattern!r}, "
                 f"so it is not a kernel")
     return problems
 
@@ -177,7 +190,7 @@ def error_digest(stdout_text, stderr_text, limit=400):
 
 
 def generate_one(yacas, scripts_root, ey_path, out_path, clang_format=None,
-                 timeout=KERNEL_TIMEOUT_SECONDS):
+                 timeout=KERNEL_TIMEOUT_SECONDS, shape=KERNEL_SHAPE):
     """One yacas invocation: the `-pc --patchload` console-expansion pattern.
 
     The kernel is built beside `out_path` and renamed into place only once it is
@@ -202,7 +215,7 @@ def generate_one(yacas, scripts_root, ey_path, out_path, clang_format=None,
                 f"{ey_path.name}: yacas exited {completed.returncode}, so {out_path.name} "
                 f"was NOT rewritten and the freshness manifest has NOT been blessed. "
                 f"{error_digest(completed.stdout, completed.stderr)}")
-        problems = inspect_expansion(completed.stdout, completed.stderr)
+        problems = inspect_expansion(completed.stdout, completed.stderr, shape)
         if problems:
             raise SystemExit(
                 f"{ey_path.name}: yacas exited 0 but produced no kernel, so {out_path.name} "
@@ -428,7 +441,7 @@ def check_tier_declarations(generated_dir, functionals=FUNCTIONALS):
 
 def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
                kernel_timeout=KERNEL_TIMEOUT_SECONDS, functionals=FUNCTIONALS, jobs=1,
-               device_output_dir=None):
+               device_output_dir=None, interval_functionals=INTERVAL_FUNCTIONALS):
     yacas = find_tool(yacas_arg, os.environ.get("EXCGRID_YACAS"),
                       [str(p) for p in YACAS_CANDIDATES], "yacas")
     clang_format = find_tool(clang_format_arg, os.environ.get("EXCGRID_CLANG_FORMAT"),
@@ -465,6 +478,22 @@ def regenerate(output_dir, yacas_arg=None, clang_format_arg=None,
                        for ey_name, cpp_name in functionals]
             for future in concurrent.futures.as_completed(futures):
                 future.result()
+
+    # The interval-tier programs: straight-line templated headers from the same defs.
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for ey_name, header_name in interval_functionals:
+        ey_path = DEFS_DIR / ey_name
+        out_path = output_dir / header_name
+        with print_lock:
+            print(f"generating {header_name}", flush=True)
+        started = time.monotonic()
+        try:
+            generate_one(yacas, scripts_root, ey_path, out_path, clang_format,
+                         kernel_timeout, INTERVAL_SHAPE)
+        finally:
+            with print_lock:
+                print(f"  {header_name}: {time.monotonic() - started:.1f}s", flush=True)
 
     # The device pass: the same sources, staged with the device target set, so
     # the host and device outputs share one formula source and one printer.
@@ -505,7 +534,9 @@ def select_functionals(only):
     wanted = {item.strip() for item in only.split(",") if item.strip()}
     known = {ey_name[:-3] for ey_name, _ in FUNCTIONALS}
     known |= {cpp_name[:-4] for _, cpp_name in FUNCTIONALS}
-    unknown = wanted - known
+    interval_known = {ey_name[:-3] for ey_name, _ in INTERVAL_FUNCTIONALS}
+    interval_known |= {Path(name).stem for _, name in INTERVAL_FUNCTIONALS}
+    unknown = wanted - known - interval_known
 
     if unknown:
         raise SystemExit(f"--only names unknown functional(s): {', '.join(sorted(unknown))}")
@@ -516,10 +547,22 @@ def select_functionals(only):
         if ey_name[:-3] in wanted or cpp_name[:-4] in wanted
     ]
 
-    if not selected:
+    if not selected and not (wanted & interval_known):
         raise SystemExit("--only selected no functional")
 
     return selected
+
+
+def select_interval(only):
+    """The interval-tier selection for --only; the whole table when absent."""
+    if not only:
+        return INTERVAL_FUNCTIONALS
+    wanted = {item.strip() for item in only.split(",") if item.strip()}
+    return [
+        (ey_name, header_name)
+        for ey_name, header_name in INTERVAL_FUNCTIONALS
+        if ey_name[:-3] in wanted or Path(header_name).stem in wanted
+    ]
 
 
 def main():
@@ -545,15 +588,19 @@ def main():
     # subprocess treats timeout=0 as "kill immediately", not "no bound".
     kernel_timeout = None if args.kernel_timeout == 0 else args.kernel_timeout
     functionals = select_functionals(args.only)
+    interval_functionals = select_interval(args.only)
 
     if args.check:
         with tempfile.TemporaryDirectory(prefix="excgrid-codegen-") as tmp:
             tmp_dir = Path(tmp)
             regenerate(tmp_dir, args.yacas, args.clang_format, kernel_timeout, functionals,
-                       args.jobs, device_output_dir=tmp_dir / "device")
+                       args.jobs, device_output_dir=tmp_dir / "device",
+                       interval_functionals=interval_functionals)
             mismatches = []
             comparisons = [(GENERATED_DIR / cpp_name, tmp_dir / cpp_name)
                            for _, cpp_name in functionals]
+            comparisons += [(GENERATED_DIR / header_name, tmp_dir / header_name)
+                            for _, header_name in interval_functionals]
             comparisons += [
                 (DEVICE_GENERATED_DIR / (Path(cpp_name).stem + ".cu"),
                  tmp_dir / "device" / (Path(cpp_name).stem + ".cu"))
@@ -578,14 +625,15 @@ def main():
                 print(f"freshness check FAILED: {len(mismatches)} generated file(s) out of sync, "
                       f"{len(tier_complaints)} tier declaration(s) unaccounted for")
                 return 1
-            scope = (f"{len(functionals)} selected kernel(s)"
+            scope = (f"{len(functionals) + len(interval_functionals)} selected output(s)"
                      if args.only else "every generated file")
             print(f"freshness check OK: {scope} matches its .ey source, and every "
                   "declared tier has a definition")
             return 0
 
     regenerate(GENERATED_DIR, args.yacas, args.clang_format, kernel_timeout, functionals,
-               args.jobs, device_output_dir=DEVICE_GENERATED_DIR)
+               args.jobs, device_output_dir=DEVICE_GENERATED_DIR,
+               interval_functionals=interval_functionals)
 
     # Before the manifest: a tree whose tiers do not link has not earned a blessing.
     tier_complaints = check_tier_declarations(GENERATED_DIR, functionals)
