@@ -42,8 +42,10 @@ namespace detail {
 // Outward rounding by adjacent IEEE doubles; equivalent to std::nextafter
 // but without a library call per operation.  sqrt is assumed correctly
 // rounded and widened by 2 ulps; log, log1p, exp and real pow are widened by
-// 8 ulps to cover libm results within the usual <= 1-2 ulp implementations
-// (recorded and measured in docs/records/xc-interval-tier-0.29.0.md).
+// 8 ulps (recorded and measured in docs/records/xc-interval-tier-0.29.0.md),
+// and atan by 8 ulps (recorded and measured in
+// docs/records/xc-interval-lda-0.30.0.md), to cover libm results within the
+// usual <= 1-2 ulp implementations.
 inline double NextUp(double value) noexcept {
     if (value == 0.0)
     {
@@ -324,6 +326,10 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     return {detail::RoundDown(std::exp(a.lo), 8), detail::RoundUp(std::exp(a.hi), 8)};
 }
 
+[[nodiscard]] inline Interval atan(const Interval& a) noexcept {
+    return {detail::RoundDown(std::atan(a.lo), 8), detail::RoundUp(std::atan(a.hi), 8)};
+}
+
 [[nodiscard]] inline Interval sqrt(const Interval& a) noexcept {
     return {detail::RoundDown(std::sqrt(std::max(a.lo, 0.0)), 2),
             detail::RoundUp(std::sqrt(std::max(a.hi, 0.0)), 2)};
@@ -346,6 +352,7 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 [[nodiscard]] inline double log(double a) noexcept { return std::log(a); }
 [[nodiscard]] inline double log1p(double a) noexcept { return std::log1p(a); }
 [[nodiscard]] inline double exp(double a) noexcept { return std::exp(a); }
+[[nodiscard]] inline double atan(double a) noexcept { return std::atan(a); }
 [[nodiscard]] inline double sqrt(double a) noexcept { return std::sqrt(a); }
 [[nodiscard]] inline double abs(double a) noexcept { return std::fabs(a); }
 

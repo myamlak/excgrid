@@ -310,6 +310,27 @@ template <class T, int N>
 }
 
 template <class T, int N>
+[[nodiscard]] inline Taylor2<T, N> atan(const Taylor2<T, N>& x) noexcept {
+    const T u = x.c[0];
+    const T inv = T(1.0) / (T(1.0) + u * u);
+    std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
+    derivatives[0] = atan(u);
+    if (N >= 1)
+    {
+        derivatives[1] = inv;
+    }
+    for (int k = 2; k <= N; ++k)
+    {
+        const T first = T(2.0 * static_cast<double>(k - 1)) * u *
+                        derivatives[static_cast<std::size_t>(k - 1)];
+        const T second = T(static_cast<double>((k - 1) * (k - 2))) *
+                         derivatives[static_cast<std::size_t>(k - 2)];
+        derivatives[static_cast<std::size_t>(k)] = T(-1.0) * (first + second) * inv;
+    }
+    return ComposeUnary(x, derivatives);
+}
+
+template <class T, int N>
 [[nodiscard]] inline Taylor2<T, N> PowTaylor(const Taylor2<T, N>& x, double exponent) noexcept {
     const T u = x.c[0];
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};

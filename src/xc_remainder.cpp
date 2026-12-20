@@ -5,6 +5,7 @@
 
 #include "excgrid/xc_remainder.hpp"
 
+#include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
 #include "excgrid/interval/taylor2.hpp"
 #include "excgrid/kernel.hpp"
@@ -23,21 +24,50 @@ using numeric::Interval;
 using numeric::PowInt;
 using numeric::Taylor2;
 
-enum class ProgramKind { kPbe, kPbeX, kPbeC };
+enum class ProgramKind {
+    kPbe,
+    kPbeX,
+    kPbeC,
+    kSlater,
+    kVwn5,
+    kVwn3,
+    kPw92,
+    kSvwn,
+    kSpw92
+};
 
 template <ProgramKind K>
 struct Program {
     template <class Num>
     [[nodiscard]] static Num Evaluate(const Num& rho, const Num& sigma) {
+        (void)sigma;
         if constexpr (K == ProgramKind::kPbe)
         {
             return generated::PbeEnergy(rho, sigma);
         } else if constexpr (K == ProgramKind::kPbeX)
         {
             return generated::PbeExchangeEnergy(rho, sigma);
-        } else
+        } else if constexpr (K == ProgramKind::kPbeC)
         {
             return generated::PbeCorrelationEnergy(rho, sigma);
+        } else if constexpr (K == ProgramKind::kSlater)
+        {
+            return generated::SlaterExchangeEnergy(rho);
+        } else if constexpr (K == ProgramKind::kVwn5)
+        {
+            return generated::Vwn5CorrelationEnergy(rho);
+        } else if constexpr (K == ProgramKind::kVwn3)
+        {
+            return generated::Vwn3CorrelationEnergy(rho);
+        } else if constexpr (K == ProgramKind::kPw92)
+        {
+            return generated::Pw92CorrelationEnergy(rho);
+        } else if constexpr (K == ProgramKind::kSvwn)
+        {
+            return generated::SvwnEnergy(rho);
+        } else
+        {
+            return generated::Spw92Energy(rho);
         }
     }
 };
@@ -336,6 +366,36 @@ template <ProgramKind K, int N>
         kind = ProgramKind::kPbeC;
         return true;
     }
+    if (functional == "slater")
+    {
+        kind = ProgramKind::kSlater;
+        return true;
+    }
+    if (functional == "vwn5")
+    {
+        kind = ProgramKind::kVwn5;
+        return true;
+    }
+    if (functional == "vwn3")
+    {
+        kind = ProgramKind::kVwn3;
+        return true;
+    }
+    if (functional == "pw92")
+    {
+        kind = ProgramKind::kPw92;
+        return true;
+    }
+    if (functional == "svwn")
+    {
+        kind = ProgramKind::kSvwn;
+        return true;
+    }
+    if (functional == "spw92")
+    {
+        kind = ProgramKind::kSpw92;
+        return true;
+    }
     return false;
 }
 
@@ -400,8 +460,20 @@ template <ProgramKind K, int N>
         return run.template operator()<ProgramKind::kPbe>();
     case ProgramKind::kPbeX:
         return run.template operator()<ProgramKind::kPbeX>();
-    default:
+    case ProgramKind::kPbeC:
         return run.template operator()<ProgramKind::kPbeC>();
+    case ProgramKind::kSlater:
+        return run.template operator()<ProgramKind::kSlater>();
+    case ProgramKind::kVwn5:
+        return run.template operator()<ProgramKind::kVwn5>();
+    case ProgramKind::kVwn3:
+        return run.template operator()<ProgramKind::kVwn3>();
+    case ProgramKind::kPw92:
+        return run.template operator()<ProgramKind::kPw92>();
+    case ProgramKind::kSvwn:
+        return run.template operator()<ProgramKind::kSvwn>();
+    default:
+        return run.template operator()<ProgramKind::kSpw92>();
     }
 }
 

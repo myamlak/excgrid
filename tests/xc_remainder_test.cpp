@@ -7,6 +7,7 @@
 #include "excgrid/interval/taylor2.hpp"
 #include "excgrid/xc_remainder.hpp"
 
+#include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
 
 #include <algorithm>
@@ -59,24 +60,32 @@ double ReferenceRound(double value, int steps, bool up) {
 }
 
 // The independent double-precision energy used by the V1 path integral.
+using EnergyFunction = double (*)(double, double);
+
 double DoubleEnergy(double rho, double sigma) {
     return excgrid::generated::PbeEnergy(rho, sigma);
 }
 
+double SvwnDoubleEnergy(double rho, double) {
+    return excgrid::generated::SvwnEnergy(rho);
+}
+
 // h''(t) of h(t) = f(rho + t dr, sigma + 2 t x + t^2 y), by a central difference.
-double PathSecondDerivative(double rho, double sigma, double dr, double x, double y, double t) {
+double PathSecondDerivative(double rho, double sigma, double dr, double x, double y, double t,
+                            EnergyFunction energy = DoubleEnergy) {
     const double scale = std::max({1.0, std::abs(rho + t * dr), std::abs(sigma + 2.0 * t * x + t * t * y)});
     const double h = 1e-4 * scale;
     auto H = [&](double tt) {
         const double rr = rho + tt * dr;
         const double ss = sigma + 2.0 * tt * x + tt * tt * y;
-        return DoubleEnergy(std::max(rr, 1e-300), std::max(ss, 0.0));
+        return energy(std::max(rr, 1e-300), std::max(ss, 0.0));
     };
     return (H(t + h) - 2.0 * H(t) + H(t - h)) / (h * h);
 }
 
 // 12-point Gauss-Legendre on [0, 1].
-double ExactR3(double rho, double sigma, double dr, double x, double y) {
+double ExactR3(double rho, double sigma, double dr, double x, double y,
+               EnergyFunction energy = DoubleEnergy) {
     static constexpr std::array<double, 12> kNodes = {
         0.009219682876640375, 0.0479413718147626, 0.11504866290284798, 0.19616157779240715,
         0.2836771204454519, 0.3723132654424968, 0.6276867345575032, 0.7163228795545481,
@@ -85,13 +94,13 @@ double ExactR3(double rho, double sigma, double dr, double x, double y) {
         0.023587668193255913, 0.053469662997659215, 0.08003916427167312, 0.10158371336153296,
         0.11674626826917741, 0.1245735229067014, 0.1245735229067014, 0.11674626826917741,
         0.10158371336153296, 0.08003916427167312, 0.053469662997659215, 0.023587668193255913};
-    const double h0 = PathSecondDerivative(rho, sigma, dr, x, y, 0.0);
+    const double h0 = PathSecondDerivative(rho, sigma, dr, x, y, 0.0, energy);
     double total = 0.0;
     for (std::size_t i = 0; i < kNodes.size(); ++i)
     {
         const double t = kNodes[i];
         total += kWeights[i] * (1.0 - t) *
-                 (PathSecondDerivative(rho, sigma, dr, x, y, t) - h0);
+                 (PathSecondDerivative(rho, sigma, dr, x, y, t, energy) - h0);
     }
     return total;
 }
@@ -208,6 +217,30 @@ TEST(IntervalTaylor, PositiveIntervalPowersAreEnclosed) {
     EXPECT_GE(p.hi, std::pow(0.5, -1.0 / 3.0));
 }
 
+TEST(IntervalTaylor, AtanEnclosesEndpointsAndMatchesSeries) {
+    const Interval box(-1.0, 1.0);
+    const Interval angle = excgrid::numeric::atan(box);
+    EXPECT_LE(angle.lo, -std::atan(1.0));
+    EXPECT_GE(angle.hi, std::atan(1.0));
+    EXPECT_TRUE(angle.IsFinite());
+    const Interval narrow(0.5, 2.0);
+    const Interval bounded = excgrid::numeric::atan(narrow);
+    EXPECT_LE(bounded.lo, std::atan(0.5));
+    EXPECT_GE(bounded.hi, std::atan(2.0));
+    using Jet = Taylor2<double, 6>;
+    const Jet x = Jet::Variable(0.8, 0);
+    const Jet y = excgrid::numeric::atan(x);
+    const double den = 1.64 * 1.64;
+    EXPECT_NEAR(y.c[Jet::Index(0, 0)], std::atan(0.8), 1e-14);
+    EXPECT_NEAR(y.c[Jet::Index(1, 0)], 1.0 / 1.64, 1e-14);
+    EXPECT_NEAR(y.c[Jet::Index(2, 0)], -0.8 / den, 1e-14);
+    const Jet s = Jet::Variable(0.5, 1);
+    const Jet xy = excgrid::numeric::atan(x + s);
+    const double denSum = 2.69 * 2.69;
+    EXPECT_NEAR(xy.c[Jet::Index(0, 1)], 1.0 / 2.69, 1e-14);
+    EXPECT_NEAR(xy.c[Jet::Index(1, 1)], -2.6 / denSum, 1e-14);
+}
+
 TEST(XcRemainderPrograms, DoubleEnergyMatchesFirstTier) {
     const auto* pbe = excgrid::FindFunctional("pbe");
     const auto* pbe_x = excgrid::FindFunctional("pbe_x");
@@ -259,6 +292,52 @@ TEST(XcRemainderPrograms, DoubleEnergyMatchesFirstTier) {
     EXPECT_LT(worst_c_rel, 1e-10);
 }
 
+TEST(XcRemainderPrograms, LdaDoubleEnergyMatchesFirstTier) {
+    struct Entry {
+        std::string_view name;
+        double (*energy)(double);
+    };
+    const std::array<Entry, 6> entries{{
+        {"slater", [](double rho) { return excgrid::generated::SlaterExchangeEnergy(rho); }},
+        {"vwn5", [](double rho) { return excgrid::generated::Vwn5CorrelationEnergy(rho); }},
+        {"vwn3", [](double rho) { return excgrid::generated::Vwn3CorrelationEnergy(rho); }},
+        {"pw92", [](double rho) { return excgrid::generated::Pw92CorrelationEnergy(rho); }},
+        {"svwn", [](double rho) { return excgrid::generated::SvwnEnergy(rho); }},
+        {"spw92", [](double rho) { return excgrid::generated::Spw92Energy(rho); }},
+    }};
+    for (const Entry& entry : entries)
+    {
+        const auto* functional = excgrid::FindFunctional(entry.name);
+        ASSERT_NE(functional, nullptr) << entry.name;
+        double worst_rel = 0.0;
+        double worst_abs = 0.0;
+        for (int ir = -20; ir <= 8; ++ir)
+        {
+            const double rho = std::pow(10.0, 0.5 * static_cast<double>(ir));
+            excgrid::PointInputs inputs;
+            inputs.Set(excgrid::Component::RhoA, 0.5 * rho);
+            inputs.Set(excgrid::Component::RhoB, 0.5 * rho);
+            inputs.Set(excgrid::Component::SigmaAa, 0.0);
+            inputs.Set(excgrid::Component::SigmaAb, 0.0);
+            inputs.Set(excgrid::Component::SigmaBb, 0.0);
+            excgrid::PointResult result{};
+            ASSERT_EQ(functional->EvaluatePoint(inputs, result), excgrid::KernelStatus::kOk);
+            const double generated = entry.energy(rho);
+            const double difference = std::abs(generated - result.exc);
+            if (std::abs(result.exc) > 1e-12)
+            {
+                worst_rel = std::max(
+                    worst_rel, difference / std::max({1e-300, std::abs(generated), std::abs(result.exc)}));
+            } else
+            {
+                worst_abs = std::max(worst_abs, difference);
+            }
+        }
+        EXPECT_LT(worst_rel, 1e-12) << entry.name;
+        EXPECT_LT(worst_abs, 1e-13) << entry.name;
+    }
+}
+
 TEST(XcRemainderApi, VersionAndPointZero) {
     EXPECT_FALSE(XcIntervalTierVersion().empty());
     const auto bound = XcRemainderLowerBound("pbe", 0.0, 0.0, {0.0, 0.0, 0.0});
@@ -273,6 +352,27 @@ TEST(XcRemainderApi, VersionAndPointZero) {
     ASSERT_TRUE(movingGradient.has_value());
     EXPECT_EQ(movingGradient->route, excgrid::kRemainderRouteRefused);
     EXPECT_LE(movingGradient->lower, 0.0);
+}
+
+TEST(XcRemainderApi, SupportsClosedShellLdaNames) {
+    for (const std::string_view name :
+         {"slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
+    {
+        const auto bound = XcRemainderLowerBound(name, 0.31, 0.7, {0.02, 0.05, 0.8});
+        ASSERT_TRUE(bound.has_value()) << name;
+        EXPECT_LE(bound->lower, 0.0) << name;
+        EXPECT_TRUE(std::isfinite(bound->lower)) << name;
+        EXPECT_NE(bound->route, excgrid::kRemainderRouteRefused) << name;
+    }
+    const auto noGradient = XcRemainderLowerBound("svwn", 0.31, 0.0, {0.02, 0.0, 0.0});
+    const auto withGradient = XcRemainderLowerBound("svwn", 0.31, 0.7, {0.02, 0.05, 0.8});
+    ASSERT_TRUE(noGradient.has_value());
+    ASSERT_TRUE(withGradient.has_value());
+    EXPECT_EQ(noGradient->lower, withGradient->lower);
+    EXPECT_EQ(noGradient->route, withGradient->route);
+    const auto moving = XcRemainderLowerBound("svwn", 0.0, 0.0, {1e-3, 0.0, 0.0});
+    ASSERT_TRUE(moving.has_value());
+    EXPECT_EQ(moving->route, excgrid::kRemainderRouteRefused);
 }
 
 TEST(XcRemainderApi, RefusesUnknownAndUnsupportedFunctionals) {
@@ -404,6 +504,52 @@ TEST(XcRemainderV1, SmallAnalyticPathChecks) {
             }
             const double r3 = ExactR3(rho, sigma, direction[0], direction[1], direction[2]);
             const double f0 = std::abs(DoubleEnergy(rho, sigma));
+            EXPECT_GE(r3 + 1e-6 * f0, bound->lower)
+                << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
+        }
+    }
+}
+
+TEST(XcRemainderV1, LdaAnalyticPathChecks) {
+    struct Sample {
+        double rho;
+        double sigma;
+        double a;
+        double b;
+    };
+    const std::array<Sample, 7> samples{{
+        {0.31, 0.7, 0.02, 0.05},
+        {0.05, 0.01, 0.005, 0.008},
+        {1.5, 0.2, 0.04, 0.03},
+        {1e-7, 1e-14, 2e-8, 3e-8},
+        {1.6e-9, 2.5e-17, 1.5e-9, 4.0e-9},
+        {2.5e-13, 1e-18, 1e-13, 3e-13},
+        {1.1e-14, 1e-12, 1.045e-14, 1e-6},
+    }};
+    for (const Sample& sample : samples)
+    {
+        const double rho = sample.rho;
+        const double sigma = sample.sigma;
+        const double g = std::sqrt(sigma);
+        const double a = sample.a;
+        const double b = sample.b;
+        const auto bound = XcRemainderLowerBound(
+            "svwn", rho, sigma, RemainderDirection{a, b, g}, RemainderBoundOptions{6, 1e-14, 8, 8});
+        ASSERT_TRUE(bound.has_value());
+        for (const std::array<double, 3>& direction : std::array<std::array<double, 3>, 4>{
+                 std::array<double, 3>{a, g * b, 0.0},
+                 std::array<double, 3>{-a, -g * b, 0.0},
+                 std::array<double, 3>{0.0, 0.0, b * b},
+                 std::array<double, 3>{0.5 * a, 0.25 * g * b, 0.5 * b * b}})
+        {
+            const double endSigma = sigma + 2.0 * direction[1] + direction[2];
+            if (endSigma < 0.0 || rho + direction[0] <= 0.0)
+            {
+                continue;
+            }
+            const double r3 = ExactR3(rho, sigma, direction[0], direction[1], direction[2],
+                                      SvwnDoubleEnergy);
+            const double f0 = std::abs(SvwnDoubleEnergy(rho, sigma));
             EXPECT_GE(r3 + 1e-6 * f0, bound->lower)
                 << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
         }

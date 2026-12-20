@@ -113,6 +113,51 @@ for _name, _expr in {
 }.items():
     _FUNCS[_name] = sp.lambdify((rho_s, sigma_s), _expr, "numpy")
 
+# Independent closed-shell LDA energy densities for the LDA validity rows.
+_LDA_RS = CRS * rho_s ** (-sp.Rational(1, 3))
+_LDA_X = sp.sqrt(_LDA_RS)
+_LDA_A = sp.Float("0.0310907", 30)
+
+
+def _vwn_e(atomic, x0, b, c):
+    xx = _LDA_X * _LDA_X + b * _LDA_X + c
+    q = sp.sqrt(4 * c - b * b)
+    eta = sp.atan(q / (2 * _LDA_X + b))
+    return atomic * (
+        sp.log(_LDA_X * _LDA_X / xx) + 2 * b * eta / q
+        - b * x0 / (x0 * x0 + b * x0 + c) * (
+            sp.log((_LDA_X - x0) ** 2 / xx) + 2 * (b + 2 * x0) * eta / q))
+
+
+def _pw92_gc(atomic, a1, b1, b2, b3, b4):
+    return -2 * atomic * (1 + a1 * _LDA_RS) * sp.log(
+        1 + 1 / (2 * atomic * (
+            b1 * sp.sqrt(_LDA_RS) + b2 * _LDA_RS
+            + b3 * _LDA_RS ** sp.Rational(3, 2) + b4 * _LDA_RS ** 2)))
+
+
+_LDA_E_SLATER = CX * rho_s ** sp.Rational(4, 3)
+_LDA_E_VWN5 = rho_s * _vwn_e(
+    _LDA_A, sp.Float("-0.10498", 30), sp.Float("3.72744", 30), sp.Float("12.9352", 30))
+_LDA_E_VWN3 = rho_s * _vwn_e(
+    _LDA_A, sp.Float("-0.409286", 30), sp.Float("13.072", 30), sp.Float("42.7198", 30))
+_LDA_E_PW92 = rho_s * _pw92_gc(
+    sp.Float("0.031091", 30), sp.Float("0.2137", 30), sp.Float("7.5957", 30),
+    sp.Float("3.5876", 30), sp.Float("1.6382", 30), sp.Float("0.49294", 30))
+_LDA_EXPRESSIONS = {
+    "slater": _LDA_E_SLATER,
+    "vwn5": _LDA_E_VWN5,
+    "vwn3": _LDA_E_VWN3,
+    "pw92": _LDA_E_PW92,
+    "svwn": _LDA_E_SLATER + _LDA_E_VWN5,
+    "spw92": _LDA_E_SLATER + _LDA_E_PW92,
+}
+_LDA_F = {}
+_LDA_F2 = {}
+for _lda_name, _lda_expr in _LDA_EXPRESSIONS.items():
+    _LDA_F[_lda_name] = sp.lambdify(rho_s, _lda_expr, "numpy")
+    _LDA_F2[_lda_name] = sp.lambdify(rho_s, sp.diff(_lda_expr, rho_s, 2), "numpy")
+
 _GL_X, _GL_W = np.polynomial.legendre.leggauss(12)
 _GL_T = 0.5 * (_GL_X + 1.0)
 _GL_W = 0.5 * _GL_W
@@ -155,6 +200,26 @@ def exact_r3(rho, sigma, dr, x, y):
 
 def double_energy(rho, sigma):
     return np.asarray(_FUNCS["f"](rho, sigma), dtype=float)
+
+
+def lda_double_energy(functional, rho):
+    return np.asarray(_LDA_F[functional](np.asarray(rho, dtype=float)), dtype=float)
+
+
+def exact_r3_lda(functional, rho, dr):
+    """Exact R3 along a pure-density path for a closed-shell LDA functional."""
+    rho = np.asarray(rho, dtype=float)
+    dr = np.asarray(dr, dtype=float)
+    f2 = _LDA_F2[functional]
+
+    def hpp(t):
+        return f2(rho + t * dr) * dr * dr
+
+    h0 = hpp(0.0)
+    total = np.zeros(np.broadcast(rho, dr).shape)
+    for t, w in zip(_GL_T, _GL_W):
+        total += w * (1.0 - float(t)) * (hpp(float(t)) - h0)
+    return total
 
 
 # ---------------------------------------------------------------- probe driver
@@ -413,6 +478,46 @@ def run_v1(probe, npts=2000, guard=False, jobs=1):
             "a": float(a[idx]), "b": float(b[idx]), "dr": float(dr[idx]),
             "x": float(x[idx]), "y": float(y[idx]),
             "R3": float(r3[idx]), "lower": float(lower[idx]), "route": int(route[idx])}
+    return result
+
+
+def _lda_v1(probe, functional, npts, guard, seed, jobs):
+    rng = np.random.default_rng(seed)
+    if guard:
+        rho = 10.0 ** rng.uniform(-14.0, -8.0, size=npts)
+        a = rho * rng.uniform(0.2, 0.9, size=npts)
+    else:
+        rho = 10.0 ** rng.uniform(-7.0, 1.0, size=npts)
+        a = rho * rng.uniform(0.001, 0.6, size=npts)
+    rows = list(zip(rho.tolist(), [0.0] * npts, a.tolist(), [0.0] * npts, [0.0] * npts))
+    lower, route = run_probe(probe, rows, functional=functional, top=6, jobs=jobs)
+    dr = a * rng.uniform(-1.0, 1.0, size=npts)
+    if npts >= 5:
+        dr[::5] = a[::5] * rng.choice((-1.0, 1.0), size=len(dr[::5]))
+    r3 = exact_r3_lda(functional, rho, dr)
+    f0 = np.abs(lda_double_energy(functional, rho))
+    refused = route == 2
+    ok = np.isfinite(r3) & (rho + dr > 0.0) & (~refused)
+    violations = np.where(ok & (r3 < lower - 1.0e-12 * f0))[0]
+    failures = np.concatenate([violations, np.where(refused)[0]])
+    return {"samples": int(npts), "checked": int(ok.sum()), "failures": int(len(failures)),
+            "bound_violations": int(len(violations)), "refused_points": int(refused.sum()),
+            "routes": {"centred": int((route == 0).sum()),
+                       "fallback": int((route == 1).sum()),
+                       "refused": int(refused.sum())},
+            "boxes_floor_reached": int((rho - a <= S_GUARD).sum()),
+            "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf)))}
+
+
+def run_lda_rows(probe, jobs, npts=2000):
+    result = {}
+    for index, functional in enumerate(_LDA_EXPRESSIONS):
+        ordinary = _lda_v1(probe, functional, npts, False, 20261221 + index, jobs)
+        guard = _lda_v1(probe, functional, 600, True, 20261321 + index, jobs)
+        result[functional] = {"ordinary": ordinary, "guard": guard}
+        print(f"  {functional}: ordinary {ordinary['checked']}/{ordinary['samples']} checked, "
+              f"{ordinary['failures']} failures; guard {guard['checked']}/{guard['samples']} "
+              f"checked, {guard['failures']} failures", flush=True)
     return result
 
 
@@ -735,6 +840,7 @@ def check_libm_ulp():
         "log1p": [10.0 ** float(rng.uniform(-100.0, 10.0)) for _ in range(5000)],
         "exp": [float(rng.uniform(-700.0, 700.0)) for _ in range(5000)],
         "sqrt": [10.0 ** float(rng.uniform(-300.0, 300.0)) for _ in range(5000)],
+        "atan": [float(rng.uniform(-10.0, 10.0)) for _ in range(5000)],
     }
     result = {}
     for name, values in samples.items():
@@ -756,7 +862,8 @@ def main():
     parser = argparse.ArgumentParser(description="interval-tier XC remainder verification")
     parser.add_argument("--probe", default=str(ROOT / "build" / "excgrid-xc-remainder-probe"))
     parser.add_argument("--rows", default="v1,water",
-                        help="comma list: v1, water, diffuse, alkanes, libm, all (default: v1,water)")
+                        help="comma list: v1, water, diffuse, alkanes, lda, libm, all "
+                             "(default: v1,water)")
     parser.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     parser.add_argument("--out", default="")
     parser.add_argument("--diffuse-names", default="")
@@ -766,8 +873,8 @@ def main():
         raise SystemExit(f"probe not found: {args.probe} (build excgrid-xc-remainder-probe)")
     rows = {item.strip() for item in args.rows.split(",") if item.strip()}
     if "all" in rows:
-        rows = {"v1", "water", "diffuse", "alkanes"}
-    known = {"v1", "water", "diffuse", "alkanes", "libm"}
+        rows = {"v1", "water", "diffuse", "alkanes", "lda"}
+    known = {"v1", "water", "diffuse", "alkanes", "lda", "libm"}
     unknown = rows - known
     if unknown:
         raise SystemExit(f"unknown row(s): {', '.join(sorted(unknown))}")
@@ -780,6 +887,8 @@ def main():
     if "v1" in rows:
         result["rows"]["v1_ordinary"] = run_v1(args.probe, 2000, guard=False, jobs=args.jobs)
         result["rows"]["v1_guard"] = run_v1(args.probe, 714, guard=True, jobs=args.jobs)
+    if "lda" in rows:
+        result["rows"]["lda"] = run_lda_rows(args.probe, args.jobs)
     if "water" in rows:
         result["rows"]["water"] = run_water_rows(args.probe, args.jobs)
     if "diffuse" in rows:

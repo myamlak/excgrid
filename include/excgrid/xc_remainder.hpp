@@ -48,8 +48,10 @@ struct RemainderBound {
 /// Lower bound of the beyond-quadratic remainder of the closed-shell functional's
 /// energy density along every admissible perturbation path at one point.  The
 /// direction ranges are those computed at radius s_box; the bound covers s <= s_box.
-/// The shipped interval-tier programs currently cover "pbe", "pbe_x" and "pbe_c";
-/// other known registry names return kUnsupported and unknown names kUnknownFunctional.
+/// The shipped interval-tier programs cover the closed-shell LDA names "slater",
+/// "vwn5", "vwn3", "pw92", "svwn" and "spw92" and the PBE-family names "pbe",
+/// "pbe_x" and "pbe_c".  Other known registry names return kUnsupported and
+/// unknown names kUnknownFunctional.
 /// \param functional The shipped functional name.
 /// \param rho The closed-shell density at the point.
 /// \param sigma |grad rho|^2 at the point.

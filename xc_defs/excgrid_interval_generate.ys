@@ -109,3 +109,18 @@ Function("ExIntervalFunction", {fname, e})
     WriteString("}" : Nl());
     WriteString(Nl());
 ];
+
+Function("ExIntervalUnaryFunction", {fname, e})
+[
+    Local(eexpr, ecsl, d);
+    {eexpr, ecsl} := CSE(e);
+    WriteString("/// " : fname : " energy density over any interval-tier number type." : Nl());
+    WriteString("template <class Num>" : Nl());
+    WriteString("[[nodiscard]] inline Num " : fname : "(const Num& rho) noexcept {" : Nl());
+    ForEach(d, ecsl) [
+        WriteString("    const Num " : String(d[1]) : " = " : ExIntervalForm(d[2]) : ";" : Nl());
+    ];
+    WriteString("    return " : ExIntervalForm(eexpr) : ";" : Nl());
+    WriteString("}" : Nl());
+    WriteString(Nl());
+];
