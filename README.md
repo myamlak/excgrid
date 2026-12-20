@@ -16,8 +16,8 @@ matrices, not a self-consistent field.
 - **XC kernels** — the energy density and its first derivatives, a
   second-derivative tier for every functional, and a third-derivative
   contraction tier for the covered LDA and GGA functionals listed in the
-  kernel API: the LDA, GGA, hybrid and meta-GGA recipes are listed below,
-  generated from committed symbolic sources.
+  kernel API. The LDA, GGA, hybrid and meta-GGA recipes are listed below and
+  are generated from committed symbolic sources.
 - **Interval remainder tier** — outward-rounded interval arithmetic and a
   bivariate truncated Taylor type, with straight-line templated closed-shell
   energy programs for the LDA names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and
@@ -171,7 +171,7 @@ build the wrong operator.  excgrid evaluates only the density-functional part.
 
 | Document | What it covers |
 | --- | --- |
-| [docs/kernel-api.md](docs/kernel-api.md) | The frozen boundary contract: types, units, preconditions, derivative tiers |
+| [docs/kernel-api.md](docs/kernel-api.md) | The public API contract: types, units, preconditions, derivative tiers |
 | [docs/mainpage.md](docs/mainpage.md) | The published formulas the kernels implement |
 | [docs/maintainer-guide.md](docs/maintainer-guide.md) | Adding a functional; the codegen pipeline; the D4 reference data |
 | [CITATION.bib](CITATION.bib) | BibTeX for those references |

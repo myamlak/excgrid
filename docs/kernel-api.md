@@ -274,7 +274,7 @@ covered LDA and GGA functionals:
 
 | Served | Mask width |
 |---|---|
-| `slater`, `vwn5` | 2 |
+| `slater`, `vwn5`, `svwn` | 2 |
 | `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp` | 5 |
 | `pbe`, `pbe0`, `b3lyp`, `cam_b3lyp` (every term covered) | 5 |
 
@@ -405,8 +405,8 @@ A build may resolve a **level** per atom: `GridLevelId`,
 ([`include/excgrid/grid_level.hpp`](../include/excgrid/grid_level.hpp)). An
 empty assignment span means level 1 (75 radial x 302 angular) for every atom;
 an explicit assignment must name exactly one entry per atom. The
-`Create(geometry, params)` overload uses the same level-1 grid through its
-parameterized path.
+`Create(geometry, params)` overload keeps its own parameterized code path;
+with default `GridParams` it builds the same 75 x 302 grid.
 
 The catalog carries three levels:
 
@@ -510,9 +510,9 @@ The runtime under `include/excgrid/interval/` (`Interval`, `Taylor2<T, N>`)
 rounds every operation outward in round-to-nearest mode and needs no
 floating-point rounding-mode control. The generated straight-line programs are
 emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
-`xc_defs/*_interval.ey`).  The bound covers closed-shell functionals with a
-generated interval program; open-shell functionals and registry names without
-one return `kUnsupported`.
+`xc_defs/*_interval.ey`).  The shipped programs cover closed-shell functionals
+only: known registry names without a generated program return `kUnsupported`,
+and unknown names return `kUnknownFunctional`.
 
 ## 7. D3 dispersion
 
