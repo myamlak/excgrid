@@ -1,0 +1,20 @@
+// excgrid interval-tier source: closed-shell LDA energy-density programs.
+// Emitted by the TierInterval pass as generated/lda_energy.hpp.
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_interval_defs.ys");
+    Use("excgrid_generate.ys");
+    Use("excgrid_interval_generate.ys");
+
+    ExIntervalPreamble();
+    ExIntervalUnaryFunction("SlaterExchangeEnergy", X'IntSlaterExchange(rho));
+    ExIntervalUnaryFunction("Vwn5CorrelationEnergy", X'IntVwn5Correlation(rho));
+    ExIntervalUnaryFunction("Vwn3CorrelationEnergy", X'IntVwn3Correlation(rho));
+    ExIntervalUnaryFunction("Pw92CorrelationEnergy", X'IntPw92Correlation(rho));
+    ExIntervalUnaryFunction("SvwnEnergy", X'IntSvwn(rho));
+    ExIntervalUnaryFunction("Spw92Energy", X'IntSpw92(rho));
+    ExIntervalEpilogue();
+?>

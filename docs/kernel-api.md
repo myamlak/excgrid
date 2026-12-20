@@ -520,8 +520,10 @@ The direction ranges are the S-metric bounds `a = 2 sqrt(2) s |psi|^2` and
 satisfies `R3 >= lower` for every admissible perturbation of radius at most
 `s`. `route` is `0` for the centred Lagrange enclosure, `1` for the
 path-piece/zeroth-order fallback and `2` when both are non-finite at that
-point. The shipped interval programs cover `pbe`, `pbe_x` and `pbe_c`; other
-registry names return `kUnsupported` and unknown names `kUnknownFunctional`.
+point. The shipped interval programs cover the closed-shell LDA names `slater`,
+`vwn5`, `vwn3`, `pw92`, `svwn` and `spw92` and the PBE-family names `pbe`,
+`pbe_x` and `pbe_c`; other registry names return `kUnsupported` and unknown
+names `kUnknownFunctional`.
 
 The runtime under `include/excgrid/interval/` (`Interval`, `Taylor2<T, N>`)
 rounds every operation outward in round-to-nearest mode and needs no
@@ -529,7 +531,8 @@ floating-point rounding-mode control. The generated straight-line programs are
 emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
 `xc_defs/*_interval.ey`). The evidence, the water top-order and radius rows,
 the diffuse-basis tightness failure and the validity checks are in
-`docs/records/xc-interval-tier-0.29.0.md`.
+`docs/records/xc-interval-tier-0.29.0.md`; the closed-shell LDA extension and
+its rows are in `docs/records/xc-interval-lda-0.30.0.md`.
 
 ## 7. D3 dispersion
 

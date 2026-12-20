@@ -8,7 +8,7 @@ density, first derivatives, a second-derivative tier for every functional
 and a third-derivative tier for a six-kernel tranche, Yacas-code-
 generated from the committed `xc_defs/*.ey` sources; an interval-arithmetic
 remainder tier with outward-rounded interval arithmetic and straight-line
-templated closed-shell PBE-family energy programs); and the Grimme D3
+templated closed-shell LDA and PBE-family energy programs); and the Grimme D3
 and D4 dispersion with analytic gradients.  A component table and schema
 name what a kernel reads.  The frozen boundary contract is
 `docs/kernel-api.md`.

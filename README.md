@@ -20,11 +20,12 @@ matrices, not a self-consistent field.
   sources.
 - **Interval remainder tier** — outward-rounded interval arithmetic and a
   bivariate truncated Taylor type, with straight-line templated closed-shell
-  PBE-family energy programs (`pbe`, `pbe_x`, `pbe_c`) and an API enclosing the
-  beyond-quadratic XC energy remainder at a grid point
-  (`include/excgrid/xc_remainder.hpp`).  This is the PBE-family increment; the
-  remaining closed-shell LDA/GGA programs are follow-up work, and the
-  diffuse-basis tightness row is recorded as a failure in the 0.29.0 record.
+  LDA and PBE-family energy programs (`slater`, `vwn5`, `vwn3`, `pw92`, `svwn`,
+  `spw92`, `pbe`, `pbe_x`, `pbe_c`) and an API enclosing the beyond-quadratic
+  XC energy remainder at a grid point (`include/excgrid/xc_remainder.hpp`).
+  The remaining closed-shell GGA programs are follow-up work, and the
+  diffuse-basis PBE tightness row is recorded as a failure in the 0.29.0
+  record.
 - **D3 dispersion** — the Grimme DFT-D3 correction in its zero-damping and
   Becke–Johnson forms: energies and analytic coordinate gradients.
 - **D4 dispersion** — the charge- and coordination-number-dependent D4 model:
