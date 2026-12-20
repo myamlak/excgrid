@@ -277,13 +277,29 @@ def row_metrics(probe, fx, top=6, jobs=1):
                     fx["b"].tolist(), fx["g0"].tolist()))
     lower, route = run_probe(probe, rows, top=top, jobs=jobs)
     coeff = np.maximum(0.0, -lower) / fx["s_box"] ** 2
+    refused = int((route == 2).sum())
+    if refused:
+        ok_points = route != 2
+        partial_coeff = np.where(ok_points, coeff, 0.0)
+        partial = float((fx["w"] * partial_coeff).sum())
+        partial_max = float((fx["w"] * partial_coeff).max()) if len(coeff) else 0.0
+        return {"topOrder": int(top), "s": fx["s_box"], "points": int(len(lower)),
+                "C_xc": None, "margin_mu_over_C": None, "row_status": "refused",
+                "routes_centred": int((route == 0).sum()),
+                "routes_fallback": int((route == 1).sum()),
+                "routes_refused": refused,
+                "fallback_share": None, "max_point_weight_bound": None,
+                "partial_C_xc_ok_points": partial,
+                "partial_max_point_weight_bound_ok_points": partial_max,
+                "lower": lower, "route": route}
     cxc = float((fx["w"] * coeff).sum())
     fallback = float((fx["w"] * coeff * (route == 1)).sum())
     return {"topOrder": int(top), "s": fx["s_box"], "points": int(len(lower)),
             "C_xc": cxc, "margin_mu_over_C": (MU / cxc if cxc > 0 else None),
+            "row_status": "ok",
             "routes_centred": int((route == 0).sum()),
             "routes_fallback": int((route == 1).sum()),
-            "routes_refused": int((route == 2).sum()),
+            "routes_refused": 0,
             "fallback_share": (fallback / cxc if cxc > 0 else 0.0),
             "max_point_weight_bound": float((fx["w"] * coeff).max()) if len(coeff) else 0.0,
             "lower": lower, "route": route}
@@ -323,6 +339,16 @@ def v1_points(npts, guard=False, seed=12345):
                 for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
                     points.append((r, g * g, a, b, g))
                     samples.append((dr, x, y))
+        # Targeted points just above the density floor with a nearly rho: the
+        # path crosses below the floor while rho(t) stays positive.
+        for r0 in (1.05e-14, 1.1e-14):
+            r = r0
+            g = 0.3
+            a = 0.95 * r
+            b = 0.1 * g
+            for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
+                points.append((r, g * g, a, b, g))
+                samples.append((dr, x, y))
     else:
         for i in range(npts):
             r = 10.0 ** rng.uniform(-7.0, 1.0)
@@ -353,14 +379,17 @@ def _v1_result(probe, points, samples, jobs):
     y = np.array([s[2] for s in samples])
     r3 = exact_r3(rho, sigma, dr, x, y)
     f0 = np.abs(double_energy(rho, sigma))
-    ok = np.isfinite(r3)
-    failures = np.where(ok & (r3 < lower - 1.0e-12 * f0))[0]
+    refused = route == 2
+    ok = np.isfinite(r3) & (~refused)
+    violations = np.where(ok & (r3 < lower - 1.0e-12 * f0))[0]
+    failures = np.concatenate([violations, np.where(refused)[0]])
     result = {
         "samples": int(len(points)), "checked": int(ok.sum()),
-        "failures": int(len(failures)),
+        "failures": int(len(failures)), "bound_violations": int(len(violations)),
+        "refused_points": int(refused.sum()),
         "routes": {"centred": int((route == 0).sum()),
                    "fallback": int((route == 1).sum()),
-                   "refused": int((route == 2).sum())},
+                   "refused": int(refused.sum())},
         "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf))),
     }
     return result, failures, (rho, sigma, a, b, dr, x, y, r3, lower, route)
@@ -374,7 +403,8 @@ def run_v1(probe, npts=2000, guard=False, jobs=1):
         rlo = np.maximum(rho - a, S_GUARD)
         result["boxes_below_exchange_guard"] = int((rlo < 5.0e-13).sum())
         result["boxes_below_correlation_guard"] = int((rlo < 2.0e-14).sum())
-        result["boxes_floor_clamped"] = int((rho - a <= S_GUARD).sum())
+        result["boxes_floor_reached"] = int((rho - a <= S_GUARD).sum())
+        result["boxes_crossing_floor_above"] = int(((rho > S_GUARD) & (rho - a <= S_GUARD)).sum())
     if len(failures):
         rho, sigma, a, b, dr, x, y, r3, lower, route = arrays
         idx = int(failures[0])
@@ -410,12 +440,16 @@ def run_row_v1(probe, fx, npts=2000, seed=20261220, jobs=1, top=6):
         y[::5] = b[::5] ** 2
     r3 = exact_r3(rho, sigma, dr, x, y)
     f0 = np.abs(double_energy(rho, sigma))
-    ok = np.isfinite(r3) & (rho + dr > 0.0) & (sigma + 2.0 * x + y >= 0.0)
-    failures = np.where(ok & (r3 < lower - 1.0e-12 * f0))[0]
+    refused = route == 2
+    ok = (np.isfinite(r3) & (rho + dr > 0.0) & (sigma + 2.0 * x + y >= 0.0)
+          & (~refused))
+    violations = np.where(ok & (r3 < lower - 1.0e-12 * f0))[0]
+    failures = np.concatenate([violations, np.where(refused)[0]])
     return {"samples": int(npts), "checked": int(ok.sum()), "failures": int(len(failures)),
+            "bound_violations": int(len(violations)), "refused_points": int(refused.sum()),
             "routes": {"centred": int((route == 0).sum()),
                        "fallback": int((route == 1).sum()),
-                       "refused": int((route == 2).sum())},
+                       "refused": int(refused.sum())},
             "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf)))}
 
 
@@ -556,7 +590,7 @@ def naive_hull_cxc(fx):
     qs = 2.0 * x + 2.0 * (t * y)
     d = (e_rr * dr.sqr() + 2.0 * (e_rs * (dr * qs)) + e_ss * qs.sqr() + 2.0 * (e_s * y)
          - (err0 * dr.sqr() + 2.0 * ers0 * (dr * (2.0 * x))
-            + ess0 * ((2.0 * x) * (2.0 * x)) + 2.0 * es0 * y)
+            + ess0 * qs.sqr() + 2.0 * es0 * y)
          + 2.0 * ers0 * (dr * (2.0 * (t * y))) + ess0 * (qs.sqr() - (2.0 * x).sqr()))
     path_bound = 0.5 * d.mag()
     h1 = er0 * dr + es0 * (2.0 * x)
@@ -663,7 +697,8 @@ def run_alkane_rows(probe, jobs, radii):
             n_atoms = n + (2 * n + 2)
             rows[name] = {"n_atoms": n_atoms, "kept": fx["kept"], "digest": fx["digest"],
                           "grid": fx["grid"], "C_xc": m["C_xc"],
-                          "C_xc_per_atom": m["C_xc"] / n_atoms,
+                          "C_xc_per_atom": (None if m["C_xc"] is None else m["C_xc"] / n_atoms),
+                          "row_status": m["row_status"],
                           "fallback_share": m["fallback_share"],
                           "routes": [m["routes_centred"], m["routes_fallback"],
                                      m["routes_refused"]]}
@@ -677,11 +712,45 @@ def run_alkane_rows(probe, jobs, radii):
     return out
 
 
+def check_libm_ulp():
+    """Measure host libm error against high-precision mpmath for the primitives used."""
+    import mpmath as mp
+    mp.mp.dps = 60
+    rng = np.random.default_rng(7)
+
+    def ulp_error(value, reference):
+        value = float(value)
+        if value == 0.0:
+            return 0.0 if reference == 0 else float("inf")
+        return float(abs(mp.mpf(value) - mp.mpf(reference)) / mp.mpf(math.ulp(value)))
+
+    samples = {
+        "log": [10.0 ** float(rng.uniform(-300.0, 300.0)) for _ in range(5000)],
+        "log1p": [10.0 ** float(rng.uniform(-100.0, 10.0)) for _ in range(5000)],
+        "exp": [float(rng.uniform(-700.0, 700.0)) for _ in range(5000)],
+        "sqrt": [10.0 ** float(rng.uniform(-300.0, 300.0)) for _ in range(5000)],
+    }
+    result = {}
+    for name, values in samples.items():
+        fn = getattr(math, name)
+        high = getattr(mp, name)
+        result[name] = max(ulp_error(fn(x), high(mp.mpf(x))) for x in values)
+    worst_pow = 0.0
+    for _ in range(5000):
+        x = 10.0 ** float(rng.uniform(-30.0, 30.0))
+        for p, q in ((1, 3), (4, 3), (-1, 3), (7, 6)):
+            exponent = float(p) / float(q)
+            worst_pow = max(worst_pow, ulp_error(math.pow(x, exponent),
+                                                 mp.power(mp.mpf(x), mp.mpf(exponent))))
+    result["pow_same_double_exponent"] = worst_pow
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description="interval-tier XC remainder verification")
     parser.add_argument("--probe", default=str(ROOT / "build" / "excgrid-xc-remainder-probe"))
     parser.add_argument("--rows", default="v1,water",
-                        help="comma list: v1, water, diffuse, alkanes, all (default: v1,water)")
+                        help="comma list: v1, water, diffuse, alkanes, libm, all (default: v1,water)")
     parser.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     parser.add_argument("--out", default="")
     parser.add_argument("--diffuse-names", default="")
@@ -692,7 +761,7 @@ def main():
     rows = {item.strip() for item in args.rows.split(",") if item.strip()}
     if "all" in rows:
         rows = {"v1", "water", "diffuse", "alkanes"}
-    known = {"v1", "water", "diffuse", "alkanes"}
+    known = {"v1", "water", "diffuse", "alkanes", "libm"}
     unknown = rows - known
     if unknown:
         raise SystemExit(f"unknown row(s): {', '.join(sorted(unknown))}")
@@ -700,9 +769,11 @@ def main():
     version = subprocess.run([str(args.probe), "version"], capture_output=True, text=True,
                              check=True).stdout.strip()
     result = {"interval_tier_version": version, "mu": MU, "rows": {}}
+    if "libm" in rows:
+        result["rows"]["libm"] = check_libm_ulp()
     if "v1" in rows:
         result["rows"]["v1_ordinary"] = run_v1(args.probe, 2000, guard=False, jobs=args.jobs)
-        result["rows"]["v1_guard"] = run_v1(args.probe, 708, guard=True, jobs=args.jobs)
+        result["rows"]["v1_guard"] = run_v1(args.probe, 714, guard=True, jobs=args.jobs)
     if "water" in rows:
         result["rows"]["water"] = run_water_rows(args.probe, args.jobs)
     if "diffuse" in rows:

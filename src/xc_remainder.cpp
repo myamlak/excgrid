@@ -1,6 +1,7 @@
 // The interval-tier remainder enclosure: centred Lagrange form with bivariate
-// Taylor coefficients over intervals, with the path-piece and zeroth-order
-// fallback when the centred top-order enclosure is non-finite.
+// Taylor coefficients over intervals; the path-piece and zeroth-order fallback
+// is used when the box lower edge reaches the density floor or the centred
+// top-order enclosure is non-finite.
 
 #include "excgrid/xc_remainder.hpp"
 
@@ -114,17 +115,10 @@ struct BoxDerivatives {
     Interval ess;
 };
 
-// The density floor applies only when the point itself lies at or above it;
-// a point below the floor keeps its own positive side of the box so the box
-// never inverts (and still encloses the path down to zero).
-[[nodiscard]] double EffectiveFloor(double rho, double floor) noexcept {
-    return rho >= floor ? floor : 0.0;
-}
-
 template <ProgramKind K>
 [[nodiscard]] Taylor2<Interval, 2> BoxTensor(double rho, double a, double b, double gradNorm,
-                                             double tHigh, double floor) noexcept {
-    const double rhoLow = std::max(rho - tHigh * a, EffectiveFloor(rho, floor));
+                                             double tHigh) noexcept {
+    const double rhoLow = std::max(rho - tHigh * a, 0.0);
     const double rhoHigh = rho + tHigh * a;
     const double gradLow = std::max(gradNorm - tHigh * b, 0.0);
     const double gradHigh = gradNorm + tHigh * b;
@@ -185,7 +179,7 @@ struct FallbackRung {
 template <ProgramKind K>
 [[nodiscard]] FallbackRung<K> FallbackAtScale(const PointDerivatives& point, double rho,
                                               double a, double b, double gradNorm, double factor,
-                                              int pathPieces, double floor) noexcept {
+                                              int pathPieces) noexcept {
     const double ak = a * factor;
     const double bk = b * factor;
     const double inf = std::numeric_limits<double>::infinity();
@@ -195,7 +189,7 @@ template <ProgramKind K>
     for (int p = 1; p <= pieces; ++p)
     {
         const double next = (p == pieces) ? 1.0 : 1.0 - std::ldexp(1.0, -p);
-        const Taylor2<Interval, 2> box = BoxTensor<K>(rho, ak, bk, gradNorm, next, floor);
+        const Taylor2<Interval, 2> box = BoxTensor<K>(rho, ak, bk, gradNorm, next);
         const Interval difference = SecondOrderLower(ExtractBox<K>(box), point, ak, bk, gradNorm,
                                                      previous, next);
         double value = -difference.lo;
@@ -214,7 +208,7 @@ template <ProgramKind K>
         }
         previous = next;
     }
-    const Taylor2<Interval, 2> fullBox = BoxTensor<K>(rho, ak, bk, gradNorm, 1.0, floor);
+    const Taylor2<Interval, 2> fullBox = BoxTensor<K>(rho, ak, bk, gradNorm, 1.0);
     const Interval zeroDifference = ZerothOrderLower(fullBox.c[0], point, ak, bk, gradNorm);
     double zero = -zeroDifference.lo;
     if (!std::isfinite(zero))
@@ -230,14 +224,14 @@ template <ProgramKind K>
 template <ProgramKind K>
 [[nodiscard]] bool FallbackLower(const PointDerivatives& point, double rho, double a, double b,
                                  double gradNorm, int pathPieces,
-                                 int ladderRungs, double floor, double& lower) noexcept {
+                                 int ladderRungs, double& lower) noexcept {
     const int rungs = std::max(1, ladderRungs);
     const double inf = std::numeric_limits<double>::infinity();
     double result = inf;
     for (int k = 0; k < rungs; ++k)
     {
         const double factor = std::ldexp(1.0, -k);
-        const FallbackRung<K> rung = FallbackAtScale<K>(point, rho, a, b, gradNorm, factor, pathPieces, floor);
+        const FallbackRung<K> rung = FallbackAtScale<K>(point, rho, a, b, gradNorm, factor, pathPieces);
         const double scale = std::ldexp(1.0, 2 * k); // (s_box / s_k)^2 = 4^k
         const double lowerPath = -rung.path * scale;
         const double lowerZero = -rung.zero * (4.0 * scale);
@@ -271,47 +265,54 @@ template <ProgramKind K, int N>
     const T pointTensor = Program<K>::Evaluate(rhoPoint, sigmaPoint);
     const PointDerivatives point = ExtractPoint(pointTensor);
 
-    const double rhoLow = std::max(rho - a, EffectiveFloor(rho, floor));
-    const double rhoHigh = rho + a;
-    const double gradLow = std::max(gradNorm - b, 0.0);
-    const double gradHigh = gradNorm + b;
-    const T rhoBox = T::Variable(Interval(rhoLow, rhoHigh), 0);
-    const T sigmaBox = T::Variable(Interval(gradLow * gradLow, gradHigh * gradHigh), 1);
-    const T boxTensor = Program<K>::Evaluate(rhoBox, sigmaBox);
-
     const Interval dr(-a, a);
     const Interval x(-gradNorm * b, gradNorm * b);
     const Interval q = 2.0 * x;
     const Interval y(0.0, b * b);
     const Interval qPrime(-2.0 * gradNorm * b, 2.0 * gradNorm * b + 2.0 * b * b);
 
-    bool centredFinite = true;
-    Interval lowered(0.0);
-    for (int k = 3; k < N; ++k)
+    // A box whose lower edge reaches the density floor (or zero) takes the
+    // fallback, whose boxes run down to max(rho - t a, 0) rather than stopping
+    // at the floor; the centred box is never clamped above the path.
+    const bool floorReached = (rho - a) <= floor;
+    if (!floorReached)
     {
-        const Interval hk = PathCoefficient< N >(pointTensor, k, dr, q, y);
-        lowered = lowered + hk;
-        if (!lowered.IsFinite())
-        {
-            centredFinite = false;
-            break;
-        }
-    }
-    if (centredFinite)
-    {
-        const Interval hTop = PathCoefficient<N>(boxTensor, N, dr, qPrime, y);
-        lowered = lowered + hTop;
-        centredFinite = lowered.IsFinite();
-    }
+        const double rhoLow = std::max(rho - a, 0.0);
+        const double rhoHigh = rho + a;
+        const double gradLow = std::max(gradNorm - b, 0.0);
+        const double gradHigh = gradNorm + b;
+        const T rhoBox = T::Variable(Interval(rhoLow, rhoHigh), 0);
+        const T sigmaBox = T::Variable(Interval(gradLow * gradLow, gradHigh * gradHigh), 1);
+        const T boxTensor = Program<K>::Evaluate(rhoBox, sigmaBox);
 
-    if (centredFinite)
-    {
-        return {std::min(lowered.lo, 0.0), kRemainderRouteCentred};
+        bool centredFinite = true;
+        Interval lowered(0.0);
+        for (int k = 3; k < N; ++k)
+        {
+            const Interval hk = PathCoefficient< N >(pointTensor, k, dr, q, y);
+            lowered = lowered + hk;
+            if (!lowered.IsFinite())
+            {
+                centredFinite = false;
+                break;
+            }
+        }
+        if (centredFinite)
+        {
+            const Interval hTop = PathCoefficient<N>(boxTensor, N, dr, qPrime, y);
+            lowered = lowered + hTop;
+            centredFinite = lowered.IsFinite();
+        }
+
+        if (centredFinite)
+        {
+            return {std::min(lowered.lo, 0.0), kRemainderRouteCentred};
+        }
     }
 
     double fallbackLower = 0.0;
     if (FallbackLower<K>(point, rho, a, b, gradNorm, options.fallbackPathPieces,
-                         options.fallbackLadderRungs, floor, fallbackLower))
+                         options.fallbackLadderRungs, fallbackLower))
     {
         return {fallbackLower, kRemainderRouteFallback};
     }

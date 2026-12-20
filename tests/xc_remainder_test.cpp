@@ -118,6 +118,40 @@ TEST(IntervalRounding, MatchesNextafterBitForBit) {
     }
 }
 
+TEST(IntervalArithmetic, EvenIntegerPowersEncloseZero) {
+    const Interval straddle(-1.0, 1.0);
+    const Interval shifted(-2.0, 1.0);
+    for (int exponent : {4, 6})
+    {
+        const Interval even = excgrid::numeric::PowInt(straddle, exponent);
+        EXPECT_LE(even.lo, 0.0);
+        EXPECT_GE(even.hi, 1.0);
+        EXPECT_LT(even.lo, 1.0);
+        const Interval viaValue = excgrid::numeric::PowValue(straddle, static_cast<double>(exponent));
+        EXPECT_LE(viaValue.lo, 0.0);
+        EXPECT_GE(viaValue.hi, 1.0);
+        const Interval shiftedEven = excgrid::numeric::PowInt(shifted, exponent);
+        EXPECT_LE(shiftedEven.lo, 0.0);
+        EXPECT_GE(shiftedEven.hi, std::pow(2.0, static_cast<double>(exponent)));
+        const Interval positive = excgrid::numeric::PowInt(Interval(0.5, 2.0), exponent);
+        EXPECT_LE(positive.lo, std::pow(0.5, static_cast<double>(exponent)));
+        EXPECT_GE(positive.hi, std::pow(2.0, static_cast<double>(exponent)));
+        const Interval inverse = excgrid::numeric::PowInt(straddle, -exponent);
+        const Interval inverseViaValue =
+            excgrid::numeric::PowValue(straddle, -static_cast<double>(exponent));
+        for (const Interval& inv : {inverse, inverseViaValue})
+        {
+            EXPECT_LE(inv.lo, 1.0);
+            EXPECT_GE(inv.lo, 0.0);
+            EXPECT_TRUE(std::isinf(inv.hi));
+            EXPECT_GT(inv.hi, 0.0);
+        }
+        const Interval inverseShifted = excgrid::numeric::PowInt(shifted, -exponent);
+        EXPECT_LE(inverseShifted.lo, 1.0 / std::pow(2.0, static_cast<double>(exponent)));
+        EXPECT_TRUE(std::isinf(inverseShifted.hi));
+    }
+}
+
 TEST(IntervalArithmetic, BasicOperationsEncloseEndpointProducts) {
     const Interval a(-2.0, 3.0);
     const Interval b(0.5, 4.0);
@@ -330,13 +364,14 @@ TEST(XcRemainderV1, SmallAnalyticPathChecks) {
         double a;
         double b;
     };
-    const std::array<Sample, 6> samples{{
+    const std::array<Sample, 7> samples{{
         {0.31, 0.7, 0.02, 0.05},
         {0.05, 0.01, 0.005, 0.008},
         {1.5, 0.2, 0.04, 0.03},
         {1e-7, 1e-14, 2e-8, 3e-8},
         {1.6e-9, 2.5e-17, 1.5e-9, 4.0e-9},
         {2.5e-13, 1e-18, 1e-13, 3e-13},
+        {1.1e-14, 1e-12, 1.045e-14, 1e-6},
     }};
     for (const Sample& sample : samples)
     {

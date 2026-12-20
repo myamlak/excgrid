@@ -491,7 +491,7 @@ reported on. A provider built from `params` alone cannot describe a levelled
 grid and refuses a levelled block with `kRefusedUndifferentiableGrid` — never a
 wrong derivative.
 
-## 5b. Interval remainder tier
+## 6. Interval remainder tier
 
 `include/excgrid/xc_remainder.hpp` is an additive, closed-shell API that
 encloses the beyond-quadratic remainder `R3` of a functional's energy density
@@ -531,7 +531,7 @@ emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
 the diffuse-basis tightness failure and the validity checks are in
 `docs/records/xc-interval-tier-0.29.0.md`.
 
-## 6. D3 dispersion
+## 7. D3 dispersion
 
 `excgrid::GrimmeD3` (the energy and its gradient, a `D3Result`) and
 `excgrid::GrimmeD3Energy` (the energy alone) over the same `Geometry` type:
@@ -551,7 +551,7 @@ names method families the kernel registry does not ship (`blyp`, `bp86`, `bpbe`,
 `b97d`, `hf`, for instance): the two API surfaces are independent, and a
 consumer may pair D3 with a method it brings from elsewhere.
 
-## 7. Stability promise
+## 8. Stability promise
 
 - The value schema is versioned separately from the library. A `SchemaVersion`
   rides with every result, `ContractVersion()` reports the one this build speaks

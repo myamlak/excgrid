@@ -22,7 +22,7 @@ struct RemainderDirection {
 /// \ingroup excgrid-xc
 struct RemainderBoundOptions {
     int topOrder = 6;           ///< N in the centred Lagrange form; recorded.
-    double densityFloor = 1e-14; ///< Below this the box is clamped; recorded.
+    double densityFloor = 1e-14; ///< Boxes whose lower edge reaches this use the fallback; recorded.
     int fallbackPathPieces = 8; ///< Path pieces for the fallback enclosure.
     int fallbackLadderRungs = 8; ///< Radius rungs (ratio 2) for the fallback enclosure.
 };

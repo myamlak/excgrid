@@ -40,7 +40,10 @@ struct Interval {
 namespace detail {
 
 // Outward rounding by adjacent IEEE doubles; equivalent to std::nextafter
-// but without a library call per operation.
+// but without a library call per operation.  sqrt is assumed correctly
+// rounded and widened by 2 ulps; log, log1p, exp and real pow are widened by
+// 8 ulps to cover libm results within the usual <= 1-2 ulp implementations
+// (recorded and measured in docs/records/xc-interval-tier-0.29.0.md).
 inline double NextUp(double value) noexcept {
     if (value == 0.0)
     {
@@ -145,6 +148,45 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     return value;
 }
 
+// Enclose x^t over x in base (non-negative branch) and t in [tlo, thi].
+// Positive-base powers are monotone in each variable, so the extrema sit at
+// the four rectangle corners; 8 ulps widen the libm results.
+[[nodiscard]] inline Interval EncloseRealPower(const Interval& base, double tlo, double thi) noexcept {
+    if (std::isnan(base.lo) || std::isnan(base.hi) || base.hi < 0.0)
+    {
+        return {std::numeric_limits<double>::quiet_NaN(),
+                std::numeric_limits<double>::quiet_NaN()};
+    }
+    const double xlo = std::max(base.lo, 0.0);
+    const double xhi = base.hi;
+    const auto corner = [](double x, double t) noexcept {
+        if (x == 0.0)
+        {
+            if (t < 0.0)
+            {
+                return std::numeric_limits<double>::infinity();
+            }
+            return t == 0.0 ? 1.0 : 0.0;
+        }
+        return std::pow(x, t);
+    };
+    const double values[4] = {corner(xlo, tlo), corner(xlo, thi), corner(xhi, tlo),
+                              corner(xhi, thi)};
+    double low = values[0];
+    double high = values[0];
+    for (int i = 1; i < 4; ++i)
+    {
+        low = std::min(low, values[i]);
+        high = std::max(high, values[i]);
+    }
+    Interval out{RoundDown(low, 8), RoundUp(high, 8)};
+    if (low >= 0.0)
+    {
+        out.lo = std::max(out.lo, 0.0);
+    }
+    return out;
+}
+
 } // namespace detail
 
 [[nodiscard]] inline Interval operator+(const Interval& a, const Interval& b) noexcept {
@@ -202,7 +244,27 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     }
     if (exponent < 0)
     {
-        return Reciprocal(PowInt(a, -exponent));
+        const int positive = exponent == std::numeric_limits<int>::min()
+                                 ? std::numeric_limits<int>::max()
+                                 : -exponent;
+        if (positive % 2 == 0 && a.lo <= 0.0 && a.hi >= 0.0)
+        {
+            // An even inverse power is non-negative: over an interval reaching
+            // zero the reciprocal ranges from 1 / max|x|^p to +infinity.
+            const double magnitude = std::max(-a.lo, a.hi);
+            if (!(magnitude > 0.0) || !std::isfinite(magnitude))
+            {
+                return {magnitude > 0.0 ? 0.0 : std::numeric_limits<double>::infinity(),
+                        std::numeric_limits<double>::infinity()};
+            }
+            const double upperPower =
+                detail::RoundUp(std::pow(magnitude, static_cast<double>(positive)), 2);
+            const double low = std::isfinite(upperPower)
+                                   ? detail::RoundDown(1.0 / upperPower, 2)
+                                   : 0.0;
+            return {low, std::numeric_limits<double>::infinity()};
+        }
+        return Reciprocal(PowInt(a, positive));
     }
     if (exponent == 1)
     {
@@ -214,8 +276,17 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     }
     const double first = std::pow(a.lo, static_cast<double>(exponent));
     const double second = std::pow(a.hi, static_cast<double>(exponent));
-    return {detail::RoundDown(std::min(first, second), 2),
-            detail::RoundUp(std::max(first, second), 2)};
+    double low = std::min(first, second);
+    const double high = std::max(first, second);
+    if (exponent % 2 == 0)
+    {
+        if (a.lo <= 0.0 && a.hi >= 0.0)
+        {
+            low = 0.0;
+        }
+        return {std::max(0.0, detail::RoundDown(low, 2)), detail::RoundUp(high, 2)};
+    }
+    return {detail::RoundDown(low, 2), detail::RoundUp(high, 2)};
 }
 
 /// Power with an integer exponent (including negative and zero).
@@ -234,17 +305,7 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     {
         return PowInt(a, static_cast<int>(exponent));
     }
-    if (std::isnan(a.lo) || std::isnan(a.hi) || a.hi < 0.0)
-    {
-        return {std::numeric_limits<double>::quiet_NaN(),
-                std::numeric_limits<double>::quiet_NaN()};
-    }
-    const double lowBase = std::max(a.lo, 0.0);
-    const double first = std::pow(lowBase, exponent);
-    const double second = std::pow(a.hi, exponent);
-    const double low = exponent > 0.0 ? first : second;
-    const double high = exponent > 0.0 ? second : first;
-    return {detail::RoundDown(low, 4), detail::RoundUp(high, 4)};
+    return detail::EncloseRealPower(a, exponent, exponent);
 }
 
 [[nodiscard]] inline double PowValue(double value, double exponent) noexcept {
@@ -252,15 +313,15 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 }
 
 [[nodiscard]] inline Interval log(const Interval& a) noexcept {
-    return {detail::RoundDown(std::log(a.lo), 4), detail::RoundUp(std::log(a.hi), 4)};
+    return {detail::RoundDown(std::log(a.lo), 8), detail::RoundUp(std::log(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval log1p(const Interval& a) noexcept {
-    return {detail::RoundDown(std::log1p(a.lo), 4), detail::RoundUp(std::log1p(a.hi), 4)};
+    return {detail::RoundDown(std::log1p(a.lo), 8), detail::RoundUp(std::log1p(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval exp(const Interval& a) noexcept {
-    return {detail::RoundDown(std::exp(a.lo), 4), detail::RoundUp(std::exp(a.hi), 4)};
+    return {detail::RoundDown(std::exp(a.lo), 8), detail::RoundUp(std::exp(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval sqrt(const Interval& a) noexcept {
@@ -293,7 +354,25 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 }
 
 [[nodiscard]] inline Interval powr(const Interval& value, int numerator, int denominator) noexcept {
-    return PowValue(value, static_cast<double>(numerator) / static_cast<double>(denominator));
+    if (denominator == 0)
+    {
+        return {std::numeric_limits<double>::quiet_NaN(),
+                std::numeric_limits<double>::quiet_NaN()};
+    }
+    if (denominator < 0)
+    {
+        numerator = -numerator;
+        denominator = -denominator;
+    }
+    if (denominator == 1)
+    {
+        return PowInt(value, numerator);
+    }
+    const double exponent = static_cast<double>(numerator) / static_cast<double>(denominator);
+    const double up = std::nextafter(exponent, std::numeric_limits<double>::infinity()) - exponent;
+    const double down = exponent - std::nextafter(exponent, -std::numeric_limits<double>::infinity());
+    const double delta = 0.5 * std::max(up, down);
+    return detail::EncloseRealPower(value, exponent - delta, exponent + delta);
 }
 
 } // namespace excgrid::numeric

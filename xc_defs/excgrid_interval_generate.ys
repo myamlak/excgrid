@@ -23,11 +23,11 @@ Function("ExIntervalFormBracketIf", {pred, string})
 
 // Rational powers of a single node become the interval tier's powr primitive.
 110 # ExIntervalForm(_x ^ (_a / _b), _p) <--
-    ConcatStrings("numeric::powr(", ExIntervalForm(x, ExIntervalFormMaxPrec()), ", ",
+    ConcatStrings("numeric::powr(", ExIntervalForm(x, 0), ", ",
                   String(a), ", ", String(b), ")");
 // Any other power is not part of the interval program grammar.
 110 # ExIntervalForm(_x ^ _y, _p) <--
-    ConcatStrings("numeric::powr(", ExIntervalForm(x, ExIntervalFormMaxPrec()), ", ",
+    ConcatStrings("numeric::powr(", ExIntervalForm(x, 0), ", ",
                   ExIntervalForm(y, ExIntervalFormMaxPrec()), ", 1)");
 
 100 # ExIntervalForm(_x + _y, _p) <--
@@ -51,12 +51,10 @@ Function("ExIntervalFormBracketIf", {pred, string})
                       ExIntervalForm(y, OpPrecedence("*") - 1)));
 
 100 # ExIntervalForm(+ _y, _p) <--
-    ExIntervalFormBracketIf(p < OpPrecedence("+"),
-        ConcatStrings(" + ", ExIntervalForm(y, OpPrecedence("+") - 1)));
+    ConcatStrings("(+", ExIntervalForm(y, ExIntervalFormMaxPrec()), ")");
 
 100 # ExIntervalForm(- _y, _p) <--
-    ExIntervalFormBracketIf(p < OpPrecedence("+"),
-        ConcatStrings(" - ", ExIntervalForm(y, OpPrecedence("+") - 1)));
+    ConcatStrings("(-", ExIntervalForm(y, ExIntervalFormMaxPrec()), ")");
 
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 3 And Type(expr) = "IPowr") <--

@@ -17,8 +17,8 @@ template <class Num>
            (1.804 -
             0.804 /
                 (0.0548787431911292 * sigma /
-                     (0.804 *
-                      numeric::powr(3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16, 2, 1)) +
+                     (0.804 * numeric::powr(
+                                  (3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16), 2, 1)) +
                  1.));
 }
 
@@ -55,8 +55,8 @@ template <class Num>
     const Num C82 = numeric::exp(C81);
     const Num C83 = C82 - 1.;
     return 0.3109069086965489e-1 * rho *
-           numeric::log1p(-numeric::powr(C83, 3, 1) /
-                          (((C55 / C70 + C83) * C55 / C70 + numeric::powr(C83, 2, 1)) * C82));
+           numeric::log1p((-numeric::powr(C83, 3, 1) /
+                           (((C55 / C70 + C83) * C55 / C70 + numeric::powr(C83, 2, 1)) * C82)));
 }
 
 /// PbeEnergy energy density over any interval-tier number type.
@@ -95,12 +95,12 @@ template <class Num> [[nodiscard]] inline Num PbeEnergy(const Num& rho, const Nu
                 0.804 / (0.0548787431911292 * sigma /
                              (0.804 *
                               numeric::powr(
-                                  3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16, 2, 1)) +
+                                  (3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16), 2, 1)) +
                          1.)) +
            0.3109069086965489e-1 * rho *
                numeric::log1p(
-                   -numeric::powr(C113, 3, 1) /
-                   (((C85 / C100 + C113) * C85 / C100 + numeric::powr(C113, 2, 1)) * C112));
+                   (-numeric::powr(C113, 3, 1) /
+                    (((C85 / C100 + C113) * C85 / C100 + numeric::powr(C113, 2, 1)) * C112)));
 }
 
 } // namespace excgrid::generated
