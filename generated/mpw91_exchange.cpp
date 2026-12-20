@@ -9,8 +9,9 @@
 // The excgrid GGA kernel skeleton (fresh authorship; BSD-3-Clause).
 // Emits one excgrid::XcKernelValue function per GGA functional: the energy
 // density, the spin-density derivatives, and the three sigma derivatives.
-// It also emits the functional's SECOND-DERIVATIVE tier: one function filling
-// the contract's materialised matrix, from the same expression as the kernel.
+// It also emits the functional's SECOND- and THIRD-DERIVATIVE tiers: one
+// function each, filling the contract's materialised matrix and symmetric
+// third tensor from the same expression as the kernel.
 // The matrix is the contract's upper triangle, row-major over the five
 // components the kernel takes, in identifier order - the GGA tier's whole
 // span.  The tensor is the same span's upper simplex (i <= j <= k), grouped
@@ -2407,6 +2408,13836 @@ void MPw91ExchangeSecondDerivatives(double rhoA,
     const double C1745 =
         (C64 + std::sqrt(C68 + 1.)) * C59 * std::pow((C1744 + 0.000002 * C69 * C56 / C55) + 1., 2);
     matrix.upper[14] = C1741 + (C1743 / C1745 - 0.) * C1494;
+}
+
+void MPw91ExchangeThirdDerivatives(double rhoA,
+                                   double rhoB,
+                                   double sigmaAa,
+                                   double sigmaAb,
+                                   double sigmaBb,
+                                   PointThirdDerivativeTensor& tensor) {
+    (void)sigmaAb;
+
+    [[maybe_unused]] constexpr double Pi = 3.14159265358979323846;
+
+    if (rhoA + rhoB < 2. * std::numeric_limits<double>::epsilon())
+    {
+        return;
+    }
+
+    const double C1795 = 4. * Pi;
+    const double C1796 = 36. * Pi;
+    const double C1797 = rhoA + 1e-16;
+    const double C1799 = -5. / 3.;
+    const double C1800 = 1. / 3.;
+    const double C1801 = 4. / 3.;
+    const double C1802 = std::sqrt(sigmaAa);
+    const double C1804 = std::pow(3., C1801);
+    const double C1805 = std::pow(C1795, C1800);
+    const double C1806 = std::pow(C1796, C1799);
+    const double C1807 = std::pow(C1797, C1801);
+    const double C1809 = std::pow(rhoA, C1801);
+    const double C1811 = 5. * C1806;
+    const double C1812 = C1802 / C1807;
+    const double C1814 = 0.00426 - C1811;
+    const double C1815 = std::pow(C1812, 2);
+    const double C1816 = std::pow(C1812, 3.72);
+    const double C1820 = 1;
+    const double C1821 = C1801 * std::pow(C1797, C1801 - 1) * C1820;
+    const double C1822 = C1801 * std::pow(rhoA, C1801 - 1);
+    const double C1823 = (-C1821 * std::sqrt(sigmaAa)) / std::pow(C1807, 2);
+    const double C1824 = 2 * C1812 * C1823;
+    const double C1825 = 3.72 * std::pow(C1812, 2.72) * C1823;
+    const double C2161 = C1801 * (C1801 - 1) * std::pow(C1797, C1801 - 2) * std::pow(C1820, 2);
+    const double C2162 = C1801 * (C1801 - 1) * std::pow(rhoA, C1801 - 2);
+    const double C2163 = C1821 * C1821 * std::sqrt(sigmaAa) * 2 * C1807 / std::pow(C1807, 4) -
+                         C2161 * std::sqrt(sigmaAa) / std::pow(C1807, 2);
+    const double C2164 = 2 * std::pow(C1823, 2) + 2 * C1812 * C2163;
+    const double C2165 =
+        10.1184 * std::pow(C1812, 1.72) * std::pow(C1823, 2) + 3.72 * std::pow(C1812, 2.72) * C2163;
+    const double C1838 = C1801 * (C1801 - 1) * std::pow(C1797, C1801 - 2) * std::pow(C1820, 2);
+    const double C1839 = C1801 * (C1801 - 1) * std::pow(rhoA, C1801 - 2);
+    const double C1840 = C1821 * C1821 * std::sqrt(sigmaAa) * 2 * C1807 / std::pow(C1807, 4) -
+                         C1838 * std::sqrt(sigmaAa) / std::pow(C1807, 2);
+    const double C1841 = 2 * std::pow(C1823, 2) + 2 * C1812 * C1840;
+    const double C1842 =
+        10.1184 * std::pow(C1812, 1.72) * std::pow(C1823, 2) + 3.72 * std::pow(C1812, 2.72) * C1840;
+    const double C1843 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1844 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1845 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1846 = 0.00426 - (C1845 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1847 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1848 = C1809 * (C1847 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1849 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1850 =
+        ((C1849 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C1851 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1852 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1853 = std::pow((C1852 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807;
+    const double C1854 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1850 / C1851 +
+                         C1853 / (2 * std::sqrt(C1815 + 1.));
+    const double C1855 = C1844 * C1809 * C1846 * 0.02556 * std::sqrt(sigmaAa) - C1848 * C1854;
+    const double C1856 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1857 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1858 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1859 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1860 = 0.00426 - (C1859 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1861 = ((C1858 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1860;
+    const double C1862 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1863 = (C1862 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1864 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1865 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1866 = C1822 * (C1861 - C1863 / C1864) /
+                         std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1867 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1868 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1869 = 0.00426 - (C1868 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1870 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1871 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1872 = C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815);
+    const double C1873 = C1872 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1874 = C1873 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1875 = ((C1871 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C1874;
+    const double C1876 = C1809 * C1869 * 0.02556 * std::sqrt(sigmaAa) / C1870 - C1875;
+    const double C1877 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1878 = 0.00426 - (C1877 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1879 = std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 *
+                         C1878 * 0.02556 * std::sqrt(sigmaAa);
+    const double C1880 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1881 = C1809 * (C1880 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1882 = C1881 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                         std::sqrt(C1815 + 1.);
+    const double C1883 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1884 = std::pow((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) *
+                         (C1876 - (2 * C1879 - C1882) / std::pow(C1883, 2));
+    const double C1885 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1886 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1887 = 0.00426 - (C1886 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1888 = ((C1885 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C1887;
+    const double C1889 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1890 = C1809 * (C1889 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1891 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1892 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1893 =
+        ((C1892 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C1894 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1895 = C1884 - (C1888 - C1890 / C1891) * C1893 / C1894;
+    const double C1896 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1897 =
+        C1824 * C1895 / std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C1898 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1899 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1900 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C1899;
+    const double C1901 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1902 = 0.00426 - (C1901 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1903 = C1900 - C1809 * C1902 * 0.000002 * C1805 / C1804;
+    const double C1904 = std::pow((C1898 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1903;
+    const double C1905 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1906 = ((C1905 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C1907 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1908 = C1809 * (C1907 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C1909 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1910 =
+        ((C1909 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C1911 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1912 = C1904 - (C1906 - C1908 / C1804) * C1910 / C1911;
+    const double C1913 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1914 =
+        C1825 * C1912 / std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C1915 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1916 =
+        std::pow(C1807, 2) * std::pow((C1915 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1917 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1918 = C1809 * (C1917 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1919 = C1918 / (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C1920 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1921 = 0.00426 - (C1920 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1922 =
+        C1809 * C1921 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1923 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1924 = C1809 * (C1923 - 0.000001 * C1816) *
+                         std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1925 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1926 =
+        ((C1925 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C1927 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1928 = C1916 * (C1919 + C1922) - C1924 * std::pow(C1807, 2) * C1926 / C1927;
+    const double C1929 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1930 =
+        std::pow(C1807, 2) * std::pow((C1929 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1931 = (C1823 * C1855 / std::pow(C1857, 2) - ((C1866 + C1897) + C1914)) -
+                         C1821 * C1928 / std::pow(C1930, 2);
+    const double C1932 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1933 = ((C1932 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C1934 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1935 = C1809 * (C1934 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C1936 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1937 = ((C1936 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C1938 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1939 = C1804 * std::pow((C1938 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C1940 = C1825 * (C1933 - C1935 / C1804) * C1937 / C1939;
+    const double C1941 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1942 = -0.000001 * ((C1941 + 0.000002 * C1816 * C1805 / C1804) + 1.);
+    const double C1943 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1944 = (C1943 - 0.000001 * C1816) * 0.000002 * C1805 / C1804;
+    const double C1945 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1946 =
+        C1822 * (C1942 - C1944) / std::pow((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1947 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1948 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1949 = 0.00426 - (C1948 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1950 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1951 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C1950;
+    const double C1952 = C1809 * C1949 * 0.000002 * C1805 / C1804 - C1951;
+    const double C1953 = std::pow((C1947 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1952;
+    const double C1954 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1955 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1956 = 0.00426 - (C1955 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1957 = ((C1954 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C1956;
+    const double C1958 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1959 = C1809 * (C1958 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1960 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1961 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1962 = ((C1961 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C1963 = C1953 - (C1957 - C1959 / C1960) * C1962 / C1804;
+    const double C1964 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1965 =
+        C1824 * C1963 / std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C1966 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1967 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1968 = C1967 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C1969 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1970 = C1809 * (C1969 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1971 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1972 = ((C1971 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C1973 = C1970 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1972 / C1804;
+    const double C1974 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1975 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1976 = (C1940 - (C1946 + C1965)) + C1823 * (C1968 - C1973) / std::pow(C1975, 2);
+    const double C1977 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1978 =
+        std::pow(C1807, 2) * std::pow((C1977 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1979 =
+        C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1980 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1981 = C1809 * (C1980 - 0.000001 * C1816) *
+                         std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1982 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1983 = ((C1982 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C1984 = C1978 * -0.000001 * C1979 - C1981 * std::pow(C1807, 2) * C1983 / C1804;
+    const double C1985 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1986 =
+        std::pow(C1807, 2) * std::pow((C1985 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1988 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1989 = (C1988 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1990 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1991 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C1992 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C1993 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C1994 = 0.00426 - (C1993 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C1995 =
+        C1809 * C1994 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C1996 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C1997 = C1809 * (C1996 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C1998 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C1999 = (-C1997 * 2 * std::sqrt(C1815 + 1.) * C1807) / std::pow(C1998, 2);
+    const double C2000 =
+        std::pow((C1992 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (C1995 - C1999);
+    const double C2001 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2002 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2003 = 0.00426 - (C2002 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2004 = ((C2001 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2003;
+    const double C2005 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2006 = C1809 * (C2005 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2007 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2008 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2009 =
+        ((C2008 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2010 =
+        (C2004 - C2006 / C2007) * C2009 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2011 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2012 =
+        C1824 * (C2000 - C2010) / std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2013 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2014 = std::pow((C2013 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C2015 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2016 = ((C2015 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2017 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2018 = C1809 * (C2017 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2019 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2020 =
+        ((C2019 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2021 =
+        (C2016 - C2018 / C1804) * C2020 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2022 = C1825 * (C2014 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C2021);
+    const double C2023 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2024 = C2022 / std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2025 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2026 = C1809 * (C2025 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2027 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2028 =
+        ((C2027 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2029 =
+        (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2028 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2030 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2031 = C1807 * std::pow((C2030 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2032 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2033 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2034 = ((C1822 * C1989 / C1991 - C2012) - C2024) -
+                         C1823 * C2026 * (C2029 + C2031) / std::pow(C2033, 2);
+    const double C2035 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2036 =
+        std::pow(C1807, 2) * std::pow((C2035 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2037 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2038 = C1809 * (C2037 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2039 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2040 = C1809 * (C2039 - 0.000001 * C1816) *
+                         std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2041 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2042 =
+        ((C2041 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2043 =
+        C2040 * std::pow(C1807, 2) * C2042 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2044 = C1821 * (C2036 * C2038 / (C1812 + std::sqrt(C1815 + 1.)) - C2043);
+    const double C2045 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2046 =
+        std::pow(C1807, 2) * std::pow((C2045 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2047 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2048 = C1809 * (C2047 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2049 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2050 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2051 = ((C2049 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2050;
+    const double C2052 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2051 / std::pow(C1807, 2);
+    const double C2053 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2054 = (C1812 + std::sqrt(C1815 + 1.)) *
+                         std::pow((C2053 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2055 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2056 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2057 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2058 = (C2057 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) *
+                         0.02556 * std::sqrt(sigmaAa);
+    const double C2059 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2060 =
+        std::pow(C1807, 2) * std::pow((C2059 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2061 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2062 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2063 = 0.00426 - (C2062 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2064 =
+        C1809 * C2063 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2065 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2066 = C1809 * (C2065 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2067 = C2066 * 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.));
+    const double C2068 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2069 = (-C2064) / std::pow(C1807, 2) - (-C2067) / std::pow(C2068, 2);
+    const double C2070 = std::pow((C2061 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2069;
+    const double C2071 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2072 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2073 = 0.00426 - (C2072 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2074 = ((C2071 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2073;
+    const double C2075 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2076 = C1809 * (C2075 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2077 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2078 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2079 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2080 = ((C2078 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2079;
+    const double C2081 = C2070 - (C2074 - C2076 / C2077) * C2080 / std::pow(C1807, 2);
+    const double C2082 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2083 =
+        C1824 * C2081 / std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2084 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2085 =
+        C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2086 =
+        std::pow((C2084 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * 0.000001 * C2085;
+    const double C2087 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2088 = ((C2087 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2089 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2090 = C1809 * (C2089 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2091 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2092 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2093 = ((C2091 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2092;
+    const double C2094 =
+        C2086 / std::pow(C1807, 2) - (C2088 - C2090 / C1804) * C2093 / std::pow(C1807, 2);
+    const double C2095 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2096 =
+        C1825 * C2094 / std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2097 = (-C1823 * C2048 * (C2052 + C2054)) / std::pow(C2056, 2) -
+                         ((C1822 * C2058 / C2060 + C2083) + C2096);
+    const double C2098 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2099 = C1809 * (C2098 - 0.000001 * C1816) *
+                         std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2100 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2101 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2102 = ((C2100 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2101;
+    const double C2103 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2104 = C1807 * std::pow((C2103 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2105 = C2099 * (std::pow(C1807, 2) * C2102 / std::pow(C1807, 2) + 2 * C2104);
+    const double C2106 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2107 =
+        std::pow(C1807, 2) * std::pow((C2106 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2109 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2110 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2111 =
+        (C2109 - 0.000001 * C1816) / ((C2110 + 0.000002 * C1816 * C1805 / C1804) + 1.);
+    const double C2113 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2114 = (C2113 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2115 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2116 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2117 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2118 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2119 = 0.00426 - (C2118 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2120 = ((C2117 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2119;
+    const double C2121 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2122 = (C2121 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2123 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2124 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2125 = -0.000001 * ((C2124 + 0.000002 * C1816 * C1805 / C1804) + 1.);
+    const double C2126 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2127 = (C2126 - 0.000001 * C1816) * 0.000002 * C1805 / C1804;
+    const double C2128 = C1824 * (C2120 - C2122 / C2123) + C1825 * (C2125 - C2127);
+    const double C2129 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2130 = C2128 / std::pow((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2131 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2132 = (C2131 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) *
+                         0.02556 * std::sqrt(sigmaAa);
+    const double C2133 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2134 =
+        std::pow(C1807, 2) * std::pow((C2133 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2135 = (C1823 * C2114 / C2116 - C2130) - C1821 * C2132 / C2134;
+    const double C2136 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2137 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2138 = 0.00426 - (C2137 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2139 = ((C2136 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2138;
+    const double C2140 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2141 = C1809 * (C2140 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2142 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2143 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2144 =
+        (C2139 - C2141 / C2142) / std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2145 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2146 = ((C2145 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2147 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2148 = C1809 * (C2147 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2149 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2150 =
+        (C2146 - C2148 / C1804) / std::pow((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2152 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2153 = C1809 * (C2152 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2154 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2155 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2156 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2157 = C1809 * (C2156 - 0.000001 * C1816) *
+                         std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2158 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2159 =
+        std::pow(C1807, 2) * std::pow((C2158 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2171 =
+        C1801 * (C1801 - 1) * (C1801 - 2) * std::pow(C1797, C1801 - 3) * std::pow(C1820, 2) * C1820;
+    const double C2172 = C1801 * (C1801 - 1) * (C1801 - 2) * std::pow(rhoA, C1801 - 3);
+    const double C2173 =
+        (C2161 * (C1821 * std::sqrt(sigmaAa) * 2 * C1807 + C1821 * std::sqrt(sigmaAa) * 2 * C1807) /
+             std::pow(C1807, 4) +
+         ((std::pow(C1807, 4) * C1821 * 2 * C1821 * std::sqrt(sigmaAa) -
+           C1821 * C1821 * std::sqrt(sigmaAa) * 2 * C1807 * 4 * std::pow(C1807, 3)) /
+              std::pow(C1807, 8) -
+          (-C1838 * std::sqrt(sigmaAa) * 2 * C1807) / std::pow(C1807, 4)) *
+             C1821) -
+        C2171 * std::sqrt(sigmaAa) / std::pow(C1807, 2);
+    const double C2174 = (4 * C1823 * C2163 + 2 * C1840 * C1823) + 2 * C1812 * C2173;
+    const double C2175 = ((0.17403648e2 * std::pow(C1812, 0.72) * std::pow(C1823, 2) +
+                           10.1184 * std::pow(C1812, 1.72) * C1840) *
+                              C1823 +
+                          10.1184 * std::pow(C1812, 1.72) * 2 * C1823 * C2163) +
+                         3.72 * std::pow(C1812, 2.72) * C2173;
+    const double C2176 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2177 =
+        (((C1807 * std::pow((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2176) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C1843 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2178 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2179 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2178);
+    const double C2180 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2181 = ((C1847 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2180) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2182 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2183 = 0.05112 * std::sqrt(sigmaAa) * C2182 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2184 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2185 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2186 = (2 * ((C1852 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C2185 +
+                          C1825 * C1807 * ((C1852 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C1852 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821;
+    const double C2187 =
+        ((((C1823 * C1807 * C1850 / C1851 +
+            (C1850 * C1807 / (2 * std::sqrt(C1815 + 1.) * C1851) -
+             C1853 / (std::sqrt(C1815 + 1.) * std::pow(2 * std::sqrt(C1815 + 1.), 2))) *
+                C1824) +
+           C1821 * (C1812 + std::sqrt(C1815 + 1.)) * C1850 / C1851) +
+          C2183 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C1851) -
+         C2184 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1850 / std::pow(C1851, 2)) +
+        C2186 / (2 * std::sqrt(C1815 + 1.));
+    const double C2188 = (((C1809 * C1846 * 0.02556 * std::sqrt(sigmaAa) * C2177 +
+                            C1844 * C1846 * 0.02556 * std::sqrt(sigmaAa) * C1822) +
+                           C1844 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C2179) -
+                          C1854 * C2181) -
+                         C1848 * C2187;
+    const double C2189 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2190 =
+        (((C1807 * std::pow((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2189) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C1856 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2191 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2192 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2193 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2192);
+    const double C2194 = (C1860 * C2191 + C1825 * C1860 * 0.000002 * C1805 / C1804) +
+                         ((C1858 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2193;
+    const double C2195 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2196 =
+        0.02556 * std::sqrt(sigmaAa) * C2195 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2197 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2198 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2199 =
+        ((((C2162 * (C1861 - C1863 / C1864) + C2194 * C1822) /
+               std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C2196 * C1822 / (C1864 * std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C2197 * C1822 * C1863 /
+              (std::pow(C1864, 2) * std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C2198 * C1822 * (C1861 - C1863 / C1864) * 2 *
+             ((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * C1822 * (C1861 - C1863 / C1864) *
+            ((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+            (C1804 * std::pow((C1865 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2200 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2201 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2202 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2201);
+    const double C2203 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2204 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2205 = (C1814 * C1815 * -4.4557214646900432 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2206 =
+        C2205 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C2207 =
+        C2206 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C2208 =
+        ((C1809 * C1874 * C2204 + C1825 * C1809 * C1874 * 0.000002 * C1805 / C1804) +
+         ((C1871 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1874 * C1822) +
+        ((C1871 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2207;
+    const double C2209 =
+        ((C1822 * C1869 * 0.02556 * std::sqrt(sigmaAa) +
+          C2202 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+             C1870 -
+         C2203 * C1809 * C1869 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C1870, 2)) -
+        C2208;
+    const double C2210 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2211 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2210);
+    const double C2212 =
+        (((C1824 * C1809 * C1878 * 0.02556 * std::sqrt(sigmaAa) * C1807 *
+               (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+               (2 * std::sqrt(C1815 + 1.)) +
+           std::sqrt(C1815 + 1.) * C1807 * C1809 * C1878 * 0.02556 * std::sqrt(sigmaAa) * C1823) +
+          std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1809 * C1878 * 0.02556 *
+              std::sqrt(sigmaAa) * C1821) +
+         std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1878 * 0.02556 *
+             std::sqrt(sigmaAa) * C1822) +
+        std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 * 0.02556 *
+            std::sqrt(sigmaAa) * C2211;
+    const double C2213 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2214 = ((C1880 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2213) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2215 =
+        ((C2214 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) +
+          C1821 * C1881 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.)))) /
+             std::sqrt(C1815 + 1.) +
+         C1824 *
+             (std::sqrt(C1815 + 1.) * C1881 * C1807 / std::sqrt(C1815 + 1.) -
+              C1881 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                  (2 * std::sqrt(C1815 + 1.))) /
+             (C1815 + 1.)) +
+        C1823 * C1881 * C1807 / std::sqrt(C1815 + 1.);
+    const double C2216 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2217 =
+        ((((2 * ((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                (C1876 - (2 * C1879 - C1882) / std::pow(C1883, 2)) * C2200 +
+            C1825 * (C1876 - (2 * C1879 - C1882) / std::pow(C1883, 2)) *
+                ((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2209) +
+          C2212 * -2 * std::pow((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+              std::pow(C1883, 2)) +
+         C2215 * std::pow((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+             std::pow(C1883, 2)) +
+        C2216 * std::pow((C1867 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (2 * C1879 - C1882) *
+            2 * C1883 / std::pow(C1883, 4);
+    const double C2218 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2219 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2220 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2219);
+    const double C2221 =
+        ((C1809 * C1887 * C2218 + C1825 * C1809 * C1887 * 0.000002 * C1805 / C1804) +
+         ((C1885 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1887 * C1822) +
+        ((C1885 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2220;
+    const double C2222 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2223 = ((C1889 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2222) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2224 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2225 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2226 = 0.05112 * std::sqrt(sigmaAa) * C2225 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2227 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2228 = ((((C2217 - C2221 * C1893 / C1894) + C2223 * C1893 / (C1891 * C1894)) -
+                           C2224 * C1893 * C1890 / (std::pow(C1891, 2) * C1894)) -
+                          C2226 * (C1888 - C1890 / C1891) / C1894) +
+                         C2227 * (C1888 - C1890 / C1891) * C1893 / std::pow(C1894, 2);
+    const double C2229 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2230 =
+        ((C2164 * C1895 + C2228 * C1824) /
+             std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2229 * C1824 * C1895 * 4 * std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1824 * C1895 * std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C1896 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2231 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2232 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2233 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C1899 -
+        C2232 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C1899, 2);
+    const double C2234 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2235 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2234);
+    const double C2236 = (C2233 - C1822 * C1902 * 0.000002 * C1805 / C1804) -
+                         C2235 * C1809 * 0.000002 * C1805 / C1804;
+    const double C2237 = (2 * ((C1898 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1903 * C2231 +
+                          C1825 * C1903 * ((C1898 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C1898 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2236;
+    const double C2238 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2239 =
+        (-0.000001 * C1809 * C2238 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C1905 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2240 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2241 =
+        ((C1907 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2240) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2242 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2243 = 0.05112 * std::sqrt(sigmaAa) * C2242 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2244 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2245 = (((C2237 - C2239 * C1910 / C1911) + C2241 * C1910 / (C1804 * C1911)) -
+                          C2243 * (C1906 - C1908 / C1804) / C1911) +
+                         C2244 * (C1906 - C1908 / C1804) * C1910 / std::pow(C1911, 2);
+    const double C2246 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2247 =
+        ((C2165 * C1912 + C2245 * C1825) /
+             std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2246 * C1825 * C1912 * 4 * std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1825 * C1912 * std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C1913 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2248 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2249 =
+        (2 * C1807 * std::pow((C1915 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C1915 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2248) +
+        C1825 * std::pow(C1807, 2) * ((C1915 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2250 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2251 = ((C1917 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2250) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2252 =
+        (C2251 / (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.))) -
+         C1824 * C1918 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (std::sqrt(C1815 + 1.) *
+              std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2))) -
+        C1823 * C1918 * 2 * std::sqrt(C1815 + 1.) /
+            std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2);
+    const double C2253 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2254 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2253);
+    const double C2255 =
+        ((C1921 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+          C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2254) +
+         C1823 * C1809 * C1921 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * C1921 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2256 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2257 =
+        ((((C1923 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+               std::sqrt(sigmaAa) * C1822 +
+           C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2256) -
+          0.000001 * C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+              std::sqrt(sigmaAa) * C1825) +
+         C1823 * C1809 * (C1923 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * (C1923 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2258 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2259 = 0.05112 * std::sqrt(sigmaAa) * C2258 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2260 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2261 = ((((((C1919 + C1922) * C2249 + C1916 * C2252) + C1916 * C2255) -
+                            C2257 * std::pow(C1807, 2) * C1926 / C1927) -
+                           C1821 * C1924 * 2 * C1807 * C1926 / C1927) -
+                          C2259 * C1924 * std::pow(C1807, 2) / C1927) +
+                         C2260 * C1924 * std::pow(C1807, 2) * C1926 / std::pow(C1927, 2);
+    const double C2262 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2263 =
+        (2 * C1807 * std::pow((C1929 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C1929 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2262) +
+        C1825 * std::pow(C1807, 2) * ((C1929 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2264 = (((((((C2163 * C1855 + C2188 * C1823) / std::pow(C1857, 2) -
+                               C2190 * C1823 * C1855 * 2 * C1857 / std::pow(C1857, 4)) -
+                              C2199) -
+                             C2230) -
+                            C2247) -
+                           C2161 * C1928 / std::pow(C1930, 2)) -
+                          C2261 * C1821 / std::pow(C1930, 2)) +
+                         C2263 * C1821 * C1928 * 2 * C1930 / std::pow(C1930, 4);
+    const double C2265 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2266 =
+        (-0.000001 * C1809 * C2265 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C1932 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2267 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2268 =
+        ((C1934 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2267) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2269 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2270 =
+        0.000004 * C1805 * C2269 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2271 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2272 =
+        C1804 * 4 * std::pow((C1938 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * C2271 +
+        C1825 * C1804 * std::pow((C1938 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / C1804;
+    const double C2273 =
+        (((C2165 * (C1933 - C1935 / C1804) * C1937 + C2266 * C1825 * C1937) / C1939 -
+          C2268 * C1825 * C1937 / (C1804 * C1939)) +
+         C2270 * C1825 * (C1933 - C1935 / C1804) / C1939) -
+        C2272 * C1825 * (C1933 - C1935 / C1804) * C1937 / std::pow(C1939, 2);
+    const double C2274 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2275 = -0.000001 * C2274 + C1825 * -0.000000000002 * C1805 / C1804;
+    const double C2276 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2277 = (C2276 * 0.000002 * C1805 + C1825 * -0.000000000002 * C1805) / C1804;
+    const double C2278 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2279 =
+        (((C2162 * (C1942 - C1944) + C2275 * C1822) /
+              std::pow((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C2277 * C1822 / std::pow((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1., 2)) -
+         C2278 * C1822 * (C1942 - C1944) * 2 * ((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * C1822 * (C1942 - C1944) * ((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C1945 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2280 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2281 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2282 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2281);
+    const double C2283 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2284 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C1950 -
+        C2283 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C1950, 2);
+    const double C2285 =
+        (C1822 * C1949 * 0.000002 * C1805 + C2282 * C1809 * 0.000002 * C1805) / C1804 - C2284;
+    const double C2286 = (2 * ((C1947 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1952 * C2280 +
+                          C1825 * C1952 * ((C1947 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C1947 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2285;
+    const double C2287 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2288 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2289 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2288);
+    const double C2290 =
+        ((C1809 * C1956 * C2287 + C1825 * C1809 * C1956 * 0.000002 * C1805 / C1804) +
+         ((C1954 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1956 * C1822) +
+        ((C1954 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2289;
+    const double C2291 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2292 = ((C1958 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2291) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2293 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2294 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2295 =
+        0.000004 * C1805 * C2294 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2296 = (((C2286 - C2290 * C1962 / C1804) + C2292 * C1962 / (C1960 * C1804)) -
+                          C2293 * C1962 * C1959 / (std::pow(C1960, 2) * C1804)) -
+                         C2295 * (C1957 - C1959 / C1960) / C1804;
+    const double C2297 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2298 =
+        ((C2164 * C1963 + C2296 * C1824) /
+             std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2297 * C1824 * C1963 * 4 * std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1824 * C1963 * std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C1964 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2299 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2300 =
+        (((C1807 * std::pow((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2299) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C1966 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2301 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C2300 +
+                         C1967 * -0.00000002556 * std::sqrt(sigmaAa) * C1822;
+    const double C2302 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2303 = ((C1969 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2302) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2304 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2305 =
+        0.000004 * C1805 * C2304 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2306 = (((C2303 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1972 +
+                            C1823 * C1970 * C1807 * C1972) /
+                               C1804 +
+                           C1824 * C1970 * C1972 * C1807 / (2 * std::sqrt(C1815 + 1.) * C1804)) +
+                          C1821 * C1970 * (C1812 + std::sqrt(C1815 + 1.)) * C1972 / C1804) +
+                         C2305 * C1970 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C1804;
+    const double C2307 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2308 =
+        (((C1807 * std::pow((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2307) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C1974 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2309 =
+        (((((C2273 - C2279) - C2298) + C2163 * (C1968 - C1973) / std::pow(C1975, 2)) +
+          C2301 * C1823 / std::pow(C1975, 2)) -
+         C2306 * C1823 / std::pow(C1975, 2)) -
+        C2308 * C1823 * (C1968 - C1973) * 2 * C1975 / std::pow(C1975, 4);
+    const double C2310 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2311 =
+        (2 * C1807 * std::pow((C1977 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C1977 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2310) +
+        C1825 * std::pow(C1807, 2) * ((C1977 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2312 =
+        (std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+         C1823 * C1809 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2313 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2314 =
+        ((((C1980 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+               std::sqrt(sigmaAa) * C1822 +
+           C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2313) -
+          0.000001 * C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+              std::sqrt(sigmaAa) * C1825) +
+         C1823 * C1809 * (C1980 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * (C1980 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2315 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2316 =
+        0.000004 * C1805 * C2315 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2317 = (((-0.000001 * C1979 * C2311 - 0.000001 * C1978 * C2312) -
+                           C2314 * std::pow(C1807, 2) * C1983 / C1804) -
+                          C1821 * C1981 * 2 * C1807 * C1983 / C1804) -
+                         C2316 * C1981 * std::pow(C1807, 2) / C1804;
+    const double C2318 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2319 =
+        (2 * C1807 * std::pow((C1985 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C1985 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2318) +
+        C1825 * std::pow(C1807, 2) * ((C1985 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2320 = (((((C1824 * C2264 + C1931 * C2164) + C1825 * C2309) -
+                            C2161 * C1825 * C1984 / std::pow(C1986, 2)) -
+                           C2317 * C1825 * C1821 / std::pow(C1986, 2)) +
+                          C2319 * C1825 * C1821 * C1984 * 2 * C1986 / std::pow(C1986, 4)) +
+                         (C1976 - C1821 * C1984 / std::pow(C1986, 2)) * C2165;
+    const double C2321 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2322 =
+        0.02556 * std::sqrt(sigmaAa) * C2321 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2323 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2324 =
+        (((C1807 * std::pow((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2323) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C1990 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2325 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2326 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2327 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2326);
+    const double C2328 =
+        (((C1822 * C1994 * 0.02556 * std::sqrt(sigmaAa) +
+           C2327 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+          C1823 * C1809 * C1994 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * C1809 * C1994 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * C1809 * C1994 * 0.02556 * std::sqrt(sigmaAa) * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2329 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2330 = ((C1996 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2329) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2331 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2332 =
+        (((-C1824 * C1997 * C1807 / std::sqrt(C1815 + 1.)) / std::pow(C1998, 2) -
+          C2330 * 2 * std::sqrt(C1815 + 1.) * C1807 / std::pow(C1998, 2)) -
+         C1821 * C1997 * 2 * std::sqrt(C1815 + 1.) / std::pow(C1998, 2)) +
+        C2331 * C1997 * 2 * std::sqrt(C1815 + 1.) * C1807 * 2 * C1998 / std::pow(C1998, 4);
+    const double C2333 =
+        ((2 * ((C1992 + 0.000002 * C1816 * C1805 / C1804) + 1.) * (C1995 - C1999) * C2325 +
+          C1825 * (C1995 - C1999) * ((C1992 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C1992 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2328) -
+        std::pow((C1992 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2332;
+    const double C2334 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2335 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2336 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2335);
+    const double C2337 =
+        ((C1809 * C2003 * C2334 + C1825 * C1809 * C2003 * 0.000002 * C1805 / C1804) +
+         ((C2001 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2003 * C1822) +
+        ((C2001 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2336;
+    const double C2338 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2339 = ((C2005 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2338) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2340 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2341 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2342 = 0.05112 * std::sqrt(sigmaAa) * C2341 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2343 =
+        (((((C2337 * C2009 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+             C2339 * C2009 / (C2007 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+            C2340 * C2009 * C2006 /
+                (std::pow(C2007, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C2342 * (C2004 - C2006 / C2007) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C2004 - C2006 / C2007) * C2009 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C2004 - C2006 / C2007) * C2009 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C2004 - C2006 / C2007) * C2009 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2344 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2345 =
+        (((C2164 * (C2000 - C2010) + C2333 * C1824) /
+              std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C2343 * C1824 / std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C2344 * C1824 * (C2000 - C2010) * 4 *
+             std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1824 * (C2000 - C2010) *
+            std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C2011 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2346 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2347 =
+        (2 * ((C2013 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809 * 0.02556 *
+             std::sqrt(sigmaAa) * C2346 +
+         C1825 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) *
+             ((C2013 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C2013 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaAa) * C1822;
+    const double C2348 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2349 =
+        (-0.000001 * C1809 * C2348 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2015 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2350 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2351 =
+        ((C2017 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2350) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2352 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2353 = 0.05112 * std::sqrt(sigmaAa) * C2352 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2354 =
+        ((((C2349 * C2020 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+            C2351 * C2020 / (C1804 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C2353 * (C2016 - C2018 / C1804) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C2016 - C2018 / C1804) * C2020 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C2016 - C2018 / C1804) * C2020 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C2016 - C2018 / C1804) * C2020 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2355 =
+        (((((C2014 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C2021) * C2165 +
+            C2347 * C1825 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+           C1823 * C1825 * C2014 * C1807 / std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+          C1824 * C1825 * C2014 * C1807 /
+              (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+         C1821 * C1825 * C2014 * (C1812 + std::sqrt(C1815 + 1.)) /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1825 * C2354;
+    const double C2356 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2357 =
+        (C2355 / std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2356 * C2022 * 4 * std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C2022 * std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C2023 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2358 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2359 = ((C2025 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2358) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2360 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2361 = 0.05112 * std::sqrt(sigmaAa) * C2360 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2362 =
+        ((C1823 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1807 * C2028 -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2028 * C1807) +
+          C1824 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2028 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)) -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2028 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)))) +
+         C1821 *
+             ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * (C1812 + std::sqrt(C1815 + 1.)) * C2028 -
+              (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2028 * (C1812 + std::sqrt(C1815 + 1.)))) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2) +
+        C2361;
+    const double C2363 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2364 = (std::pow((C2030 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+                          C1807 * 2 * ((C2030 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2363) +
+                         C1825 * C1807 * ((C2030 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C2365 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2366 =
+        (((C1807 * std::pow((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2365) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2032 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2367 = ((((((((C2162 * C1989 + C2322 * C1822) / C1991 -
+                                C2324 * C1822 * C1989 / std::pow(C1991, 2)) -
+                               C2345) -
+                              C2357) -
+                             C2163 * C2026 * (C2029 + C2031) / std::pow(C2033, 2)) -
+                            C2359 * C1823 * (C2029 + C2031) / std::pow(C2033, 2)) -
+                           C2362 * C1823 * C2026 / std::pow(C2033, 2)) -
+                          C2364 * C1823 * C2026 / std::pow(C2033, 2)) +
+                         C2366 * C1823 * C2026 * (C2029 + C2031) * 2 * C2033 / std::pow(C2033, 4);
+    const double C2368 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2369 =
+        (2 * C1807 * std::pow((C2035 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2035 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2368) +
+        C1825 * std::pow(C1807, 2) * ((C2035 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2370 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2371 = ((C2037 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2370) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2372 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2373 =
+        ((((C2039 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+               std::sqrt(sigmaAa) * C1822 +
+           C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2372) -
+          0.000001 * C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+              std::sqrt(sigmaAa) * C1825) +
+         C1823 * C1809 * (C2039 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * (C2039 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2374 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2375 = 0.05112 * std::sqrt(sigmaAa) * C2374 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2376 =
+        (((C2373 * std::pow(C1807, 2) * C2042 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C1821 *
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2040 * 2 * C1807 * C2042 -
+                C2040 * std::pow(C1807, 2) * C2042 * (C1812 + std::sqrt(C1815 + 1.))) /
+               std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) +
+          C2375 * C2040 * std::pow(C1807, 2) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1823 * C2040 * std::pow(C1807, 2) * C2042 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1824 * C2040 * std::pow(C1807, 2) * C2042 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C2377 =
+        (((((C2036 * C2038 / (C1812 + std::sqrt(C1815 + 1.)) - C2043) * C2161 +
+            C2369 * C1821 * C2038 / (C1812 + std::sqrt(C1815 + 1.))) +
+           C2371 * C1821 * C2036 / (C1812 + std::sqrt(C1815 + 1.))) -
+          C1823 * C1821 * C2036 * C2038 / std::pow(C1812 + std::sqrt(C1815 + 1.), 2)) -
+         C1824 * C1821 * C2036 * C2038 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow(C1812 + std::sqrt(C1815 + 1.), 2))) -
+        C1821 * C2376;
+    const double C2378 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2379 =
+        (2 * C1807 * std::pow((C2045 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2045 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2378) +
+        C1825 * std::pow(C1807, 2) * ((C2045 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2380 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2381 = ((C2047 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2380) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2382 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2383 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2384 = (C2050 * C2382 + C1825 * C2050 * 0.000002 * C1805 / C1804) +
+                         ((C2049 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2383;
+    const double C2385 =
+        ((C1823 * C1807 * C2051 / std::pow(C1807, 2) +
+          C1824 * C2051 * C1807 / (2 * std::sqrt(C1815 + 1.) * std::pow(C1807, 2))) +
+         C1821 *
+             (std::pow(C1807, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C2051 -
+              (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2051 * 2 * C1807) /
+             std::pow(C1807, 4)) +
+        C2384 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / std::pow(C1807, 2);
+    const double C2386 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2387 = ((std::pow((C2053 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+                           C1824 * std::pow((C2053 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+                               (2 * std::sqrt(C1815 + 1.))) +
+                          (C1812 + std::sqrt(C1815 + 1.)) * 2 *
+                              ((C2053 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2386) +
+                         C1825 * (C1812 + std::sqrt(C1815 + 1.)) *
+                             ((C2053 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C2388 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2389 =
+        (((C1807 * std::pow((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2388) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2055 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2390 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2391 =
+        ((std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2390 -
+          0.000001 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) *
+              C1825) +
+         C1823 * (C2057 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * (C2057 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2392 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2393 =
+        (2 * C1807 * std::pow((C2059 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2059 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2392) +
+        C1825 * std::pow(C1807, 2) * ((C2059 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2394 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2395 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2396 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2395);
+    const double C2397 =
+        ((C2063 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+          C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2396) +
+         C1823 * C1809 * C2063 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * C2063 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2398 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2399 = ((C2065 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2398) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2400 =
+        (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C2399 +
+         C1824 * C2066 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.)) +
+        C2066 * 2 * std::sqrt(C1815 + 1.) * C1823;
+    const double C2401 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2402 =
+        ((C1821 * C2064 * 2 * C1807 / std::pow(C1807, 4) - C2397 / std::pow(C1807, 2)) +
+         C2400 / std::pow(C2068, 2)) -
+        C2401 * C2067 * 2 * C2068 / std::pow(C2068, 4);
+    const double C2403 = (2 * ((C2061 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2069 * C2394 +
+                          C1825 * C2069 * ((C2061 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C2061 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2402;
+    const double C2404 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2405 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2406 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2405);
+    const double C2407 =
+        ((C1809 * C2073 * C2404 + C1825 * C1809 * C2073 * 0.000002 * C1805 / C1804) +
+         ((C2071 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2073 * C1822) +
+        ((C2071 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2406;
+    const double C2408 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2409 = ((C2075 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2408) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2410 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2411 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2412 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2413 = (C2079 * C2411 + C1825 * C2079 * 0.000002 * C1805 / C1804) +
+                         ((C2078 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2412;
+    const double C2414 = ((((C2403 - C2407 * C2080 / std::pow(C1807, 2)) +
+                            C2409 * C2080 / (C2077 * std::pow(C1807, 2))) -
+                           C2410 * C2080 * C2076 / (std::pow(C2077, 2) * std::pow(C1807, 2))) -
+                          C2413 * (C2074 - C2076 / C2077) / std::pow(C1807, 2)) +
+                         C1821 * (C2074 - C2076 / C2077) * C2080 * 2 * C1807 / std::pow(C1807, 4);
+    const double C2415 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2416 =
+        ((C2164 * C2081 + C2414 * C1824) /
+             std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2415 * C1824 * C2081 * 4 * std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1824 * C2081 * std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2082 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2417 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2418 =
+        (std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+         C1823 * C1809 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2419 =
+        (2 * ((C2084 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000001 * C2085 * C2417 +
+         C1825 * 0.000001 * C2085 * ((C2084 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+             C1805 / C1804) +
+        0.000001 * std::pow((C2084 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2418;
+    const double C2420 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2421 =
+        (-0.000001 * C1809 * C2420 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2087 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2422 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2423 =
+        ((C2089 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2422) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2424 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2425 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2426 = (C2092 * C2424 + C1825 * C2092 * 0.000002 * C1805 / C1804) +
+                         ((C2091 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2425;
+    const double C2427 = (((C2419 / std::pow(C1807, 2) +
+                            ((-C2086 * 2 * C1807) / std::pow(C1807, 4) -
+                             (-(C2088 - C2090 / C1804) * C2093 * 2 * C1807) / std::pow(C1807, 4)) *
+                                C1821) -
+                           C2421 * C2093 / std::pow(C1807, 2)) +
+                          C2423 * C2093 / (C1804 * std::pow(C1807, 2))) -
+                         C2426 * (C2088 - C2090 / C1804) / std::pow(C1807, 2);
+    const double C2428 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2429 =
+        ((C2165 * C2094 + C2427 * C1825) /
+             std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2428 * C1825 * C2094 * 4 * std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1825 * C2094 * std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2095 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2430 =
+        (((((((((-C2381 * C1823 * (C2052 + C2054)) / std::pow(C2056, 2) -
+                C2163 * C2048 * (C2052 + C2054) / std::pow(C2056, 2)) -
+               C2385 * C1823 * C2048 / std::pow(C2056, 2)) -
+              C2387 * C1823 * C2048 / std::pow(C2056, 2)) +
+             C2389 * C1823 * C2048 * (C2052 + C2054) * 2 * C2056 / std::pow(C2056, 4)) -
+            C2162 * C2058 / C2060) -
+           C2391 * C1822 / C2060) +
+          C2393 * C1822 * C2058 / std::pow(C2060, 2)) -
+         C2416) -
+        C2429;
+    const double C2431 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2432 =
+        ((((C2098 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+               std::sqrt(sigmaAa) * C1822 +
+           C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2431) -
+          0.000001 * C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+              std::sqrt(sigmaAa) * C1825) +
+         C1823 * C1809 * (C2098 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * (C2098 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2433 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2434 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2435 = (C2101 * C2433 + C1825 * C2101 * 0.000002 * C1805 / C1804) +
+                         ((C2100 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2434;
+    const double C2436 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2437 = (std::pow((C2103 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+                          C1807 * 2 * ((C2103 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2436) +
+                         C1825 * C1807 * ((C2103 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C2438 =
+        (((std::pow(C1807, 2) * C2102 / std::pow(C1807, 2) + 2 * C2104) * C2432 +
+          C1821 * C2099 *
+              (std::pow(C1807, 2) * 2 * C1807 * C2102 - std::pow(C1807, 2) * C2102 * 2 * C1807) /
+              std::pow(C1807, 4)) +
+         C2099 * C2435) +
+        2 * C2099 * C2437;
+    const double C2439 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2440 =
+        (2 * C1807 * std::pow((C2106 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2106 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2439) +
+        C1825 * std::pow(C1807, 2) * ((C2106 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2441 = ((C1821 * C2430 + ((C2097 - (-C1821 * C2105) / std::pow(C2107, 2)) +
+                                            C1821 * C2105 / std::pow(C2107, 2)) *
+                                               C2161) +
+                          C2438 * std::pow(C1821, 2) / std::pow(C2107, 2)) -
+                         C2440 * C1821 * C1821 * C2105 * 2 * C2107 / std::pow(C2107, 4);
+    const double C2442 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2443 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2444 = (C2442 / ((C2110 + 0.000002 * C1816 * C1805 / C1804) + 1.) +
+                          C1825 *
+                              (-0.000001 * ((C2110 + 0.000002 * C1816 * C1805 / C1804) + 1.) -
+                               (C2109 - 0.000001 * C1816) * 0.000002 * C1805 / C1804) /
+                              std::pow((C2110 + 0.000002 * C1816 * C1805 / C1804) + 1., 2)) +
+                         C2443 * (0.000001 * C1816 - C2109) /
+                             std::pow((C2110 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2445 = ((((((C2320 + C1823 * C2367) - C2377 * C1823 / std::pow(C2046, 2)) +
+                             C2379 * C1823 * C2044 * 2 * C2046 / std::pow(C2046, 4)) +
+                            (C2034 - C2044 / std::pow(C2046, 2)) * C2163) +
+                           C2441) -
+                          C1839 * C2444) -
+                         (C2111 + 0.9305257363491) * C2172;
+    const double C2446 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2447 =
+        0.02556 * std::sqrt(sigmaAa) * C2446 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2448 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2449 =
+        (((C1807 * std::pow((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2448) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2115 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2450 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2451 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2452 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2451);
+    const double C2453 = (C2119 * C2450 + C1825 * C2119 * 0.000002 * C1805 / C1804) +
+                         ((C2117 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2452;
+    const double C2454 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2455 =
+        0.02556 * std::sqrt(sigmaAa) * C2454 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2456 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2457 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2458 = -0.000001 * C2457 + C1825 * -0.000000000002 * C1805 / C1804;
+    const double C2459 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2460 = (C2459 * 0.000002 * C1805 + C1825 * -0.000000000002 * C1805) / C1804;
+    const double C2461 =
+        ((((((C2120 - C2122 / C2123) * C2164 + C1824 * C2453) - C2455 * C1824 / C2123) +
+           C2456 * C1824 * C2122 / std::pow(C2123, 2)) +
+          (C2125 - C2127) * C2165) +
+         C1825 * C2458) -
+        C1825 * C2460;
+    const double C2462 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2463 = (C2461 / std::pow((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+                          C2462 * C2128 * 2 * ((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+                              std::pow((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+                         C1825 * C2128 * ((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 /
+                             (C1804 * std::pow((C2129 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2464 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2465 =
+        ((std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2464 -
+          0.000001 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) *
+              C1825) +
+         C1823 * (C2131 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * (C2131 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2466 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2467 =
+        (2 * C1807 * std::pow((C2133 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2133 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2466) +
+        C1825 * std::pow(C1807, 2) * ((C2133 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2468 =
+        (((((C2163 * C2114 + C2447 * C1823) / C2116 - C2449 * C1823 * C2114 / std::pow(C2116, 2)) -
+           C2463) -
+          C2161 * C2132 / C2134) -
+         C2465 * C1821 / C2134) +
+        C2467 * C1821 * C2132 / std::pow(C2134, 2);
+    const double C2469 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2470 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2471 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2470);
+    const double C2472 =
+        ((C1809 * C2138 * C2469 + C1825 * C1809 * C2138 * 0.000002 * C1805 / C1804) +
+         ((C2136 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2138 * C1822) +
+        ((C2136 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2471;
+    const double C2473 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2474 = ((C2140 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2473) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2475 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2476 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2477 =
+        (((C2472 / std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C2474 / (C2142 * std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C2475 * C2141 /
+              (std::pow(C2142, 2) * std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C2476 * (C2139 - C2141 / C2142) * 2 * ((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C2139 - C2141 / C2142) * ((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C2143 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2478 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2479 =
+        (-0.000001 * C1809 * C2478 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2145 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2480 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2481 =
+        ((C2147 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2480) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2482 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2483 =
+        ((C2479 / std::pow((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C2481 / (C1804 * std::pow((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C2482 * (C2146 - C2148 / C1804) * 2 * ((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C2146 - C2148 / C1804) * ((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C2149 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2484 =
+        (((((C2445 + C1822 * C2468) + C2135 * C2162) - C1841 * C2477) - (C2144 + 0.) * C2174) -
+         C1842 * C2483) -
+        (C2150 + 0.) * C2175;
+    const double C2485 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2486 = ((C2152 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2485) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2487 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2488 =
+        (((C1807 * std::pow((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2487) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2154 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2489 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2490 =
+        ((((C2156 - 0.000001 * C1816) * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+               std::sqrt(sigmaAa) * C1822 +
+           C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C2489) -
+          0.000001 * C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 *
+              std::sqrt(sigmaAa) * C1825) +
+         C1823 * C1809 * (C2156 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * (C2156 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2491 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2492 =
+        (2 * C1807 * std::pow((C2158 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::pow(C1807, 2) * 2 * ((C2158 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2491) +
+        C1825 * std::pow(C1807, 2) * ((C2158 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C2493 =
+        (((((C2484 + C2486 * C1840 / C2155) - C2488 * C1840 * C2153 / std::pow(C2155, 2)) +
+           (C2153 / C2155 - 0.) * C2173) -
+          C2490 * C1838 / C2159) +
+         C2492 * C1838 * C2157 / std::pow(C2159, 2)) -
+        (C2157 / C2159 + 0.) * C2171;
+    tensor.upper[0] = C2493;
+
+    tensor.upper[1] = 0;
+
+    const double C1832 = 1 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C1833 = 2 * C1812 * C1832;
+    const double C1834 = 3.72 * std::pow(C1812, 2.72) * C1832;
+    const double C2784 =
+        (-C1821 * 2 * std::sqrt(sigmaAa)) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C2785 = 2 * C1832 * C1823 + 2 * C1812 * C2784;
+    const double C2786 =
+        10.1184 * std::pow(C1812, 1.72) * C1832 * C1823 + 3.72 * std::pow(C1812, 2.72) * C2784;
+    const double C2787 = C1801 * (C1801 - 1) * std::pow(C1797, C1801 - 2) * std::pow(C1820, 2);
+    const double C2788 = C1801 * (C1801 - 1) * std::pow(rhoA, C1801 - 2);
+    const double C2789 = C1821 * C1821 * std::sqrt(sigmaAa) * 2 * C1807 / std::pow(C1807, 4) -
+                         C2787 * std::sqrt(sigmaAa) / std::pow(C1807, 2);
+    const double C2790 = 2 * std::pow(C1823, 2) + 2 * C1812 * C2789;
+    const double C2791 =
+        10.1184 * std::pow(C1812, 1.72) * std::pow(C1823, 2) + 3.72 * std::pow(C1812, 2.72) * C2789;
+    const double C2494 =
+        (-C1821 * 2 * std::sqrt(sigmaAa)) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C2495 = 2 * C1832 * C1823 + 2 * C1812 * C2494;
+    const double C2496 =
+        10.1184 * std::pow(C1812, 1.72) * C1832 * C1823 + 3.72 * std::pow(C1812, 2.72) * C2494;
+    const double C2497 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2498 =
+        (C2497 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2499 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2500 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2499 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2501 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2502 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2503 = 0.00426 - (C2502 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2504 = ((C2501 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2503;
+    const double C2505 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2506 = (C2505 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2507 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2508 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2509 = C1833 * (C2504 - C2506 / C2507) /
+                         std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2510 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2511 = -0.000001 * ((C2510 + 0.000002 * C1816 * C1805 / C1804) + 1.);
+    const double C2512 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2513 = (C2512 - 0.000001 * C1816) * 0.000002 * C1805 / C1804;
+    const double C2514 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2515 =
+        C1834 * (C2511 - C2513) / std::pow((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2516 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2517 = (C2516 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2518 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2519 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2520 = ((C2498 / (2 * C2500) - C2509) - C2515) + C1832 * C2517 / C2519;
+    const double C2521 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2522 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2521 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2523 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2524 = 0.02556 * C1809 * (C2523 - 0.000001 * C1816) /
+                         (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2525 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2526 = 0.00426 - (C2525 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2527 = C1809 * C2526 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2528 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2529 =
+        C1809 * (C2528 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2530 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2531 =
+        ((C2530 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2532 = C2529 * std::sqrt(sigmaAa) * C1807 * C2531 /
+                         (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2533 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2534 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2533 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2535 = (2 * C2522 * (C2524 + C2527) - C2532) / std::pow(2 * C2534, 2);
+    const double C2536 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2537 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2538 = 0.00426 - (C2537 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2539 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2540 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2541 = C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815);
+    const double C2542 = C2541 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2543 = C2542 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2544 = ((C2540 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2543;
+    const double C2545 = C1809 * C2538 * 0.02556 * std::sqrt(sigmaAa) / C2539 - C2544;
+    const double C2546 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2547 = 0.00426 - (C2546 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2548 = std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 *
+                         C2547 * 0.02556 * std::sqrt(sigmaAa);
+    const double C2549 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2550 = C1809 * (C2549 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2551 = C2550 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                         std::sqrt(C1815 + 1.);
+    const double C2552 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2553 = std::pow((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) *
+                         (C2545 - (2 * C2548 - C2551) / std::pow(C2552, 2));
+    const double C2554 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2555 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2556 = 0.00426 - (C2555 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2557 = ((C2554 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2556;
+    const double C2558 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2559 = C1809 * (C2558 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2560 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2561 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2562 =
+        ((C2561 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2563 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2564 = C2553 - (C2557 - C2559 / C2560) * C2562 / C2563;
+    const double C2565 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2566 =
+        C1833 * C2564 / std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2567 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2568 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2569 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C2568;
+    const double C2570 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2571 = 0.00426 - (C2570 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2572 = C2569 - C1809 * C2571 * 0.000002 * C1805 / C1804;
+    const double C2573 = std::pow((C2567 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2572;
+    const double C2574 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2575 = ((C2574 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2576 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2577 = C1809 * (C2576 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2578 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2579 =
+        ((C2578 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2580 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2581 = C2573 - (C2575 - C2577 / C1804) * C2579 / C2580;
+    const double C2582 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2583 =
+        C1834 * C2581 / std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2584 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2585 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2586 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2587 = 0.00426 - (C2586 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2588 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2589 = C1809 * (C2588 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2590 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2591 =
+        ((C2590 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2592 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2593 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2594 = std::pow((C2593 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807;
+    const double C2595 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2591 / C2592 +
+                         C2594 / (2 * std::sqrt(C1815 + 1.));
+    const double C2596 = C2585 * C1809 * C2587 * 0.02556 * std::sqrt(sigmaAa) - C2589 * C2595;
+    const double C2597 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2598 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2599 = ((C2535 - C2566) - C2583) + C1832 * C2596 / std::pow(C2598, 2);
+    const double C2600 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2601 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2600 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2602 = -0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2603 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2604 =
+        C1809 * (C2603 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2605 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2606 = ((C2605 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C2607 = C2604 * 2 * std::sqrt(sigmaAa) * C1807 * C2606 / C1804;
+    const double C2608 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2609 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2608 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2610 = (2 * C2601 * C2602 - C2607) / std::pow(2 * C2609, 2);
+    const double C2611 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2612 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2613 = 0.00426 - (C2612 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2614 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2615 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C2614;
+    const double C2616 = C1809 * C2613 * 0.000002 * C1805 / C1804 - C2615;
+    const double C2617 = std::pow((C2611 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2616;
+    const double C2618 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2619 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2620 = 0.00426 - (C2619 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2621 = ((C2618 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2620;
+    const double C2622 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2623 = C1809 * (C2622 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2624 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2625 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2626 = ((C2625 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C2627 = C2617 - (C2621 - C2623 / C2624) * C2626 / C1804;
+    const double C2628 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2629 =
+        C1833 * C2627 / std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2630 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2631 = ((C2630 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2632 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2633 = C1809 * (C2632 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2634 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2635 = ((C2634 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C2636 = C1834 * (C2631 - C2633 / C1804) * C2635 / C1804;
+    const double C2637 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2638 = (-C2636) / std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2639 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2640 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2641 = C2640 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C2642 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2643 = C1809 * (C2642 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2644 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2645 = ((C2644 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C2646 = C2643 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2645 / C1804;
+    const double C2647 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2648 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2649 = ((C2610 - C2629) - C2638) + C1832 * (C2641 - C2646) / std::pow(C2648, 2);
+    const double C2650 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2651 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2650 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2652 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2653 = C2651 * 0.02556 * C1809 * (C2652 - 0.000001 * C1816);
+    const double C2654 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2655 =
+        C1809 * (C2654 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2656 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2657 =
+        ((C2656 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2658 =
+        C2655 * 2 * std::sqrt(sigmaAa) * C1807 * C2657 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2659 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2660 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2659 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2661 =
+        (2 * C2653 / (C1812 + std::sqrt(C1815 + 1.)) - C2658) / std::pow(2 * C2660, 2);
+    const double C2662 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2663 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2664 = 0.00426 - (C2663 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2665 =
+        C1809 * C2664 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2666 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2667 = C1809 * (C2666 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2668 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2669 = (-C2667 * 2 * std::sqrt(C1815 + 1.) * C1807) / std::pow(C2668, 2);
+    const double C2670 =
+        std::pow((C2662 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (C2665 - C2669);
+    const double C2671 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2672 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2673 = 0.00426 - (C2672 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2674 = ((C2671 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2673;
+    const double C2675 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2676 = C1809 * (C2675 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2677 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2678 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2679 =
+        ((C2678 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2680 =
+        (C2674 - C2676 / C2677) * C2679 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2681 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2682 =
+        C1833 * (C2670 - C2680) / std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2683 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2684 = std::pow((C2683 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C2685 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2686 = ((C2685 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2687 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2688 = C1809 * (C2687 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2689 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2690 =
+        ((C2689 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2691 =
+        (C2686 - C2688 / C1804) * C2690 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2692 = C1834 * (C2684 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C2691);
+    const double C2693 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2694 = C2692 / std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2695 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2696 = C1809 * (C2695 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2697 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2698 =
+        ((C2697 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C2699 =
+        (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2698 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C2700 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2701 = C1807 * std::pow((C2700 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2702 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2703 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2704 =
+        ((C2661 - C2682) - C2694) - C1832 * C2696 * (C2699 + C2701) / std::pow(C2703, 2);
+    const double C2706 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2707 =
+        C1809 * (C2706 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C2708 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2709 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2710 = ((C2708 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2709;
+    const double C2711 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2712 =
+        std::sqrt(sigmaAa) * std::pow((C2711 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2713 = std::sqrt(sigmaAa) * C1807 * C2710 / std::pow(C1807, 2) + C2712;
+    const double C2714 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2715 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C2714 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2716 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2717 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2718 = 0.00426 - (C2717 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2719 =
+        C1809 * C2718 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2720 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2721 = C1809 * (C2720 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2722 = C2721 * 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.));
+    const double C2723 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2724 = (-C2719) / std::pow(C1807, 2) - (-C2722) / std::pow(C2723, 2);
+    const double C2725 = std::pow((C2716 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2724;
+    const double C2726 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2727 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2728 = 0.00426 - (C2727 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2729 = ((C2726 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2728;
+    const double C2730 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2731 = C1809 * (C2730 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2732 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2733 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2734 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2735 = ((C2733 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2734;
+    const double C2736 = C2725 - (C2729 - C2731 / C2732) * C2735 / std::pow(C1807, 2);
+    const double C2737 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2738 =
+        C1833 * C2736 / std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2739 = (-C2707 * 2 * C2713) / std::pow(2 * C2715, 2) - C2738;
+    const double C2740 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2741 =
+        C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2742 =
+        std::pow((C2740 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * 0.000001 * C2741;
+    const double C2743 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2744 = ((C2743 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2745 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2746 = C1809 * (C2745 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2747 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2748 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2749 = ((C2747 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2748;
+    const double C2750 =
+        C2742 / std::pow(C1807, 2) - (C2744 - C2746 / C1804) * C2749 / std::pow(C1807, 2);
+    const double C2751 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2752 =
+        C1834 * C2750 / std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C2753 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2754 = C1809 * (C2753 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2755 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2756 =
+        -2 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2757 = ((C2755 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2756;
+    const double C2758 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2757 / std::pow(C1807, 2);
+    const double C2759 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2760 = (C1812 + std::sqrt(C1815 + 1.)) *
+                         std::pow((C2759 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2761 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2762 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2763 = (C2739 - C2752) - C1832 * C2754 * (C2758 + C2760) / std::pow(C2762, 2);
+    const double C2764 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2765 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C2766 = 0.00426 - (C2765 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C2767 = ((C2764 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2766;
+    const double C2768 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2769 = C1809 * (C2768 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2770 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C2771 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2772 =
+        (C2767 - C2769 / C2770) / std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2773 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2774 = ((C2773 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C2775 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2776 = C1809 * (C2775 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C2777 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2778 =
+        (C2774 - C2776 / C1804) / std::pow((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2780 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C2781 = C1809 * (C2780 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C2782 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C2783 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C2792 =
+        C1821 * C1821 * 2 * std::sqrt(sigmaAa) * 4 * std::sqrt(sigmaAa) * 2 * std::sqrt(sigmaAa) *
+            C1807 / std::pow(2 * std::sqrt(sigmaAa) * C1807, 4) -
+        C2787 * 2 * std::sqrt(sigmaAa) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C2793 =
+        ((2 * C1823 * C2784 + 2 * C1832 * C2789) + 2 * C2494 * C1823) + 2 * C1812 * C2792;
+    const double C2794 = (((0.17403648e2 * std::pow(C1812, 0.72) * C1832 * C1823 +
+                            10.1184 * std::pow(C1812, 1.72) * C2494) *
+                               C1823 +
+                           10.1184 * std::pow(C1812, 1.72) * C1823 * C2784) +
+                          10.1184 * std::pow(C1812, 1.72) * C1832 * C2789) +
+                         3.72 * std::pow(C1812, 2.72) * C2792;
+    const double C2795 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2796 =
+        ((0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C2795 -
+          0.00000002556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * (C2497 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * (C2497 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2797 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2798 =
+        (std::sqrt(sigmaAa) * std::pow((C2499 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2499 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2797) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2499 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2799 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2800 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2801 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2800);
+    const double C2802 = (C2503 * C2799 + C1825 * C2503 * 0.000002 * C1805 / C1804) +
+                         ((C2501 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2801;
+    const double C2803 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2804 =
+        0.02556 * std::sqrt(sigmaAa) * C2803 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2805 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2806 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2807 =
+        ((((C2785 * (C2504 - C2506 / C2507) + C2802 * C1833) /
+               std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C2804 * C1833 / (C2507 * std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C2805 * C1833 * C2506 /
+              (std::pow(C2507, 2) * std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C2806 * C1833 * (C2504 - C2506 / C2507) * 2 *
+             ((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * C1833 * (C2504 - C2506 / C2507) *
+            ((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+            (C1804 * std::pow((C2508 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2808 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2809 = -0.000001 * C2808 + C1825 * -0.000000000002 * C1805 / C1804;
+    const double C2810 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2811 = (C2810 * 0.000002 * C1805 + C1825 * -0.000000000002 * C1805) / C1804;
+    const double C2812 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2813 =
+        (((C2786 * (C2511 - C2513) + C2809 * C1834) /
+              std::pow((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C2811 * C1834 / std::pow((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1., 2)) -
+         C2812 * C1834 * (C2511 - C2513) * 2 * ((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * C1834 * (C2511 - C2513) * ((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C2514 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C2814 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2815 =
+        0.02556 * std::sqrt(sigmaAa) * C2814 - 0.00000002556 * std::sqrt(sigmaAa) * C1825;
+    const double C2816 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2817 =
+        (((C1807 * std::pow((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2816) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2518 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2818 =
+        (((((C2796 / (2 * C2500) - C2798 * 2 * C2498 / std::pow(2 * C2500, 2)) - C2807) - C2813) +
+          C2784 * C2517 / C2519) +
+         C2815 * C1832 / C2519) -
+        C2817 * C1832 * C2517 / std::pow(C2519, 2);
+    const double C2819 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2820 =
+        (std::sqrt(sigmaAa) * std::pow((C2521 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2521 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2819) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2521 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2821 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2822 =
+        (((C1822 * 0.02556 * (C2523 - 0.000001 * C1816) + C2821 * 0.02556 * C1809) +
+          C1825 * -0.00000002556 * C1809) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.))) -
+         C1824 * 0.02556 * C1809 * (C2523 - 0.000001 * C1816) *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (std::sqrt(C1815 + 1.) *
+              std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2))) -
+        C1823 * 0.02556 * C1809 * (C2523 - 0.000001 * C1816) * 2 * std::sqrt(C1815 + 1.) /
+            std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2);
+    const double C2823 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2824 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2823);
+    const double C2825 = ((C2526 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C2824) +
+                          C1823 * 0.02556 * C1809 * C2526 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * 0.02556 * C1809 * C2526 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2826 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2827 =
+        ((((C2528 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C2826) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C2528 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C2528 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2828 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2829 = 0.05112 * std::sqrt(sigmaAa) * C2828 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2830 =
+        (((C2827 * std::sqrt(sigmaAa) * C1807 * C2531 /
+               (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C1821 *
+               (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2529 *
+                    std::sqrt(sigmaAa) * C2531 -
+                C2529 * std::sqrt(sigmaAa) * C1807 * C2531 * std::sqrt(C1815 + 1.) *
+                    (C1812 + std::sqrt(C1815 + 1.))) /
+               std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) +
+          C2829 * C2529 * std::sqrt(sigmaAa) * C1807 /
+              (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1824 * C2529 * std::sqrt(sigmaAa) * C1807 * C2531 * C1807 *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (2 * std::sqrt(C1815 + 1.) *
+              std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1823 * C2529 * std::sqrt(sigmaAa) * C1807 * C2531 * std::sqrt(C1815 + 1.) * C1807 /
+            std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2831 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2832 =
+        (std::sqrt(sigmaAa) * std::pow((C2533 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2533 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2831) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2533 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2833 =
+        (((C2820 * 2 * (C2524 + C2527) + C2822 * 2 * C2522) + C2825 * 2 * C2522) /
+             std::pow(2 * C2534, 2) -
+         C2830 / std::pow(2 * C2534, 2)) -
+        C2832 * (2 * C2522 * (C2524 + C2527) - C2532) * 8 * C2534 / std::pow(2 * C2534, 4);
+    const double C2834 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2835 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2836 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2835);
+    const double C2837 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2838 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2839 = (C1814 * C1815 * -4.4557214646900432 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2840 =
+        C2839 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C2841 =
+        C2840 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C2842 =
+        ((C1809 * C2543 * C2838 + C1825 * C1809 * C2543 * 0.000002 * C1805 / C1804) +
+         ((C2540 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2543 * C1822) +
+        ((C2540 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2841;
+    const double C2843 =
+        ((C1822 * C2538 * 0.02556 * std::sqrt(sigmaAa) +
+          C2836 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+             C2539 -
+         C2837 * C1809 * C2538 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C2539, 2)) -
+        C2842;
+    const double C2844 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2845 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2844);
+    const double C2846 =
+        (((C1824 * C1809 * C2547 * 0.02556 * std::sqrt(sigmaAa) * C1807 *
+               (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+               (2 * std::sqrt(C1815 + 1.)) +
+           std::sqrt(C1815 + 1.) * C1807 * C1809 * C2547 * 0.02556 * std::sqrt(sigmaAa) * C1823) +
+          std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1809 * C2547 * 0.02556 *
+              std::sqrt(sigmaAa) * C1821) +
+         std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2547 * 0.02556 *
+             std::sqrt(sigmaAa) * C1822) +
+        std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 * 0.02556 *
+            std::sqrt(sigmaAa) * C2845;
+    const double C2847 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2848 = ((C2549 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2847) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2849 =
+        ((C2848 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) +
+          C1821 * C2550 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.)))) /
+             std::sqrt(C1815 + 1.) +
+         C1824 *
+             (std::sqrt(C1815 + 1.) * C2550 * C1807 / std::sqrt(C1815 + 1.) -
+              C2550 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                  (2 * std::sqrt(C1815 + 1.))) /
+             (C1815 + 1.)) +
+        C1823 * C2550 * C1807 / std::sqrt(C1815 + 1.);
+    const double C2850 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2851 =
+        ((((2 * ((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                (C2545 - (2 * C2548 - C2551) / std::pow(C2552, 2)) * C2834 +
+            C1825 * (C2545 - (2 * C2548 - C2551) / std::pow(C2552, 2)) *
+                ((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2843) +
+          C2846 * -2 * std::pow((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+              std::pow(C2552, 2)) +
+         C2849 * std::pow((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+             std::pow(C2552, 2)) +
+        C2850 * std::pow((C2536 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (2 * C2548 - C2551) *
+            2 * C2552 / std::pow(C2552, 4);
+    const double C2852 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2853 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2854 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2853);
+    const double C2855 =
+        ((C1809 * C2556 * C2852 + C1825 * C1809 * C2556 * 0.000002 * C1805 / C1804) +
+         ((C2554 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2556 * C1822) +
+        ((C2554 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2854;
+    const double C2856 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2857 = ((C2558 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2856) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2858 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2859 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2860 = 0.05112 * std::sqrt(sigmaAa) * C2859 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2861 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2862 = ((((C2851 - C2855 * C2562 / C2563) + C2857 * C2562 / (C2560 * C2563)) -
+                           C2858 * C2562 * C2559 / (std::pow(C2560, 2) * C2563)) -
+                          C2860 * (C2557 - C2559 / C2560) / C2563) +
+                         C2861 * (C2557 - C2559 / C2560) * C2562 / std::pow(C2563, 2);
+    const double C2863 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2864 =
+        ((C2785 * C2564 + C2862 * C1833) /
+             std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2863 * C1833 * C2564 * 4 * std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * C2564 * std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2565 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2865 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2866 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2867 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C2568 -
+        C2866 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C2568, 2);
+    const double C2868 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2869 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2868);
+    const double C2870 = (C2867 - C1822 * C2571 * 0.000002 * C1805 / C1804) -
+                         C2869 * C1809 * 0.000002 * C1805 / C1804;
+    const double C2871 = (2 * ((C2567 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2572 * C2865 +
+                          C1825 * C2572 * ((C2567 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C2567 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2870;
+    const double C2872 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2873 =
+        (-0.000001 * C1809 * C2872 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2574 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2874 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2875 =
+        ((C2576 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2874) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2876 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2877 = 0.05112 * std::sqrt(sigmaAa) * C2876 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2878 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2879 = (((C2871 - C2873 * C2579 / C2580) + C2875 * C2579 / (C1804 * C2580)) -
+                          C2877 * (C2575 - C2577 / C1804) / C2580) +
+                         C2878 * (C2575 - C2577 / C1804) * C2579 / std::pow(C2580, 2);
+    const double C2880 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2881 =
+        ((C2786 * C2581 + C2879 * C1834) /
+             std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2880 * C1834 * C2581 * 4 * std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1834 * C2581 * std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2582 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2882 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2883 =
+        (((C1807 * std::pow((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2882) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2584 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2884 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2885 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2884);
+    const double C2886 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2887 = ((C2588 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2886) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2888 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2889 = 0.05112 * std::sqrt(sigmaAa) * C2888 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2890 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2891 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2892 = (2 * ((C2593 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C2891 +
+                          C1825 * C1807 * ((C2593 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C2593 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821;
+    const double C2893 =
+        ((((C1823 * C1807 * C2591 / C2592 +
+            (C2591 * C1807 / (2 * std::sqrt(C1815 + 1.) * C2592) -
+             C2594 / (std::sqrt(C1815 + 1.) * std::pow(2 * std::sqrt(C1815 + 1.), 2))) *
+                C1824) +
+           C1821 * (C1812 + std::sqrt(C1815 + 1.)) * C2591 / C2592) +
+          C2889 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C2592) -
+         C2890 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2591 / std::pow(C2592, 2)) +
+        C2892 / (2 * std::sqrt(C1815 + 1.));
+    const double C2894 = (((C1809 * C2587 * 0.02556 * std::sqrt(sigmaAa) * C2883 +
+                            C2585 * C2587 * 0.02556 * std::sqrt(sigmaAa) * C1822) +
+                           C2585 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C2885) -
+                          C2595 * C2887) -
+                         C2589 * C2893;
+    const double C2895 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2896 =
+        (((C1807 * std::pow((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2895) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2597 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2897 = ((((C2833 - C2864) - C2881) + C2784 * C2596 / std::pow(C2598, 2)) +
+                          C2894 * C1832 / std::pow(C2598, 2)) -
+                         C2896 * C1832 * C2596 * 2 * C2598 / std::pow(C2598, 4);
+    const double C2898 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2899 =
+        (std::sqrt(sigmaAa) * std::pow((C2600 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2600 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2898) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2600 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2900 = (-0.00000002556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                          C1823 * -0.00000002556 * C1809 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * -0.00000002556 * C1809 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2901 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2902 =
+        ((((C2603 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C2901) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C2603 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C2603 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2903 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2904 =
+        0.000004 * C1805 * C2903 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2905 = ((C2902 * 2 * std::sqrt(sigmaAa) * C1807 * C2606 +
+                           C1821 * C2604 * 2 * std::sqrt(sigmaAa) * C2606) +
+                          C2904 * C2604 * 2 * std::sqrt(sigmaAa) * C1807) /
+                         C1804;
+    const double C2906 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2907 =
+        (std::sqrt(sigmaAa) * std::pow((C2608 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2608 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2906) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2608 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2908 = ((C2899 * 2 * C2602 + C2900 * 2 * C2601) / std::pow(2 * C2609, 2) -
+                          C2905 / std::pow(2 * C2609, 2)) -
+                         C2907 * (2 * C2601 * C2602 - C2607) * 8 * C2609 / std::pow(2 * C2609, 4);
+    const double C2909 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2910 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2911 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2910);
+    const double C2912 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2913 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C2614 -
+        C2912 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C2614, 2);
+    const double C2914 =
+        (C1822 * C2613 * 0.000002 * C1805 + C2911 * C1809 * 0.000002 * C1805) / C1804 - C2913;
+    const double C2915 = (2 * ((C2611 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2616 * C2909 +
+                          C1825 * C2616 * ((C2611 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C2611 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2914;
+    const double C2916 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2917 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2918 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2917);
+    const double C2919 =
+        ((C1809 * C2620 * C2916 + C1825 * C1809 * C2620 * 0.000002 * C1805 / C1804) +
+         ((C2618 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2620 * C1822) +
+        ((C2618 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2918;
+    const double C2920 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2921 = ((C2622 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2920) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2922 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2923 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2924 =
+        0.000004 * C1805 * C2923 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2925 = (((C2915 - C2919 * C2626 / C1804) + C2921 * C2626 / (C2624 * C1804)) -
+                          C2922 * C2626 * C2623 / (std::pow(C2624, 2) * C1804)) -
+                         C2924 * (C2621 - C2623 / C2624) / C1804;
+    const double C2926 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2927 =
+        ((C2785 * C2627 + C2925 * C1833) /
+             std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2926 * C1833 * C2627 * 4 * std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * C2627 * std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2628 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2928 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2929 =
+        (-0.000001 * C1809 * C2928 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2630 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2930 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2931 =
+        ((C2632 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2930) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2932 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2933 =
+        0.000004 * C1805 * C2932 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2934 =
+        ((C2786 * (C2631 - C2633 / C1804) * C2635 + C2929 * C1834 * C2635) / C1804 -
+         C2931 * C1834 * C2635 / std::pow(C1804, 2)) +
+        C2933 * C1834 * (C2631 - C2633 / C1804) / C1804;
+    const double C2935 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2936 =
+        (C2935 * C2636 * 4 * std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 8) -
+         C2934 / std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) +
+        C1825 * C2636 * std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C2637 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2937 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2938 =
+        (((C1807 * std::pow((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2937) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2639 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2939 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C2938 +
+                         C2640 * -0.00000002556 * std::sqrt(sigmaAa) * C1822;
+    const double C2940 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2941 = ((C2642 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2940) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2942 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2943 =
+        0.000004 * C1805 * C2942 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C2944 = (((C2941 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2645 +
+                            C1823 * C2643 * C1807 * C2645) /
+                               C1804 +
+                           C1824 * C2643 * C2645 * C1807 / (2 * std::sqrt(C1815 + 1.) * C1804)) +
+                          C1821 * C2643 * (C1812 + std::sqrt(C1815 + 1.)) * C2645 / C1804) +
+                         C2943 * C2643 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C1804;
+    const double C2945 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2946 =
+        (((C1807 * std::pow((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2945) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2647 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C2947 =
+        (((((C2908 - C2927) - C2936) + C2784 * (C2641 - C2646) / std::pow(C2648, 2)) +
+          C2939 * C1832 / std::pow(C2648, 2)) -
+         C2944 * C1832 / std::pow(C2648, 2)) -
+        C2946 * C1832 * (C2641 - C2646) * 2 * C2648 / std::pow(C2648, 4);
+    const double C2948 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2949 =
+        (std::sqrt(sigmaAa) * std::pow((C2650 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2650 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2948) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2650 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2950 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2951 = ((0.02556 * C1809 * (C2652 - 0.000001 * C1816) * C2949 +
+                           C2651 * 0.02556 * (C2652 - 0.000001 * C1816) * C1822) +
+                          C2651 * 0.02556 * C1809 * C2950) +
+                         C2651 * -0.00000002556 * C1809 * C1825;
+    const double C2952 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2953 =
+        ((((C2654 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C2952) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C2654 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C2654 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C2954 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2955 = 0.05112 * std::sqrt(sigmaAa) * C2954 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2956 =
+        (((C2953 * 2 * std::sqrt(sigmaAa) * C1807 * C2657 /
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C1821 *
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2655 * 2 * std::sqrt(sigmaAa) * C2657 -
+                C2655 * 2 * std::sqrt(sigmaAa) * C1807 * C2657 * (C1812 + std::sqrt(C1815 + 1.))) /
+               std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) +
+          C2955 * C2655 * 2 * std::sqrt(sigmaAa) * C1807 /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1823 * C2655 * 2 * std::sqrt(sigmaAa) * C1807 * C2657 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1824 * C2655 * 2 * std::sqrt(sigmaAa) * C1807 * C2657 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C2957 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2958 =
+        (std::sqrt(sigmaAa) * std::pow((C2659 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2659 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C2957) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2659 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C2959 =
+        (((2 * C2951 / ((C1812 + std::sqrt(C1815 + 1.)) * std::pow(2 * C2660, 2)) -
+           C1823 * 2 * C2653 /
+               (std::pow(C1812 + std::sqrt(C1815 + 1.), 2) * std::pow(2 * C2660, 2))) -
+          C1824 * C2653 /
+              (std::sqrt(C1815 + 1.) * std::pow(C1812 + std::sqrt(C1815 + 1.), 2) *
+               std::pow(2 * C2660, 2))) -
+         C2956 / std::pow(2 * C2660, 2)) -
+        C2958 * (2 * C2653 / (C1812 + std::sqrt(C1815 + 1.)) - C2658) * 8 * C2660 /
+            std::pow(2 * C2660, 4);
+    const double C2960 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2961 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2962 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2961);
+    const double C2963 =
+        (((C1822 * C2664 * 0.02556 * std::sqrt(sigmaAa) +
+           C2962 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+          C1823 * C1809 * C2664 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * C1809 * C2664 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * C1809 * C2664 * 0.02556 * std::sqrt(sigmaAa) * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2964 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2965 = ((C2666 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2964) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2966 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2967 =
+        (((-C1824 * C2667 * C1807 / std::sqrt(C1815 + 1.)) / std::pow(C2668, 2) -
+          C2965 * 2 * std::sqrt(C1815 + 1.) * C1807 / std::pow(C2668, 2)) -
+         C1821 * C2667 * 2 * std::sqrt(C1815 + 1.) / std::pow(C2668, 2)) +
+        C2966 * C2667 * 2 * std::sqrt(C1815 + 1.) * C1807 * 2 * C2668 / std::pow(C2668, 4);
+    const double C2968 =
+        ((2 * ((C2662 + 0.000002 * C1816 * C1805 / C1804) + 1.) * (C2665 - C2669) * C2960 +
+          C1825 * (C2665 - C2669) * ((C2662 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C2662 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2963) -
+        std::pow((C2662 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C2967;
+    const double C2969 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2970 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C2971 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C2970);
+    const double C2972 =
+        ((C1809 * C2673 * C2969 + C1825 * C1809 * C2673 * 0.000002 * C1805 / C1804) +
+         ((C2671 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2673 * C1822) +
+        ((C2671 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C2971;
+    const double C2973 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2974 = ((C2675 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2973) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2975 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C2976 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2977 = 0.05112 * std::sqrt(sigmaAa) * C2976 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2978 =
+        (((((C2972 * C2679 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+             C2974 * C2679 / (C2677 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+            C2975 * C2679 * C2676 /
+                (std::pow(C2677, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C2977 * (C2674 - C2676 / C2677) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C2674 - C2676 / C2677) * C2679 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C2674 - C2676 / C2677) * C2679 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C2674 - C2676 / C2677) * C2679 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2979 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2980 =
+        (((C2785 * (C2670 - C2680) + C2968 * C1833) /
+              std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C2978 * C1833 / std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C2979 * C1833 * (C2670 - C2680) * 4 *
+             std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * (C2670 - C2680) *
+            std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C2681 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2981 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2982 =
+        (2 * ((C2683 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809 * 0.02556 *
+             std::sqrt(sigmaAa) * C2981 +
+         C1825 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) *
+             ((C2683 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C2683 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaAa) * C1822;
+    const double C2983 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2984 =
+        (-0.000001 * C1809 * C2983 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2685 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C2985 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2986 =
+        ((C2687 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C2985) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C2987 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2988 = 0.05112 * std::sqrt(sigmaAa) * C2987 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2989 =
+        ((((C2984 * C2690 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+            C2986 * C2690 / (C1804 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C2988 * (C2686 - C2688 / C1804) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C2686 - C2688 / C1804) * C2690 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C2686 - C2688 / C1804) * C2690 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C2686 - C2688 / C1804) * C2690 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C2990 =
+        (((((C2684 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C2691) * C2786 +
+            C2982 * C1834 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+           C1823 * C1834 * C2684 * C1807 / std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+          C1824 * C1834 * C2684 * C1807 /
+              (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+         C1821 * C1834 * C2684 * (C1812 + std::sqrt(C1815 + 1.)) /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1834 * C2989;
+    const double C2991 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2992 =
+        (C2990 / std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C2991 * C2692 * 4 * std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C2692 * std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C2693 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C2993 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C2994 = ((C2695 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C2993) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C2995 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2996 = 0.05112 * std::sqrt(sigmaAa) * C2995 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C2997 =
+        ((C1823 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1807 * C2698 -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2698 * C1807) +
+          C1824 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2698 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)) -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2698 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)))) +
+         C1821 *
+             ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * (C1812 + std::sqrt(C1815 + 1.)) * C2698 -
+              (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2698 * (C1812 + std::sqrt(C1815 + 1.)))) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2) +
+        C2996;
+    const double C2998 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C2999 = (std::pow((C2700 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+                          C1807 * 2 * ((C2700 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2998) +
+                         C1825 * C1807 * ((C2700 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C3000 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3001 =
+        (((C1807 * std::pow((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3000) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2702 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3002 =
+        ((((((C2959 - C2980) - C2992) - C2784 * C2696 * (C2699 + C2701) / std::pow(C2703, 2)) -
+           C2994 * C1832 * (C2699 + C2701) / std::pow(C2703, 2)) -
+          C2997 * C1832 * C2696 / std::pow(C2703, 2)) -
+         C2999 * C1832 * C2696 / std::pow(C2703, 2)) +
+        C3001 * C1832 * C2696 * (C2699 + C2701) * 2 * C2703 / std::pow(C2703, 4);
+    const double C3003 =
+        ((((((C1822 * C2818 + C2520 * C2788) + C1824 * C2897) + C2599 * C2790) + C1825 * C2947) +
+          C2649 * C2791) +
+         C1823 * C3002) +
+        C2704 * C2789;
+    const double C3004 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3005 =
+        ((((C2706 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3004) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C2706 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C2706 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3006 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3007 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3008 = (C2709 * C3006 + C1825 * C2709 * 0.000002 * C1805 / C1804) +
+                         ((C2708 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3007;
+    const double C3009 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3010 =
+        std::sqrt(sigmaAa) * 2 * ((C2711 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3009 +
+        C1825 * std::sqrt(sigmaAa) * ((C2711 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C3011 = (C1821 *
+                              (std::pow(C1807, 2) * std::sqrt(sigmaAa) * C2710 -
+                               std::sqrt(sigmaAa) * C1807 * C2710 * 2 * C1807) /
+                              std::pow(C1807, 4) +
+                          C3008 * std::sqrt(sigmaAa) * C1807 / std::pow(C1807, 2)) +
+                         C3010;
+    const double C3012 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3013 =
+        (std::sqrt(sigmaAa) * std::pow((C2714 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C2714 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3012) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C2714 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3014 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3015 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3016 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3015);
+    const double C3017 =
+        ((C2718 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+          C1809 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C3016) +
+         C1823 * C1809 * C2718 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * C2718 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3018 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3019 = ((C2720 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3018) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3020 =
+        (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C3019 +
+         C1824 * C2721 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.)) +
+        C2721 * 2 * std::sqrt(C1815 + 1.) * C1823;
+    const double C3021 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3022 =
+        ((C1821 * C2719 * 2 * C1807 / std::pow(C1807, 4) - C3017 / std::pow(C1807, 2)) +
+         C3020 / std::pow(C2723, 2)) -
+        C3021 * C2722 * 2 * C2723 / std::pow(C2723, 4);
+    const double C3023 = (2 * ((C2716 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2724 * C3014 +
+                          C1825 * C2724 * ((C2716 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C2716 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3022;
+    const double C3024 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3025 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3026 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3025);
+    const double C3027 =
+        ((C1809 * C2728 * C3024 + C1825 * C1809 * C2728 * 0.000002 * C1805 / C1804) +
+         ((C2726 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2728 * C1822) +
+        ((C2726 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3026;
+    const double C3028 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3029 = ((C2730 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3028) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3030 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3031 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3032 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3033 = (C2734 * C3031 + C1825 * C2734 * 0.000002 * C1805 / C1804) +
+                         ((C2733 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3032;
+    const double C3034 = ((((C3023 - C3027 * C2735 / std::pow(C1807, 2)) +
+                            C3029 * C2735 / (C2732 * std::pow(C1807, 2))) -
+                           C3030 * C2735 * C2731 / (std::pow(C2732, 2) * std::pow(C1807, 2))) -
+                          C3033 * (C2729 - C2731 / C2732) / std::pow(C1807, 2)) +
+                         C1821 * (C2729 - C2731 / C2732) * C2735 * 2 * C1807 / std::pow(C1807, 4);
+    const double C3035 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3036 =
+        ((C2785 * C2736 + C3034 * C1833) /
+             std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3035 * C1833 * C2736 * 4 * std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * C2736 * std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2737 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3037 = (((-C3011 * 2 * C2707) / std::pow(2 * C2715, 2) -
+                           C3005 * 2 * C2713 / std::pow(2 * C2715, 2)) +
+                          C3013 * C2707 * 2 * C2713 * 8 * C2715 / std::pow(2 * C2715, 4)) -
+                         C3036;
+    const double C3038 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3039 =
+        (std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+         C1823 * C1809 * 0.02556 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * C1809 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3040 =
+        (2 * ((C2740 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000001 * C2741 * C3038 +
+         C1825 * 0.000001 * C2741 * ((C2740 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+             C1805 / C1804) +
+        0.000001 * std::pow((C2740 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3039;
+    const double C3041 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3042 =
+        (-0.000001 * C1809 * C3041 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2743 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3043 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3044 =
+        ((C2745 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3043) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3045 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3046 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3047 = (C2748 * C3045 + C1825 * C2748 * 0.000002 * C1805 / C1804) +
+                         ((C2747 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3046;
+    const double C3048 = (((C3040 / std::pow(C1807, 2) +
+                            ((-C2742 * 2 * C1807) / std::pow(C1807, 4) -
+                             (-(C2744 - C2746 / C1804) * C2749 * 2 * C1807) / std::pow(C1807, 4)) *
+                                C1821) -
+                           C3042 * C2749 / std::pow(C1807, 2)) +
+                          C3044 * C2749 / (C1804 * std::pow(C1807, 2))) -
+                         C3047 * (C2744 - C2746 / C1804) / std::pow(C1807, 2);
+    const double C3049 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3050 =
+        ((C2786 * C2750 + C3048 * C1834) /
+             std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3049 * C1834 * C2750 * 4 * std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1834 * C2750 * std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C2751 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3051 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3052 = ((C2753 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3051) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3053 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3054 = C1823 * -0.05112 * std::sqrt(sigmaAa) / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1824 * -0.05112 * std::sqrt(sigmaAa) /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3055 = (C2756 * C3053 + C1825 * C2756 * 0.000002 * C1805 / C1804) +
+                         ((C2755 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3054;
+    const double C3056 =
+        ((C1823 * C1807 * C2757 / std::pow(C1807, 2) +
+          C1824 * C2757 * C1807 / (2 * std::sqrt(C1815 + 1.) * std::pow(C1807, 2))) +
+         C1821 *
+             (std::pow(C1807, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C2757 -
+              (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C2757 * 2 * C1807) /
+             std::pow(C1807, 4)) +
+        C3055 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / std::pow(C1807, 2);
+    const double C3057 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3058 = ((std::pow((C2759 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+                           C1824 * std::pow((C2759 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+                               (2 * std::sqrt(C1815 + 1.))) +
+                          (C1812 + std::sqrt(C1815 + 1.)) * 2 *
+                              ((C2759 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3057) +
+                         C1825 * (C1812 + std::sqrt(C1815 + 1.)) *
+                             ((C2759 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C3059 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3060 =
+        (((C1807 * std::pow((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3059) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2761 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3061 =
+        (((((C3037 - C3050) - C2784 * C2754 * (C2758 + C2760) / std::pow(C2762, 2)) -
+           C3052 * C1832 * (C2758 + C2760) / std::pow(C2762, 2)) -
+          C3056 * C1832 * C2754 / std::pow(C2762, 2)) -
+         C3058 * C1832 * C2754 / std::pow(C2762, 2)) +
+        C3060 * C1832 * C2754 * (C2758 + C2760) * 2 * C2762 / std::pow(C2762, 4);
+    const double C3062 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3063 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3064 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3063);
+    const double C3065 =
+        ((C1809 * C2766 * C3062 + C1825 * C1809 * C2766 * 0.000002 * C1805 / C1804) +
+         ((C2764 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C2766 * C1822) +
+        ((C2764 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3064;
+    const double C3066 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3067 = ((C2768 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3066) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3068 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3069 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3070 =
+        (((C3065 / std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C3067 / (C2770 * std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C3068 * C2769 /
+              (std::pow(C2770, 2) * std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C3069 * (C2767 - C2769 / C2770) * 2 * ((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C2767 - C2769 / C2770) * ((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C2771 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C3071 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3072 =
+        (-0.000001 * C1809 * C3071 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C2773 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3073 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3074 =
+        ((C2775 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3073) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3075 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3076 =
+        ((C3072 / std::pow((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C3074 / (C1804 * std::pow((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C3075 * (C2774 - C2776 / C1804) * 2 * ((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C2774 - C2776 / C1804) * ((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C2777 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C3077 =
+        (((((C3003 + C1821 * C3061) + C2763 * C2787) - C2495 * C3070) - (C2772 + 0.) * C2793) -
+         C2496 * C3076) -
+        (C2778 + 0.) * C2794;
+    const double C3078 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3079 = ((C2780 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3078) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3080 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3081 =
+        (((C1807 * std::pow((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3080) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C2782 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    tensor.upper[4] =
+        ((C3077 + C3079 * C2494 / C2783) - C3081 * C2494 * C2781 / std::pow(C2783, 2)) +
+        (C2781 / C2783 - 0.) * C2792;
+
+    tensor.upper[10] = 0;
+
+    tensor.upper[20] = 0;
+
+    tensor.upper[2] = 0;
+
+    tensor.upper[5] = 0;
+
+    tensor.upper[11] = 0;
+
+    tensor.upper[21] = 0;
+
+    const double C3364 =
+        (-C1821 * 2 * std::sqrt(sigmaAa)) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C3365 = 2 * C1832 * C1823 + 2 * C1812 * C3364;
+    const double C3366 =
+        10.1184 * std::pow(C1812, 1.72) * C1832 * C1823 + 3.72 * std::pow(C1812, 2.72) * C3364;
+    const double C3100 =
+        (-C1807 / std::sqrt(sigmaAa)) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C3101 = 2 * std::pow(C1832, 2) + 2 * C1812 * C3100;
+    const double C3102 =
+        10.1184 * std::pow(C1812, 1.72) * std::pow(C1832, 2) + 3.72 * std::pow(C1812, 2.72) * C3100;
+    const double C3103 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3104 =
+        C1809 * (C3103 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3105 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3106 = ((C3105 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3107 = std::sqrt(sigmaAa) * C1807 * C3106 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3108 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3109 = std::pow((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807;
+    const double C3110 = -C3104 * 2 * (C3107 + C3109 / (2 * std::sqrt(sigmaAa)));
+    const double C3111 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3112 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3113 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3114 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3115 = 0.00426 - (C3114 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3116 = C1809 * C3115 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3117 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3118 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3119 =
+        0.02556 * C1809 * (C3117 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa) * C3118);
+    const double C3120 = std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) *
+                         (C3116 / (2 * std::sqrt(sigmaAa) * C1807) - C3119);
+    const double C3121 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3122 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3123 = 0.00426 - (C3122 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3124 = ((C3121 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3123;
+    const double C3125 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3126 = C1809 * (C3125 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3127 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3128 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3129 = ((C3128 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3130 = (C3124 - C3126 / C3127) * C3129 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3131 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3133 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3134 = -0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3135 = std::pow((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3134;
+    const double C3136 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3137 = ((C3136 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C3138 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3139 = C1809 * (C3138 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C3140 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3141 = ((C3140 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3142 = (C3137 - C3139 / C1804) * C3141 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3143 = C1834 * (C3135 / (2 * std::sqrt(sigmaAa) * C1807) - C3142);
+    const double C3144 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3146 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3147 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3148 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3149 = C3147 * 0.02556 * C1809 * (C3148 - 0.000001 * C1816);
+    const double C3150 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3151 = C1809 * (C3150 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3152 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3153 = ((C3152 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3154 =
+        C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3153 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3155 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3156 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3159 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3160 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3161 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3162 = 0.02556 * C1809 * (C3161 - 0.000001 * C1816) /
+                         (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3163 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3164 = 0.00426 - (C3163 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3165 = C1809 * C3164 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3166 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3167 =
+        C1809 * (C3166 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3168 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3169 =
+        ((C3168 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3170 = C3167 * std::sqrt(sigmaAa) * C1807 * C3169 /
+                         (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3171 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3172 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3173 = (2 * C3160 * (C3162 + C3165) - C3170) / std::pow(2 * C3172, 2);
+    const double C3174 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3175 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3176 = 0.00426 - (C3175 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3177 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3178 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3179 = C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815);
+    const double C3180 = C3179 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3181 = C3180 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3182 = ((C3178 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3181;
+    const double C3183 = C1809 * C3176 * 0.02556 * std::sqrt(sigmaAa) / C3177 - C3182;
+    const double C3184 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3185 = 0.00426 - (C3184 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3186 = std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 *
+                         C3185 * 0.02556 * std::sqrt(sigmaAa);
+    const double C3187 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3188 = C1809 * (C3187 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3189 = C3188 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                         std::sqrt(C1815 + 1.);
+    const double C3190 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3191 = std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) *
+                         (C3183 - (2 * C3186 - C3189) / std::pow(C3190, 2));
+    const double C3192 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3193 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3194 = 0.00426 - (C3193 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3195 = ((C3192 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3194;
+    const double C3196 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3197 = C1809 * (C3196 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3198 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3199 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3200 =
+        ((C3199 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3201 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3202 = C3191 - (C3195 - C3197 / C3198) * C3200 / C3201;
+    const double C3203 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3204 =
+        C1833 * C3202 / std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3205 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3206 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3207 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C3206;
+    const double C3208 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3209 = 0.00426 - (C3208 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3210 = C3207 - C1809 * C3209 * 0.000002 * C1805 / C1804;
+    const double C3211 = std::pow((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3210;
+    const double C3212 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3213 = ((C3212 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C3214 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3215 = C1809 * (C3214 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C3216 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3217 =
+        ((C3216 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3218 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3219 = C3211 - (C3213 - C3215 / C1804) * C3217 / C3218;
+    const double C3220 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3221 =
+        C1834 * C3219 / std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3222 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3223 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3224 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3225 = 0.00426 - (C3224 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3226 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3227 = C1809 * (C3226 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3228 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3229 =
+        ((C3228 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3230 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3231 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3232 = std::pow((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807;
+    const double C3233 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3229 / C3230 +
+                         C3232 / (2 * std::sqrt(C1815 + 1.));
+    const double C3234 = C3223 * C1809 * C3225 * 0.02556 * std::sqrt(sigmaAa) - C3227 * C3233;
+    const double C3235 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3236 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3237 = ((C3173 - C3204) - C3221) + C1832 * C3234 / std::pow(C3236, 2);
+    const double C3238 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3239 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3240 = -0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3241 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3242 =
+        C1809 * (C3241 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3243 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3244 = ((C3243 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3245 = C3242 * 2 * std::sqrt(sigmaAa) * C1807 * C3244 / C1804;
+    const double C3246 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3247 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3248 = (2 * C3239 * C3240 - C3245) / std::pow(2 * C3247, 2);
+    const double C3249 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3250 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3251 = 0.00426 - (C3250 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3252 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3253 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C3252;
+    const double C3254 = C1809 * C3251 * 0.000002 * C1805 / C1804 - C3253;
+    const double C3255 = std::pow((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3254;
+    const double C3256 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3257 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3258 = 0.00426 - (C3257 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3259 = ((C3256 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3258;
+    const double C3260 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3261 = C1809 * (C3260 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3262 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3263 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3264 = ((C3263 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3265 = C3255 - (C3259 - C3261 / C3262) * C3264 / C1804;
+    const double C3266 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3267 =
+        C1833 * C3265 / std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3268 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3269 = ((C3268 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C3270 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3271 = C1809 * (C3270 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C3272 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3273 = ((C3272 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3274 = C1834 * (C3269 - C3271 / C1804) * C3273 / C1804;
+    const double C3275 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3276 = (-C3274) / std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3277 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3278 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3279 = C3278 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C3280 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3281 = C1809 * (C3280 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3282 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3283 = ((C3282 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3284 = C3281 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3283 / C1804;
+    const double C3285 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3286 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3287 = ((C3248 - C3267) - C3276) + C1832 * (C3279 - C3284) / std::pow(C3286, 2);
+    const double C3288 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3289 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3290 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3291 = C3289 * 0.02556 * C1809 * (C3290 - 0.000001 * C1816);
+    const double C3292 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3293 =
+        C1809 * (C3292 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.));
+    const double C3294 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3295 =
+        ((C3294 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3296 =
+        C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3297 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3298 =
+        std::sqrt(sigmaAa) * C1807 * std::pow((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3299 =
+        (2 * C3291 / (C1812 + std::sqrt(C1815 + 1.)) - C3296) / std::pow(2 * C3298, 2);
+    const double C3300 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3301 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3302 = 0.00426 - (C3301 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3303 =
+        C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3304 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3305 = C1809 * (C3304 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3306 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3307 = (-C3305 * 2 * std::sqrt(C1815 + 1.) * C1807) / std::pow(C3306, 2);
+    const double C3308 =
+        std::pow((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (C3303 - C3307);
+    const double C3309 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3310 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3311 = 0.00426 - (C3310 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3312 = ((C3309 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3311;
+    const double C3313 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3314 = C1809 * (C3313 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3315 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3316 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3317 =
+        ((C3316 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3318 =
+        (C3312 - C3314 / C3315) * C3317 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3319 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3320 =
+        C1833 * (C3308 - C3318) / std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3321 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3322 = std::pow((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1809 * 0.02556 * std::sqrt(sigmaAa);
+    const double C3323 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3324 = ((C3323 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C3325 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3326 = C1809 * (C3325 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C3327 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3328 =
+        ((C3327 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3329 =
+        (C3324 - C3326 / C1804) * C3328 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3330 = C1834 * (C3322 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C3329);
+    const double C3331 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3332 = C3330 / std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 4);
+    const double C3333 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3334 = C1809 * (C3333 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3335 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3336 =
+        ((C3335 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaAa);
+    const double C3337 =
+        (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C3338 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3339 = C1807 * std::pow((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3340 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3341 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3342 =
+        ((C3299 - C3320) - C3332) - C1832 * C3334 * (C3337 + C3339) / std::pow(C3341, 2);
+    const double C3343 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3344 = C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815);
+    const double C3345 = 0.00426 - (C3344 + C1814 * std::exp(-1.6455307846 * C1815));
+    const double C3346 = ((C3343 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3345;
+    const double C3347 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3348 = C1809 * (C3347 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3349 = 2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807;
+    const double C3350 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3351 =
+        (C3346 - C3348 / C3349) / std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3353 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3354 = ((C3353 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809;
+    const double C3355 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3356 = C1809 * (C3355 - 0.000001 * C1816) * 0.000002 * C1805;
+    const double C3357 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3358 =
+        (C3354 - C3356 / C1804) / std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3359 = 0.00426 * C1815 - C1814 * C1815 * std::exp(-1.6455307846 * C1815);
+    const double C3360 = C1809 * (C3359 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa);
+    const double C3361 =
+        std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) / C1807;
+    const double C3362 = (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+                         std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2);
+    const double C3370 =
+        C1821 *
+        (4 * std::sqrt(sigmaAa) * 2 * std::sqrt(sigmaAa) * C1807 * C1807 / std::sqrt(sigmaAa) -
+         std::pow(2 * std::sqrt(sigmaAa) * C1807, 2) / std::sqrt(sigmaAa)) /
+        std::pow(2 * std::sqrt(sigmaAa) * C1807, 4);
+    const double C3371 = (4 * C1832 * C3364 + 2 * C3100 * C1823) + 2 * C1812 * C3370;
+    const double C3372 = ((0.17403648e2 * std::pow(C1812, 0.72) * std::pow(C1832, 2) +
+                           10.1184 * std::pow(C1812, 1.72) * C3100) *
+                              C1823 +
+                          10.1184 * std::pow(C1812, 1.72) * 2 * C1832 * C3364) +
+                         3.72 * std::pow(C1812, 2.72) * C3370;
+    const double C3373 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3374 =
+        ((((C3103 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3373) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C3103 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C3103 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3375 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3376 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3375 +
+          C1825 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1823 * 0.05112 * ((C3105 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.05112 * ((C3105 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3377 = C1821 *
+                             (2 * std::sqrt(sigmaAa) * C1807 * std::sqrt(sigmaAa) * C3106 -
+                              std::sqrt(sigmaAa) * C1807 * C3106 * 2 * std::sqrt(sigmaAa)) /
+                             std::pow(2 * std::sqrt(sigmaAa) * C1807, 2) +
+                         C3376 * std::sqrt(sigmaAa) * C1807 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3378 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3379 = (2 * ((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C3378 +
+                          C1825 * C1807 * ((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821;
+    const double C3380 =
+        -(C3379 * C3104 / std::sqrt(sigmaAa) +
+          (2 * C3104 * C3377 + 2 * (C3107 + C3109 / (2 * std::sqrt(sigmaAa))) * C3374));
+    const double C3381 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3382 =
+        (std::sqrt(sigmaAa) * std::pow((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3381) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3383 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3384 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3385 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3384);
+    const double C3386 = ((C3115 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3385) +
+                          C1823 * 0.02556 * C1809 * C3115 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * 0.02556 * C1809 * C3115 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3387 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3388 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3389 = ((C1822 * 0.02556 * (C3117 - 0.000001 * C1816) + C3387 * 0.02556 * C1809) +
+                          C1825 * -0.00000002556 * C1809) /
+                             (2 * std::sqrt(sigmaAa) * C3118) -
+                         C3388 * 0.02556 * C1809 * (C3117 - 0.000001 * C1816) * 2 *
+                             std::sqrt(sigmaAa) / std::pow(2 * std::sqrt(sigmaAa) * C3118, 2);
+    const double C3390 =
+        (((2 * ((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+               (C3116 / (2 * std::sqrt(sigmaAa) * C1807) - C3119) * C3383 +
+           C1825 * (C3116 / (2 * std::sqrt(sigmaAa) * C1807) - C3119) *
+               ((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+          C3386 * std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+              (2 * std::sqrt(sigmaAa) * C1807)) -
+         C1821 * std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3116 * 2 *
+             std::sqrt(sigmaAa) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2)) -
+        std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3389;
+    const double C3391 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3392 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3393 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3392);
+    const double C3394 =
+        ((C1809 * C3123 * C3391 + C1825 * C1809 * C3123 * 0.000002 * C1805 / C1804) +
+         ((C3121 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3123 * C1822) +
+        ((C3121 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3393;
+    const double C3395 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3396 = ((C3125 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3395) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3397 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3398 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3399 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3398 +
+          C1825 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1823 * 0.05112 * ((C3128 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.05112 * ((C3128 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3400 =
+        (((C3394 * C3129 / (2 * std::sqrt(sigmaAa) * C1807) -
+           C3396 * C3129 / (C3127 * 2 * std::sqrt(sigmaAa) * C1807)) +
+          C3397 * C3129 * C3126 / (std::pow(C3127, 2) * 2 * std::sqrt(sigmaAa) * C1807)) +
+         C3399 * (C3124 - C3126 / C3127) / (2 * std::sqrt(sigmaAa) * C1807)) -
+        C1821 * (C3124 - C3126 / C3127) * C3129 * 2 * std::sqrt(sigmaAa) /
+            std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C3401 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3402 =
+        (((C3365 * (C3120 - C3130) + C3390 * C1833) /
+              std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C3400 * C1833 / std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C3401 * C1833 * (C3120 - C3130) * 4 *
+             std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * (C3120 - C3130) *
+            std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3403 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3404 = (-0.00000002556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                          C1823 * -0.00000002556 * C1809 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * -0.00000002556 * C1809 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3405 = (2 * ((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3134 * C3403 +
+                          C1825 * C3134 * ((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3404;
+    const double C3406 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3407 =
+        (-0.000001 * C1809 * C3406 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3136 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3408 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3409 =
+        ((C3138 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3408) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3410 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3411 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3410 +
+          C1825 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1823 * 0.05112 * ((C3140 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.05112 * ((C3140 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3412 = ((C3407 * C3141 / (2 * std::sqrt(sigmaAa) * C1807) -
+                           C3409 * C3141 / (C1804 * 2 * std::sqrt(sigmaAa) * C1807)) +
+                          C3411 * (C3137 - C3139 / C1804) / (2 * std::sqrt(sigmaAa) * C1807)) -
+                         C1821 * (C3137 - C3139 / C1804) * C3141 * 2 * std::sqrt(sigmaAa) /
+                             std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C3413 = (((C3135 / (2 * std::sqrt(sigmaAa) * C1807) - C3142) * C3366 +
+                           C3405 * C1834 / (2 * std::sqrt(sigmaAa) * C1807)) -
+                          C1821 * C1834 * C3135 * 2 * std::sqrt(sigmaAa) /
+                              std::pow(2 * std::sqrt(sigmaAa) * C1807, 2)) -
+                         C1834 * C3412;
+    const double C3414 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3415 =
+        (C3413 / std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3414 * C3143 * 4 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C3143 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3416 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3417 =
+        (((C1807 * std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3416) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3418 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3419 = ((0.02556 * C1809 * (C3148 - 0.000001 * C1816) * C3417 +
+                           C3147 * 0.02556 * (C3148 - 0.000001 * C1816) * C1822) +
+                          C3147 * 0.02556 * C1809 * C3418) +
+                         C3147 * -0.00000002556 * C1809 * C1825;
+    const double C3420 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3421 = ((C3150 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3420) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3422 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3423 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3422 +
+          C1825 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1823 * 0.05112 * ((C3152 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.05112 * ((C3152 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3424 =
+        (((C3421 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3153 +
+           C1823 * C3151 * C1807 * C3153) /
+              (2 * std::sqrt(sigmaAa) * C1807) +
+          C1824 * C3151 * C3153 * C1807 /
+              (2 * std::sqrt(C1815 + 1.) * 2 * std::sqrt(sigmaAa) * C1807)) +
+         C1821 *
+             (2 * std::sqrt(sigmaAa) * C1807 * C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C3153 -
+              C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3153 * 2 * std::sqrt(sigmaAa)) /
+             std::pow(2 * std::sqrt(sigmaAa) * C1807, 2)) +
+        C3423 * C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C3425 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3426 =
+        (((C1807 * std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3425) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3427 =
+        ((C3364 * (C3149 / (2 * std::sqrt(sigmaAa)) - C3154) / std::pow(C3156, 2) +
+          C3419 * C1832 / (2 * std::sqrt(sigmaAa) * std::pow(C3156, 2))) -
+         C3424 * C1832 / std::pow(C3156, 2)) -
+        C3426 * C1832 * (C3149 / (2 * std::sqrt(sigmaAa)) - C3154) * 2 * C3156 / std::pow(C3156, 4);
+    const double C3428 =
+        (((C3380 / std::pow(2 * C3112, 2) - C3382 * C3110 * 8 * C3112 / std::pow(2 * C3112, 4)) -
+          C3402) -
+         C3415) +
+        C3427;
+    const double C3429 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3430 =
+        (std::sqrt(sigmaAa) * std::pow((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3429) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3431 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3432 =
+        (((C1822 * 0.02556 * (C3161 - 0.000001 * C1816) + C3431 * 0.02556 * C1809) +
+          C1825 * -0.00000002556 * C1809) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.))) -
+         C1824 * 0.02556 * C1809 * (C3161 - 0.000001 * C1816) *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (std::sqrt(C1815 + 1.) *
+              std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2))) -
+        C1823 * 0.02556 * C1809 * (C3161 - 0.000001 * C1816) * 2 * std::sqrt(C1815 + 1.) /
+            std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2);
+    const double C3433 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3434 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3433);
+    const double C3435 = ((C3164 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3434) +
+                          C1823 * 0.02556 * C1809 * C3164 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * 0.02556 * C1809 * C3164 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3436 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3437 =
+        ((((C3166 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3436) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C3166 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C3166 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3438 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3439 = 0.05112 * std::sqrt(sigmaAa) * C3438 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3440 =
+        (((C3437 * std::sqrt(sigmaAa) * C1807 * C3169 /
+               (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C1821 *
+               (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3167 *
+                    std::sqrt(sigmaAa) * C3169 -
+                C3167 * std::sqrt(sigmaAa) * C1807 * C3169 * std::sqrt(C1815 + 1.) *
+                    (C1812 + std::sqrt(C1815 + 1.))) /
+               std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) +
+          C3439 * C3167 * std::sqrt(sigmaAa) * C1807 /
+              (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1824 * C3167 * std::sqrt(sigmaAa) * C1807 * C3169 * C1807 *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (2 * std::sqrt(C1815 + 1.) *
+              std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1823 * C3167 * std::sqrt(sigmaAa) * C1807 * C3169 * std::sqrt(C1815 + 1.) * C1807 /
+            std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C3441 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3442 =
+        (std::sqrt(sigmaAa) * std::pow((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3441) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3443 =
+        (((C3430 * 2 * (C3162 + C3165) + C3432 * 2 * C3160) + C3435 * 2 * C3160) /
+             std::pow(2 * C3172, 2) -
+         C3440 / std::pow(2 * C3172, 2)) -
+        C3442 * (2 * C3160 * (C3162 + C3165) - C3170) * 8 * C3172 / std::pow(2 * C3172, 4);
+    const double C3444 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3445 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3446 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3445);
+    const double C3447 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3448 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3449 = (C1814 * C1815 * -4.4557214646900432 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3450 =
+        C3449 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C3451 =
+        C3450 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1824;
+    const double C3452 =
+        ((C1809 * C3181 * C3448 + C1825 * C1809 * C3181 * 0.000002 * C1805 / C1804) +
+         ((C3178 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3181 * C1822) +
+        ((C3178 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3451;
+    const double C3453 =
+        ((C1822 * C3176 * 0.02556 * std::sqrt(sigmaAa) +
+          C3446 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+             C3177 -
+         C3447 * C1809 * C3176 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3177, 2)) -
+        C3452;
+    const double C3454 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3455 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3454);
+    const double C3456 =
+        (((C1824 * C1809 * C3185 * 0.02556 * std::sqrt(sigmaAa) * C1807 *
+               (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+               (2 * std::sqrt(C1815 + 1.)) +
+           std::sqrt(C1815 + 1.) * C1807 * C1809 * C3185 * 0.02556 * std::sqrt(sigmaAa) * C1823) +
+          std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1809 * C3185 * 0.02556 *
+              std::sqrt(sigmaAa) * C1821) +
+         std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3185 * 0.02556 *
+             std::sqrt(sigmaAa) * C1822) +
+        std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 * 0.02556 *
+            std::sqrt(sigmaAa) * C3455;
+    const double C3457 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3458 = ((C3187 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3457) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3459 =
+        ((C3458 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) +
+          C1821 * C3188 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.)))) /
+             std::sqrt(C1815 + 1.) +
+         C1824 *
+             (std::sqrt(C1815 + 1.) * C3188 * C1807 / std::sqrt(C1815 + 1.) -
+              C3188 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                  (2 * std::sqrt(C1815 + 1.))) /
+             (C1815 + 1.)) +
+        C1823 * C3188 * C1807 / std::sqrt(C1815 + 1.);
+    const double C3460 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3461 =
+        ((((2 * ((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                (C3183 - (2 * C3186 - C3189) / std::pow(C3190, 2)) * C3444 +
+            C1825 * (C3183 - (2 * C3186 - C3189) / std::pow(C3190, 2)) *
+                ((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3453) +
+          C3456 * -2 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+              std::pow(C3190, 2)) +
+         C3459 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+             std::pow(C3190, 2)) +
+        C3460 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (2 * C3186 - C3189) *
+            2 * C3190 / std::pow(C3190, 4);
+    const double C3462 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3463 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3464 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3463);
+    const double C3465 =
+        ((C1809 * C3194 * C3462 + C1825 * C1809 * C3194 * 0.000002 * C1805 / C1804) +
+         ((C3192 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3194 * C1822) +
+        ((C3192 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3464;
+    const double C3466 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3467 = ((C3196 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3466) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3468 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3469 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3470 = 0.05112 * std::sqrt(sigmaAa) * C3469 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3471 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3472 = ((((C3461 - C3465 * C3200 / C3201) + C3467 * C3200 / (C3198 * C3201)) -
+                           C3468 * C3200 * C3197 / (std::pow(C3198, 2) * C3201)) -
+                          C3470 * (C3195 - C3197 / C3198) / C3201) +
+                         C3471 * (C3195 - C3197 / C3198) * C3200 / std::pow(C3201, 2);
+    const double C3473 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3474 =
+        ((C3365 * C3202 + C3472 * C1833) /
+             std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3473 * C1833 * C3202 * 4 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * C3202 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3475 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3476 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3477 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C3206 -
+        C3476 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3206, 2);
+    const double C3478 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3479 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3478);
+    const double C3480 = (C3477 - C1822 * C3209 * 0.000002 * C1805 / C1804) -
+                         C3479 * C1809 * 0.000002 * C1805 / C1804;
+    const double C3481 = (2 * ((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3210 * C3475 +
+                          C1825 * C3210 * ((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3480;
+    const double C3482 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3483 =
+        (-0.000001 * C1809 * C3482 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3212 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3484 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3485 =
+        ((C3214 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3484) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3486 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3487 = 0.05112 * std::sqrt(sigmaAa) * C3486 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3488 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3489 = (((C3481 - C3483 * C3217 / C3218) + C3485 * C3217 / (C1804 * C3218)) -
+                          C3487 * (C3213 - C3215 / C1804) / C3218) +
+                         C3488 * (C3213 - C3215 / C1804) * C3217 / std::pow(C3218, 2);
+    const double C3490 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3491 =
+        ((C3366 * C3219 + C3489 * C1834) /
+             std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3490 * C1834 * C3219 * 4 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1834 * C3219 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3492 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3493 =
+        (((C1807 * std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3492) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3494 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3495 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3494);
+    const double C3496 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3497 = ((C3226 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3496) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3498 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3499 = 0.05112 * std::sqrt(sigmaAa) * C3498 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3500 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3501 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3502 = (2 * ((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C3501 +
+                          C1825 * C1807 * ((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821;
+    const double C3503 =
+        ((((C1823 * C1807 * C3229 / C3230 +
+            (C3229 * C1807 / (2 * std::sqrt(C1815 + 1.) * C3230) -
+             C3232 / (std::sqrt(C1815 + 1.) * std::pow(2 * std::sqrt(C1815 + 1.), 2))) *
+                C1824) +
+           C1821 * (C1812 + std::sqrt(C1815 + 1.)) * C3229 / C3230) +
+          C3499 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C3230) -
+         C3500 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3229 / std::pow(C3230, 2)) +
+        C3502 / (2 * std::sqrt(C1815 + 1.));
+    const double C3504 = (((C1809 * C3225 * 0.02556 * std::sqrt(sigmaAa) * C3493 +
+                            C3223 * C3225 * 0.02556 * std::sqrt(sigmaAa) * C1822) +
+                           C3223 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C3495) -
+                          C3233 * C3497) -
+                         C3227 * C3503;
+    const double C3505 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3506 =
+        (((C1807 * std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3505) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3507 = ((((C3443 - C3474) - C3491) + C3364 * C3234 / std::pow(C3236, 2)) +
+                          C3504 * C1832 / std::pow(C3236, 2)) -
+                         C3506 * C1832 * C3234 * 2 * C3236 / std::pow(C3236, 4);
+    const double C3508 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3509 =
+        (std::sqrt(sigmaAa) * std::pow((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3508) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3510 = (-0.00000002556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+                          C1823 * -0.00000002556 * C1809 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1824 * -0.00000002556 * C1809 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3511 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3512 =
+        ((((C3241 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3511) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C3241 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C3241 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3513 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3514 =
+        0.000004 * C1805 * C3513 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C3515 = ((C3512 * 2 * std::sqrt(sigmaAa) * C1807 * C3244 +
+                           C1821 * C3242 * 2 * std::sqrt(sigmaAa) * C3244) +
+                          C3514 * C3242 * 2 * std::sqrt(sigmaAa) * C1807) /
+                         C1804;
+    const double C3516 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3517 =
+        (std::sqrt(sigmaAa) * std::pow((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3516) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3518 = ((C3509 * 2 * C3240 + C3510 * 2 * C3239) / std::pow(2 * C3247, 2) -
+                          C3515 / std::pow(2 * C3247, 2)) -
+                         C3517 * (2 * C3239 * C3240 - C3245) * 8 * C3247 / std::pow(2 * C3247, 4);
+    const double C3519 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3520 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3521 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3520);
+    const double C3522 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3523 =
+        C1822 * -0.00000002556 * std::sqrt(sigmaAa) / C3252 -
+        C3522 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3252, 2);
+    const double C3524 =
+        (C1822 * C3251 * 0.000002 * C1805 + C3521 * C1809 * 0.000002 * C1805) / C1804 - C3523;
+    const double C3525 = (2 * ((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3254 * C3519 +
+                          C1825 * C3254 * ((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3524;
+    const double C3526 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3527 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3528 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3527);
+    const double C3529 =
+        ((C1809 * C3258 * C3526 + C1825 * C1809 * C3258 * 0.000002 * C1805 / C1804) +
+         ((C3256 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3258 * C1822) +
+        ((C3256 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3528;
+    const double C3530 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3531 = ((C3260 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3530) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3532 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3533 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3534 =
+        0.000004 * C1805 * C3533 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C3535 = (((C3525 - C3529 * C3264 / C1804) + C3531 * C3264 / (C3262 * C1804)) -
+                          C3532 * C3264 * C3261 / (std::pow(C3262, 2) * C1804)) -
+                         C3534 * (C3259 - C3261 / C3262) / C1804;
+    const double C3536 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3537 =
+        ((C3365 * C3265 + C3535 * C1833) /
+             std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3536 * C1833 * C3265 * 4 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * C3265 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3538 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3539 =
+        (-0.000001 * C1809 * C3538 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3268 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3540 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3541 =
+        ((C3270 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3540) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3542 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3543 =
+        0.000004 * C1805 * C3542 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C3544 =
+        ((C3366 * (C3269 - C3271 / C1804) * C3273 + C3539 * C1834 * C3273) / C1804 -
+         C3541 * C1834 * C3273 / std::pow(C1804, 2)) +
+        C3543 * C1834 * (C3269 - C3271 / C1804) / C1804;
+    const double C3545 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3546 =
+        (C3545 * C3274 * 4 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 8) -
+         C3544 / std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) +
+        C1825 * C3274 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3547 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3548 =
+        (((C1807 * std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3547) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3549 = -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C3548 +
+                         C3278 * -0.00000002556 * std::sqrt(sigmaAa) * C1822;
+    const double C3550 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3551 = ((C3280 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3550) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3552 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3553 =
+        0.000004 * C1805 * C3552 + C1825 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C3554 = (((C3551 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3283 +
+                            C1823 * C3281 * C1807 * C3283) /
+                               C1804 +
+                           C1824 * C3281 * C3283 * C1807 / (2 * std::sqrt(C1815 + 1.) * C1804)) +
+                          C1821 * C3281 * (C1812 + std::sqrt(C1815 + 1.)) * C3283 / C1804) +
+                         C3553 * C3281 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C1804;
+    const double C3555 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3556 =
+        (((C1807 * std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3555) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3557 =
+        (((((C3518 - C3537) - C3546) + C3364 * (C3279 - C3284) / std::pow(C3286, 2)) +
+          C3549 * C1832 / std::pow(C3286, 2)) -
+         C3554 * C1832 / std::pow(C3286, 2)) -
+        C3556 * C1832 * (C3279 - C3284) * 2 * C3286 / std::pow(C3286, 4);
+    const double C3558 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3559 =
+        (std::sqrt(sigmaAa) * std::pow((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3558) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3560 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3561 = ((0.02556 * C1809 * (C3290 - 0.000001 * C1816) * C3559 +
+                           C3289 * 0.02556 * (C3290 - 0.000001 * C1816) * C1822) +
+                          C3289 * 0.02556 * C1809 * C3560) +
+                         C3289 * -0.00000002556 * C1809 * C1825;
+    const double C3562 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3563 =
+        ((((C3292 - 0.000001 * C1816) * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1822 +
+           C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C3562) -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1825) +
+         C1823 * 0.02556 * C1809 * (C3292 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1824 * 0.02556 * C1809 * (C3292 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C3564 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3565 = 0.05112 * std::sqrt(sigmaAa) * C3564 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3566 =
+        (((C3563 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 /
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C1821 *
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3293 * 2 * std::sqrt(sigmaAa) * C3295 -
+                C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 * (C1812 + std::sqrt(C1815 + 1.))) /
+               std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) +
+          C3565 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1823 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1824 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C3567 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3568 =
+        (std::sqrt(sigmaAa) * std::pow((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+         std::sqrt(sigmaAa) * C1807 * 2 * ((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+             C3567) +
+        C1825 * std::sqrt(sigmaAa) * C1807 * ((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C3569 =
+        (((2 * C3561 / ((C1812 + std::sqrt(C1815 + 1.)) * std::pow(2 * C3298, 2)) -
+           C1823 * 2 * C3291 /
+               (std::pow(C1812 + std::sqrt(C1815 + 1.), 2) * std::pow(2 * C3298, 2))) -
+          C1824 * C3291 /
+              (std::sqrt(C1815 + 1.) * std::pow(C1812 + std::sqrt(C1815 + 1.), 2) *
+               std::pow(2 * C3298, 2))) -
+         C3566 / std::pow(2 * C3298, 2)) -
+        C3568 * (2 * C3291 / (C1812 + std::sqrt(C1815 + 1.)) - C3296) * 8 * C3298 /
+            std::pow(2 * C3298, 4);
+    const double C3570 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3571 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3572 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3571);
+    const double C3573 =
+        (((C1822 * C3302 * 0.02556 * std::sqrt(sigmaAa) +
+           C3572 * C1809 * 0.02556 * std::sqrt(sigmaAa)) /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+          C1823 * C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C3574 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3575 = ((C3304 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3574) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3576 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3577 =
+        (((-C1824 * C3305 * C1807 / std::sqrt(C1815 + 1.)) / std::pow(C3306, 2) -
+          C3575 * 2 * std::sqrt(C1815 + 1.) * C1807 / std::pow(C3306, 2)) -
+         C1821 * C3305 * 2 * std::sqrt(C1815 + 1.) / std::pow(C3306, 2)) +
+        C3576 * C3305 * 2 * std::sqrt(C1815 + 1.) * C1807 * 2 * C3306 / std::pow(C3306, 4);
+    const double C3578 =
+        ((2 * ((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1.) * (C3303 - C3307) * C3570 +
+          C1825 * (C3303 - C3307) * ((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3573) -
+        std::pow((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3577;
+    const double C3579 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3580 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3581 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3580);
+    const double C3582 =
+        ((C1809 * C3311 * C3579 + C1825 * C1809 * C3311 * 0.000002 * C1805 / C1804) +
+         ((C3309 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3311 * C1822) +
+        ((C3309 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3581;
+    const double C3583 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3584 = ((C3313 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3583) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3585 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3586 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3587 = 0.05112 * std::sqrt(sigmaAa) * C3586 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3588 =
+        (((((C3582 * C3317 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+             C3584 * C3317 / (C3315 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+            C3585 * C3317 * C3314 /
+                (std::pow(C3315, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C3587 * (C3312 - C3314 / C3315) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C3312 - C3314 / C3315) * C3317 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C3312 - C3314 / C3315) * C3317 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C3312 - C3314 / C3315) * C3317 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C3589 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3590 =
+        (((C3365 * (C3308 - C3318) + C3578 * C1833) /
+              std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C3588 * C1833 / std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C3589 * C1833 * (C3308 - C3318) * 4 *
+             std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C1833 * (C3308 - C3318) *
+            std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3591 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3592 =
+        (2 * ((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 * C1809 * 0.02556 *
+             std::sqrt(sigmaAa) * C3591 +
+         C1825 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) *
+             ((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaAa) * C1822;
+    const double C3593 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3594 =
+        (-0.000001 * C1809 * C3593 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3323 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3595 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3596 =
+        ((C3325 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3595) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3597 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3598 = 0.05112 * std::sqrt(sigmaAa) * C3597 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3599 =
+        ((((C3594 * C3328 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+            C3596 * C3328 / (C1804 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C3598 * (C3324 - C3326 / C1804) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1823 * (C3324 - C3326 / C1804) * C3328 * C1807 /
+              std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1824 * (C3324 - C3326 / C1804) * C3328 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1821 * (C3324 - C3326 / C1804) * C3328 * (C1812 + std::sqrt(C1815 + 1.)) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C3600 =
+        (((((C3322 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C3329) * C3366 +
+            C3592 * C1834 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+           C1823 * C1834 * C3322 * C1807 / std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+          C1824 * C1834 * C3322 * C1807 /
+              (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+         C1821 * C1834 * C3322 * (C1812 + std::sqrt(C1815 + 1.)) /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1834 * C3599;
+    const double C3601 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3602 =
+        (C3600 / std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C3601 * C3330 * 4 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1825 * C3330 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C3603 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3604 = ((C3333 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3603) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3605 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3606 = 0.05112 * std::sqrt(sigmaAa) * C3605 +
+                         C1825 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C3607 =
+        ((C1823 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1807 * C3336 -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807) +
+          C1824 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)) -
+                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807 /
+                       (2 * std::sqrt(C1815 + 1.)))) +
+         C1821 *
+             ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * (C1812 + std::sqrt(C1815 + 1.)) * C3336 -
+              (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * (C1812 + std::sqrt(C1815 + 1.)))) /
+            std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2) +
+        C3606;
+    const double C3608 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3609 = (std::pow((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821 +
+                          C1807 * 2 * ((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3608) +
+                         C1825 * C1807 * ((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C3610 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3611 =
+        (((C1807 * std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3610) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3612 =
+        ((((((C3569 - C3590) - C3602) - C3364 * C3334 * (C3337 + C3339) / std::pow(C3341, 2)) -
+           C3604 * C1832 * (C3337 + C3339) / std::pow(C3341, 2)) -
+          C3607 * C1832 * C3334 / std::pow(C3341, 2)) -
+         C3609 * C1832 * C3334 / std::pow(C3341, 2)) +
+        C3611 * C1832 * C3334 * (C3337 + C3339) * 2 * C3341 / std::pow(C3341, 4);
+    const double C3613 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3614 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1824;
+    const double C3615 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1824 + C3614);
+    const double C3616 =
+        ((C1809 * C3345 * C3613 + C1825 * C1809 * C3345 * 0.000002 * C1805 / C1804) +
+         ((C3343 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3345 * C1822) +
+        ((C3343 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C3615;
+    const double C3617 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3618 = ((C3347 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3617) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3619 =
+        (C1824 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         2 * std::sqrt(C1815 + 1.) * C1807 * C1823) +
+        2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1821;
+    const double C3620 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3621 =
+        (((C3616 / std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C3618 / (C3349 * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C3619 * C3348 /
+              (std::pow(C3349, 2) * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C3620 * (C3346 - C3348 / C3349) * 2 * ((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C3346 - C3348 / C3349) * ((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C3622 =
+        (((((((C3428 + C1833 * C3507) + C3237 * C3365) + C1834 * C3557) + C3287 * C3366) +
+           C1832 * C3612) +
+          C3342 * C3364) -
+         C3101 * C3621) -
+        (C3351 + 0.) * C3371;
+    const double C3623 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3624 =
+        (-0.000001 * C1809 * C3623 + C1825 * -0.000001 * C1809 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3353 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1822;
+    const double C3625 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3626 =
+        ((C3355 - 0.000001 * C1816) * 0.000002 * C1805 * C1822 + C1809 * 0.000002 * C1805 * C3625) -
+        0.000001 * C1809 * 0.000002 * C1805 * C1825;
+    const double C3627 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3628 =
+        ((C3624 / std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C3626 / (C1804 * std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C3627 * (C3354 - C3356 / C1804) * 2 * ((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1825 * (C3354 - C3356 / C1804) * ((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C3629 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1824;
+    const double C3630 = ((C3359 - 0.000001 * C1816) * 0.02556 * std::sqrt(sigmaAa) * C1822 +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C3629) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1825;
+    const double C3631 =
+        (C1823 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+         C1824 * 0.02556 * std::sqrt(sigmaAa) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+        C1821 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.02556 * std::sqrt(sigmaAa) /
+            std::pow(C1807, 2);
+    const double C3632 =
+        (((C1807 * std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1823 +
+           C1824 * std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+               (2 * std::sqrt(C1815 + 1.))) +
+          (C1812 + std::sqrt(C1815 + 1.)) *
+              std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1821) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3631) +
+        C1825 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C3633 =
+        ((((C3622 - C3102 * C3628) - (C3358 + 0.) * C3372) + C3630 * C3100 / C3362) -
+         C3632 * C3100 * C3360 / std::pow(C3362, 2)) +
+        (C3360 / C3362 - 0.) * C3370;
+    tensor.upper[7] = C3633;
+
+    tensor.upper[13] = 0;
+
+    tensor.upper[23] = 0;
+
+    tensor.upper[16] = 0;
+
+    tensor.upper[26] = 0;
+
+    tensor.upper[30] = 0;
+
+    const double C1798 = rhoB + 1e-16;
+    const double C1803 = std::sqrt(sigmaBb);
+    const double C1808 = std::pow(C1798, C1801);
+    const double C1810 = std::pow(rhoB, C1801);
+    const double C1813 = C1803 / C1808;
+    const double C1817 = std::pow(C1813, 2);
+    const double C1818 = std::pow(C1813, 3.72);
+    const double C1826 = 1;
+    const double C1827 = C1801 * std::pow(C1798, C1801 - 1) * C1826;
+    const double C1828 = C1801 * std::pow(rhoB, C1801 - 1);
+    const double C1829 = (-C1827 * std::sqrt(sigmaBb)) / std::pow(C1808, 2);
+    const double C1830 = 2 * C1813 * C1829;
+    const double C1831 = 3.72 * std::pow(C1813, 2.72) * C1829;
+    const double C4227 = C1801 * (C1801 - 1) * std::pow(C1798, C1801 - 2) * std::pow(C1826, 2);
+    const double C4228 = C1801 * (C1801 - 1) * std::pow(rhoB, C1801 - 2);
+    const double C4229 = C1827 * C1827 * std::sqrt(sigmaBb) * 2 * C1808 / std::pow(C1808, 4) -
+                         C4227 * std::sqrt(sigmaBb) / std::pow(C1808, 2);
+    const double C4230 = 2 * std::pow(C1829, 2) + 2 * C1813 * C4229;
+    const double C4231 =
+        10.1184 * std::pow(C1813, 1.72) * std::pow(C1829, 2) + 3.72 * std::pow(C1813, 2.72) * C4229;
+    const double C3904 = C1801 * (C1801 - 1) * std::pow(C1798, C1801 - 2) * std::pow(C1826, 2);
+    const double C3905 = C1801 * (C1801 - 1) * std::pow(rhoB, C1801 - 2);
+    const double C3906 = C1827 * C1827 * std::sqrt(sigmaBb) * 2 * C1808 / std::pow(C1808, 4) -
+                         C3904 * std::sqrt(sigmaBb) / std::pow(C1808, 2);
+    const double C3907 = 2 * std::pow(C1829, 2) + 2 * C1813 * C3906;
+    const double C3908 =
+        10.1184 * std::pow(C1813, 1.72) * std::pow(C1829, 2) + 3.72 * std::pow(C1813, 2.72) * C3906;
+    const double C3909 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3910 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3911 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3912 = 0.00426 - (C3911 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3913 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3914 = C1810 * (C3913 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3915 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3916 =
+        ((C3915 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3917 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3918 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3919 = std::pow((C3918 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808;
+    const double C3920 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3916 / C3917 +
+                         C3919 / (2 * std::sqrt(C1817 + 1.));
+    const double C3921 = C3910 * C1810 * C3912 * 0.02556 * std::sqrt(sigmaBb) - C3914 * C3920;
+    const double C3922 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3923 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3924 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3925 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3926 = 0.00426 - (C3925 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3927 = ((C3924 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3926;
+    const double C3928 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3929 = (C3928 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3930 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3931 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3932 = C1828 * (C3927 - C3929 / C3930) /
+                         std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3933 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3934 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3935 = 0.00426 - (C3934 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3936 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3937 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3938 = C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817);
+    const double C3939 = C3938 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3940 = C3939 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3941 = ((C3937 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3940;
+    const double C3942 = C1810 * C3935 * 0.02556 * std::sqrt(sigmaBb) / C3936 - C3941;
+    const double C3943 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3944 = 0.00426 - (C3943 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3945 = std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 *
+                         C3944 * 0.02556 * std::sqrt(sigmaBb);
+    const double C3946 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3947 = C1810 * (C3946 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3948 = C3947 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                         std::sqrt(C1817 + 1.);
+    const double C3949 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3950 = std::pow((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) *
+                         (C3942 - (2 * C3945 - C3948) / std::pow(C3949, 2));
+    const double C3951 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3952 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3953 = 0.00426 - (C3952 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3954 = ((C3951 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3953;
+    const double C3955 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3956 = C1810 * (C3955 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3957 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3958 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3959 =
+        ((C3958 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3960 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3961 = C3950 - (C3954 - C3956 / C3957) * C3959 / C3960;
+    const double C3962 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3963 =
+        C1830 * C3961 / std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3964 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3965 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3966 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C3965;
+    const double C3967 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3968 = 0.00426 - (C3967 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3969 = C3966 - C1810 * C3968 * 0.000002 * C1805 / C1804;
+    const double C3970 = std::pow((C3964 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3969;
+    const double C3971 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3972 = ((C3971 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3973 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3974 = C1810 * (C3973 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3975 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3976 =
+        ((C3975 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3977 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3978 = C3970 - (C3972 - C3974 / C1804) * C3976 / C3977;
+    const double C3979 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3980 =
+        C1831 * C3978 / std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3981 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3982 =
+        std::pow(C1808, 2) * std::pow((C3981 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3983 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3984 = C1810 * (C3983 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3985 = C3984 / (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C3986 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3987 = 0.00426 - (C3986 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3988 =
+        C1810 * C3987 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3989 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3990 = C1810 * (C3989 - 0.000001 * C1818) *
+                         std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3991 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3992 =
+        ((C3991 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3993 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3994 = C3982 * (C3985 + C3988) - C3990 * std::pow(C1808, 2) * C3992 / C3993;
+    const double C3995 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3996 =
+        std::pow(C1808, 2) * std::pow((C3995 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3997 = (C1829 * C3921 / std::pow(C3923, 2) - ((C3932 + C3963) + C3980)) -
+                         C1827 * C3994 / std::pow(C3996, 2);
+    const double C3998 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3999 = ((C3998 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4000 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4001 = C1810 * (C4000 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4002 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4003 = ((C4002 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4004 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4005 = C1804 * std::pow((C4004 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4006 = C1831 * (C3999 - C4001 / C1804) * C4003 / C4005;
+    const double C4007 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4008 = -0.000001 * ((C4007 + 0.000002 * C1818 * C1805 / C1804) + 1.);
+    const double C4009 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4010 = (C4009 - 0.000001 * C1818) * 0.000002 * C1805 / C1804;
+    const double C4011 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4012 =
+        C1828 * (C4008 - C4010) / std::pow((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4013 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4014 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4015 = 0.00426 - (C4014 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4016 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4017 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C4016;
+    const double C4018 = C1810 * C4015 * 0.000002 * C1805 / C1804 - C4017;
+    const double C4019 = std::pow((C4013 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4018;
+    const double C4020 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4021 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4022 = 0.00426 - (C4021 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4023 = ((C4020 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4022;
+    const double C4024 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4025 = C1810 * (C4024 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4026 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4027 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4028 = ((C4027 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4029 = C4019 - (C4023 - C4025 / C4026) * C4028 / C1804;
+    const double C4030 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4031 =
+        C1830 * C4029 / std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4032 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4033 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4034 = C4033 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C4035 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4036 = C1810 * (C4035 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4037 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4038 = ((C4037 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4039 = C4036 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4038 / C1804;
+    const double C4040 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4041 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4042 = (C4006 - (C4012 + C4031)) + C1829 * (C4034 - C4039) / std::pow(C4041, 2);
+    const double C4043 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4044 =
+        std::pow(C1808, 2) * std::pow((C4043 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4045 =
+        C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4046 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4047 = C1810 * (C4046 - 0.000001 * C1818) *
+                         std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4048 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4049 = ((C4048 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4050 = C4044 * -0.000001 * C4045 - C4047 * std::pow(C1808, 2) * C4049 / C1804;
+    const double C4051 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4052 =
+        std::pow(C1808, 2) * std::pow((C4051 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4054 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4055 = (C4054 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4056 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4057 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4058 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4059 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4060 = 0.00426 - (C4059 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4061 =
+        C1810 * C4060 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4062 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4063 = C1810 * (C4062 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4064 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4065 = (-C4063 * 2 * std::sqrt(C1817 + 1.) * C1808) / std::pow(C4064, 2);
+    const double C4066 =
+        std::pow((C4058 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (C4061 - C4065);
+    const double C4067 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4068 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4069 = 0.00426 - (C4068 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4070 = ((C4067 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4069;
+    const double C4071 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4072 = C1810 * (C4071 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4073 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4074 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4075 =
+        ((C4074 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4076 =
+        (C4070 - C4072 / C4073) * C4075 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4077 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4078 =
+        C1830 * (C4066 - C4076) / std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4079 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4080 = std::pow((C4079 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C4081 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4082 = ((C4081 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4083 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4084 = C1810 * (C4083 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4085 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4086 =
+        ((C4085 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4087 =
+        (C4082 - C4084 / C1804) * C4086 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4088 = C1831 * (C4080 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C4087);
+    const double C4089 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4090 = C4088 / std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4091 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4092 = C1810 * (C4091 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4093 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4094 =
+        ((C4093 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4095 =
+        (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4094 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4096 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4097 = C1808 * std::pow((C4096 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4098 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4099 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4100 = ((C1828 * C4055 / C4057 - C4078) - C4090) -
+                         C1829 * C4092 * (C4095 + C4097) / std::pow(C4099, 2);
+    const double C4101 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4102 =
+        std::pow(C1808, 2) * std::pow((C4101 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4103 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4104 = C1810 * (C4103 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4105 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4106 = C1810 * (C4105 - 0.000001 * C1818) *
+                         std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4107 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4108 =
+        ((C4107 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4109 =
+        C4106 * std::pow(C1808, 2) * C4108 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4110 = C1827 * (C4102 * C4104 / (C1813 + std::sqrt(C1817 + 1.)) - C4109);
+    const double C4111 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4112 =
+        std::pow(C1808, 2) * std::pow((C4111 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4113 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4114 = C1810 * (C4113 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4115 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4116 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4117 = ((C4115 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4116;
+    const double C4118 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4117 / std::pow(C1808, 2);
+    const double C4119 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4120 = (C1813 + std::sqrt(C1817 + 1.)) *
+                         std::pow((C4119 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4121 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4122 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4123 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4124 = (C4123 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) *
+                         0.02556 * std::sqrt(sigmaBb);
+    const double C4125 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4126 =
+        std::pow(C1808, 2) * std::pow((C4125 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4127 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4128 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4129 = 0.00426 - (C4128 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4130 =
+        C1810 * C4129 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4131 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4132 = C1810 * (C4131 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4133 = C4132 * 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.));
+    const double C4134 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4135 = (-C4130) / std::pow(C1808, 2) - (-C4133) / std::pow(C4134, 2);
+    const double C4136 = std::pow((C4127 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4135;
+    const double C4137 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4138 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4139 = 0.00426 - (C4138 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4140 = ((C4137 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4139;
+    const double C4141 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4142 = C1810 * (C4141 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4143 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4144 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4145 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4146 = ((C4144 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4145;
+    const double C4147 = C4136 - (C4140 - C4142 / C4143) * C4146 / std::pow(C1808, 2);
+    const double C4148 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4149 =
+        C1830 * C4147 / std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4150 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4151 =
+        C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4152 =
+        std::pow((C4150 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * 0.000001 * C4151;
+    const double C4153 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4154 = ((C4153 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4155 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4156 = C1810 * (C4155 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4157 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4158 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4159 = ((C4157 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4158;
+    const double C4160 =
+        C4152 / std::pow(C1808, 2) - (C4154 - C4156 / C1804) * C4159 / std::pow(C1808, 2);
+    const double C4161 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4162 =
+        C1831 * C4160 / std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4163 = (-C1829 * C4114 * (C4118 + C4120)) / std::pow(C4122, 2) -
+                         ((C1828 * C4124 / C4126 + C4149) + C4162);
+    const double C4164 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4165 = C1810 * (C4164 - 0.000001 * C1818) *
+                         std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4166 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4167 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4168 = ((C4166 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4167;
+    const double C4169 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4170 = C1808 * std::pow((C4169 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4171 = C4165 * (std::pow(C1808, 2) * C4168 / std::pow(C1808, 2) + 2 * C4170);
+    const double C4172 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4173 =
+        std::pow(C1808, 2) * std::pow((C4172 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4175 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4176 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4177 =
+        (C4175 - 0.000001 * C1818) / ((C4176 + 0.000002 * C1818 * C1805 / C1804) + 1.);
+    const double C4179 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4180 = (C4179 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4181 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4182 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4183 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4184 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4185 = 0.00426 - (C4184 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4186 = ((C4183 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4185;
+    const double C4187 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4188 = (C4187 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4189 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4190 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4191 = -0.000001 * ((C4190 + 0.000002 * C1818 * C1805 / C1804) + 1.);
+    const double C4192 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4193 = (C4192 - 0.000001 * C1818) * 0.000002 * C1805 / C1804;
+    const double C4194 = C1830 * (C4186 - C4188 / C4189) + C1831 * (C4191 - C4193);
+    const double C4195 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4196 = C4194 / std::pow((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4197 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4198 = (C4197 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) *
+                         0.02556 * std::sqrt(sigmaBb);
+    const double C4199 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4200 =
+        std::pow(C1808, 2) * std::pow((C4199 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4201 = (C1829 * C4180 / C4182 - C4196) - C1827 * C4198 / C4200;
+    const double C4202 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4203 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4204 = 0.00426 - (C4203 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4205 = ((C4202 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4204;
+    const double C4206 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4207 = C1810 * (C4206 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4208 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4209 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4210 =
+        (C4205 - C4207 / C4208) / std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4211 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4212 = ((C4211 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4213 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4214 = C1810 * (C4213 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4215 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4216 =
+        (C4212 - C4214 / C1804) / std::pow((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4218 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4219 = C1810 * (C4218 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4220 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4221 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4222 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4223 = C1810 * (C4222 - 0.000001 * C1818) *
+                         std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4224 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4225 =
+        std::pow(C1808, 2) * std::pow((C4224 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4237 =
+        C1801 * (C1801 - 1) * (C1801 - 2) * std::pow(C1798, C1801 - 3) * std::pow(C1826, 2) * C1826;
+    const double C4238 = C1801 * (C1801 - 1) * (C1801 - 2) * std::pow(rhoB, C1801 - 3);
+    const double C4239 =
+        (C4227 * (C1827 * std::sqrt(sigmaBb) * 2 * C1808 + C1827 * std::sqrt(sigmaBb) * 2 * C1808) /
+             std::pow(C1808, 4) +
+         ((std::pow(C1808, 4) * C1827 * 2 * C1827 * std::sqrt(sigmaBb) -
+           C1827 * C1827 * std::sqrt(sigmaBb) * 2 * C1808 * 4 * std::pow(C1808, 3)) /
+              std::pow(C1808, 8) -
+          (-C3904 * std::sqrt(sigmaBb) * 2 * C1808) / std::pow(C1808, 4)) *
+             C1827) -
+        C4237 * std::sqrt(sigmaBb) / std::pow(C1808, 2);
+    const double C4240 = (4 * C1829 * C4229 + 2 * C3906 * C1829) + 2 * C1813 * C4239;
+    const double C4241 = ((0.17403648e2 * std::pow(C1813, 0.72) * std::pow(C1829, 2) +
+                           10.1184 * std::pow(C1813, 1.72) * C3906) *
+                              C1829 +
+                          10.1184 * std::pow(C1813, 1.72) * 2 * C1829 * C4229) +
+                         3.72 * std::pow(C1813, 2.72) * C4239;
+    const double C4242 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4243 =
+        (((C1808 * std::pow((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4242) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3909 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4244 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4245 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4244);
+    const double C4246 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4247 = ((C3913 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4246) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4248 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4249 = 0.05112 * std::sqrt(sigmaBb) * C4248 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4250 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4251 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4252 = (2 * ((C3918 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C4251 +
+                          C1831 * C1808 * ((C3918 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3918 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827;
+    const double C4253 =
+        ((((C1829 * C1808 * C3916 / C3917 +
+            (C3916 * C1808 / (2 * std::sqrt(C1817 + 1.) * C3917) -
+             C3919 / (std::sqrt(C1817 + 1.) * std::pow(2 * std::sqrt(C1817 + 1.), 2))) *
+                C1830) +
+           C1827 * (C1813 + std::sqrt(C1817 + 1.)) * C3916 / C3917) +
+          C4249 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C3917) -
+         C4250 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3916 / std::pow(C3917, 2)) +
+        C4252 / (2 * std::sqrt(C1817 + 1.));
+    const double C4254 = (((C1810 * C3912 * 0.02556 * std::sqrt(sigmaBb) * C4243 +
+                            C3910 * C3912 * 0.02556 * std::sqrt(sigmaBb) * C1828) +
+                           C3910 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C4245) -
+                          C3920 * C4247) -
+                         C3914 * C4253;
+    const double C4255 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4256 =
+        (((C1808 * std::pow((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4255) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3922 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4257 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4258 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4259 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4258);
+    const double C4260 = (C3926 * C4257 + C1831 * C3926 * 0.000002 * C1805 / C1804) +
+                         ((C3924 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4259;
+    const double C4261 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4262 =
+        0.02556 * std::sqrt(sigmaBb) * C4261 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4263 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4264 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4265 =
+        ((((C4228 * (C3927 - C3929 / C3930) + C4260 * C1828) /
+               std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C4262 * C1828 / (C3930 * std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C4263 * C1828 * C3929 /
+              (std::pow(C3930, 2) * std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C4264 * C1828 * (C3927 - C3929 / C3930) * 2 *
+             ((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * C1828 * (C3927 - C3929 / C3930) *
+            ((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+            (C1804 * std::pow((C3931 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4266 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4267 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4268 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4267);
+    const double C4269 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4270 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4271 = (C1814 * C1817 * -4.4557214646900432 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4272 =
+        C4271 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C4273 =
+        C4272 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C4274 =
+        ((C1810 * C3940 * C4270 + C1831 * C1810 * C3940 * 0.000002 * C1805 / C1804) +
+         ((C3937 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3940 * C1828) +
+        ((C3937 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4273;
+    const double C4275 =
+        ((C1828 * C3935 * 0.02556 * std::sqrt(sigmaBb) +
+          C4268 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+             C3936 -
+         C4269 * C1810 * C3935 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3936, 2)) -
+        C4274;
+    const double C4276 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4277 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4276);
+    const double C4278 =
+        (((C1830 * C1810 * C3944 * 0.02556 * std::sqrt(sigmaBb) * C1808 *
+               (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+               (2 * std::sqrt(C1817 + 1.)) +
+           std::sqrt(C1817 + 1.) * C1808 * C1810 * C3944 * 0.02556 * std::sqrt(sigmaBb) * C1829) +
+          std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1810 * C3944 * 0.02556 *
+              std::sqrt(sigmaBb) * C1827) +
+         std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3944 * 0.02556 *
+             std::sqrt(sigmaBb) * C1828) +
+        std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 * 0.02556 *
+            std::sqrt(sigmaBb) * C4277;
+    const double C4279 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4280 = ((C3946 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4279) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4281 =
+        ((C4280 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) +
+          C1827 * C3947 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.)))) /
+             std::sqrt(C1817 + 1.) +
+         C1830 *
+             (std::sqrt(C1817 + 1.) * C3947 * C1808 / std::sqrt(C1817 + 1.) -
+              C3947 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                  (2 * std::sqrt(C1817 + 1.))) /
+             (C1817 + 1.)) +
+        C1829 * C3947 * C1808 / std::sqrt(C1817 + 1.);
+    const double C4282 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4283 =
+        ((((2 * ((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                (C3942 - (2 * C3945 - C3948) / std::pow(C3949, 2)) * C4266 +
+            C1831 * (C3942 - (2 * C3945 - C3948) / std::pow(C3949, 2)) *
+                ((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4275) +
+          C4278 * -2 * std::pow((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+              std::pow(C3949, 2)) +
+         C4281 * std::pow((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+             std::pow(C3949, 2)) +
+        C4282 * std::pow((C3933 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (2 * C3945 - C3948) *
+            2 * C3949 / std::pow(C3949, 4);
+    const double C4284 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4285 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4286 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4285);
+    const double C4287 =
+        ((C1810 * C3953 * C4284 + C1831 * C1810 * C3953 * 0.000002 * C1805 / C1804) +
+         ((C3951 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3953 * C1828) +
+        ((C3951 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4286;
+    const double C4288 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4289 = ((C3955 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4288) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4290 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4291 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4292 = 0.05112 * std::sqrt(sigmaBb) * C4291 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4293 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4294 = ((((C4283 - C4287 * C3959 / C3960) + C4289 * C3959 / (C3957 * C3960)) -
+                           C4290 * C3959 * C3956 / (std::pow(C3957, 2) * C3960)) -
+                          C4292 * (C3954 - C3956 / C3957) / C3960) +
+                         C4293 * (C3954 - C3956 / C3957) * C3959 / std::pow(C3960, 2);
+    const double C4295 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4296 =
+        ((C4230 * C3961 + C4294 * C1830) /
+             std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4295 * C1830 * C3961 * 4 * std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1830 * C3961 * std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3962 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4297 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4298 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4299 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C3965 -
+        C4298 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3965, 2);
+    const double C4300 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4301 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4300);
+    const double C4302 = (C4299 - C1828 * C3968 * 0.000002 * C1805 / C1804) -
+                         C4301 * C1810 * 0.000002 * C1805 / C1804;
+    const double C4303 = (2 * ((C3964 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3969 * C4297 +
+                          C1831 * C3969 * ((C3964 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3964 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4302;
+    const double C4304 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4305 =
+        (-0.000001 * C1810 * C4304 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3971 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4306 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4307 =
+        ((C3973 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4306) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4308 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4309 = 0.05112 * std::sqrt(sigmaBb) * C4308 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4310 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4311 = (((C4303 - C4305 * C3976 / C3977) + C4307 * C3976 / (C1804 * C3977)) -
+                          C4309 * (C3972 - C3974 / C1804) / C3977) +
+                         C4310 * (C3972 - C3974 / C1804) * C3976 / std::pow(C3977, 2);
+    const double C4312 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4313 =
+        ((C4231 * C3978 + C4311 * C1831) /
+             std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4312 * C1831 * C3978 * 4 * std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1831 * C3978 * std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3979 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4314 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4315 =
+        (2 * C1808 * std::pow((C3981 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C3981 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4314) +
+        C1831 * std::pow(C1808, 2) * ((C3981 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4316 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4317 = ((C3983 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4316) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4318 =
+        (C4317 / (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.))) -
+         C1830 * C3984 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (std::sqrt(C1817 + 1.) *
+              std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2))) -
+        C1829 * C3984 * 2 * std::sqrt(C1817 + 1.) /
+            std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2);
+    const double C4319 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4320 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4319);
+    const double C4321 =
+        ((C3987 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+          C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4320) +
+         C1829 * C1810 * C3987 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * C3987 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4322 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4323 =
+        ((((C3989 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+               std::sqrt(sigmaBb) * C1828 +
+           C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4322) -
+          0.000001 * C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+              std::sqrt(sigmaBb) * C1831) +
+         C1829 * C1810 * (C3989 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * (C3989 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4324 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4325 = 0.05112 * std::sqrt(sigmaBb) * C4324 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4326 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4327 = ((((((C3985 + C3988) * C4315 + C3982 * C4318) + C3982 * C4321) -
+                            C4323 * std::pow(C1808, 2) * C3992 / C3993) -
+                           C1827 * C3990 * 2 * C1808 * C3992 / C3993) -
+                          C4325 * C3990 * std::pow(C1808, 2) / C3993) +
+                         C4326 * C3990 * std::pow(C1808, 2) * C3992 / std::pow(C3993, 2);
+    const double C4328 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4329 =
+        (2 * C1808 * std::pow((C3995 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C3995 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4328) +
+        C1831 * std::pow(C1808, 2) * ((C3995 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4330 = (((((((C4229 * C3921 + C4254 * C1829) / std::pow(C3923, 2) -
+                               C4256 * C1829 * C3921 * 2 * C3923 / std::pow(C3923, 4)) -
+                              C4265) -
+                             C4296) -
+                            C4313) -
+                           C4227 * C3994 / std::pow(C3996, 2)) -
+                          C4327 * C1827 / std::pow(C3996, 2)) +
+                         C4329 * C1827 * C3994 * 2 * C3996 / std::pow(C3996, 4);
+    const double C4331 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4332 =
+        (-0.000001 * C1810 * C4331 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3998 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4333 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4334 =
+        ((C4000 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4333) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4335 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4336 =
+        0.000004 * C1805 * C4335 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C4337 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4338 =
+        C1804 * 4 * std::pow((C4004 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * C4337 +
+        C1831 * C1804 * std::pow((C4004 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / C1804;
+    const double C4339 =
+        (((C4231 * (C3999 - C4001 / C1804) * C4003 + C4332 * C1831 * C4003) / C4005 -
+          C4334 * C1831 * C4003 / (C1804 * C4005)) +
+         C4336 * C1831 * (C3999 - C4001 / C1804) / C4005) -
+        C4338 * C1831 * (C3999 - C4001 / C1804) * C4003 / std::pow(C4005, 2);
+    const double C4340 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4341 = -0.000001 * C4340 + C1831 * -0.000000000002 * C1805 / C1804;
+    const double C4342 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4343 = (C4342 * 0.000002 * C1805 + C1831 * -0.000000000002 * C1805) / C1804;
+    const double C4344 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4345 =
+        (((C4228 * (C4008 - C4010) + C4341 * C1828) /
+              std::pow((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C4343 * C1828 / std::pow((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1., 2)) -
+         C4344 * C1828 * (C4008 - C4010) * 2 * ((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * C1828 * (C4008 - C4010) * ((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4011 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4346 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4347 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4348 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4347);
+    const double C4349 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4350 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C4016 -
+        C4349 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C4016, 2);
+    const double C4351 =
+        (C1828 * C4015 * 0.000002 * C1805 + C4348 * C1810 * 0.000002 * C1805) / C1804 - C4350;
+    const double C4352 = (2 * ((C4013 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4018 * C4346 +
+                          C1831 * C4018 * ((C4013 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4013 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4351;
+    const double C4353 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4354 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4355 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4354);
+    const double C4356 =
+        ((C1810 * C4022 * C4353 + C1831 * C1810 * C4022 * 0.000002 * C1805 / C1804) +
+         ((C4020 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4022 * C1828) +
+        ((C4020 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4355;
+    const double C4357 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4358 = ((C4024 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4357) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4359 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4360 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4361 =
+        0.000004 * C1805 * C4360 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C4362 = (((C4352 - C4356 * C4028 / C1804) + C4358 * C4028 / (C4026 * C1804)) -
+                          C4359 * C4028 * C4025 / (std::pow(C4026, 2) * C1804)) -
+                         C4361 * (C4023 - C4025 / C4026) / C1804;
+    const double C4363 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4364 =
+        ((C4230 * C4029 + C4362 * C1830) /
+             std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4363 * C1830 * C4029 * 4 * std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1830 * C4029 * std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4030 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4365 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4366 =
+        (((C1808 * std::pow((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4365) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4032 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4367 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C4366 +
+                         C4033 * -0.00000002556 * std::sqrt(sigmaBb) * C1828;
+    const double C4368 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4369 = ((C4035 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4368) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4370 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4371 =
+        0.000004 * C1805 * C4370 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C4372 = (((C4369 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4038 +
+                            C1829 * C4036 * C1808 * C4038) /
+                               C1804 +
+                           C1830 * C4036 * C4038 * C1808 / (2 * std::sqrt(C1817 + 1.) * C1804)) +
+                          C1827 * C4036 * (C1813 + std::sqrt(C1817 + 1.)) * C4038 / C1804) +
+                         C4371 * C4036 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C1804;
+    const double C4373 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4374 =
+        (((C1808 * std::pow((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4373) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4040 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4375 =
+        (((((C4339 - C4345) - C4364) + C4229 * (C4034 - C4039) / std::pow(C4041, 2)) +
+          C4367 * C1829 / std::pow(C4041, 2)) -
+         C4372 * C1829 / std::pow(C4041, 2)) -
+        C4374 * C1829 * (C4034 - C4039) * 2 * C4041 / std::pow(C4041, 4);
+    const double C4376 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4377 =
+        (2 * C1808 * std::pow((C4043 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4043 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4376) +
+        C1831 * std::pow(C1808, 2) * ((C4043 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4378 =
+        (std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+         C1829 * C1810 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4379 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4380 =
+        ((((C4046 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+               std::sqrt(sigmaBb) * C1828 +
+           C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4379) -
+          0.000001 * C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+              std::sqrt(sigmaBb) * C1831) +
+         C1829 * C1810 * (C4046 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * (C4046 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4381 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4382 =
+        0.000004 * C1805 * C4381 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C4383 = (((-0.000001 * C4045 * C4377 - 0.000001 * C4044 * C4378) -
+                           C4380 * std::pow(C1808, 2) * C4049 / C1804) -
+                          C1827 * C4047 * 2 * C1808 * C4049 / C1804) -
+                         C4382 * C4047 * std::pow(C1808, 2) / C1804;
+    const double C4384 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4385 =
+        (2 * C1808 * std::pow((C4051 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4051 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4384) +
+        C1831 * std::pow(C1808, 2) * ((C4051 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4386 = (((((C1830 * C4330 + C3997 * C4230) + C1831 * C4375) -
+                            C4227 * C1831 * C4050 / std::pow(C4052, 2)) -
+                           C4383 * C1831 * C1827 / std::pow(C4052, 2)) +
+                          C4385 * C1831 * C1827 * C4050 * 2 * C4052 / std::pow(C4052, 4)) +
+                         (C4042 - C1827 * C4050 / std::pow(C4052, 2)) * C4231;
+    const double C4387 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4388 =
+        0.02556 * std::sqrt(sigmaBb) * C4387 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4389 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4390 =
+        (((C1808 * std::pow((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4389) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4056 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4391 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4392 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4393 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4392);
+    const double C4394 =
+        (((C1828 * C4060 * 0.02556 * std::sqrt(sigmaBb) +
+           C4393 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+          C1829 * C1810 * C4060 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * C1810 * C4060 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * C1810 * C4060 * 0.02556 * std::sqrt(sigmaBb) * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C4395 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4396 = ((C4062 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4395) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4397 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4398 =
+        (((-C1830 * C4063 * C1808 / std::sqrt(C1817 + 1.)) / std::pow(C4064, 2) -
+          C4396 * 2 * std::sqrt(C1817 + 1.) * C1808 / std::pow(C4064, 2)) -
+         C1827 * C4063 * 2 * std::sqrt(C1817 + 1.) / std::pow(C4064, 2)) +
+        C4397 * C4063 * 2 * std::sqrt(C1817 + 1.) * C1808 * 2 * C4064 / std::pow(C4064, 4);
+    const double C4399 =
+        ((2 * ((C4058 + 0.000002 * C1818 * C1805 / C1804) + 1.) * (C4061 - C4065) * C4391 +
+          C1831 * (C4061 - C4065) * ((C4058 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C4058 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4394) -
+        std::pow((C4058 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4398;
+    const double C4400 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4401 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4402 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4401);
+    const double C4403 =
+        ((C1810 * C4069 * C4400 + C1831 * C1810 * C4069 * 0.000002 * C1805 / C1804) +
+         ((C4067 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4069 * C1828) +
+        ((C4067 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4402;
+    const double C4404 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4405 = ((C4071 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4404) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4406 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4407 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4408 = 0.05112 * std::sqrt(sigmaBb) * C4407 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4409 =
+        (((((C4403 * C4075 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+             C4405 * C4075 / (C4073 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+            C4406 * C4075 * C4072 /
+                (std::pow(C4073, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C4408 * (C4070 - C4072 / C4073) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C4070 - C4072 / C4073) * C4075 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C4070 - C4072 / C4073) * C4075 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C4070 - C4072 / C4073) * C4075 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C4410 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4411 =
+        (((C4230 * (C4066 - C4076) + C4399 * C1830) /
+              std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C4409 * C1830 / std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C4410 * C1830 * (C4066 - C4076) * 4 *
+             std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1830 * (C4066 - C4076) *
+            std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C4077 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4412 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4413 =
+        (2 * ((C4079 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810 * 0.02556 *
+             std::sqrt(sigmaBb) * C4412 +
+         C1831 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) *
+             ((C4079 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C4079 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaBb) * C1828;
+    const double C4414 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4415 =
+        (-0.000001 * C1810 * C4414 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4081 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4416 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4417 =
+        ((C4083 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4416) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4418 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4419 = 0.05112 * std::sqrt(sigmaBb) * C4418 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4420 =
+        ((((C4415 * C4086 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+            C4417 * C4086 / (C1804 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C4419 * (C4082 - C4084 / C1804) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C4082 - C4084 / C1804) * C4086 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C4082 - C4084 / C1804) * C4086 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C4082 - C4084 / C1804) * C4086 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C4421 =
+        (((((C4080 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C4087) * C4231 +
+            C4413 * C1831 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+           C1829 * C1831 * C4080 * C1808 / std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+          C1830 * C1831 * C4080 * C1808 /
+              (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+         C1827 * C1831 * C4080 * (C1813 + std::sqrt(C1817 + 1.)) /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1831 * C4420;
+    const double C4422 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4423 =
+        (C4421 / std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4422 * C4088 * 4 * std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C4088 * std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C4089 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4424 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4425 = ((C4091 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4424) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4426 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4427 = 0.05112 * std::sqrt(sigmaBb) * C4426 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4428 =
+        ((C1829 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1808 * C4094 -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4094 * C1808) +
+          C1830 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4094 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)) -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4094 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)))) +
+         C1827 *
+             ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * (C1813 + std::sqrt(C1817 + 1.)) * C4094 -
+              (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4094 * (C1813 + std::sqrt(C1817 + 1.)))) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2) +
+        C4427;
+    const double C4429 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4430 = (std::pow((C4096 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+                          C1808 * 2 * ((C4096 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4429) +
+                         C1831 * C1808 * ((C4096 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C4431 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4432 =
+        (((C1808 * std::pow((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4431) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4098 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4433 = ((((((((C4228 * C4055 + C4388 * C1828) / C4057 -
+                                C4390 * C1828 * C4055 / std::pow(C4057, 2)) -
+                               C4411) -
+                              C4423) -
+                             C4229 * C4092 * (C4095 + C4097) / std::pow(C4099, 2)) -
+                            C4425 * C1829 * (C4095 + C4097) / std::pow(C4099, 2)) -
+                           C4428 * C1829 * C4092 / std::pow(C4099, 2)) -
+                          C4430 * C1829 * C4092 / std::pow(C4099, 2)) +
+                         C4432 * C1829 * C4092 * (C4095 + C4097) * 2 * C4099 / std::pow(C4099, 4);
+    const double C4434 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4435 =
+        (2 * C1808 * std::pow((C4101 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4101 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4434) +
+        C1831 * std::pow(C1808, 2) * ((C4101 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4436 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4437 = ((C4103 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4436) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4438 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4439 =
+        ((((C4105 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+               std::sqrt(sigmaBb) * C1828 +
+           C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4438) -
+          0.000001 * C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+              std::sqrt(sigmaBb) * C1831) +
+         C1829 * C1810 * (C4105 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * (C4105 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4440 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4441 = 0.05112 * std::sqrt(sigmaBb) * C4440 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4442 =
+        (((C4439 * std::pow(C1808, 2) * C4108 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C1827 *
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4106 * 2 * C1808 * C4108 -
+                C4106 * std::pow(C1808, 2) * C4108 * (C1813 + std::sqrt(C1817 + 1.))) /
+               std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) +
+          C4441 * C4106 * std::pow(C1808, 2) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1829 * C4106 * std::pow(C1808, 2) * C4108 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1830 * C4106 * std::pow(C1808, 2) * C4108 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C4443 =
+        (((((C4102 * C4104 / (C1813 + std::sqrt(C1817 + 1.)) - C4109) * C4227 +
+            C4435 * C1827 * C4104 / (C1813 + std::sqrt(C1817 + 1.))) +
+           C4437 * C1827 * C4102 / (C1813 + std::sqrt(C1817 + 1.))) -
+          C1829 * C1827 * C4102 * C4104 / std::pow(C1813 + std::sqrt(C1817 + 1.), 2)) -
+         C1830 * C1827 * C4102 * C4104 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow(C1813 + std::sqrt(C1817 + 1.), 2))) -
+        C1827 * C4442;
+    const double C4444 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4445 =
+        (2 * C1808 * std::pow((C4111 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4111 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4444) +
+        C1831 * std::pow(C1808, 2) * ((C4111 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4446 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4447 = ((C4113 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4446) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4448 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4449 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4450 = (C4116 * C4448 + C1831 * C4116 * 0.000002 * C1805 / C1804) +
+                         ((C4115 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4449;
+    const double C4451 =
+        ((C1829 * C1808 * C4117 / std::pow(C1808, 2) +
+          C1830 * C4117 * C1808 / (2 * std::sqrt(C1817 + 1.) * std::pow(C1808, 2))) +
+         C1827 *
+             (std::pow(C1808, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C4117 -
+              (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4117 * 2 * C1808) /
+             std::pow(C1808, 4)) +
+        C4450 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / std::pow(C1808, 2);
+    const double C4452 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4453 = ((std::pow((C4119 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+                           C1830 * std::pow((C4119 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+                               (2 * std::sqrt(C1817 + 1.))) +
+                          (C1813 + std::sqrt(C1817 + 1.)) * 2 *
+                              ((C4119 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4452) +
+                         C1831 * (C1813 + std::sqrt(C1817 + 1.)) *
+                             ((C4119 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C4454 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4455 =
+        (((C1808 * std::pow((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4454) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4121 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4456 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4457 =
+        ((std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4456 -
+          0.000001 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) *
+              C1831) +
+         C1829 * (C4123 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * (C4123 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4458 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4459 =
+        (2 * C1808 * std::pow((C4125 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4125 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4458) +
+        C1831 * std::pow(C1808, 2) * ((C4125 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4460 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4461 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4462 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4461);
+    const double C4463 =
+        ((C4129 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+          C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4462) +
+         C1829 * C1810 * C4129 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * C4129 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4464 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4465 = ((C4131 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4464) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4466 =
+        (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C4465 +
+         C1830 * C4132 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.)) +
+        C4132 * 2 * std::sqrt(C1817 + 1.) * C1829;
+    const double C4467 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4468 =
+        ((C1827 * C4130 * 2 * C1808 / std::pow(C1808, 4) - C4463 / std::pow(C1808, 2)) +
+         C4466 / std::pow(C4134, 2)) -
+        C4467 * C4133 * 2 * C4134 / std::pow(C4134, 4);
+    const double C4469 = (2 * ((C4127 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4135 * C4460 +
+                          C1831 * C4135 * ((C4127 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4127 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4468;
+    const double C4470 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4471 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4472 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4471);
+    const double C4473 =
+        ((C1810 * C4139 * C4470 + C1831 * C1810 * C4139 * 0.000002 * C1805 / C1804) +
+         ((C4137 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4139 * C1828) +
+        ((C4137 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4472;
+    const double C4474 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4475 = ((C4141 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4474) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4476 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4477 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4478 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4479 = (C4145 * C4477 + C1831 * C4145 * 0.000002 * C1805 / C1804) +
+                         ((C4144 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4478;
+    const double C4480 = ((((C4469 - C4473 * C4146 / std::pow(C1808, 2)) +
+                            C4475 * C4146 / (C4143 * std::pow(C1808, 2))) -
+                           C4476 * C4146 * C4142 / (std::pow(C4143, 2) * std::pow(C1808, 2))) -
+                          C4479 * (C4140 - C4142 / C4143) / std::pow(C1808, 2)) +
+                         C1827 * (C4140 - C4142 / C4143) * C4146 * 2 * C1808 / std::pow(C1808, 4);
+    const double C4481 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4482 =
+        ((C4230 * C4147 + C4480 * C1830) /
+             std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4481 * C1830 * C4147 * 4 * std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1830 * C4147 * std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4148 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4483 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4484 =
+        (std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+         C1829 * C1810 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4485 =
+        (2 * ((C4150 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000001 * C4151 * C4483 +
+         C1831 * 0.000001 * C4151 * ((C4150 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+             C1805 / C1804) +
+        0.000001 * std::pow((C4150 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4484;
+    const double C4486 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4487 =
+        (-0.000001 * C1810 * C4486 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4153 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4488 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4489 =
+        ((C4155 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4488) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4490 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4491 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4492 = (C4158 * C4490 + C1831 * C4158 * 0.000002 * C1805 / C1804) +
+                         ((C4157 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4491;
+    const double C4493 = (((C4485 / std::pow(C1808, 2) +
+                            ((-C4152 * 2 * C1808) / std::pow(C1808, 4) -
+                             (-(C4154 - C4156 / C1804) * C4159 * 2 * C1808) / std::pow(C1808, 4)) *
+                                C1827) -
+                           C4487 * C4159 / std::pow(C1808, 2)) +
+                          C4489 * C4159 / (C1804 * std::pow(C1808, 2))) -
+                         C4492 * (C4154 - C4156 / C1804) / std::pow(C1808, 2);
+    const double C4494 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4495 =
+        ((C4231 * C4160 + C4493 * C1831) /
+             std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4494 * C1831 * C4160 * 4 * std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1831 * C4160 * std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4161 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4496 =
+        (((((((((-C4447 * C1829 * (C4118 + C4120)) / std::pow(C4122, 2) -
+                C4229 * C4114 * (C4118 + C4120) / std::pow(C4122, 2)) -
+               C4451 * C1829 * C4114 / std::pow(C4122, 2)) -
+              C4453 * C1829 * C4114 / std::pow(C4122, 2)) +
+             C4455 * C1829 * C4114 * (C4118 + C4120) * 2 * C4122 / std::pow(C4122, 4)) -
+            C4228 * C4124 / C4126) -
+           C4457 * C1828 / C4126) +
+          C4459 * C1828 * C4124 / std::pow(C4126, 2)) -
+         C4482) -
+        C4495;
+    const double C4497 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4498 =
+        ((((C4164 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+               std::sqrt(sigmaBb) * C1828 +
+           C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4497) -
+          0.000001 * C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+              std::sqrt(sigmaBb) * C1831) +
+         C1829 * C1810 * (C4164 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * (C4164 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4499 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4500 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4501 = (C4167 * C4499 + C1831 * C4167 * 0.000002 * C1805 / C1804) +
+                         ((C4166 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4500;
+    const double C4502 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4503 = (std::pow((C4169 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+                          C1808 * 2 * ((C4169 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4502) +
+                         C1831 * C1808 * ((C4169 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C4504 =
+        (((std::pow(C1808, 2) * C4168 / std::pow(C1808, 2) + 2 * C4170) * C4498 +
+          C1827 * C4165 *
+              (std::pow(C1808, 2) * 2 * C1808 * C4168 - std::pow(C1808, 2) * C4168 * 2 * C1808) /
+              std::pow(C1808, 4)) +
+         C4165 * C4501) +
+        2 * C4165 * C4503;
+    const double C4505 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4506 =
+        (2 * C1808 * std::pow((C4172 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4172 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4505) +
+        C1831 * std::pow(C1808, 2) * ((C4172 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4507 = ((C1827 * C4496 + ((C4163 - (-C1827 * C4171) / std::pow(C4173, 2)) +
+                                            C1827 * C4171 / std::pow(C4173, 2)) *
+                                               C4227) +
+                          C4504 * std::pow(C1827, 2) / std::pow(C4173, 2)) -
+                         C4506 * C1827 * C1827 * C4171 * 2 * C4173 / std::pow(C4173, 4);
+    const double C4508 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4509 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4510 = (C4508 / ((C4176 + 0.000002 * C1818 * C1805 / C1804) + 1.) +
+                          C1831 *
+                              (-0.000001 * ((C4176 + 0.000002 * C1818 * C1805 / C1804) + 1.) -
+                               (C4175 - 0.000001 * C1818) * 0.000002 * C1805 / C1804) /
+                              std::pow((C4176 + 0.000002 * C1818 * C1805 / C1804) + 1., 2)) +
+                         C4509 * (0.000001 * C1818 - C4175) /
+                             std::pow((C4176 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4511 = ((((((C4386 + C1829 * C4433) - C4443 * C1829 / std::pow(C4112, 2)) +
+                             C4445 * C1829 * C4110 * 2 * C4112 / std::pow(C4112, 4)) +
+                            (C4100 - C4110 / std::pow(C4112, 2)) * C4229) +
+                           C4507) -
+                          C3905 * C4510) -
+                         (C4177 + 0.9305257363491) * C4238;
+    const double C4512 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4513 =
+        0.02556 * std::sqrt(sigmaBb) * C4512 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4514 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4515 =
+        (((C1808 * std::pow((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4514) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4181 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4516 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4517 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4518 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4517);
+    const double C4519 = (C4185 * C4516 + C1831 * C4185 * 0.000002 * C1805 / C1804) +
+                         ((C4183 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4518;
+    const double C4520 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4521 =
+        0.02556 * std::sqrt(sigmaBb) * C4520 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4522 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4523 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4524 = -0.000001 * C4523 + C1831 * -0.000000000002 * C1805 / C1804;
+    const double C4525 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4526 = (C4525 * 0.000002 * C1805 + C1831 * -0.000000000002 * C1805) / C1804;
+    const double C4527 =
+        ((((((C4186 - C4188 / C4189) * C4230 + C1830 * C4519) - C4521 * C1830 / C4189) +
+           C4522 * C1830 * C4188 / std::pow(C4189, 2)) +
+          (C4191 - C4193) * C4231) +
+         C1831 * C4524) -
+        C1831 * C4526;
+    const double C4528 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4529 = (C4527 / std::pow((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+                          C4528 * C4194 * 2 * ((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+                              std::pow((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+                         C1831 * C4194 * ((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 /
+                             (C1804 * std::pow((C4195 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4530 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4531 =
+        ((std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4530 -
+          0.000001 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) *
+              C1831) +
+         C1829 * (C4197 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * (C4197 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4532 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4533 =
+        (2 * C1808 * std::pow((C4199 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4199 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4532) +
+        C1831 * std::pow(C1808, 2) * ((C4199 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4534 =
+        (((((C4229 * C4180 + C4513 * C1829) / C4182 - C4515 * C1829 * C4180 / std::pow(C4182, 2)) -
+           C4529) -
+          C4227 * C4198 / C4200) -
+         C4531 * C1827 / C4200) +
+        C4533 * C1827 * C4198 / std::pow(C4200, 2);
+    const double C4535 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4536 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4537 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4536);
+    const double C4538 =
+        ((C1810 * C4204 * C4535 + C1831 * C1810 * C4204 * 0.000002 * C1805 / C1804) +
+         ((C4202 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4204 * C1828) +
+        ((C4202 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4537;
+    const double C4539 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4540 = ((C4206 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4539) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4541 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4542 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4543 =
+        (((C4538 / std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C4540 / (C4208 * std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C4541 * C4207 /
+              (std::pow(C4208, 2) * std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C4542 * (C4205 - C4207 / C4208) * 2 * ((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C4205 - C4207 / C4208) * ((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4209 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4544 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4545 =
+        (-0.000001 * C1810 * C4544 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4211 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4546 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4547 =
+        ((C4213 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4546) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4548 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4549 =
+        ((C4545 / std::pow((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C4547 / (C1804 * std::pow((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C4548 * (C4212 - C4214 / C1804) * 2 * ((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C4212 - C4214 / C1804) * ((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4215 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4550 =
+        (((((C4511 + C1828 * C4534) + C4201 * C4228) - C3907 * C4543) - (C4210 + 0.) * C4240) -
+         C3908 * C4549) -
+        (C4216 + 0.) * C4241;
+    const double C4551 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4552 = ((C4218 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4551) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4553 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4554 =
+        (((C1808 * std::pow((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4553) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4220 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4555 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4556 =
+        ((((C4222 - 0.000001 * C1818) * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+               std::sqrt(sigmaBb) * C1828 +
+           C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C4555) -
+          0.000001 * C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 *
+              std::sqrt(sigmaBb) * C1831) +
+         C1829 * C1810 * (C4222 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * (C4222 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4557 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4558 =
+        (2 * C1808 * std::pow((C4224 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::pow(C1808, 2) * 2 * ((C4224 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4557) +
+        C1831 * std::pow(C1808, 2) * ((C4224 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C4559 =
+        (((((C4550 + C4552 * C3906 / C4221) - C4554 * C3906 * C4219 / std::pow(C4221, 2)) +
+           (C4219 / C4221 - 0.) * C4239) -
+          C4556 * C3904 / C4225) +
+         C4558 * C3904 * C4223 / std::pow(C4225, 2)) -
+        (C4223 / C4225 + 0.) * C4237;
+    tensor.upper[3] = C4559;
+
+    tensor.upper[6] = 0;
+
+    tensor.upper[12] = 0;
+
+    const double C1835 = 1 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C1836 = 2 * C1813 * C1835;
+    const double C1837 = 3.72 * std::pow(C1813, 2.72) * C1835;
+    const double C4860 =
+        (-C1827 * 2 * std::sqrt(sigmaBb)) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C4861 = 2 * C1835 * C1829 + 2 * C1813 * C4860;
+    const double C4862 =
+        10.1184 * std::pow(C1813, 1.72) * C1835 * C1829 + 3.72 * std::pow(C1813, 2.72) * C4860;
+    const double C4863 = C1801 * (C1801 - 1) * std::pow(C1798, C1801 - 2) * std::pow(C1826, 2);
+    const double C4864 = C1801 * (C1801 - 1) * std::pow(rhoB, C1801 - 2);
+    const double C4865 = C1827 * C1827 * std::sqrt(sigmaBb) * 2 * C1808 / std::pow(C1808, 4) -
+                         C4863 * std::sqrt(sigmaBb) / std::pow(C1808, 2);
+    const double C4866 = 2 * std::pow(C1829, 2) + 2 * C1813 * C4865;
+    const double C4867 =
+        10.1184 * std::pow(C1813, 1.72) * std::pow(C1829, 2) + 3.72 * std::pow(C1813, 2.72) * C4865;
+    const double C4570 =
+        (-C1827 * 2 * std::sqrt(sigmaBb)) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C4571 = 2 * C1835 * C1829 + 2 * C1813 * C4570;
+    const double C4572 =
+        10.1184 * std::pow(C1813, 1.72) * C1835 * C1829 + 3.72 * std::pow(C1813, 2.72) * C4570;
+    const double C4573 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4574 =
+        (C4573 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4575 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4576 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4575 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4577 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4578 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4579 = 0.00426 - (C4578 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4580 = ((C4577 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4579;
+    const double C4581 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4582 = (C4581 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4583 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4584 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4585 = C1836 * (C4580 - C4582 / C4583) /
+                         std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4586 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4587 = -0.000001 * ((C4586 + 0.000002 * C1818 * C1805 / C1804) + 1.);
+    const double C4588 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4589 = (C4588 - 0.000001 * C1818) * 0.000002 * C1805 / C1804;
+    const double C4590 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4591 =
+        C1837 * (C4587 - C4589) / std::pow((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4592 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4593 = (C4592 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4594 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4595 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4596 = ((C4574 / (2 * C4576) - C4585) - C4591) + C1835 * C4593 / C4595;
+    const double C4597 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4598 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4597 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4599 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4600 = 0.02556 * C1810 * (C4599 - 0.000001 * C1818) /
+                         (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4601 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4602 = 0.00426 - (C4601 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4603 = C1810 * C4602 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4604 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4605 =
+        C1810 * (C4604 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4606 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4607 =
+        ((C4606 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4608 = C4605 * std::sqrt(sigmaBb) * C1808 * C4607 /
+                         (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4609 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4610 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4609 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4611 = (2 * C4598 * (C4600 + C4603) - C4608) / std::pow(2 * C4610, 2);
+    const double C4612 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4613 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4614 = 0.00426 - (C4613 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4615 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4616 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4617 = C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817);
+    const double C4618 = C4617 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4619 = C4618 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4620 = ((C4616 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4619;
+    const double C4621 = C1810 * C4614 * 0.02556 * std::sqrt(sigmaBb) / C4615 - C4620;
+    const double C4622 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4623 = 0.00426 - (C4622 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4624 = std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 *
+                         C4623 * 0.02556 * std::sqrt(sigmaBb);
+    const double C4625 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4626 = C1810 * (C4625 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4627 = C4626 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                         std::sqrt(C1817 + 1.);
+    const double C4628 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4629 = std::pow((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) *
+                         (C4621 - (2 * C4624 - C4627) / std::pow(C4628, 2));
+    const double C4630 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4631 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4632 = 0.00426 - (C4631 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4633 = ((C4630 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4632;
+    const double C4634 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4635 = C1810 * (C4634 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4636 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4637 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4638 =
+        ((C4637 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4639 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4640 = C4629 - (C4633 - C4635 / C4636) * C4638 / C4639;
+    const double C4641 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4642 =
+        C1836 * C4640 / std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4643 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4644 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4645 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C4644;
+    const double C4646 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4647 = 0.00426 - (C4646 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4648 = C4645 - C1810 * C4647 * 0.000002 * C1805 / C1804;
+    const double C4649 = std::pow((C4643 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4648;
+    const double C4650 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4651 = ((C4650 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4652 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4653 = C1810 * (C4652 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4654 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4655 =
+        ((C4654 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4656 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4657 = C4649 - (C4651 - C4653 / C1804) * C4655 / C4656;
+    const double C4658 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4659 =
+        C1837 * C4657 / std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4660 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4661 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4662 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4663 = 0.00426 - (C4662 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4664 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4665 = C1810 * (C4664 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4666 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4667 =
+        ((C4666 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4668 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4669 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4670 = std::pow((C4669 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808;
+    const double C4671 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4667 / C4668 +
+                         C4670 / (2 * std::sqrt(C1817 + 1.));
+    const double C4672 = C4661 * C1810 * C4663 * 0.02556 * std::sqrt(sigmaBb) - C4665 * C4671;
+    const double C4673 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4674 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4675 = ((C4611 - C4642) - C4659) + C1835 * C4672 / std::pow(C4674, 2);
+    const double C4676 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4677 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4676 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4678 = -0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4679 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4680 =
+        C1810 * (C4679 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4681 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4682 = ((C4681 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4683 = C4680 * 2 * std::sqrt(sigmaBb) * C1808 * C4682 / C1804;
+    const double C4684 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4685 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4684 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4686 = (2 * C4677 * C4678 - C4683) / std::pow(2 * C4685, 2);
+    const double C4687 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4688 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4689 = 0.00426 - (C4688 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4690 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4691 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C4690;
+    const double C4692 = C1810 * C4689 * 0.000002 * C1805 / C1804 - C4691;
+    const double C4693 = std::pow((C4687 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4692;
+    const double C4694 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4695 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4696 = 0.00426 - (C4695 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4697 = ((C4694 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4696;
+    const double C4698 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4699 = C1810 * (C4698 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4700 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4701 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4702 = ((C4701 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4703 = C4693 - (C4697 - C4699 / C4700) * C4702 / C1804;
+    const double C4704 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4705 =
+        C1836 * C4703 / std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4706 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4707 = ((C4706 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4708 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4709 = C1810 * (C4708 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4710 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4711 = ((C4710 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4712 = C1837 * (C4707 - C4709 / C1804) * C4711 / C1804;
+    const double C4713 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4714 = (-C4712) / std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4715 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4716 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4717 = C4716 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C4718 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4719 = C1810 * (C4718 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4720 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4721 = ((C4720 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C4722 = C4719 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4721 / C1804;
+    const double C4723 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4724 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4725 = ((C4686 - C4705) - C4714) + C1835 * (C4717 - C4722) / std::pow(C4724, 2);
+    const double C4726 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4727 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4726 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4728 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4729 = C4727 * 0.02556 * C1810 * (C4728 - 0.000001 * C1818);
+    const double C4730 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4731 =
+        C1810 * (C4730 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4732 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4733 =
+        ((C4732 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4734 =
+        C4731 * 2 * std::sqrt(sigmaBb) * C1808 * C4733 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4735 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4736 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4735 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4737 =
+        (2 * C4729 / (C1813 + std::sqrt(C1817 + 1.)) - C4734) / std::pow(2 * C4736, 2);
+    const double C4738 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4739 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4740 = 0.00426 - (C4739 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4741 =
+        C1810 * C4740 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4742 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4743 = C1810 * (C4742 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4744 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4745 = (-C4743 * 2 * std::sqrt(C1817 + 1.) * C1808) / std::pow(C4744, 2);
+    const double C4746 =
+        std::pow((C4738 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (C4741 - C4745);
+    const double C4747 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4748 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4749 = 0.00426 - (C4748 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4750 = ((C4747 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4749;
+    const double C4751 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4752 = C1810 * (C4751 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4753 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4754 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4755 =
+        ((C4754 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4756 =
+        (C4750 - C4752 / C4753) * C4755 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4757 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4758 =
+        C1836 * (C4746 - C4756) / std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4759 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4760 = std::pow((C4759 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C4761 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4762 = ((C4761 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4763 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4764 = C1810 * (C4763 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4765 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4766 =
+        ((C4765 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4767 =
+        (C4762 - C4764 / C1804) * C4766 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4768 = C1837 * (C4760 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C4767);
+    const double C4769 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4770 = C4768 / std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4771 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4772 = C1810 * (C4771 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4773 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4774 =
+        ((C4773 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C4775 =
+        (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4774 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C4776 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4777 = C1808 * std::pow((C4776 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4778 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4779 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4780 =
+        ((C4737 - C4758) - C4770) - C1835 * C4772 * (C4775 + C4777) / std::pow(C4779, 2);
+    const double C4782 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4783 =
+        C1810 * (C4782 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C4784 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4785 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4786 = ((C4784 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4785;
+    const double C4787 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4788 =
+        std::sqrt(sigmaBb) * std::pow((C4787 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4789 = std::sqrt(sigmaBb) * C1808 * C4786 / std::pow(C1808, 2) + C4788;
+    const double C4790 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4791 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C4790 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4792 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4793 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4794 = 0.00426 - (C4793 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4795 =
+        C1810 * C4794 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4796 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4797 = C1810 * (C4796 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4798 = C4797 * 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.));
+    const double C4799 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4800 = (-C4795) / std::pow(C1808, 2) - (-C4798) / std::pow(C4799, 2);
+    const double C4801 = std::pow((C4792 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4800;
+    const double C4802 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4803 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4804 = 0.00426 - (C4803 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4805 = ((C4802 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4804;
+    const double C4806 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4807 = C1810 * (C4806 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4808 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4809 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4810 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4811 = ((C4809 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4810;
+    const double C4812 = C4801 - (C4805 - C4807 / C4808) * C4811 / std::pow(C1808, 2);
+    const double C4813 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4814 =
+        C1836 * C4812 / std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4815 = (-C4783 * 2 * C4789) / std::pow(2 * C4791, 2) - C4814;
+    const double C4816 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4817 =
+        C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4818 =
+        std::pow((C4816 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * 0.000001 * C4817;
+    const double C4819 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4820 = ((C4819 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4821 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4822 = C1810 * (C4821 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4823 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4824 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4825 = ((C4823 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4824;
+    const double C4826 =
+        C4818 / std::pow(C1808, 2) - (C4820 - C4822 / C1804) * C4825 / std::pow(C1808, 2);
+    const double C4827 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4828 =
+        C1837 * C4826 / std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C4829 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4830 = C1810 * (C4829 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4831 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4832 =
+        -2 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4833 = ((C4831 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4832;
+    const double C4834 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4833 / std::pow(C1808, 2);
+    const double C4835 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4836 = (C1813 + std::sqrt(C1817 + 1.)) *
+                         std::pow((C4835 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4837 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4838 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4839 = (C4815 - C4828) - C1835 * C4830 * (C4834 + C4836) / std::pow(C4838, 2);
+    const double C4840 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4841 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C4842 = 0.00426 - (C4841 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C4843 = ((C4840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4842;
+    const double C4844 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4845 = C1810 * (C4844 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4846 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C4847 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4848 =
+        (C4843 - C4845 / C4846) / std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4849 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4850 = ((C4849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C4851 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4852 = C1810 * (C4851 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C4853 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4854 =
+        (C4850 - C4852 / C1804) / std::pow((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4856 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C4857 = C1810 * (C4856 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C4858 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C4859 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C4868 =
+        C1827 * C1827 * 2 * std::sqrt(sigmaBb) * 4 * std::sqrt(sigmaBb) * 2 * std::sqrt(sigmaBb) *
+            C1808 / std::pow(2 * std::sqrt(sigmaBb) * C1808, 4) -
+        C4863 * 2 * std::sqrt(sigmaBb) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C4869 =
+        ((2 * C1829 * C4860 + 2 * C1835 * C4865) + 2 * C4570 * C1829) + 2 * C1813 * C4868;
+    const double C4870 = (((0.17403648e2 * std::pow(C1813, 0.72) * C1835 * C1829 +
+                            10.1184 * std::pow(C1813, 1.72) * C4570) *
+                               C1829 +
+                           10.1184 * std::pow(C1813, 1.72) * C1829 * C4860) +
+                          10.1184 * std::pow(C1813, 1.72) * C1835 * C4865) +
+                         3.72 * std::pow(C1813, 2.72) * C4868;
+    const double C4871 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4872 =
+        ((0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C4871 -
+          0.00000002556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * (C4573 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * (C4573 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4873 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4874 =
+        (std::sqrt(sigmaBb) * std::pow((C4575 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4575 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C4873) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4575 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C4875 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4876 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4877 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4876);
+    const double C4878 = (C4579 * C4875 + C1831 * C4579 * 0.000002 * C1805 / C1804) +
+                         ((C4577 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4877;
+    const double C4879 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4880 =
+        0.02556 * std::sqrt(sigmaBb) * C4879 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4881 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4882 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4883 =
+        ((((C4861 * (C4580 - C4582 / C4583) + C4878 * C1836) /
+               std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C4880 * C1836 / (C4583 * std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C4881 * C1836 * C4582 /
+              (std::pow(C4583, 2) * std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C4882 * C1836 * (C4580 - C4582 / C4583) * 2 *
+             ((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * C1836 * (C4580 - C4582 / C4583) *
+            ((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+            (C1804 * std::pow((C4584 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4884 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4885 = -0.000001 * C4884 + C1831 * -0.000000000002 * C1805 / C1804;
+    const double C4886 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4887 = (C4886 * 0.000002 * C1805 + C1831 * -0.000000000002 * C1805) / C1804;
+    const double C4888 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4889 =
+        (((C4862 * (C4587 - C4589) + C4885 * C1837) /
+              std::pow((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C4887 * C1837 / std::pow((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1., 2)) -
+         C4888 * C1837 * (C4587 - C4589) * 2 * ((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * C1837 * (C4587 - C4589) * ((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4590 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C4890 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4891 =
+        0.02556 * std::sqrt(sigmaBb) * C4890 - 0.00000002556 * std::sqrt(sigmaBb) * C1831;
+    const double C4892 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4893 =
+        (((C1808 * std::pow((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4892) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4594 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4894 =
+        (((((C4872 / (2 * C4576) - C4874 * 2 * C4574 / std::pow(2 * C4576, 2)) - C4883) - C4889) +
+          C4860 * C4593 / C4595) +
+         C4891 * C1835 / C4595) -
+        C4893 * C1835 * C4593 / std::pow(C4595, 2);
+    const double C4895 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4896 =
+        (std::sqrt(sigmaBb) * std::pow((C4597 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4597 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C4895) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4597 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C4897 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4898 =
+        (((C1828 * 0.02556 * (C4599 - 0.000001 * C1818) + C4897 * 0.02556 * C1810) +
+          C1831 * -0.00000002556 * C1810) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.))) -
+         C1830 * 0.02556 * C1810 * (C4599 - 0.000001 * C1818) *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (std::sqrt(C1817 + 1.) *
+              std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2))) -
+        C1829 * 0.02556 * C1810 * (C4599 - 0.000001 * C1818) * 2 * std::sqrt(C1817 + 1.) /
+            std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2);
+    const double C4899 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4900 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4899);
+    const double C4901 = ((C4602 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C4900) +
+                          C1829 * 0.02556 * C1810 * C4602 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * 0.02556 * C1810 * C4602 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4902 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4903 =
+        ((((C4604 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C4902) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C4604 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C4604 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4904 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4905 = 0.05112 * std::sqrt(sigmaBb) * C4904 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4906 =
+        (((C4903 * std::sqrt(sigmaBb) * C1808 * C4607 /
+               (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C1827 *
+               (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4605 *
+                    std::sqrt(sigmaBb) * C4607 -
+                C4605 * std::sqrt(sigmaBb) * C1808 * C4607 * std::sqrt(C1817 + 1.) *
+                    (C1813 + std::sqrt(C1817 + 1.))) /
+               std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) +
+          C4905 * C4605 * std::sqrt(sigmaBb) * C1808 /
+              (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1830 * C4605 * std::sqrt(sigmaBb) * C1808 * C4607 * C1808 *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (2 * std::sqrt(C1817 + 1.) *
+              std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1829 * C4605 * std::sqrt(sigmaBb) * C1808 * C4607 * std::sqrt(C1817 + 1.) * C1808 /
+            std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C4907 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4908 =
+        (std::sqrt(sigmaBb) * std::pow((C4609 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4609 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C4907) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4609 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C4909 =
+        (((C4896 * 2 * (C4600 + C4603) + C4898 * 2 * C4598) + C4901 * 2 * C4598) /
+             std::pow(2 * C4610, 2) -
+         C4906 / std::pow(2 * C4610, 2)) -
+        C4908 * (2 * C4598 * (C4600 + C4603) - C4608) * 8 * C4610 / std::pow(2 * C4610, 4);
+    const double C4910 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4911 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4912 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4911);
+    const double C4913 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4914 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4915 = (C1814 * C1817 * -4.4557214646900432 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4916 =
+        C4915 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C4917 =
+        C4916 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C4918 =
+        ((C1810 * C4619 * C4914 + C1831 * C1810 * C4619 * 0.000002 * C1805 / C1804) +
+         ((C4616 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4619 * C1828) +
+        ((C4616 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4917;
+    const double C4919 =
+        ((C1828 * C4614 * 0.02556 * std::sqrt(sigmaBb) +
+          C4912 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+             C4615 -
+         C4913 * C1810 * C4614 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C4615, 2)) -
+        C4918;
+    const double C4920 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4921 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4920);
+    const double C4922 =
+        (((C1830 * C1810 * C4623 * 0.02556 * std::sqrt(sigmaBb) * C1808 *
+               (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+               (2 * std::sqrt(C1817 + 1.)) +
+           std::sqrt(C1817 + 1.) * C1808 * C1810 * C4623 * 0.02556 * std::sqrt(sigmaBb) * C1829) +
+          std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1810 * C4623 * 0.02556 *
+              std::sqrt(sigmaBb) * C1827) +
+         std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4623 * 0.02556 *
+             std::sqrt(sigmaBb) * C1828) +
+        std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 * 0.02556 *
+            std::sqrt(sigmaBb) * C4921;
+    const double C4923 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4924 = ((C4625 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4923) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4925 =
+        ((C4924 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) +
+          C1827 * C4626 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.)))) /
+             std::sqrt(C1817 + 1.) +
+         C1830 *
+             (std::sqrt(C1817 + 1.) * C4626 * C1808 / std::sqrt(C1817 + 1.) -
+              C4626 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                  (2 * std::sqrt(C1817 + 1.))) /
+             (C1817 + 1.)) +
+        C1829 * C4626 * C1808 / std::sqrt(C1817 + 1.);
+    const double C4926 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4927 =
+        ((((2 * ((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                (C4621 - (2 * C4624 - C4627) / std::pow(C4628, 2)) * C4910 +
+            C1831 * (C4621 - (2 * C4624 - C4627) / std::pow(C4628, 2)) *
+                ((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4919) +
+          C4922 * -2 * std::pow((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+              std::pow(C4628, 2)) +
+         C4925 * std::pow((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+             std::pow(C4628, 2)) +
+        C4926 * std::pow((C4612 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (2 * C4624 - C4627) *
+            2 * C4628 / std::pow(C4628, 4);
+    const double C4928 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4929 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4930 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4929);
+    const double C4931 =
+        ((C1810 * C4632 * C4928 + C1831 * C1810 * C4632 * 0.000002 * C1805 / C1804) +
+         ((C4630 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4632 * C1828) +
+        ((C4630 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4930;
+    const double C4932 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4933 = ((C4634 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4932) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4934 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4935 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4936 = 0.05112 * std::sqrt(sigmaBb) * C4935 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4937 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4938 = ((((C4927 - C4931 * C4638 / C4639) + C4933 * C4638 / (C4636 * C4639)) -
+                           C4934 * C4638 * C4635 / (std::pow(C4636, 2) * C4639)) -
+                          C4936 * (C4633 - C4635 / C4636) / C4639) +
+                         C4937 * (C4633 - C4635 / C4636) * C4638 / std::pow(C4639, 2);
+    const double C4939 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4940 =
+        ((C4861 * C4640 + C4938 * C1836) /
+             std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4939 * C1836 * C4640 * 4 * std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * C4640 * std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4641 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4941 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4942 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4943 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C4644 -
+        C4942 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C4644, 2);
+    const double C4944 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4945 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4944);
+    const double C4946 = (C4943 - C1828 * C4647 * 0.000002 * C1805 / C1804) -
+                         C4945 * C1810 * 0.000002 * C1805 / C1804;
+    const double C4947 = (2 * ((C4643 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4648 * C4941 +
+                          C1831 * C4648 * ((C4643 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4643 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4946;
+    const double C4948 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4949 =
+        (-0.000001 * C1810 * C4948 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4650 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C4950 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4951 =
+        ((C4652 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C4950) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C4952 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4953 = 0.05112 * std::sqrt(sigmaBb) * C4952 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4954 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4955 = (((C4947 - C4949 * C4655 / C4656) + C4951 * C4655 / (C1804 * C4656)) -
+                          C4953 * (C4651 - C4653 / C1804) / C4656) +
+                         C4954 * (C4651 - C4653 / C1804) * C4655 / std::pow(C4656, 2);
+    const double C4956 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4957 =
+        ((C4862 * C4657 + C4955 * C1837) /
+             std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C4956 * C1837 * C4657 * 4 * std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1837 * C4657 * std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4658 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C4958 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4959 =
+        (((C1808 * std::pow((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4958) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4660 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4960 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4961 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4960);
+    const double C4962 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4963 = ((C4664 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4962) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4964 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4965 = 0.05112 * std::sqrt(sigmaBb) * C4964 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C4966 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4967 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4968 = (2 * ((C4669 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C4967 +
+                          C1831 * C1808 * ((C4669 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4669 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827;
+    const double C4969 =
+        ((((C1829 * C1808 * C4667 / C4668 +
+            (C4667 * C1808 / (2 * std::sqrt(C1817 + 1.) * C4668) -
+             C4670 / (std::sqrt(C1817 + 1.) * std::pow(2 * std::sqrt(C1817 + 1.), 2))) *
+                C1830) +
+           C1827 * (C1813 + std::sqrt(C1817 + 1.)) * C4667 / C4668) +
+          C4965 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C4668) -
+         C4966 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4667 / std::pow(C4668, 2)) +
+        C4968 / (2 * std::sqrt(C1817 + 1.));
+    const double C4970 = (((C1810 * C4663 * 0.02556 * std::sqrt(sigmaBb) * C4959 +
+                            C4661 * C4663 * 0.02556 * std::sqrt(sigmaBb) * C1828) +
+                           C4661 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C4961) -
+                          C4671 * C4963) -
+                         C4665 * C4969;
+    const double C4971 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4972 =
+        (((C1808 * std::pow((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4971) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4673 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C4973 = ((((C4909 - C4940) - C4957) + C4860 * C4672 / std::pow(C4674, 2)) +
+                          C4970 * C1835 / std::pow(C4674, 2)) -
+                         C4972 * C1835 * C4672 * 2 * C4674 / std::pow(C4674, 4);
+    const double C4974 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4975 =
+        (std::sqrt(sigmaBb) * std::pow((C4676 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4676 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C4974) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4676 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C4976 = (-0.00000002556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                          C1829 * -0.00000002556 * C1810 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * -0.00000002556 * C1810 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4977 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4978 =
+        ((((C4679 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C4977) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C4679 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C4679 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C4979 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4980 =
+        0.000004 * C1805 * C4979 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C4981 = ((C4978 * 2 * std::sqrt(sigmaBb) * C1808 * C4682 +
+                           C1827 * C4680 * 2 * std::sqrt(sigmaBb) * C4682) +
+                          C4980 * C4680 * 2 * std::sqrt(sigmaBb) * C1808) /
+                         C1804;
+    const double C4982 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4983 =
+        (std::sqrt(sigmaBb) * std::pow((C4684 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4684 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C4982) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4684 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C4984 = ((C4975 * 2 * C4678 + C4976 * 2 * C4677) / std::pow(2 * C4685, 2) -
+                          C4981 / std::pow(2 * C4685, 2)) -
+                         C4983 * (2 * C4677 * C4678 - C4683) * 8 * C4685 / std::pow(2 * C4685, 4);
+    const double C4985 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4986 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4987 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4986);
+    const double C4988 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4989 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C4690 -
+        C4988 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C4690, 2);
+    const double C4990 =
+        (C1828 * C4689 * 0.000002 * C1805 + C4987 * C1810 * 0.000002 * C1805) / C1804 - C4989;
+    const double C4991 = (2 * ((C4687 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4692 * C4985 +
+                          C1831 * C4692 * ((C4687 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4687 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C4990;
+    const double C4992 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C4993 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C4994 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C4993);
+    const double C4995 =
+        ((C1810 * C4696 * C4992 + C1831 * C1810 * C4696 * 0.000002 * C1805 / C1804) +
+         ((C4694 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4696 * C1828) +
+        ((C4694 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C4994;
+    const double C4996 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C4997 = ((C4698 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C4996) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C4998 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C4999 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5000 =
+        0.000004 * C1805 * C4999 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5001 = (((C4991 - C4995 * C4702 / C1804) + C4997 * C4702 / (C4700 * C1804)) -
+                          C4998 * C4702 * C4699 / (std::pow(C4700, 2) * C1804)) -
+                         C5000 * (C4697 - C4699 / C4700) / C1804;
+    const double C5002 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5003 =
+        ((C4861 * C4703 + C5001 * C1836) /
+             std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5002 * C1836 * C4703 * 4 * std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * C4703 * std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4704 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5004 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5005 =
+        (-0.000001 * C1810 * C5004 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4706 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5006 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5007 =
+        ((C4708 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5006) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5008 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5009 =
+        0.000004 * C1805 * C5008 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5010 =
+        ((C4862 * (C4707 - C4709 / C1804) * C4711 + C5005 * C1837 * C4711) / C1804 -
+         C5007 * C1837 * C4711 / std::pow(C1804, 2)) +
+        C5009 * C1837 * (C4707 - C4709 / C1804) / C1804;
+    const double C5011 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5012 =
+        (C5011 * C4712 * 4 * std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 8) -
+         C5010 / std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) +
+        C1831 * C4712 * std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C4713 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5013 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5014 =
+        (((C1808 * std::pow((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5013) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4715 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5015 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C5014 +
+                         C4716 * -0.00000002556 * std::sqrt(sigmaBb) * C1828;
+    const double C5016 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5017 = ((C4718 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5016) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5018 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5019 =
+        0.000004 * C1805 * C5018 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5020 = (((C5017 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4721 +
+                            C1829 * C4719 * C1808 * C4721) /
+                               C1804 +
+                           C1830 * C4719 * C4721 * C1808 / (2 * std::sqrt(C1817 + 1.) * C1804)) +
+                          C1827 * C4719 * (C1813 + std::sqrt(C1817 + 1.)) * C4721 / C1804) +
+                         C5019 * C4719 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C1804;
+    const double C5021 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5022 =
+        (((C1808 * std::pow((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5021) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4723 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5023 =
+        (((((C4984 - C5003) - C5012) + C4860 * (C4717 - C4722) / std::pow(C4724, 2)) +
+          C5015 * C1835 / std::pow(C4724, 2)) -
+         C5020 * C1835 / std::pow(C4724, 2)) -
+        C5022 * C1835 * (C4717 - C4722) * 2 * C4724 / std::pow(C4724, 4);
+    const double C5024 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5025 =
+        (std::sqrt(sigmaBb) * std::pow((C4726 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4726 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5024) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4726 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5026 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5027 = ((0.02556 * C1810 * (C4728 - 0.000001 * C1818) * C5025 +
+                           C4727 * 0.02556 * (C4728 - 0.000001 * C1818) * C1828) +
+                          C4727 * 0.02556 * C1810 * C5026) +
+                         C4727 * -0.00000002556 * C1810 * C1831;
+    const double C5028 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5029 =
+        ((((C4730 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5028) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C4730 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C4730 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5030 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5031 = 0.05112 * std::sqrt(sigmaBb) * C5030 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5032 =
+        (((C5029 * 2 * std::sqrt(sigmaBb) * C1808 * C4733 /
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C1827 *
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4731 * 2 * std::sqrt(sigmaBb) * C4733 -
+                C4731 * 2 * std::sqrt(sigmaBb) * C1808 * C4733 * (C1813 + std::sqrt(C1817 + 1.))) /
+               std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) +
+          C5031 * C4731 * 2 * std::sqrt(sigmaBb) * C1808 /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1829 * C4731 * 2 * std::sqrt(sigmaBb) * C1808 * C4733 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1830 * C4731 * 2 * std::sqrt(sigmaBb) * C1808 * C4733 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5033 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5034 =
+        (std::sqrt(sigmaBb) * std::pow((C4735 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4735 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5033) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4735 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5035 =
+        (((2 * C5027 / ((C1813 + std::sqrt(C1817 + 1.)) * std::pow(2 * C4736, 2)) -
+           C1829 * 2 * C4729 /
+               (std::pow(C1813 + std::sqrt(C1817 + 1.), 2) * std::pow(2 * C4736, 2))) -
+          C1830 * C4729 /
+              (std::sqrt(C1817 + 1.) * std::pow(C1813 + std::sqrt(C1817 + 1.), 2) *
+               std::pow(2 * C4736, 2))) -
+         C5032 / std::pow(2 * C4736, 2)) -
+        C5034 * (2 * C4729 / (C1813 + std::sqrt(C1817 + 1.)) - C4734) * 8 * C4736 /
+            std::pow(2 * C4736, 4);
+    const double C5036 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5037 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5038 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5037);
+    const double C5039 =
+        (((C1828 * C4740 * 0.02556 * std::sqrt(sigmaBb) +
+           C5038 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+          C1829 * C1810 * C4740 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * C1810 * C4740 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * C1810 * C4740 * 0.02556 * std::sqrt(sigmaBb) * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5040 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5041 = ((C4742 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5040) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5042 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5043 =
+        (((-C1830 * C4743 * C1808 / std::sqrt(C1817 + 1.)) / std::pow(C4744, 2) -
+          C5041 * 2 * std::sqrt(C1817 + 1.) * C1808 / std::pow(C4744, 2)) -
+         C1827 * C4743 * 2 * std::sqrt(C1817 + 1.) / std::pow(C4744, 2)) +
+        C5042 * C4743 * 2 * std::sqrt(C1817 + 1.) * C1808 * 2 * C4744 / std::pow(C4744, 4);
+    const double C5044 =
+        ((2 * ((C4738 + 0.000002 * C1818 * C1805 / C1804) + 1.) * (C4741 - C4745) * C5036 +
+          C1831 * (C4741 - C4745) * ((C4738 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C4738 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5039) -
+        std::pow((C4738 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5043;
+    const double C5045 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5046 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5047 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5046);
+    const double C5048 =
+        ((C1810 * C4749 * C5045 + C1831 * C1810 * C4749 * 0.000002 * C1805 / C1804) +
+         ((C4747 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4749 * C1828) +
+        ((C4747 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5047;
+    const double C5049 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5050 = ((C4751 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5049) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5051 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5052 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5053 = 0.05112 * std::sqrt(sigmaBb) * C5052 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5054 =
+        (((((C5048 * C4755 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+             C5050 * C4755 / (C4753 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+            C5051 * C4755 * C4752 /
+                (std::pow(C4753, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C5053 * (C4750 - C4752 / C4753) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C4750 - C4752 / C4753) * C4755 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C4750 - C4752 / C4753) * C4755 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C4750 - C4752 / C4753) * C4755 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5055 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5056 =
+        (((C4861 * (C4746 - C4756) + C5044 * C1836) /
+              std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C5054 * C1836 / std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C5055 * C1836 * (C4746 - C4756) * 4 *
+             std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * (C4746 - C4756) *
+            std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C4757 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5057 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5058 =
+        (2 * ((C4759 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810 * 0.02556 *
+             std::sqrt(sigmaBb) * C5057 +
+         C1831 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) *
+             ((C4759 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C4759 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaBb) * C1828;
+    const double C5059 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5060 =
+        (-0.000001 * C1810 * C5059 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4761 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5061 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5062 =
+        ((C4763 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5061) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5063 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5064 = 0.05112 * std::sqrt(sigmaBb) * C5063 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5065 =
+        ((((C5060 * C4766 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+            C5062 * C4766 / (C1804 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C5064 * (C4762 - C4764 / C1804) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C4762 - C4764 / C1804) * C4766 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C4762 - C4764 / C1804) * C4766 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C4762 - C4764 / C1804) * C4766 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5066 =
+        (((((C4760 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C4767) * C4862 +
+            C5058 * C1837 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+           C1829 * C1837 * C4760 * C1808 / std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+          C1830 * C1837 * C4760 * C1808 /
+              (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+         C1827 * C1837 * C4760 * (C1813 + std::sqrt(C1817 + 1.)) /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1837 * C5065;
+    const double C5067 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5068 =
+        (C5066 / std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5067 * C4768 * 4 * std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C4768 * std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C4769 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5069 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5070 = ((C4771 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5069) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5071 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5072 = 0.05112 * std::sqrt(sigmaBb) * C5071 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5073 =
+        ((C1829 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1808 * C4774 -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4774 * C1808) +
+          C1830 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4774 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)) -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4774 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)))) +
+         C1827 *
+             ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * (C1813 + std::sqrt(C1817 + 1.)) * C4774 -
+              (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4774 * (C1813 + std::sqrt(C1817 + 1.)))) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2) +
+        C5072;
+    const double C5074 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5075 = (std::pow((C4776 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+                          C1808 * 2 * ((C4776 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5074) +
+                         C1831 * C1808 * ((C4776 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5076 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5077 =
+        (((C1808 * std::pow((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5076) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4778 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5078 =
+        ((((((C5035 - C5056) - C5068) - C4860 * C4772 * (C4775 + C4777) / std::pow(C4779, 2)) -
+           C5070 * C1835 * (C4775 + C4777) / std::pow(C4779, 2)) -
+          C5073 * C1835 * C4772 / std::pow(C4779, 2)) -
+         C5075 * C1835 * C4772 / std::pow(C4779, 2)) +
+        C5077 * C1835 * C4772 * (C4775 + C4777) * 2 * C4779 / std::pow(C4779, 4);
+    const double C5079 =
+        ((((((C1828 * C4894 + C4596 * C4864) + C1830 * C4973) + C4675 * C4866) + C1831 * C5023) +
+          C4725 * C4867) +
+         C1829 * C5078) +
+        C4780 * C4865;
+    const double C5080 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5081 =
+        ((((C4782 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5080) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C4782 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C4782 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5082 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5083 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5084 = (C4785 * C5082 + C1831 * C4785 * 0.000002 * C1805 / C1804) +
+                         ((C4784 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5083;
+    const double C5085 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5086 =
+        std::sqrt(sigmaBb) * 2 * ((C4787 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5085 +
+        C1831 * std::sqrt(sigmaBb) * ((C4787 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+            C1805 / C1804;
+    const double C5087 = (C1827 *
+                              (std::pow(C1808, 2) * std::sqrt(sigmaBb) * C4786 -
+                               std::sqrt(sigmaBb) * C1808 * C4786 * 2 * C1808) /
+                              std::pow(C1808, 4) +
+                          C5084 * std::sqrt(sigmaBb) * C1808 / std::pow(C1808, 2)) +
+                         C5086;
+    const double C5088 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5089 =
+        (std::sqrt(sigmaBb) * std::pow((C4790 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C4790 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5088) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C4790 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5090 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5091 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5092 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5091);
+    const double C5093 =
+        ((C4794 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+          C1810 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C5092) +
+         C1829 * C1810 * C4794 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * C4794 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5094 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5095 = ((C4796 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5094) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5096 =
+        (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C5095 +
+         C1830 * C4797 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.)) +
+        C4797 * 2 * std::sqrt(C1817 + 1.) * C1829;
+    const double C5097 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5098 =
+        ((C1827 * C4795 * 2 * C1808 / std::pow(C1808, 4) - C5093 / std::pow(C1808, 2)) +
+         C5096 / std::pow(C4799, 2)) -
+        C5097 * C4798 * 2 * C4799 / std::pow(C4799, 4);
+    const double C5099 = (2 * ((C4792 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4800 * C5090 +
+                          C1831 * C4800 * ((C4792 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C4792 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5098;
+    const double C5100 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5101 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5102 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5101);
+    const double C5103 =
+        ((C1810 * C4804 * C5100 + C1831 * C1810 * C4804 * 0.000002 * C1805 / C1804) +
+         ((C4802 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4804 * C1828) +
+        ((C4802 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5102;
+    const double C5104 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5105 = ((C4806 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5104) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5106 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5107 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5108 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5109 = (C4810 * C5107 + C1831 * C4810 * 0.000002 * C1805 / C1804) +
+                         ((C4809 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5108;
+    const double C5110 = ((((C5099 - C5103 * C4811 / std::pow(C1808, 2)) +
+                            C5105 * C4811 / (C4808 * std::pow(C1808, 2))) -
+                           C5106 * C4811 * C4807 / (std::pow(C4808, 2) * std::pow(C1808, 2))) -
+                          C5109 * (C4805 - C4807 / C4808) / std::pow(C1808, 2)) +
+                         C1827 * (C4805 - C4807 / C4808) * C4811 * 2 * C1808 / std::pow(C1808, 4);
+    const double C5111 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5112 =
+        ((C4861 * C4812 + C5110 * C1836) /
+             std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5111 * C1836 * C4812 * 4 * std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * C4812 * std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4813 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5113 = (((-C5087 * 2 * C4783) / std::pow(2 * C4791, 2) -
+                           C5081 * 2 * C4789 / std::pow(2 * C4791, 2)) +
+                          C5089 * C4783 * 2 * C4789 * 8 * C4791 / std::pow(2 * C4791, 4)) -
+                         C5112;
+    const double C5114 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5115 =
+        (std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+         C1829 * C1810 * 0.02556 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * C1810 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5116 =
+        (2 * ((C4816 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000001 * C4817 * C5114 +
+         C1831 * 0.000001 * C4817 * ((C4816 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+             C1805 / C1804) +
+        0.000001 * std::pow((C4816 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5115;
+    const double C5117 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5118 =
+        (-0.000001 * C1810 * C5117 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4819 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5119 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5120 =
+        ((C4821 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5119) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5121 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5122 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5123 = (C4824 * C5121 + C1831 * C4824 * 0.000002 * C1805 / C1804) +
+                         ((C4823 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5122;
+    const double C5124 = (((C5116 / std::pow(C1808, 2) +
+                            ((-C4818 * 2 * C1808) / std::pow(C1808, 4) -
+                             (-(C4820 - C4822 / C1804) * C4825 * 2 * C1808) / std::pow(C1808, 4)) *
+                                C1827) -
+                           C5118 * C4825 / std::pow(C1808, 2)) +
+                          C5120 * C4825 / (C1804 * std::pow(C1808, 2))) -
+                         C5123 * (C4820 - C4822 / C1804) / std::pow(C1808, 2);
+    const double C5125 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5126 =
+        ((C4862 * C4826 + C5124 * C1837) /
+             std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5125 * C1837 * C4826 * 4 * std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1837 * C4826 * std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C4827 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5127 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5128 = ((C4829 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5127) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5129 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5130 = C1829 * -0.05112 * std::sqrt(sigmaBb) / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1830 * -0.05112 * std::sqrt(sigmaBb) /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5131 = (C4832 * C5129 + C1831 * C4832 * 0.000002 * C1805 / C1804) +
+                         ((C4831 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5130;
+    const double C5132 =
+        ((C1829 * C1808 * C4833 / std::pow(C1808, 2) +
+          C1830 * C4833 * C1808 / (2 * std::sqrt(C1817 + 1.) * std::pow(C1808, 2))) +
+         C1827 *
+             (std::pow(C1808, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C4833 -
+              (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C4833 * 2 * C1808) /
+             std::pow(C1808, 4)) +
+        C5131 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / std::pow(C1808, 2);
+    const double C5133 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5134 = ((std::pow((C4835 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+                           C1830 * std::pow((C4835 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+                               (2 * std::sqrt(C1817 + 1.))) +
+                          (C1813 + std::sqrt(C1817 + 1.)) * 2 *
+                              ((C4835 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5133) +
+                         C1831 * (C1813 + std::sqrt(C1817 + 1.)) *
+                             ((C4835 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5135 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5136 =
+        (((C1808 * std::pow((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5135) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4837 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5137 =
+        (((((C5113 - C5126) - C4860 * C4830 * (C4834 + C4836) / std::pow(C4838, 2)) -
+           C5128 * C1835 * (C4834 + C4836) / std::pow(C4838, 2)) -
+          C5132 * C1835 * C4830 / std::pow(C4838, 2)) -
+         C5134 * C1835 * C4830 / std::pow(C4838, 2)) +
+        C5136 * C1835 * C4830 * (C4834 + C4836) * 2 * C4838 / std::pow(C4838, 4);
+    const double C5138 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5139 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5140 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5139);
+    const double C5141 =
+        ((C1810 * C4842 * C5138 + C1831 * C1810 * C4842 * 0.000002 * C1805 / C1804) +
+         ((C4840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C4842 * C1828) +
+        ((C4840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5140;
+    const double C5142 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5143 = ((C4844 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5142) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5144 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5145 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5146 =
+        (((C5141 / std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C5143 / (C4846 * std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C5144 * C4845 /
+              (std::pow(C4846, 2) * std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5145 * (C4843 - C4845 / C4846) * 2 * ((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C4843 - C4845 / C4846) * ((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4847 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5147 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5148 =
+        (-0.000001 * C1810 * C5147 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C4849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5149 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5150 =
+        ((C4851 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5149) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5151 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5152 =
+        ((C5148 / std::pow((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C5150 / (C1804 * std::pow((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5151 * (C4850 - C4852 / C1804) * 2 * ((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C4850 - C4852 / C1804) * ((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C4853 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5153 =
+        (((((C5079 + C1827 * C5137) + C4839 * C4863) - C4571 * C5146) - (C4848 + 0.) * C4869) -
+         C4572 * C5152) -
+        (C4854 + 0.) * C4870;
+    const double C5154 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5155 = ((C4856 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5154) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5156 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5157 =
+        (((C1808 * std::pow((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5156) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C4858 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    tensor.upper[22] =
+        ((C5153 + C5155 * C4570 / C4859) - C5157 * C4570 * C4857 / std::pow(C4859, 2)) +
+        (C4857 / C4859 - 0.) * C4868;
+
+    tensor.upper[8] = 0;
+
+    tensor.upper[14] = 0;
+
+    tensor.upper[24] = 0;
+
+    tensor.upper[17] = 0;
+
+    tensor.upper[27] = 0;
+
+    const double C5164 =
+        (-C1827 * 2 * std::sqrt(sigmaBb)) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C5165 = 2 * C1835 * C1829 + 2 * C1813 * C5164;
+    const double C5166 =
+        10.1184 * std::pow(C1813, 1.72) * C1835 * C1829 + 3.72 * std::pow(C1813, 2.72) * C5164;
+    const double C3640 =
+        (-C1808 / std::sqrt(sigmaBb)) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C3641 = 2 * std::pow(C1835, 2) + 2 * C1813 * C3640;
+    const double C3642 =
+        10.1184 * std::pow(C1813, 1.72) * std::pow(C1835, 2) + 3.72 * std::pow(C1813, 2.72) * C3640;
+    const double C3643 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3644 =
+        C1810 * (C3643 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3645 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3646 = ((C3645 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3647 = std::sqrt(sigmaBb) * C1808 * C3646 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C3648 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3649 = std::pow((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808;
+    const double C3650 = -C3644 * 2 * (C3647 + C3649 / (2 * std::sqrt(sigmaBb)));
+    const double C3651 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3652 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3653 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3654 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3655 = 0.00426 - (C3654 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3656 = C1810 * C3655 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3657 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3658 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3659 =
+        0.02556 * C1810 * (C3657 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb) * C3658);
+    const double C3660 = std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) *
+                         (C3656 / (2 * std::sqrt(sigmaBb) * C1808) - C3659);
+    const double C3661 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3662 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3663 = 0.00426 - (C3662 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3664 = ((C3661 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3663;
+    const double C3665 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3666 = C1810 * (C3665 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3667 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3668 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3669 = ((C3668 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3670 = (C3664 - C3666 / C3667) * C3669 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C3671 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3673 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3674 = -0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3675 = std::pow((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3674;
+    const double C3676 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3677 = ((C3676 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3678 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3679 = C1810 * (C3678 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3680 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3681 = ((C3680 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3682 = (C3677 - C3679 / C1804) * C3681 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C3683 = C1837 * (C3675 / (2 * std::sqrt(sigmaBb) * C1808) - C3682);
+    const double C3684 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3686 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3687 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3688 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3689 = C3687 * 0.02556 * C1810 * (C3688 - 0.000001 * C1818);
+    const double C3690 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3691 = C1810 * (C3690 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3692 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3693 = ((C3692 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 *
+                         std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3694 =
+        C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3693 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C3695 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3696 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3699 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3700 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3701 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3702 = 0.02556 * C1810 * (C3701 - 0.000001 * C1818) /
+                         (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C3703 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3704 = 0.00426 - (C3703 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3705 = C1810 * C3704 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3706 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3707 =
+        C1810 * (C3706 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3708 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3709 =
+        ((C3708 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3710 = C3707 * std::sqrt(sigmaBb) * C1808 * C3709 /
+                         (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3711 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3712 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3713 = (2 * C3700 * (C3702 + C3705) - C3710) / std::pow(2 * C3712, 2);
+    const double C3714 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3715 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3716 = 0.00426 - (C3715 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3717 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3718 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3719 = C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817);
+    const double C3720 = C3719 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3721 = C3720 + C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3722 = ((C3718 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3721;
+    const double C3723 = C1810 * C3716 * 0.02556 * std::sqrt(sigmaBb) / C3717 - C3722;
+    const double C3724 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3725 = 0.00426 - (C3724 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3726 = std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 *
+                         C3725 * 0.02556 * std::sqrt(sigmaBb);
+    const double C3727 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3728 = C1810 * (C3727 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3729 = C3728 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                         std::sqrt(C1817 + 1.);
+    const double C3730 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3731 = std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) *
+                         (C3723 - (2 * C3726 - C3729) / std::pow(C3730, 2));
+    const double C3732 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3733 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3734 = 0.00426 - (C3733 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3735 = ((C3732 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3734;
+    const double C3736 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3737 = C1810 * (C3736 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3738 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3739 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3740 =
+        ((C3739 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3741 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3742 = C3731 - (C3735 - C3737 / C3738) * C3740 / C3741;
+    const double C3743 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3744 =
+        C1836 * C3742 / std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3745 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3746 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3747 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C3746;
+    const double C3748 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3749 = 0.00426 - (C3748 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3750 = C3747 - C1810 * C3749 * 0.000002 * C1805 / C1804;
+    const double C3751 = std::pow((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3750;
+    const double C3752 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3753 = ((C3752 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3754 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3755 = C1810 * (C3754 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3756 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3757 =
+        ((C3756 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3758 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3759 = C3751 - (C3753 - C3755 / C1804) * C3757 / C3758;
+    const double C3760 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3761 =
+        C1837 * C3759 / std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3762 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3763 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3764 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3765 = 0.00426 - (C3764 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3766 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3767 = C1810 * (C3766 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3768 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3769 =
+        ((C3768 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3770 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3771 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3772 = std::pow((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808;
+    const double C3773 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3769 / C3770 +
+                         C3772 / (2 * std::sqrt(C1817 + 1.));
+    const double C3774 = C3763 * C1810 * C3765 * 0.02556 * std::sqrt(sigmaBb) - C3767 * C3773;
+    const double C3775 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3776 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3777 = ((C3713 - C3744) - C3761) + C1835 * C3774 / std::pow(C3776, 2);
+    const double C3778 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3779 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3780 = -0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3781 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3782 =
+        C1810 * (C3781 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3783 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3784 = ((C3783 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3785 = C3782 * 2 * std::sqrt(sigmaBb) * C1808 * C3784 / C1804;
+    const double C3786 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3787 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3788 = (2 * C3779 * C3780 - C3785) / std::pow(2 * C3787, 2);
+    const double C3789 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3790 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3791 = 0.00426 - (C3790 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3792 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3793 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C3792;
+    const double C3794 = C1810 * C3791 * 0.000002 * C1805 / C1804 - C3793;
+    const double C3795 = std::pow((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3794;
+    const double C3796 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3797 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3798 = 0.00426 - (C3797 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3799 = ((C3796 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3798;
+    const double C3800 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3801 = C1810 * (C3800 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3802 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3803 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3804 = ((C3803 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3805 = C3795 - (C3799 - C3801 / C3802) * C3804 / C1804;
+    const double C3806 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3807 =
+        C1836 * C3805 / std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3808 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3809 = ((C3808 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3810 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3811 = C1810 * (C3810 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3812 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3813 = ((C3812 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3814 = C1837 * (C3809 - C3811 / C1804) * C3813 / C1804;
+    const double C3815 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3816 = (-C3814) / std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3817 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3818 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3819 = C3818 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C3820 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3821 = C1810 * (C3820 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3822 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3823 = ((C3822 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805;
+    const double C3824 = C3821 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3823 / C1804;
+    const double C3825 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3826 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3827 = ((C3788 - C3807) - C3816) + C1835 * (C3819 - C3824) / std::pow(C3826, 2);
+    const double C3828 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3829 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3830 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3831 = C3829 * 0.02556 * C1810 * (C3830 - 0.000001 * C1818);
+    const double C3832 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3833 =
+        C1810 * (C3832 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.));
+    const double C3834 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3835 =
+        ((C3834 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3836 =
+        C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3837 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3838 =
+        std::sqrt(sigmaBb) * C1808 * std::pow((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3839 =
+        (2 * C3831 / (C1813 + std::sqrt(C1817 + 1.)) - C3836) / std::pow(2 * C3838, 2);
+    const double C3840 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3841 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3842 = 0.00426 - (C3841 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3843 =
+        C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3844 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3845 = C1810 * (C3844 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3846 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3847 = (-C3845 * 2 * std::sqrt(C1817 + 1.) * C1808) / std::pow(C3846, 2);
+    const double C3848 =
+        std::pow((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (C3843 - C3847);
+    const double C3849 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3850 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3851 = 0.00426 - (C3850 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3852 = ((C3849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3851;
+    const double C3853 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3854 = C1810 * (C3853 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3855 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3856 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3857 =
+        ((C3856 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3858 =
+        (C3852 - C3854 / C3855) * C3857 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3859 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3860 =
+        C1836 * (C3848 - C3858) / std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3861 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3862 = std::pow((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.000001 *
+                         C1810 * 0.02556 * std::sqrt(sigmaBb);
+    const double C3863 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3864 = ((C3863 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3865 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3866 = C1810 * (C3865 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3867 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3868 =
+        ((C3867 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3869 =
+        (C3864 - C3866 / C1804) * C3868 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3870 = C1837 * (C3862 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C3869);
+    const double C3871 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3872 = C3870 / std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 4);
+    const double C3873 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3874 = C1810 * (C3873 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3875 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3876 =
+        ((C3875 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.05112 * std::sqrt(sigmaBb);
+    const double C3877 =
+        (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C3878 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3879 = C1808 * std::pow((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3880 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3881 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3882 =
+        ((C3839 - C3860) - C3872) - C1835 * C3874 * (C3877 + C3879) / std::pow(C3881, 2);
+    const double C3883 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3884 = C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817);
+    const double C3885 = 0.00426 - (C3884 + C1814 * std::exp(-1.6455307846 * C1817));
+    const double C3886 = ((C3883 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C3885;
+    const double C3887 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3888 = C1810 * (C3887 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3889 = 2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808;
+    const double C3890 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3891 =
+        (C3886 - C3888 / C3889) / std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3893 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3894 = ((C3893 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810;
+    const double C3895 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3896 = C1810 * (C3895 - 0.000001 * C1818) * 0.000002 * C1805;
+    const double C3897 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3898 =
+        (C3894 - C3896 / C1804) / std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C3899 = 0.00426 * C1817 - C1814 * C1817 * std::exp(-1.6455307846 * C1817);
+    const double C3900 = C1810 * (C3899 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb);
+    const double C3901 =
+        std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) / C1808;
+    const double C3902 = (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+                         std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2);
+    const double C5170 =
+        C1827 *
+        (4 * std::sqrt(sigmaBb) * 2 * std::sqrt(sigmaBb) * C1808 * C1808 / std::sqrt(sigmaBb) -
+         std::pow(2 * std::sqrt(sigmaBb) * C1808, 2) / std::sqrt(sigmaBb)) /
+        std::pow(2 * std::sqrt(sigmaBb) * C1808, 4);
+    const double C5171 = (4 * C1835 * C5164 + 2 * C3640 * C1829) + 2 * C1813 * C5170;
+    const double C5172 = ((0.17403648e2 * std::pow(C1813, 0.72) * std::pow(C1835, 2) +
+                           10.1184 * std::pow(C1813, 1.72) * C3640) *
+                              C1829 +
+                          10.1184 * std::pow(C1813, 1.72) * 2 * C1835 * C5164) +
+                         3.72 * std::pow(C1813, 2.72) * C5170;
+    const double C5173 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5174 =
+        ((((C3643 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5173) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C3643 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C3643 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5175 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5176 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5175 +
+          C1831 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1829 * 0.05112 * ((C3645 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.05112 * ((C3645 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5177 = C1827 *
+                             (2 * std::sqrt(sigmaBb) * C1808 * std::sqrt(sigmaBb) * C3646 -
+                              std::sqrt(sigmaBb) * C1808 * C3646 * 2 * std::sqrt(sigmaBb)) /
+                             std::pow(2 * std::sqrt(sigmaBb) * C1808, 2) +
+                         C5176 * std::sqrt(sigmaBb) * C1808 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5178 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5179 = (2 * ((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C5178 +
+                          C1831 * C1808 * ((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827;
+    const double C5180 =
+        -(C5179 * C3644 / std::sqrt(sigmaBb) +
+          (2 * C3644 * C5177 + 2 * (C3647 + C3649 / (2 * std::sqrt(sigmaBb))) * C5174));
+    const double C5181 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5182 =
+        (std::sqrt(sigmaBb) * std::pow((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5181) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5183 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5184 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5185 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5184);
+    const double C5186 = ((C3655 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5185) +
+                          C1829 * 0.02556 * C1810 * C3655 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * 0.02556 * C1810 * C3655 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5187 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5188 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5189 = ((C1828 * 0.02556 * (C3657 - 0.000001 * C1818) + C5187 * 0.02556 * C1810) +
+                          C1831 * -0.00000002556 * C1810) /
+                             (2 * std::sqrt(sigmaBb) * C3658) -
+                         C5188 * 0.02556 * C1810 * (C3657 - 0.000001 * C1818) * 2 *
+                             std::sqrt(sigmaBb) / std::pow(2 * std::sqrt(sigmaBb) * C3658, 2);
+    const double C5190 =
+        (((2 * ((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+               (C3656 / (2 * std::sqrt(sigmaBb) * C1808) - C3659) * C5183 +
+           C1831 * (C3656 / (2 * std::sqrt(sigmaBb) * C1808) - C3659) *
+               ((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+          C5186 * std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+              (2 * std::sqrt(sigmaBb) * C1808)) -
+         C1827 * std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3656 * 2 *
+             std::sqrt(sigmaBb) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2)) -
+        std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5189;
+    const double C5191 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5192 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5193 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5192);
+    const double C5194 =
+        ((C1810 * C3663 * C5191 + C1831 * C1810 * C3663 * 0.000002 * C1805 / C1804) +
+         ((C3661 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3663 * C1828) +
+        ((C3661 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5193;
+    const double C5195 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5196 = ((C3665 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5195) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5197 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5198 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5199 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5198 +
+          C1831 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1829 * 0.05112 * ((C3668 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.05112 * ((C3668 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5200 =
+        (((C5194 * C3669 / (2 * std::sqrt(sigmaBb) * C1808) -
+           C5196 * C3669 / (C3667 * 2 * std::sqrt(sigmaBb) * C1808)) +
+          C5197 * C3669 * C3666 / (std::pow(C3667, 2) * 2 * std::sqrt(sigmaBb) * C1808)) +
+         C5199 * (C3664 - C3666 / C3667) / (2 * std::sqrt(sigmaBb) * C1808)) -
+        C1827 * (C3664 - C3666 / C3667) * C3669 * 2 * std::sqrt(sigmaBb) /
+            std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C5201 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5202 =
+        (((C5165 * (C3660 - C3670) + C5190 * C1836) /
+              std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C5200 * C1836 / std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C5201 * C1836 * (C3660 - C3670) * 4 *
+             std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * (C3660 - C3670) *
+            std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5203 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5204 = (-0.00000002556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                          C1829 * -0.00000002556 * C1810 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * -0.00000002556 * C1810 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5205 = (2 * ((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3674 * C5203 +
+                          C1831 * C3674 * ((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5204;
+    const double C5206 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5207 =
+        (-0.000001 * C1810 * C5206 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3676 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5208 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5209 =
+        ((C3678 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5208) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5210 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5211 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5210 +
+          C1831 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1829 * 0.05112 * ((C3680 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.05112 * ((C3680 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5212 = ((C5207 * C3681 / (2 * std::sqrt(sigmaBb) * C1808) -
+                           C5209 * C3681 / (C1804 * 2 * std::sqrt(sigmaBb) * C1808)) +
+                          C5211 * (C3677 - C3679 / C1804) / (2 * std::sqrt(sigmaBb) * C1808)) -
+                         C1827 * (C3677 - C3679 / C1804) * C3681 * 2 * std::sqrt(sigmaBb) /
+                             std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C5213 = (((C3675 / (2 * std::sqrt(sigmaBb) * C1808) - C3682) * C5166 +
+                           C5205 * C1837 / (2 * std::sqrt(sigmaBb) * C1808)) -
+                          C1827 * C1837 * C3675 * 2 * std::sqrt(sigmaBb) /
+                              std::pow(2 * std::sqrt(sigmaBb) * C1808, 2)) -
+                         C1837 * C5212;
+    const double C5214 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5215 =
+        (C5213 / std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5214 * C3683 * 4 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C3683 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5216 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5217 =
+        (((C1808 * std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5216) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5218 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5219 = ((0.02556 * C1810 * (C3688 - 0.000001 * C1818) * C5217 +
+                           C3687 * 0.02556 * (C3688 - 0.000001 * C1818) * C1828) +
+                          C3687 * 0.02556 * C1810 * C5218) +
+                         C3687 * -0.00000002556 * C1810 * C1831;
+    const double C5220 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5221 = ((C3690 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5220) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5222 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5223 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5222 +
+          C1831 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1829 * 0.05112 * ((C3692 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.05112 * ((C3692 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5224 =
+        (((C5221 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3693 +
+           C1829 * C3691 * C1808 * C3693) /
+              (2 * std::sqrt(sigmaBb) * C1808) +
+          C1830 * C3691 * C3693 * C1808 /
+              (2 * std::sqrt(C1817 + 1.) * 2 * std::sqrt(sigmaBb) * C1808)) +
+         C1827 *
+             (2 * std::sqrt(sigmaBb) * C1808 * C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C3693 -
+              C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3693 * 2 * std::sqrt(sigmaBb)) /
+             std::pow(2 * std::sqrt(sigmaBb) * C1808, 2)) +
+        C5223 * C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5225 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5226 =
+        (((C1808 * std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5225) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5227 =
+        ((C5164 * (C3689 / (2 * std::sqrt(sigmaBb)) - C3694) / std::pow(C3696, 2) +
+          C5219 * C1835 / (2 * std::sqrt(sigmaBb) * std::pow(C3696, 2))) -
+         C5224 * C1835 / std::pow(C3696, 2)) -
+        C5226 * C1835 * (C3689 / (2 * std::sqrt(sigmaBb)) - C3694) * 2 * C3696 / std::pow(C3696, 4);
+    const double C5228 =
+        (((C5180 / std::pow(2 * C3652, 2) - C5182 * C3650 * 8 * C3652 / std::pow(2 * C3652, 4)) -
+          C5202) -
+         C5215) +
+        C5227;
+    const double C5229 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5230 =
+        (std::sqrt(sigmaBb) * std::pow((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5229) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5231 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5232 =
+        (((C1828 * 0.02556 * (C3701 - 0.000001 * C1818) + C5231 * 0.02556 * C1810) +
+          C1831 * -0.00000002556 * C1810) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.))) -
+         C1830 * 0.02556 * C1810 * (C3701 - 0.000001 * C1818) *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (std::sqrt(C1817 + 1.) *
+              std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2))) -
+        C1829 * 0.02556 * C1810 * (C3701 - 0.000001 * C1818) * 2 * std::sqrt(C1817 + 1.) /
+            std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2);
+    const double C5233 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5234 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5233);
+    const double C5235 = ((C3704 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5234) +
+                          C1829 * 0.02556 * C1810 * C3704 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * 0.02556 * C1810 * C3704 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5236 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5237 =
+        ((((C3706 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5236) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C3706 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C3706 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5238 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5239 = 0.05112 * std::sqrt(sigmaBb) * C5238 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5240 =
+        (((C5237 * std::sqrt(sigmaBb) * C1808 * C3709 /
+               (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C1827 *
+               (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3707 *
+                    std::sqrt(sigmaBb) * C3709 -
+                C3707 * std::sqrt(sigmaBb) * C1808 * C3709 * std::sqrt(C1817 + 1.) *
+                    (C1813 + std::sqrt(C1817 + 1.))) /
+               std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) +
+          C5239 * C3707 * std::sqrt(sigmaBb) * C1808 /
+              (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1830 * C3707 * std::sqrt(sigmaBb) * C1808 * C3709 * C1808 *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (2 * std::sqrt(C1817 + 1.) *
+              std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1829 * C3707 * std::sqrt(sigmaBb) * C1808 * C3709 * std::sqrt(C1817 + 1.) * C1808 /
+            std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5241 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5242 =
+        (std::sqrt(sigmaBb) * std::pow((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5241) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5243 =
+        (((C5230 * 2 * (C3702 + C3705) + C5232 * 2 * C3700) + C5235 * 2 * C3700) /
+             std::pow(2 * C3712, 2) -
+         C5240 / std::pow(2 * C3712, 2)) -
+        C5242 * (2 * C3700 * (C3702 + C3705) - C3710) * 8 * C3712 / std::pow(2 * C3712, 4);
+    const double C5244 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5245 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5246 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5245);
+    const double C5247 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5248 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5249 = (C1814 * C1817 * -4.4557214646900432 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5250 =
+        C5249 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C5251 =
+        C5250 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1830;
+    const double C5252 =
+        ((C1810 * C3721 * C5248 + C1831 * C1810 * C3721 * 0.000002 * C1805 / C1804) +
+         ((C3718 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3721 * C1828) +
+        ((C3718 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5251;
+    const double C5253 =
+        ((C1828 * C3716 * 0.02556 * std::sqrt(sigmaBb) +
+          C5246 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+             C3717 -
+         C5247 * C1810 * C3716 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3717, 2)) -
+        C5252;
+    const double C5254 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5255 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5254);
+    const double C5256 =
+        (((C1830 * C1810 * C3725 * 0.02556 * std::sqrt(sigmaBb) * C1808 *
+               (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+               (2 * std::sqrt(C1817 + 1.)) +
+           std::sqrt(C1817 + 1.) * C1808 * C1810 * C3725 * 0.02556 * std::sqrt(sigmaBb) * C1829) +
+          std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1810 * C3725 * 0.02556 *
+              std::sqrt(sigmaBb) * C1827) +
+         std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3725 * 0.02556 *
+             std::sqrt(sigmaBb) * C1828) +
+        std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 * 0.02556 *
+            std::sqrt(sigmaBb) * C5255;
+    const double C5257 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5258 = ((C3727 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5257) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5259 =
+        ((C5258 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) +
+          C1827 * C3728 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.)))) /
+             std::sqrt(C1817 + 1.) +
+         C1830 *
+             (std::sqrt(C1817 + 1.) * C3728 * C1808 / std::sqrt(C1817 + 1.) -
+              C3728 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                  (2 * std::sqrt(C1817 + 1.))) /
+             (C1817 + 1.)) +
+        C1829 * C3728 * C1808 / std::sqrt(C1817 + 1.);
+    const double C5260 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5261 =
+        ((((2 * ((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                (C3723 - (2 * C3726 - C3729) / std::pow(C3730, 2)) * C5244 +
+            C1831 * (C3723 - (2 * C3726 - C3729) / std::pow(C3730, 2)) *
+                ((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5253) +
+          C5256 * -2 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+              std::pow(C3730, 2)) +
+         C5259 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+             std::pow(C3730, 2)) +
+        C5260 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (2 * C3726 - C3729) *
+            2 * C3730 / std::pow(C3730, 4);
+    const double C5262 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5263 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5264 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5263);
+    const double C5265 =
+        ((C1810 * C3734 * C5262 + C1831 * C1810 * C3734 * 0.000002 * C1805 / C1804) +
+         ((C3732 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3734 * C1828) +
+        ((C3732 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5264;
+    const double C5266 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5267 = ((C3736 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5266) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5268 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5269 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5270 = 0.05112 * std::sqrt(sigmaBb) * C5269 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5271 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5272 = ((((C5261 - C5265 * C3740 / C3741) + C5267 * C3740 / (C3738 * C3741)) -
+                           C5268 * C3740 * C3737 / (std::pow(C3738, 2) * C3741)) -
+                          C5270 * (C3735 - C3737 / C3738) / C3741) +
+                         C5271 * (C3735 - C3737 / C3738) * C3740 / std::pow(C3741, 2);
+    const double C5273 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5274 =
+        ((C5165 * C3742 + C5272 * C1836) /
+             std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5273 * C1836 * C3742 * 4 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * C3742 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5275 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5276 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5277 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C3746 -
+        C5276 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3746, 2);
+    const double C5278 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5279 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5278);
+    const double C5280 = (C5277 - C1828 * C3749 * 0.000002 * C1805 / C1804) -
+                         C5279 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5281 = (2 * ((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3750 * C5275 +
+                          C1831 * C3750 * ((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5280;
+    const double C5282 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5283 =
+        (-0.000001 * C1810 * C5282 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3752 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5284 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5285 =
+        ((C3754 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5284) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5286 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5287 = 0.05112 * std::sqrt(sigmaBb) * C5286 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5288 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5289 = (((C5281 - C5283 * C3757 / C3758) + C5285 * C3757 / (C1804 * C3758)) -
+                          C5287 * (C3753 - C3755 / C1804) / C3758) +
+                         C5288 * (C3753 - C3755 / C1804) * C3757 / std::pow(C3758, 2);
+    const double C5290 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5291 =
+        ((C5166 * C3759 + C5289 * C1837) /
+             std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5290 * C1837 * C3759 * 4 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1837 * C3759 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5292 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5293 =
+        (((C1808 * std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5292) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5294 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5295 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5294);
+    const double C5296 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5297 = ((C3766 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5296) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5298 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5299 = 0.05112 * std::sqrt(sigmaBb) * C5298 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5300 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5301 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5302 = (2 * ((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C5301 +
+                          C1831 * C1808 * ((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827;
+    const double C5303 =
+        ((((C1829 * C1808 * C3769 / C3770 +
+            (C3769 * C1808 / (2 * std::sqrt(C1817 + 1.) * C3770) -
+             C3772 / (std::sqrt(C1817 + 1.) * std::pow(2 * std::sqrt(C1817 + 1.), 2))) *
+                C1830) +
+           C1827 * (C1813 + std::sqrt(C1817 + 1.)) * C3769 / C3770) +
+          C5299 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C3770) -
+         C5300 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3769 / std::pow(C3770, 2)) +
+        C5302 / (2 * std::sqrt(C1817 + 1.));
+    const double C5304 = (((C1810 * C3765 * 0.02556 * std::sqrt(sigmaBb) * C5293 +
+                            C3763 * C3765 * 0.02556 * std::sqrt(sigmaBb) * C1828) +
+                           C3763 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C5295) -
+                          C3773 * C5297) -
+                         C3767 * C5303;
+    const double C5305 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5306 =
+        (((C1808 * std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5305) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5307 = ((((C5243 - C5274) - C5291) + C5164 * C3774 / std::pow(C3776, 2)) +
+                          C5304 * C1835 / std::pow(C3776, 2)) -
+                         C5306 * C1835 * C3774 * 2 * C3776 / std::pow(C3776, 4);
+    const double C5308 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5309 =
+        (std::sqrt(sigmaBb) * std::pow((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5308) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5310 = (-0.00000002556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+                          C1829 * -0.00000002556 * C1810 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1830 * -0.00000002556 * C1810 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5311 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5312 =
+        ((((C3781 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5311) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C3781 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C3781 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5313 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5314 =
+        0.000004 * C1805 * C5313 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5315 = ((C5312 * 2 * std::sqrt(sigmaBb) * C1808 * C3784 +
+                           C1827 * C3782 * 2 * std::sqrt(sigmaBb) * C3784) +
+                          C5314 * C3782 * 2 * std::sqrt(sigmaBb) * C1808) /
+                         C1804;
+    const double C5316 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5317 =
+        (std::sqrt(sigmaBb) * std::pow((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5316) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5318 = ((C5309 * 2 * C3780 + C5310 * 2 * C3779) / std::pow(2 * C3787, 2) -
+                          C5315 / std::pow(2 * C3787, 2)) -
+                         C5317 * (2 * C3779 * C3780 - C3785) * 8 * C3787 / std::pow(2 * C3787, 4);
+    const double C5319 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5320 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5321 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5320);
+    const double C5322 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5323 =
+        C1828 * -0.00000002556 * std::sqrt(sigmaBb) / C3792 -
+        C5322 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3792, 2);
+    const double C5324 =
+        (C1828 * C3791 * 0.000002 * C1805 + C5321 * C1810 * 0.000002 * C1805) / C1804 - C5323;
+    const double C5325 = (2 * ((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3794 * C5319 +
+                          C1831 * C3794 * ((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5324;
+    const double C5326 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5327 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5328 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5327);
+    const double C5329 =
+        ((C1810 * C3798 * C5326 + C1831 * C1810 * C3798 * 0.000002 * C1805 / C1804) +
+         ((C3796 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3798 * C1828) +
+        ((C3796 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5328;
+    const double C5330 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5331 = ((C3800 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5330) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5332 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5333 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5334 =
+        0.000004 * C1805 * C5333 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5335 = (((C5325 - C5329 * C3804 / C1804) + C5331 * C3804 / (C3802 * C1804)) -
+                          C5332 * C3804 * C3801 / (std::pow(C3802, 2) * C1804)) -
+                         C5334 * (C3799 - C3801 / C3802) / C1804;
+    const double C5336 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5337 =
+        ((C5165 * C3805 + C5335 * C1836) /
+             std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5336 * C1836 * C3805 * 4 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * C3805 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5338 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5339 =
+        (-0.000001 * C1810 * C5338 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3808 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5340 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5341 =
+        ((C3810 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5340) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5342 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5343 =
+        0.000004 * C1805 * C5342 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5344 =
+        ((C5166 * (C3809 - C3811 / C1804) * C3813 + C5339 * C1837 * C3813) / C1804 -
+         C5341 * C1837 * C3813 / std::pow(C1804, 2)) +
+        C5343 * C1837 * (C3809 - C3811 / C1804) / C1804;
+    const double C5345 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5346 =
+        (C5345 * C3814 * 4 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 8) -
+         C5344 / std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) +
+        C1831 * C3814 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5347 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5348 =
+        (((C1808 * std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5347) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5349 = -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C5348 +
+                         C3818 * -0.00000002556 * std::sqrt(sigmaBb) * C1828;
+    const double C5350 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5351 = ((C3820 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5350) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5352 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5353 =
+        0.000004 * C1805 * C5352 + C1831 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5354 = (((C5351 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3823 +
+                            C1829 * C3821 * C1808 * C3823) /
+                               C1804 +
+                           C1830 * C3821 * C3823 * C1808 / (2 * std::sqrt(C1817 + 1.) * C1804)) +
+                          C1827 * C3821 * (C1813 + std::sqrt(C1817 + 1.)) * C3823 / C1804) +
+                         C5353 * C3821 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C1804;
+    const double C5355 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5356 =
+        (((C1808 * std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5355) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5357 =
+        (((((C5318 - C5337) - C5346) + C5164 * (C3819 - C3824) / std::pow(C3826, 2)) +
+          C5349 * C1835 / std::pow(C3826, 2)) -
+         C5354 * C1835 / std::pow(C3826, 2)) -
+        C5356 * C1835 * (C3819 - C3824) * 2 * C3826 / std::pow(C3826, 4);
+    const double C5358 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5359 =
+        (std::sqrt(sigmaBb) * std::pow((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5358) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5360 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5361 = ((0.02556 * C1810 * (C3830 - 0.000001 * C1818) * C5359 +
+                           C3829 * 0.02556 * (C3830 - 0.000001 * C1818) * C1828) +
+                          C3829 * 0.02556 * C1810 * C5360) +
+                         C3829 * -0.00000002556 * C1810 * C1831;
+    const double C5362 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5363 =
+        ((((C3832 - 0.000001 * C1818) * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1828 +
+           C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5362) -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1831) +
+         C1829 * 0.02556 * C1810 * (C3832 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1830 * 0.02556 * C1810 * (C3832 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5364 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5365 = 0.05112 * std::sqrt(sigmaBb) * C5364 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5366 =
+        (((C5363 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 /
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C1827 *
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3833 * 2 * std::sqrt(sigmaBb) * C3835 -
+                C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 * (C1813 + std::sqrt(C1817 + 1.))) /
+               std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) +
+          C5365 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1829 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1830 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5367 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5368 =
+        (std::sqrt(sigmaBb) * std::pow((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+         std::sqrt(sigmaBb) * C1808 * 2 * ((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+             C5367) +
+        C1831 * std::sqrt(sigmaBb) * C1808 * ((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 / C1804;
+    const double C5369 =
+        (((2 * C5361 / ((C1813 + std::sqrt(C1817 + 1.)) * std::pow(2 * C3838, 2)) -
+           C1829 * 2 * C3831 /
+               (std::pow(C1813 + std::sqrt(C1817 + 1.), 2) * std::pow(2 * C3838, 2))) -
+          C1830 * C3831 /
+              (std::sqrt(C1817 + 1.) * std::pow(C1813 + std::sqrt(C1817 + 1.), 2) *
+               std::pow(2 * C3838, 2))) -
+         C5366 / std::pow(2 * C3838, 2)) -
+        C5368 * (2 * C3831 / (C1813 + std::sqrt(C1817 + 1.)) - C3836) * 8 * C3838 /
+            std::pow(2 * C3838, 4);
+    const double C5370 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5371 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5372 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5371);
+    const double C5373 =
+        (((C1828 * C3842 * 0.02556 * std::sqrt(sigmaBb) +
+           C5372 * C1810 * 0.02556 * std::sqrt(sigmaBb)) /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+          C1829 * C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5374 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5375 = ((C3844 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5374) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5376 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5377 =
+        (((-C1830 * C3845 * C1808 / std::sqrt(C1817 + 1.)) / std::pow(C3846, 2) -
+          C5375 * 2 * std::sqrt(C1817 + 1.) * C1808 / std::pow(C3846, 2)) -
+         C1827 * C3845 * 2 * std::sqrt(C1817 + 1.) / std::pow(C3846, 2)) +
+        C5376 * C3845 * 2 * std::sqrt(C1817 + 1.) * C1808 * 2 * C3846 / std::pow(C3846, 4);
+    const double C5378 =
+        ((2 * ((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * (C3843 - C3847) * C5370 +
+          C1831 * (C3843 - C3847) * ((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5373) -
+        std::pow((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5377;
+    const double C5379 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5380 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5381 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5380);
+    const double C5382 =
+        ((C1810 * C3851 * C5379 + C1831 * C1810 * C3851 * 0.000002 * C1805 / C1804) +
+         ((C3849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3851 * C1828) +
+        ((C3849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5381;
+    const double C5383 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5384 = ((C3853 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5383) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5385 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5386 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5387 = 0.05112 * std::sqrt(sigmaBb) * C5386 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5388 =
+        (((((C5382 * C3857 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+             C5384 * C3857 / (C3855 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+            C5385 * C3857 * C3854 /
+                (std::pow(C3855, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C5387 * (C3852 - C3854 / C3855) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C3852 - C3854 / C3855) * C3857 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C3852 - C3854 / C3855) * C3857 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C3852 - C3854 / C3855) * C3857 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5389 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5390 =
+        (((C5165 * (C3848 - C3858) + C5378 * C1836) /
+              std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C5388 * C1836 / std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C5389 * C1836 * (C3848 - C3858) * 4 *
+             std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C1836 * (C3848 - C3858) *
+            std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5391 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5392 =
+        (2 * ((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 * C1810 * 0.02556 *
+             std::sqrt(sigmaBb) * C5391 +
+         C1831 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) *
+             ((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+        std::pow((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * -0.00000002556 *
+            std::sqrt(sigmaBb) * C1828;
+    const double C5393 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5394 =
+        (-0.000001 * C1810 * C5393 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3863 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5395 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5396 =
+        ((C3865 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5395) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5397 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5398 = 0.05112 * std::sqrt(sigmaBb) * C5397 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5399 =
+        ((((C5394 * C3868 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+            C5396 * C3868 / (C1804 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C5398 * (C3864 - C3866 / C1804) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1829 * (C3864 - C3866 / C1804) * C3868 * C1808 /
+              std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1830 * (C3864 - C3866 / C1804) * C3868 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1827 * (C3864 - C3866 / C1804) * C3868 * (C1813 + std::sqrt(C1817 + 1.)) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5400 =
+        (((((C3862 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C3869) * C5166 +
+            C5392 * C1837 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+           C1829 * C1837 * C3862 * C1808 / std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+          C1830 * C1837 * C3862 * C1808 /
+              (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+         C1827 * C1837 * C3862 * (C1813 + std::sqrt(C1817 + 1.)) /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1837 * C5399;
+    const double C5401 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5402 =
+        (C5400 / std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5401 * C3870 * 4 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1831 * C3870 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5403 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5404 = ((C3873 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5403) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5405 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5406 = 0.05112 * std::sqrt(sigmaBb) * C5405 +
+                         C1831 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5407 =
+        ((C1829 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1808 * C3876 -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808) +
+          C1830 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)) -
+                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808 /
+                       (2 * std::sqrt(C1817 + 1.)))) +
+         C1827 *
+             ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * (C1813 + std::sqrt(C1817 + 1.)) * C3876 -
+              (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * (C1813 + std::sqrt(C1817 + 1.)))) /
+            std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2) +
+        C5406;
+    const double C5408 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5409 = (std::pow((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827 +
+                          C1808 * 2 * ((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5408) +
+                         C1831 * C1808 * ((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5410 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5411 =
+        (((C1808 * std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5410) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5412 =
+        ((((((C5369 - C5390) - C5402) - C5164 * C3874 * (C3877 + C3879) / std::pow(C3881, 2)) -
+           C5404 * C1835 * (C3877 + C3879) / std::pow(C3881, 2)) -
+          C5407 * C1835 * C3874 / std::pow(C3881, 2)) -
+         C5409 * C1835 * C3874 / std::pow(C3881, 2)) +
+        C5411 * C1835 * C3874 * (C3877 + C3879) * 2 * C3881 / std::pow(C3881, 4);
+    const double C5413 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5414 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1830;
+    const double C5415 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1830 + C5414);
+    const double C5416 =
+        ((C1810 * C3885 * C5413 + C1831 * C1810 * C3885 * 0.000002 * C1805 / C1804) +
+         ((C3883 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3885 * C1828) +
+        ((C3883 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5415;
+    const double C5417 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5418 = ((C3887 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5417) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5419 =
+        (C1830 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         2 * std::sqrt(C1817 + 1.) * C1808 * C1829) +
+        2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1827;
+    const double C5420 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5421 =
+        (((C5416 / std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C5418 / (C3889 * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C5419 * C3888 /
+              (std::pow(C3889, 2) * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5420 * (C3886 - C3888 / C3889) * 2 * ((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C3886 - C3888 / C3889) * ((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5422 =
+        (((((((C5228 + C1836 * C5307) + C3777 * C5165) + C1837 * C5357) + C3827 * C5166) +
+           C1835 * C5412) +
+          C3882 * C5164) -
+         C3641 * C5421) -
+        (C3891 + 0.) * C5171;
+    const double C5423 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5424 =
+        (-0.000001 * C1810 * C5423 + C1831 * -0.000001 * C1810 * 0.000002 * C1805 / C1804) -
+        0.000001 * ((C3893 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1828;
+    const double C5425 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5426 =
+        ((C3895 - 0.000001 * C1818) * 0.000002 * C1805 * C1828 + C1810 * 0.000002 * C1805 * C5425) -
+        0.000001 * C1810 * 0.000002 * C1805 * C1831;
+    const double C5427 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5428 =
+        ((C5424 / std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C5426 / (C1804 * std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5427 * (C3894 - C3896 / C1804) * 2 * ((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1831 * (C3894 - C3896 / C1804) * ((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5429 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1830;
+    const double C5430 = ((C3899 - 0.000001 * C1818) * 0.02556 * std::sqrt(sigmaBb) * C1828 +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5429) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1831;
+    const double C5431 =
+        (C1829 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+         C1830 * 0.02556 * std::sqrt(sigmaBb) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+        C1827 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.02556 * std::sqrt(sigmaBb) /
+            std::pow(C1808, 2);
+    const double C5432 =
+        (((C1808 * std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1829 +
+           C1830 * std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+               (2 * std::sqrt(C1817 + 1.))) +
+          (C1813 + std::sqrt(C1817 + 1.)) *
+              std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1827) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5431) +
+        C1831 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5433 =
+        ((((C5422 - C3642 * C5428) - (C3898 + 0.) * C5172) + C5430 * C3640 / C3902) -
+         C5432 * C3640 * C3900 / std::pow(C3902, 2)) +
+        (C3900 / C3902 - 0.) * C5170;
+    tensor.upper[31] = C5433;
+
+    const double C5434 =
+        (-C1807 / std::sqrt(sigmaAa)) / std::pow(2 * std::sqrt(sigmaAa) * C1807, 2);
+    const double C5435 = 2 * std::pow(C1832, 2) + 2 * C1812 * C5434;
+    const double C5436 =
+        10.1184 * std::pow(C1812, 1.72) * std::pow(C1832, 2) + 3.72 * std::pow(C1812, 2.72) * C5434;
+    const double C5440 =
+        (std::pow(2 * std::sqrt(sigmaAa) * C1807, 2) * C1807 / (2 * std::sqrt(sigmaAa) * sigmaAa) -
+         (-2 * std::sqrt(sigmaAa) * C1807 * 2 * C1807 * C1807 / std::sqrt(sigmaAa)) /
+             std::sqrt(sigmaAa)) /
+        std::pow(2 * std::sqrt(sigmaAa) * C1807, 4);
+    const double C5441 = (4 * C1832 * C5434 + 2 * C3100 * C1832) + 2 * C1812 * C5440;
+    const double C5442 = ((0.17403648e2 * std::pow(C1812, 0.72) * std::pow(C1832, 2) +
+                           10.1184 * std::pow(C1812, 1.72) * C3100) *
+                              C1832 +
+                          10.1184 * std::pow(C1812, 1.72) * 2 * C1832 * C5434) +
+                         3.72 * std::pow(C1812, 2.72) * C5440;
+    const double C5443 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5444 =
+        ((C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5443 -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1834) +
+         C1832 * 0.02556 * C1809 * (C3103 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.02556 * C1809 * (C3103 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5445 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5446 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5445 +
+          C1834 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1832 * 0.05112 * ((C3105 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.05112 * ((C3105 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5447 = (std::sqrt(sigmaAa) * C1807 * C3106 * C1807 / std::sqrt(sigmaAa) -
+                          std::sqrt(sigmaAa) * C1807 * C3106 * C1807 / std::sqrt(sigmaAa)) /
+                             std::pow(2 * std::sqrt(sigmaAa) * C1807, 2) +
+                         C5446 * std::sqrt(sigmaAa) * C1807 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C5448 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5449 = 2 * ((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C5448 +
+                         C1834 * C1807 * ((C3108 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5450 =
+        -(C5449 * C3104 / std::sqrt(sigmaAa) +
+          (2 * C3104 * C5447 +
+           (2 * (C3107 + C3109 / (2 * std::sqrt(sigmaAa))) * C5444 +
+            C3104 * -2 * C3109 / (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa), 2)))));
+    const double C5451 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5452 = (std::pow((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5451) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3111 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5453 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5454 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5455 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5454);
+    const double C5456 = (C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5455 +
+                          C1832 * 0.02556 * C1809 * C3115 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1833 * 0.02556 * C1809 * C3115 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5457 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5458 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5459 = ((C5457 * 0.02556 * C1809 / (2 * std::sqrt(sigmaAa) * C3118) -
+                           0.02556 * C1809 * (C3117 - 0.000001 * C1816) * C3118 /
+                               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C3118, 2))) +
+                          C1834 * -0.00000002556 * C1809 / (2 * std::sqrt(sigmaAa) * C3118)) -
+                         C5458 * 0.02556 * C1809 * (C3117 - 0.000001 * C1816) * 2 *
+                             std::sqrt(sigmaAa) / std::pow(2 * std::sqrt(sigmaAa) * C3118, 2);
+    const double C5460 =
+        (((2 * ((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+               (C3116 / (2 * std::sqrt(sigmaAa) * C1807) - C3119) * C5453 -
+           std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C3116 * C1807 /
+               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C1807, 2))) +
+          C1834 * (C3116 / (2 * std::sqrt(sigmaAa) * C1807) - C3119) *
+              ((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+         C5456 * std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+             (2 * std::sqrt(sigmaAa) * C1807)) -
+        std::pow((C3113 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5459;
+    const double C5461 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5462 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5463 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5462);
+    const double C5464 =
+        (C1809 * C3123 * C5461 + C1834 * C1809 * C3123 * 0.000002 * C1805 / C1804) +
+        ((C3121 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5463;
+    const double C5465 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5466 = (0.02556 * C1809 * (C3125 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5465) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5467 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5468 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5469 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5468 +
+          C1834 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1832 * 0.05112 * ((C3128 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.05112 * ((C3128 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5470 =
+        (((C5464 * C3129 / (2 * std::sqrt(sigmaAa) * C1807) -
+           (C3124 - C3126 / C3127) * C3129 * C1807 /
+               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C1807, 2))) -
+          C5466 * C3129 / (C3127 * 2 * std::sqrt(sigmaAa) * C1807)) +
+         C5467 * C3129 * C3126 / (std::pow(C3127, 2) * 2 * std::sqrt(sigmaAa) * C1807)) +
+        C5469 * (C3124 - C3126 / C3127) / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C5471 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5472 =
+        (((C5435 * (C3120 - C3130) + C5460 * C1833) /
+              std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C5470 * C1833 / std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C5471 * C1833 * (C3120 - C3130) * 4 *
+             std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C1833 * (C3120 - C3130) *
+            std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3131 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5473 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5474 = C1832 * -0.00000002556 * C1809 / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1833 * -0.00000002556 * C1809 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5475 = (2 * ((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3134 * C5473 +
+                          C1834 * C3134 * ((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3133 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5474;
+    const double C5476 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5477 =
+        -0.000001 * C1809 * C5476 + C1834 * -0.000001 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5478 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5479 =
+        C1809 * 0.000002 * C1805 * C5478 - 0.000001 * C1809 * 0.000002 * C1805 * C1834;
+    const double C5480 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5481 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5480 +
+          C1834 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1832 * 0.05112 * ((C3140 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.05112 * ((C3140 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5482 = ((C5477 * C3141 / (2 * std::sqrt(sigmaAa) * C1807) -
+                           (C3137 - C3139 / C1804) * C3141 * C1807 /
+                               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C1807, 2))) -
+                          C5479 * C3141 / (C1804 * 2 * std::sqrt(sigmaAa) * C1807)) +
+                         C5481 * (C3137 - C3139 / C1804) / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C5483 = (((C3135 / (2 * std::sqrt(sigmaAa) * C1807) - C3142) * C5436 -
+                           C1834 * C3135 * C1807 /
+                               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C1807, 2))) +
+                          C5475 * C1834 / (2 * std::sqrt(sigmaAa) * C1807)) -
+                         C1834 * C5482;
+    const double C5484 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5485 =
+        (C5483 / std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C5484 * C3143 * 4 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C3143 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3144 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5486 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5487 =
+        ((C1807 * std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5486) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3146 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5488 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5489 =
+        (0.02556 * C1809 * (C3148 - 0.000001 * C1816) * C5487 + C3147 * 0.02556 * C1809 * C5488) +
+        C3147 * -0.00000002556 * C1809 * C1834;
+    const double C5490 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5491 = (0.02556 * C1809 * (C3150 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5490) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5492 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5493 =
+        ((0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5492 +
+          C1834 * 0.05112 * std::log(C1812 + std::sqrt(C1815 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1832 * 0.05112 * ((C3152 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.05112 * ((C3152 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5494 =
+        (((C5491 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3153 /
+               (2 * std::sqrt(sigmaAa) * C1807) -
+           C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3153 * C1807 /
+               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa) * C1807, 2))) +
+          C1832 * C3151 * C1807 * C3153 / (2 * std::sqrt(sigmaAa) * C1807)) +
+         C1833 * C3151 * C3153 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * 2 * std::sqrt(sigmaAa) * C1807)) +
+        C5493 * C3151 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / (2 * std::sqrt(sigmaAa) * C1807);
+    const double C5495 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5496 =
+        ((C1807 * std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5495) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3155 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5497 =
+        (((C5434 * (C3149 / (2 * std::sqrt(sigmaAa)) - C3154) / std::pow(C3156, 2) -
+           C1832 * C3149 /
+               (std::sqrt(sigmaAa) * std::pow(2 * std::sqrt(sigmaAa), 2) * std::pow(C3156, 2))) +
+          C5489 * C1832 / (2 * std::sqrt(sigmaAa) * std::pow(C3156, 2))) -
+         C5494 * C1832 / std::pow(C3156, 2)) -
+        C5496 * C1832 * (C3149 / (2 * std::sqrt(sigmaAa)) - C3154) * 2 * C3156 / std::pow(C3156, 4);
+    const double C5498 =
+        (((C5450 / std::pow(2 * C3112, 2) - C5452 * C3110 * 8 * C3112 / std::pow(2 * C3112, 4)) -
+          C5472) -
+         C5485) +
+        C5497;
+    const double C5499 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5500 = (std::pow((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5499) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3159 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5501 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5502 =
+        ((C5501 * 0.02556 * C1809 + C1834 * -0.00000002556 * C1809) /
+             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.))) -
+         C1833 * 0.02556 * C1809 * (C3161 - 0.000001 * C1816) *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (std::sqrt(C1815 + 1.) *
+              std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2))) -
+        C1832 * 0.02556 * C1809 * (C3161 - 0.000001 * C1816) * 2 * std::sqrt(C1815 + 1.) /
+            std::pow(2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)), 2);
+    const double C5503 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5504 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5503);
+    const double C5505 = (C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5504 +
+                          C1832 * 0.02556 * C1809 * C3164 / (C1812 + std::sqrt(C1815 + 1.))) +
+                         C1833 * 0.02556 * C1809 * C3164 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5506 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5507 =
+        ((C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5506 -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1834) +
+         C1832 * 0.02556 * C1809 * (C3166 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.02556 * C1809 * (C3166 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5508 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5509 =
+        (0.05112 * ((C3168 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5508) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5510 =
+        (((C3167 * C3169 * C1807 /
+               (2 * std::sqrt(sigmaAa) * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) *
+                C1807) +
+           C5507 * std::sqrt(sigmaAa) * C1807 * C3169 /
+               (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+          C5509 * C3167 * std::sqrt(sigmaAa) * C1807 /
+              (std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1833 * C3167 * std::sqrt(sigmaAa) * C1807 * C3169 * C1807 *
+             (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             (2 * std::sqrt(C1815 + 1.) *
+              std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1832 * C3167 * std::sqrt(sigmaAa) * C1807 * C3169 * std::sqrt(C1815 + 1.) * C1807 /
+            std::pow(std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807, 2);
+    const double C5511 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5512 = (std::pow((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5511) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3171 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5513 =
+        (((C5500 * 2 * (C3162 + C3165) + C5502 * 2 * C3160) + C5505 * 2 * C3160) /
+             std::pow(2 * C3172, 2) -
+         C5510 / std::pow(2 * C3172, 2)) -
+        C5512 * (2 * C3160 * (C3162 + C3165) - C3170) * 8 * C3172 / std::pow(2 * C3172, 4);
+    const double C5514 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5515 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5516 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5515);
+    const double C5517 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5518 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5519 = (C1814 * C1815 * -4.4557214646900432 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5520 =
+        C5519 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1833;
+    const double C5521 =
+        C5520 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) * C1833;
+    const double C5522 =
+        (C1809 * C3181 * C5518 + C1834 * C1809 * C3181 * 0.000002 * C1805 / C1804) +
+        ((C3178 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5521;
+    const double C5523 =
+        ((0.02556 * C1809 * C3176 / (2 * std::sqrt(sigmaAa) * C3177) +
+          C5516 * C1809 * 0.02556 * std::sqrt(sigmaAa) / C3177) -
+         C5517 * C1809 * C3176 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3177, 2)) -
+        C5522;
+    const double C5524 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5525 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5524);
+    const double C5526 =
+        ((std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 0.02556 * C1809 *
+              C3185 / (2 * std::sqrt(sigmaAa)) +
+          C1833 * C1809 * C3185 * 0.02556 * std::sqrt(sigmaAa) * C1807 *
+              (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+              (2 * std::sqrt(C1815 + 1.))) +
+         std::sqrt(C1815 + 1.) * C1807 * C1809 * C3185 * 0.02556 * std::sqrt(sigmaAa) * C1832) +
+        std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1809 * 0.02556 *
+            std::sqrt(sigmaAa) * C5525;
+    const double C5527 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5528 = (0.02556 * C1809 * (C3187 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5527) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5529 =
+        (C5528 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+             std::sqrt(C1815 + 1.) +
+         C1833 *
+             (std::sqrt(C1815 + 1.) * C3188 * C1807 / std::sqrt(C1815 + 1.) -
+              C3188 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                  (2 * std::sqrt(C1815 + 1.))) /
+             (C1815 + 1.)) +
+        C1832 * C3188 * C1807 / std::sqrt(C1815 + 1.);
+    const double C5530 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5531 =
+        ((((2 * ((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                (C3183 - (2 * C3186 - C3189) / std::pow(C3190, 2)) * C5514 +
+            C1834 * (C3183 - (2 * C3186 - C3189) / std::pow(C3190, 2)) *
+                ((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5523) +
+          C5526 * -2 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+              std::pow(C3190, 2)) +
+         C5529 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) /
+             std::pow(C3190, 2)) +
+        C5530 * std::pow((C3174 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * (2 * C3186 - C3189) *
+            2 * C3190 / std::pow(C3190, 4);
+    const double C5532 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5533 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5534 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5533);
+    const double C5535 =
+        (C1809 * C3194 * C5532 + C1834 * C1809 * C3194 * 0.000002 * C1805 / C1804) +
+        ((C3192 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5534;
+    const double C5536 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5537 = (0.02556 * C1809 * (C3196 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5536) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5538 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5539 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5540 =
+        (0.05112 * ((C3199 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5539) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5541 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5542 = ((((C5531 - C5535 * C3200 / C3201) + C5537 * C3200 / (C3198 * C3201)) -
+                           C5538 * C3200 * C3197 / (std::pow(C3198, 2) * C3201)) -
+                          C5540 * (C3195 - C3197 / C3198) / C3201) +
+                         C5541 * (C3195 - C3197 / C3198) * C3200 / std::pow(C3201, 2);
+    const double C5543 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5544 =
+        ((C5435 * C3202 + C5542 * C1833) /
+             std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C5543 * C1833 * C3202 * 4 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C1833 * C3202 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3203 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5545 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5546 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5547 =
+        -0.00000002556 * C1809 / (2 * std::sqrt(sigmaAa) * C3206) -
+        C5546 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3206, 2);
+    const double C5548 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5549 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5548);
+    const double C5550 = C5547 - C5549 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5551 = (2 * ((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3210 * C5545 +
+                          C1834 * C3210 * ((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3205 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5550;
+    const double C5552 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5553 =
+        -0.000001 * C1809 * C5552 + C1834 * -0.000001 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5554 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5555 =
+        C1809 * 0.000002 * C1805 * C5554 - 0.000001 * C1809 * 0.000002 * C1805 * C1834;
+    const double C5556 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5557 =
+        (0.05112 * ((C3216 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5556) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5558 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5559 = (((C5551 - C5553 * C3217 / C3218) + C5555 * C3217 / (C1804 * C3218)) -
+                          C5557 * (C3213 - C3215 / C1804) / C3218) +
+                         C5558 * (C3213 - C3215 / C1804) * C3217 / std::pow(C3218, 2);
+    const double C5560 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5561 =
+        ((C5436 * C3219 + C5559 * C1834) /
+             std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C5560 * C1834 * C3219 * 4 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C1834 * C3219 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3220 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5562 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5563 =
+        ((C1807 * std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5562) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3222 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5564 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5565 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5564);
+    const double C5566 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5567 = (0.02556 * C1809 * (C3226 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5566) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5568 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5569 =
+        (0.05112 * ((C3228 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5568) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5570 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5571 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5572 = 2 * ((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1807 * C5571 +
+                         C1834 * C1807 * ((C3231 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5573 =
+        (((C1832 * C1807 * C3229 / C3230 +
+           (C3229 * C1807 / (2 * std::sqrt(C1815 + 1.) * C3230) -
+            C3232 / (std::sqrt(C1815 + 1.) * std::pow(2 * std::sqrt(C1815 + 1.), 2))) *
+               C1833) +
+          C5569 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C3230) -
+         C5570 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3229 / std::pow(C3230, 2)) +
+        C5572 / (2 * std::sqrt(C1815 + 1.));
+    const double C5574 = (((C3223 * 0.02556 * C1809 * C3225 / (2 * std::sqrt(sigmaAa)) +
+                            C1809 * C3225 * 0.02556 * std::sqrt(sigmaAa) * C5563) +
+                           C3223 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C5565) -
+                          C3233 * C5567) -
+                         C3227 * C5573;
+    const double C5575 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5576 =
+        ((C1807 * std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5575) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3235 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5577 = ((((C5513 - C5544) - C5561) + C5434 * C3234 / std::pow(C3236, 2)) +
+                          C5574 * C1832 / std::pow(C3236, 2)) -
+                         C5576 * C1832 * C3234 * 2 * C3236 / std::pow(C3236, 4);
+    const double C5578 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5579 = (std::pow((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5578) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3238 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5580 = C1832 * -0.00000002556 * C1809 / (C1812 + std::sqrt(C1815 + 1.)) +
+                         C1833 * -0.00000002556 * C1809 /
+                             (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5581 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5582 =
+        ((C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5581 -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1834) +
+         C1832 * 0.02556 * C1809 * (C3241 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.02556 * C1809 * (C3241 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5583 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5584 =
+        0.000004 * C1805 * C5583 + C1834 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5585 = (C3242 * C3244 * C1807 / (std::sqrt(sigmaAa) * C1804) +
+                          C5582 * 2 * std::sqrt(sigmaAa) * C1807 * C3244 / C1804) +
+                         C5584 * C3242 * 2 * std::sqrt(sigmaAa) * C1807 / C1804;
+    const double C5586 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5587 = (std::pow((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5586) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3246 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5588 = ((C5579 * 2 * C3240 + C5580 * 2 * C3239) / std::pow(2 * C3247, 2) -
+                          C5585 / std::pow(2 * C3247, 2)) -
+                         C5587 * (2 * C3239 * C3240 - C3245) * 8 * C3247 / std::pow(2 * C3247, 4);
+    const double C5589 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5590 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5591 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5590);
+    const double C5592 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5593 =
+        -0.00000002556 * C1809 / (2 * std::sqrt(sigmaAa) * C3252) -
+        C5592 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) / std::pow(C3252, 2);
+    const double C5594 = C5591 * C1809 * 0.000002 * C1805 / C1804 - C5593;
+    const double C5595 = (2 * ((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C3254 * C5589 +
+                          C1834 * C3254 * ((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3249 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5594;
+    const double C5596 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5597 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5598 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5597);
+    const double C5599 =
+        (C1809 * C3258 * C5596 + C1834 * C1809 * C3258 * 0.000002 * C1805 / C1804) +
+        ((C3256 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5598;
+    const double C5600 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5601 = (0.02556 * C1809 * (C3260 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5600) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5602 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5603 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5604 =
+        0.000004 * C1805 * C5603 + C1834 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5605 = (((C5595 - C5599 * C3264 / C1804) + C5601 * C3264 / (C3262 * C1804)) -
+                          C5602 * C3264 * C3261 / (std::pow(C3262, 2) * C1804)) -
+                         C5604 * (C3259 - C3261 / C3262) / C1804;
+    const double C5606 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5607 =
+        ((C5435 * C3265 + C5605 * C1833) /
+             std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C5606 * C1833 * C3265 * 4 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C1833 * C3265 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3266 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5608 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5609 =
+        -0.000001 * C1809 * C5608 + C1834 * -0.000001 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5610 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5611 =
+        C1809 * 0.000002 * C1805 * C5610 - 0.000001 * C1809 * 0.000002 * C1805 * C1834;
+    const double C5612 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5613 =
+        0.000004 * C1805 * C5612 + C1834 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5614 =
+        ((C5436 * (C3269 - C3271 / C1804) * C3273 + C5609 * C1834 * C3273) / C1804 -
+         C5611 * C1834 * C3273 / std::pow(C1804, 2)) +
+        C5613 * C1834 * (C3269 - C3271 / C1804) / C1804;
+    const double C5615 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5616 =
+        (C5615 * C3274 * 4 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 8) -
+         C5614 / std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) +
+        C1834 * C3274 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3275 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5617 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5618 =
+        ((C1807 * std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5617) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3277 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5619 = C3278 * -0.00000002556 * C1809 / (2 * std::sqrt(sigmaAa)) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C5618;
+    const double C5620 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5621 = (0.02556 * C1809 * (C3280 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5620) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5622 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5623 =
+        0.000004 * C1805 * C5622 + C1834 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5624 =
+        ((C5621 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3283 + C1832 * C3281 * C1807 * C3283) /
+             C1804 +
+         C1833 * C3281 * C3283 * C1807 / (2 * std::sqrt(C1815 + 1.) * C1804)) +
+        C5623 * C3281 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 / C1804;
+    const double C5625 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5626 =
+        ((C1807 * std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5625) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3285 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5627 =
+        (((((C5588 - C5607) - C5616) + C5434 * (C3279 - C3284) / std::pow(C3286, 2)) +
+          C5619 * C1832 / std::pow(C3286, 2)) -
+         C5624 * C1832 / std::pow(C3286, 2)) -
+        C5626 * C1832 * (C3279 - C3284) * 2 * C3286 / std::pow(C3286, 4);
+    const double C5628 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5629 = (std::pow((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5628) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3288 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5630 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5631 =
+        (0.02556 * C1809 * (C3290 - 0.000001 * C1816) * C5629 + C3289 * 0.02556 * C1809 * C5630) +
+        C3289 * -0.00000002556 * C1809 * C1834;
+    const double C5632 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5633 =
+        ((C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C5632 -
+          0.000001 * C1809 * 0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) * C1834) +
+         C1832 * 0.02556 * C1809 * (C3292 - 0.000001 * C1816) / (C1812 + std::sqrt(C1815 + 1.))) +
+        C1833 * 0.02556 * C1809 * (C3292 - 0.000001 * C1816) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)));
+    const double C5634 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5635 =
+        (0.05112 * ((C3294 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5634) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5636 =
+        (((C3293 * C3295 * C1807 / (std::sqrt(sigmaAa) * (C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+           C5633 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 /
+               ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+          C5635 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1832 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1833 * C3293 * 2 * std::sqrt(sigmaAa) * C1807 * C3295 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C5637 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5638 = (std::pow((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+                              (2 * std::sqrt(sigmaAa)) +
+                          std::sqrt(sigmaAa) * C1807 * 2 *
+                              ((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5637) +
+                         C1834 * std::sqrt(sigmaAa) * C1807 *
+                             ((C3297 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5639 =
+        (((2 * C5631 / ((C1812 + std::sqrt(C1815 + 1.)) * std::pow(2 * C3298, 2)) -
+           C1832 * 2 * C3291 /
+               (std::pow(C1812 + std::sqrt(C1815 + 1.), 2) * std::pow(2 * C3298, 2))) -
+          C1833 * C3291 /
+              (std::sqrt(C1815 + 1.) * std::pow(C1812 + std::sqrt(C1815 + 1.), 2) *
+               std::pow(2 * C3298, 2))) -
+         C5636 / std::pow(2 * C3298, 2)) -
+        C5638 * (2 * C3291 / (C1812 + std::sqrt(C1815 + 1.)) - C3296) * 8 * C3298 /
+            std::pow(2 * C3298, 4);
+    const double C5640 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5641 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5642 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5641);
+    const double C5643 =
+        ((0.02556 * C1809 * C3302 /
+              (2 * std::sqrt(sigmaAa) * (C1812 + std::sqrt(C1815 + 1.)) * C1807) +
+          C5642 * C1809 * 0.02556 * std::sqrt(sigmaAa) /
+              ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1832 * C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1833 * C1809 * C3302 * 0.02556 * std::sqrt(sigmaAa) * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C5644 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5645 = (0.02556 * C1809 * (C3304 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5644) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5646 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5647 =
+        ((-C1833 * C3305 * C1807 / std::sqrt(C1815 + 1.)) / std::pow(C3306, 2) -
+         C5645 * 2 * std::sqrt(C1815 + 1.) * C1807 / std::pow(C3306, 2)) +
+        C5646 * C3305 * 2 * std::sqrt(C1815 + 1.) * C1807 * 2 * C3306 / std::pow(C3306, 4);
+    const double C5648 =
+        ((2 * ((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1.) * (C3303 - C3307) * C5640 +
+          C1834 * (C3303 - C3307) * ((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5643) -
+        std::pow((C3300 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C5647;
+    const double C5649 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5650 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5651 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5650);
+    const double C5652 =
+        (C1809 * C3311 * C5649 + C1834 * C1809 * C3311 * 0.000002 * C1805 / C1804) +
+        ((C3309 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5651;
+    const double C5653 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5654 = (0.02556 * C1809 * (C3313 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5653) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5655 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5656 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5657 =
+        (0.05112 * ((C3316 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5656) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5658 =
+        ((((C5652 * C3317 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+            C5654 * C3317 / (C3315 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+           C5655 * C3317 * C3314 / (std::pow(C3315, 2) * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+          C5657 * (C3312 - C3314 / C3315) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1832 * (C3312 - C3314 / C3315) * C3317 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1833 * (C3312 - C3314 / C3315) * C3317 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C5659 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5660 =
+        (((C5435 * (C3308 - C3318) + C5648 * C1833) /
+              std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+          C5658 * C1833 / std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+         C5659 * C1833 * (C3308 - C3318) * 4 *
+             std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C1833 * (C3308 - C3318) *
+            std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3319 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5661 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5662 = (std::pow((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) *
+                              -0.00000002556 * C1809 / (2 * std::sqrt(sigmaAa)) +
+                          2 * ((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1.) * -0.000001 *
+                              C1809 * 0.02556 * std::sqrt(sigmaAa) * C5661) +
+                         C1834 * -0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) *
+                             ((C3321 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5663 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5664 =
+        -0.000001 * C1809 * C5663 + C1834 * -0.000001 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5665 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5666 =
+        C1809 * 0.000002 * C1805 * C5665 - 0.000001 * C1809 * 0.000002 * C1805 * C1834;
+    const double C5667 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5668 =
+        (0.05112 * ((C3327 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5667) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5669 =
+        (((C5664 * C3328 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) -
+           C5666 * C3328 / (C1804 * (C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+          C5668 * (C3324 - C3326 / C1804) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+         C1832 * (C3324 - C3326 / C1804) * C3328 * C1807 /
+             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+        C1833 * (C3324 - C3326 / C1804) * C3328 * C1807 /
+            (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2));
+    const double C5670 =
+        ((((C3322 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807) - C3329) * C5436 +
+           C5662 * C1834 / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) -
+          C1832 * C1834 * C3322 * C1807 / std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2)) -
+         C1833 * C1834 * C3322 * C1807 /
+             (2 * std::sqrt(C1815 + 1.) * std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2))) -
+        C1834 * C5669;
+    const double C5671 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5672 =
+        (C5670 / std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 4) -
+         C5671 * C3330 * 4 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) /
+             std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 8)) -
+        C1834 * C3330 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3331 + 0.000002 * C1816 * C1805 / C1804) + 1., 8));
+    const double C5673 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5674 = (0.02556 * C1809 * (C3333 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5673) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5675 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5676 =
+        (0.05112 * ((C3335 + 0.000002 * C1816 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaAa)) +
+         0.05112 * std::sqrt(sigmaAa) * C5675) +
+        C1834 * 0.05112 * std::sqrt(sigmaAa) * 0.000002 * C1805 / C1804;
+    const double C5677 = (C1832 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C1807 * C3336 -
+                                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807) +
+                          C1833 * ((C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807 /
+                                       (2 * std::sqrt(C1815 + 1.)) -
+                                   (C1812 + std::sqrt(C1815 + 1.)) * C1807 * C3336 * C1807 /
+                                       (2 * std::sqrt(C1815 + 1.)))) /
+                             std::pow((C1812 + std::sqrt(C1815 + 1.)) * C1807, 2) +
+                         C5676;
+    const double C5678 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5679 = C1807 * 2 * ((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5678 +
+                         C1834 * C1807 * ((C3338 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5680 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5681 =
+        ((C1807 * std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5680) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3340 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5682 =
+        ((((((C5639 - C5660) - C5672) - C5434 * C3334 * (C3337 + C3339) / std::pow(C3341, 2)) -
+           C5674 * C1832 * (C3337 + C3339) / std::pow(C3341, 2)) -
+          C5677 * C1832 * C3334 / std::pow(C3341, 2)) -
+         C5679 * C1832 * C3334 / std::pow(C3341, 2)) +
+        C5681 * C1832 * C3334 * (C3337 + C3339) * 2 * C3341 / std::pow(C3341, 4);
+    const double C5683 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5684 = (C1814 * C1815 * 2.7077715630662916 * std::exp(-1.6455307846 * C1815) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815)) *
+                         C1833;
+    const double C5685 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1815) * C1833 + C5684);
+    const double C5686 =
+        (C1809 * C3345 * C5683 + C1834 * C1809 * C3345 * 0.000002 * C1805 / C1804) +
+        ((C3343 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C1809 * C5685;
+    const double C5687 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5688 = (0.02556 * C1809 * (C3347 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5687) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5689 = C1833 * C1807 * (std::sqrt(C1815 + 1.) + (C1812 + std::sqrt(C1815 + 1.))) /
+                             std::sqrt(C1815 + 1.) +
+                         2 * std::sqrt(C1815 + 1.) * C1807 * C1832;
+    const double C5690 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5691 =
+        (((C5686 / std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+           C5688 / (C3349 * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) +
+          C5689 * C3348 /
+              (std::pow(C3349, 2) * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C5690 * (C3346 - C3348 / C3349) * 2 * ((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1834 * (C3346 - C3348 / C3349) * ((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3350 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C5692 =
+        (((((((C5498 + C1833 * C5577) + C3237 * C5435) + C1834 * C5627) + C3287 * C5436) +
+           C1832 * C5682) +
+          C3342 * C5434) -
+         C3101 * C5691) -
+        (C3351 + 0.) * C5441;
+    const double C5693 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5694 =
+        -0.000001 * C1809 * C5693 + C1834 * -0.000001 * C1809 * 0.000002 * C1805 / C1804;
+    const double C5695 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5696 =
+        C1809 * 0.000002 * C1805 * C5695 - 0.000001 * C1809 * 0.000002 * C1805 * C1834;
+    const double C5697 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5698 =
+        ((C5694 / std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) -
+          C5696 / (C1804 * std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 2))) -
+         C5697 * (C3354 - C3356 / C1804) * 2 * ((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1.) /
+             std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 4)) -
+        C1834 * (C3354 - C3356 / C1804) * ((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3357 + 0.000002 * C1816 * C1805 / C1804) + 1., 4));
+    const double C5699 =
+        (0.00426 - (C1814 * C1815 * -1.6455307846 * std::exp(-1.6455307846 * C1815) +
+                    C1814 * std::exp(-1.6455307846 * C1815))) *
+        C1833;
+    const double C5700 = (0.02556 * C1809 * (C3359 - 0.000001 * C1816) / (2 * std::sqrt(sigmaAa)) +
+                          C1809 * 0.02556 * std::sqrt(sigmaAa) * C5699) -
+                         0.000001 * C1809 * 0.02556 * std::sqrt(sigmaAa) * C1834;
+    const double C5701 =
+        (0.02556 * std::log(C1812 + std::sqrt(C1815 + 1.)) / (2 * std::sqrt(sigmaAa) * C1807) +
+         C1832 * 0.02556 * std::sqrt(sigmaAa) / ((C1812 + std::sqrt(C1815 + 1.)) * C1807)) +
+        C1833 * 0.02556 * std::sqrt(sigmaAa) /
+            (2 * std::sqrt(C1815 + 1.) * (C1812 + std::sqrt(C1815 + 1.)) * C1807);
+    const double C5702 =
+        ((C1807 * std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1832 +
+          C1833 * std::pow((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1., 2) * C1807 /
+              (2 * std::sqrt(C1815 + 1.))) +
+         (C1812 + std::sqrt(C1815 + 1.)) * C1807 * 2 *
+             ((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1.) * C5701) +
+        C1834 * (C1812 + std::sqrt(C1815 + 1.)) * C1807 *
+            ((C3361 + 0.000002 * C1816 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5703 =
+        ((((C5692 - C3102 * C5698) - (C3358 + 0.) * C5442) + C5700 * C3100 / C3362) -
+         C5702 * C3100 * C3360 / std::pow(C3362, 2)) +
+        (C3360 / C3362 - 0.) * C5440;
+    tensor.upper[9] = C5703;
+
+    tensor.upper[15] = 0;
+
+    tensor.upper[25] = 0;
+
+    tensor.upper[18] = 0;
+
+    tensor.upper[28] = 0;
+
+    tensor.upper[32] = 0;
+
+    tensor.upper[19] = 0;
+
+    tensor.upper[29] = 0;
+
+    tensor.upper[33] = 0;
+
+    const double C5710 =
+        (-C1808 / std::sqrt(sigmaBb)) / std::pow(2 * std::sqrt(sigmaBb) * C1808, 2);
+    const double C5711 = 2 * std::pow(C1835, 2) + 2 * C1813 * C5710;
+    const double C5712 =
+        10.1184 * std::pow(C1813, 1.72) * std::pow(C1835, 2) + 3.72 * std::pow(C1813, 2.72) * C5710;
+    const double C5716 =
+        (std::pow(2 * std::sqrt(sigmaBb) * C1808, 2) * C1808 / (2 * std::sqrt(sigmaBb) * sigmaBb) -
+         (-2 * std::sqrt(sigmaBb) * C1808 * 2 * C1808 * C1808 / std::sqrt(sigmaBb)) /
+             std::sqrt(sigmaBb)) /
+        std::pow(2 * std::sqrt(sigmaBb) * C1808, 4);
+    const double C5717 = (4 * C1835 * C5710 + 2 * C3640 * C1835) + 2 * C1813 * C5716;
+    const double C5718 = ((0.17403648e2 * std::pow(C1813, 0.72) * std::pow(C1835, 2) +
+                           10.1184 * std::pow(C1813, 1.72) * C3640) *
+                              C1835 +
+                          10.1184 * std::pow(C1813, 1.72) * 2 * C1835 * C5710) +
+                         3.72 * std::pow(C1813, 2.72) * C5716;
+    const double C5719 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5720 =
+        ((C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5719 -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1837) +
+         C1835 * 0.02556 * C1810 * (C3643 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.02556 * C1810 * (C3643 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5721 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5722 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5721 +
+          C1837 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1835 * 0.05112 * ((C3645 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.05112 * ((C3645 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5723 = (std::sqrt(sigmaBb) * C1808 * C3646 * C1808 / std::sqrt(sigmaBb) -
+                          std::sqrt(sigmaBb) * C1808 * C3646 * C1808 / std::sqrt(sigmaBb)) /
+                             std::pow(2 * std::sqrt(sigmaBb) * C1808, 2) +
+                         C5722 * std::sqrt(sigmaBb) * C1808 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5724 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5725 = 2 * ((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C5724 +
+                         C1837 * C1808 * ((C3648 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5726 =
+        -(C5725 * C3644 / std::sqrt(sigmaBb) +
+          (2 * C3644 * C5723 +
+           (2 * (C3647 + C3649 / (2 * std::sqrt(sigmaBb))) * C5720 +
+            C3644 * -2 * C3649 / (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb), 2)))));
+    const double C5727 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5728 = (std::pow((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5727) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3651 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5729 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5730 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5731 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5730);
+    const double C5732 = (C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5731 +
+                          C1835 * 0.02556 * C1810 * C3655 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1836 * 0.02556 * C1810 * C3655 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5733 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5734 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5735 = ((C5733 * 0.02556 * C1810 / (2 * std::sqrt(sigmaBb) * C3658) -
+                           0.02556 * C1810 * (C3657 - 0.000001 * C1818) * C3658 /
+                               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C3658, 2))) +
+                          C1837 * -0.00000002556 * C1810 / (2 * std::sqrt(sigmaBb) * C3658)) -
+                         C5734 * 0.02556 * C1810 * (C3657 - 0.000001 * C1818) * 2 *
+                             std::sqrt(sigmaBb) / std::pow(2 * std::sqrt(sigmaBb) * C3658, 2);
+    const double C5736 =
+        (((2 * ((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+               (C3656 / (2 * std::sqrt(sigmaBb) * C1808) - C3659) * C5729 -
+           std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C3656 * C1808 /
+               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C1808, 2))) +
+          C1837 * (C3656 / (2 * std::sqrt(sigmaBb) * C1808) - C3659) *
+              ((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+         C5732 * std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+             (2 * std::sqrt(sigmaBb) * C1808)) -
+        std::pow((C3653 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5735;
+    const double C5737 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5738 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5739 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5738);
+    const double C5740 =
+        (C1810 * C3663 * C5737 + C1837 * C1810 * C3663 * 0.000002 * C1805 / C1804) +
+        ((C3661 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5739;
+    const double C5741 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5742 = (0.02556 * C1810 * (C3665 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5741) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5743 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5744 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5745 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5744 +
+          C1837 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1835 * 0.05112 * ((C3668 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.05112 * ((C3668 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5746 =
+        (((C5740 * C3669 / (2 * std::sqrt(sigmaBb) * C1808) -
+           (C3664 - C3666 / C3667) * C3669 * C1808 /
+               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C1808, 2))) -
+          C5742 * C3669 / (C3667 * 2 * std::sqrt(sigmaBb) * C1808)) +
+         C5743 * C3669 * C3666 / (std::pow(C3667, 2) * 2 * std::sqrt(sigmaBb) * C1808)) +
+        C5745 * (C3664 - C3666 / C3667) / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5747 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5748 =
+        (((C5711 * (C3660 - C3670) + C5736 * C1836) /
+              std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C5746 * C1836 / std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C5747 * C1836 * (C3660 - C3670) * 4 *
+             std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C1836 * (C3660 - C3670) *
+            std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3671 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5749 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5750 = C1835 * -0.00000002556 * C1810 / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1836 * -0.00000002556 * C1810 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5751 = (2 * ((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3674 * C5749 +
+                          C1837 * C3674 * ((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3673 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5750;
+    const double C5752 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5753 =
+        -0.000001 * C1810 * C5752 + C1837 * -0.000001 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5754 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5755 =
+        C1810 * 0.000002 * C1805 * C5754 - 0.000001 * C1810 * 0.000002 * C1805 * C1837;
+    const double C5756 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5757 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5756 +
+          C1837 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1835 * 0.05112 * ((C3680 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.05112 * ((C3680 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5758 = ((C5753 * C3681 / (2 * std::sqrt(sigmaBb) * C1808) -
+                           (C3677 - C3679 / C1804) * C3681 * C1808 /
+                               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C1808, 2))) -
+                          C5755 * C3681 / (C1804 * 2 * std::sqrt(sigmaBb) * C1808)) +
+                         C5757 * (C3677 - C3679 / C1804) / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5759 = (((C3675 / (2 * std::sqrt(sigmaBb) * C1808) - C3682) * C5712 -
+                           C1837 * C3675 * C1808 /
+                               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C1808, 2))) +
+                          C5751 * C1837 / (2 * std::sqrt(sigmaBb) * C1808)) -
+                         C1837 * C5758;
+    const double C5760 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5761 =
+        (C5759 / std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5760 * C3683 * 4 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C3683 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3684 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5762 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5763 =
+        ((C1808 * std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5762) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3686 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5764 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5765 =
+        (0.02556 * C1810 * (C3688 - 0.000001 * C1818) * C5763 + C3687 * 0.02556 * C1810 * C5764) +
+        C3687 * -0.00000002556 * C1810 * C1837;
+    const double C5766 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5767 = (0.02556 * C1810 * (C3690 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5766) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5768 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5769 =
+        ((0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5768 +
+          C1837 * 0.05112 * std::log(C1813 + std::sqrt(C1817 + 1.)) * 0.000002 * C1805 / C1804) +
+         C1835 * 0.05112 * ((C3692 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.05112 * ((C3692 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5770 =
+        (((C5767 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3693 /
+               (2 * std::sqrt(sigmaBb) * C1808) -
+           C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3693 * C1808 /
+               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb) * C1808, 2))) +
+          C1835 * C3691 * C1808 * C3693 / (2 * std::sqrt(sigmaBb) * C1808)) +
+         C1836 * C3691 * C3693 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * 2 * std::sqrt(sigmaBb) * C1808)) +
+        C5769 * C3691 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / (2 * std::sqrt(sigmaBb) * C1808);
+    const double C5771 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5772 =
+        ((C1808 * std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5771) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3695 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5773 =
+        (((C5710 * (C3689 / (2 * std::sqrt(sigmaBb)) - C3694) / std::pow(C3696, 2) -
+           C1835 * C3689 /
+               (std::sqrt(sigmaBb) * std::pow(2 * std::sqrt(sigmaBb), 2) * std::pow(C3696, 2))) +
+          C5765 * C1835 / (2 * std::sqrt(sigmaBb) * std::pow(C3696, 2))) -
+         C5770 * C1835 / std::pow(C3696, 2)) -
+        C5772 * C1835 * (C3689 / (2 * std::sqrt(sigmaBb)) - C3694) * 2 * C3696 / std::pow(C3696, 4);
+    const double C5774 =
+        (((C5726 / std::pow(2 * C3652, 2) - C5728 * C3650 * 8 * C3652 / std::pow(2 * C3652, 4)) -
+          C5748) -
+         C5761) +
+        C5773;
+    const double C5775 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5776 = (std::pow((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5775) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3699 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5777 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5778 =
+        ((C5777 * 0.02556 * C1810 + C1837 * -0.00000002556 * C1810) /
+             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.))) -
+         C1836 * 0.02556 * C1810 * (C3701 - 0.000001 * C1818) *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (std::sqrt(C1817 + 1.) *
+              std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2))) -
+        C1835 * 0.02556 * C1810 * (C3701 - 0.000001 * C1818) * 2 * std::sqrt(C1817 + 1.) /
+            std::pow(2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)), 2);
+    const double C5779 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5780 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5779);
+    const double C5781 = (C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5780 +
+                          C1835 * 0.02556 * C1810 * C3704 / (C1813 + std::sqrt(C1817 + 1.))) +
+                         C1836 * 0.02556 * C1810 * C3704 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5782 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5783 =
+        ((C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5782 -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1837) +
+         C1835 * 0.02556 * C1810 * (C3706 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.02556 * C1810 * (C3706 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5784 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5785 =
+        (0.05112 * ((C3708 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5784) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5786 =
+        (((C3707 * C3709 * C1808 /
+               (2 * std::sqrt(sigmaBb) * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) *
+                C1808) +
+           C5783 * std::sqrt(sigmaBb) * C1808 * C3709 /
+               (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+          C5785 * C3707 * std::sqrt(sigmaBb) * C1808 /
+              (std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1836 * C3707 * std::sqrt(sigmaBb) * C1808 * C3709 * C1808 *
+             (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             (2 * std::sqrt(C1817 + 1.) *
+              std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1835 * C3707 * std::sqrt(sigmaBb) * C1808 * C3709 * std::sqrt(C1817 + 1.) * C1808 /
+            std::pow(std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808, 2);
+    const double C5787 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5788 = (std::pow((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5787) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3711 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5789 =
+        (((C5776 * 2 * (C3702 + C3705) + C5778 * 2 * C3700) + C5781 * 2 * C3700) /
+             std::pow(2 * C3712, 2) -
+         C5786 / std::pow(2 * C3712, 2)) -
+        C5788 * (2 * C3700 * (C3702 + C3705) - C3710) * 8 * C3712 / std::pow(2 * C3712, 4);
+    const double C5790 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5791 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5792 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5791);
+    const double C5793 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5794 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5795 = (C1814 * C1817 * -4.4557214646900432 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5796 =
+        C5795 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1836;
+    const double C5797 =
+        C5796 + C1814 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) * C1836;
+    const double C5798 =
+        (C1810 * C3721 * C5794 + C1837 * C1810 * C3721 * 0.000002 * C1805 / C1804) +
+        ((C3718 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5797;
+    const double C5799 =
+        ((0.02556 * C1810 * C3716 / (2 * std::sqrt(sigmaBb) * C3717) +
+          C5792 * C1810 * 0.02556 * std::sqrt(sigmaBb) / C3717) -
+         C5793 * C1810 * C3716 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3717, 2)) -
+        C5798;
+    const double C5800 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5801 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5800);
+    const double C5802 =
+        ((std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 0.02556 * C1810 *
+              C3725 / (2 * std::sqrt(sigmaBb)) +
+          C1836 * C1810 * C3725 * 0.02556 * std::sqrt(sigmaBb) * C1808 *
+              (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+              (2 * std::sqrt(C1817 + 1.))) +
+         std::sqrt(C1817 + 1.) * C1808 * C1810 * C3725 * 0.02556 * std::sqrt(sigmaBb) * C1835) +
+        std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1810 * 0.02556 *
+            std::sqrt(sigmaBb) * C5801;
+    const double C5803 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5804 = (0.02556 * C1810 * (C3727 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5803) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5805 =
+        (C5804 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+             std::sqrt(C1817 + 1.) +
+         C1836 *
+             (std::sqrt(C1817 + 1.) * C3728 * C1808 / std::sqrt(C1817 + 1.) -
+              C3728 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                  (2 * std::sqrt(C1817 + 1.))) /
+             (C1817 + 1.)) +
+        C1835 * C3728 * C1808 / std::sqrt(C1817 + 1.);
+    const double C5806 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5807 =
+        ((((2 * ((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                (C3723 - (2 * C3726 - C3729) / std::pow(C3730, 2)) * C5790 +
+            C1837 * (C3723 - (2 * C3726 - C3729) / std::pow(C3730, 2)) *
+                ((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804) +
+           std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5799) +
+          C5802 * -2 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+              std::pow(C3730, 2)) +
+         C5805 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) /
+             std::pow(C3730, 2)) +
+        C5806 * std::pow((C3714 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * (2 * C3726 - C3729) *
+            2 * C3730 / std::pow(C3730, 4);
+    const double C5808 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5809 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5810 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5809);
+    const double C5811 =
+        (C1810 * C3734 * C5808 + C1837 * C1810 * C3734 * 0.000002 * C1805 / C1804) +
+        ((C3732 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5810;
+    const double C5812 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5813 = (0.02556 * C1810 * (C3736 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5812) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5814 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5815 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5816 =
+        (0.05112 * ((C3739 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5815) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5817 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5818 = ((((C5807 - C5811 * C3740 / C3741) + C5813 * C3740 / (C3738 * C3741)) -
+                           C5814 * C3740 * C3737 / (std::pow(C3738, 2) * C3741)) -
+                          C5816 * (C3735 - C3737 / C3738) / C3741) +
+                         C5817 * (C3735 - C3737 / C3738) * C3740 / std::pow(C3741, 2);
+    const double C5819 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5820 =
+        ((C5711 * C3742 + C5818 * C1836) /
+             std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5819 * C1836 * C3742 * 4 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C1836 * C3742 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3743 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5821 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5822 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5823 =
+        -0.00000002556 * C1810 / (2 * std::sqrt(sigmaBb) * C3746) -
+        C5822 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3746, 2);
+    const double C5824 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5825 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5824);
+    const double C5826 = C5823 - C5825 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5827 = (2 * ((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3750 * C5821 +
+                          C1837 * C3750 * ((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3745 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5826;
+    const double C5828 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5829 =
+        -0.000001 * C1810 * C5828 + C1837 * -0.000001 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5830 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5831 =
+        C1810 * 0.000002 * C1805 * C5830 - 0.000001 * C1810 * 0.000002 * C1805 * C1837;
+    const double C5832 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5833 =
+        (0.05112 * ((C3756 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5832) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5834 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5835 = (((C5827 - C5829 * C3757 / C3758) + C5831 * C3757 / (C1804 * C3758)) -
+                          C5833 * (C3753 - C3755 / C1804) / C3758) +
+                         C5834 * (C3753 - C3755 / C1804) * C3757 / std::pow(C3758, 2);
+    const double C5836 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5837 =
+        ((C5712 * C3759 + C5835 * C1837) /
+             std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5836 * C1837 * C3759 * 4 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C1837 * C3759 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3760 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5838 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5839 =
+        ((C1808 * std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5838) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3762 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5840 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5841 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5840);
+    const double C5842 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5843 = (0.02556 * C1810 * (C3766 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5842) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5844 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5845 =
+        (0.05112 * ((C3768 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5844) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5846 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5847 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5848 = 2 * ((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1808 * C5847 +
+                         C1837 * C1808 * ((C3771 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5849 =
+        (((C1835 * C1808 * C3769 / C3770 +
+           (C3769 * C1808 / (2 * std::sqrt(C1817 + 1.) * C3770) -
+            C3772 / (std::sqrt(C1817 + 1.) * std::pow(2 * std::sqrt(C1817 + 1.), 2))) *
+               C1836) +
+          C5845 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C3770) -
+         C5846 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3769 / std::pow(C3770, 2)) +
+        C5848 / (2 * std::sqrt(C1817 + 1.));
+    const double C5850 = (((C3763 * 0.02556 * C1810 * C3765 / (2 * std::sqrt(sigmaBb)) +
+                            C1810 * C3765 * 0.02556 * std::sqrt(sigmaBb) * C5839) +
+                           C3763 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C5841) -
+                          C3773 * C5843) -
+                         C3767 * C5849;
+    const double C5851 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5852 =
+        ((C1808 * std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5851) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3775 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5853 = ((((C5789 - C5820) - C5837) + C5710 * C3774 / std::pow(C3776, 2)) +
+                          C5850 * C1835 / std::pow(C3776, 2)) -
+                         C5852 * C1835 * C3774 * 2 * C3776 / std::pow(C3776, 4);
+    const double C5854 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5855 = (std::pow((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5854) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3778 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5856 = C1835 * -0.00000002556 * C1810 / (C1813 + std::sqrt(C1817 + 1.)) +
+                         C1836 * -0.00000002556 * C1810 /
+                             (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5857 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5858 =
+        ((C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5857 -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1837) +
+         C1835 * 0.02556 * C1810 * (C3781 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.02556 * C1810 * (C3781 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5859 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5860 =
+        0.000004 * C1805 * C5859 + C1837 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5861 = (C3782 * C3784 * C1808 / (std::sqrt(sigmaBb) * C1804) +
+                          C5858 * 2 * std::sqrt(sigmaBb) * C1808 * C3784 / C1804) +
+                         C5860 * C3782 * 2 * std::sqrt(sigmaBb) * C1808 / C1804;
+    const double C5862 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5863 = (std::pow((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5862) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3786 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5864 = ((C5855 * 2 * C3780 + C5856 * 2 * C3779) / std::pow(2 * C3787, 2) -
+                          C5861 / std::pow(2 * C3787, 2)) -
+                         C5863 * (2 * C3779 * C3780 - C3785) * 8 * C3787 / std::pow(2 * C3787, 4);
+    const double C5865 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5866 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5867 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5866);
+    const double C5868 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5869 =
+        -0.00000002556 * C1810 / (2 * std::sqrt(sigmaBb) * C3792) -
+        C5868 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) / std::pow(C3792, 2);
+    const double C5870 = C5867 * C1810 * 0.000002 * C1805 / C1804 - C5869;
+    const double C5871 = (2 * ((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C3794 * C5865 +
+                          C1837 * C3794 * ((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                              0.000004 * C1805 / C1804) +
+                         std::pow((C3789 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5870;
+    const double C5872 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5873 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5874 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5873);
+    const double C5875 =
+        (C1810 * C3798 * C5872 + C1837 * C1810 * C3798 * 0.000002 * C1805 / C1804) +
+        ((C3796 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5874;
+    const double C5876 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5877 = (0.02556 * C1810 * (C3800 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5876) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5878 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5879 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5880 =
+        0.000004 * C1805 * C5879 + C1837 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5881 = (((C5871 - C5875 * C3804 / C1804) + C5877 * C3804 / (C3802 * C1804)) -
+                          C5878 * C3804 * C3801 / (std::pow(C3802, 2) * C1804)) -
+                         C5880 * (C3799 - C3801 / C3802) / C1804;
+    const double C5882 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5883 =
+        ((C5711 * C3805 + C5881 * C1836) /
+             std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5882 * C1836 * C3805 * 4 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C1836 * C3805 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) *
+            0.000008 * C1805 /
+            (C1804 * std::pow((C3806 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5884 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5885 =
+        -0.000001 * C1810 * C5884 + C1837 * -0.000001 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5886 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5887 =
+        C1810 * 0.000002 * C1805 * C5886 - 0.000001 * C1810 * 0.000002 * C1805 * C1837;
+    const double C5888 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5889 =
+        0.000004 * C1805 * C5888 + C1837 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5890 =
+        ((C5712 * (C3809 - C3811 / C1804) * C3813 + C5885 * C1837 * C3813) / C1804 -
+         C5887 * C1837 * C3813 / std::pow(C1804, 2)) +
+        C5889 * C1837 * (C3809 - C3811 / C1804) / C1804;
+    const double C5891 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5892 =
+        (C5891 * C3814 * 4 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 8) -
+         C5890 / std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) +
+        C1837 * C3814 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3815 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5893 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5894 =
+        ((C1808 * std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5893) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3817 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5895 = C3818 * -0.00000002556 * C1810 / (2 * std::sqrt(sigmaBb)) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C5894;
+    const double C5896 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5897 = (0.02556 * C1810 * (C3820 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5896) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5898 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5899 =
+        0.000004 * C1805 * C5898 + C1837 * 0.000000000008 * std::pow(C1805, 2) / C1804;
+    const double C5900 =
+        ((C5897 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3823 + C1835 * C3821 * C1808 * C3823) /
+             C1804 +
+         C1836 * C3821 * C3823 * C1808 / (2 * std::sqrt(C1817 + 1.) * C1804)) +
+        C5899 * C3821 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 / C1804;
+    const double C5901 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5902 =
+        ((C1808 * std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5901) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3825 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5903 =
+        (((((C5864 - C5883) - C5892) + C5710 * (C3819 - C3824) / std::pow(C3826, 2)) +
+          C5895 * C1835 / std::pow(C3826, 2)) -
+         C5900 * C1835 / std::pow(C3826, 2)) -
+        C5902 * C1835 * (C3819 - C3824) * 2 * C3826 / std::pow(C3826, 4);
+    const double C5904 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5905 = (std::pow((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5904) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3828 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5906 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5907 =
+        (0.02556 * C1810 * (C3830 - 0.000001 * C1818) * C5905 + C3829 * 0.02556 * C1810 * C5906) +
+        C3829 * -0.00000002556 * C1810 * C1837;
+    const double C5908 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5909 =
+        ((C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C5908 -
+          0.000001 * C1810 * 0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) * C1837) +
+         C1835 * 0.02556 * C1810 * (C3832 - 0.000001 * C1818) / (C1813 + std::sqrt(C1817 + 1.))) +
+        C1836 * 0.02556 * C1810 * (C3832 - 0.000001 * C1818) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)));
+    const double C5910 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5911 =
+        (0.05112 * ((C3834 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5910) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5912 =
+        (((C3833 * C3835 * C1808 / (std::sqrt(sigmaBb) * (C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+           C5909 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 /
+               ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+          C5911 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1835 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1836 * C3833 * 2 * std::sqrt(sigmaBb) * C1808 * C3835 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5913 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5914 = (std::pow((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+                              (2 * std::sqrt(sigmaBb)) +
+                          std::sqrt(sigmaBb) * C1808 * 2 *
+                              ((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5913) +
+                         C1837 * std::sqrt(sigmaBb) * C1808 *
+                             ((C3837 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5915 =
+        (((2 * C5907 / ((C1813 + std::sqrt(C1817 + 1.)) * std::pow(2 * C3838, 2)) -
+           C1835 * 2 * C3831 /
+               (std::pow(C1813 + std::sqrt(C1817 + 1.), 2) * std::pow(2 * C3838, 2))) -
+          C1836 * C3831 /
+              (std::sqrt(C1817 + 1.) * std::pow(C1813 + std::sqrt(C1817 + 1.), 2) *
+               std::pow(2 * C3838, 2))) -
+         C5912 / std::pow(2 * C3838, 2)) -
+        C5914 * (2 * C3831 / (C1813 + std::sqrt(C1817 + 1.)) - C3836) * 8 * C3838 /
+            std::pow(2 * C3838, 4);
+    const double C5916 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5917 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5918 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5917);
+    const double C5919 =
+        ((0.02556 * C1810 * C3842 /
+              (2 * std::sqrt(sigmaBb) * (C1813 + std::sqrt(C1817 + 1.)) * C1808) +
+          C5918 * C1810 * 0.02556 * std::sqrt(sigmaBb) /
+              ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1835 * C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1836 * C1810 * C3842 * 0.02556 * std::sqrt(sigmaBb) * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5920 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5921 = (0.02556 * C1810 * (C3844 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5920) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5922 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5923 =
+        ((-C1836 * C3845 * C1808 / std::sqrt(C1817 + 1.)) / std::pow(C3846, 2) -
+         C5921 * 2 * std::sqrt(C1817 + 1.) * C1808 / std::pow(C3846, 2)) +
+        C5922 * C3845 * 2 * std::sqrt(C1817 + 1.) * C1808 * 2 * C3846 / std::pow(C3846, 4);
+    const double C5924 =
+        ((2 * ((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * (C3843 - C3847) * C5916 +
+          C1837 * (C3843 - C3847) * ((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 *
+              C1805 / C1804) +
+         std::pow((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5919) -
+        std::pow((C3840 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C5923;
+    const double C5925 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5926 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5927 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5926);
+    const double C5928 =
+        (C1810 * C3851 * C5925 + C1837 * C1810 * C3851 * 0.000002 * C1805 / C1804) +
+        ((C3849 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5927;
+    const double C5929 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5930 = (0.02556 * C1810 * (C3853 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5929) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5931 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5932 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5933 =
+        (0.05112 * ((C3856 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5932) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5934 =
+        ((((C5928 * C3857 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+            C5930 * C3857 / (C3855 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+           C5931 * C3857 * C3854 / (std::pow(C3855, 2) * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+          C5933 * (C3852 - C3854 / C3855) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1835 * (C3852 - C3854 / C3855) * C3857 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1836 * (C3852 - C3854 / C3855) * C3857 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5935 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5936 =
+        (((C5711 * (C3848 - C3858) + C5924 * C1836) /
+              std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+          C5934 * C1836 / std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+         C5935 * C1836 * (C3848 - C3858) * 4 *
+             std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C1836 * (C3848 - C3858) *
+            std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 * C1805 /
+            (C1804 * std::pow((C3859 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5937 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5938 = (std::pow((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) *
+                              -0.00000002556 * C1810 / (2 * std::sqrt(sigmaBb)) +
+                          2 * ((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1.) * -0.000001 *
+                              C1810 * 0.02556 * std::sqrt(sigmaBb) * C5937) +
+                         C1837 * -0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) *
+                             ((C3861 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 /
+                             C1804;
+    const double C5939 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5940 =
+        -0.000001 * C1810 * C5939 + C1837 * -0.000001 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5941 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5942 =
+        C1810 * 0.000002 * C1805 * C5941 - 0.000001 * C1810 * 0.000002 * C1805 * C1837;
+    const double C5943 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5944 =
+        (0.05112 * ((C3867 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5943) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5945 =
+        (((C5940 * C3868 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) -
+           C5942 * C3868 / (C1804 * (C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+          C5944 * (C3864 - C3866 / C1804) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+         C1835 * (C3864 - C3866 / C1804) * C3868 * C1808 /
+             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+        C1836 * (C3864 - C3866 / C1804) * C3868 * C1808 /
+            (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2));
+    const double C5946 =
+        ((((C3862 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808) - C3869) * C5712 +
+           C5938 * C1837 / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) -
+          C1835 * C1837 * C3862 * C1808 / std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2)) -
+         C1836 * C1837 * C3862 * C1808 /
+             (2 * std::sqrt(C1817 + 1.) * std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2))) -
+        C1837 * C5945;
+    const double C5947 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5948 =
+        (C5946 / std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 4) -
+         C5947 * C3870 * 4 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) /
+             std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 8)) -
+        C1837 * C3870 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 3) * 0.000008 *
+            C1805 / (C1804 * std::pow((C3871 + 0.000002 * C1818 * C1805 / C1804) + 1., 8));
+    const double C5949 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5950 = (0.02556 * C1810 * (C3873 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5949) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5951 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5952 =
+        (0.05112 * ((C3875 + 0.000002 * C1818 * C1805 / C1804) + 1.) / (2 * std::sqrt(sigmaBb)) +
+         0.05112 * std::sqrt(sigmaBb) * C5951) +
+        C1837 * 0.05112 * std::sqrt(sigmaBb) * 0.000002 * C1805 / C1804;
+    const double C5953 = (C1835 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C1808 * C3876 -
+                                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808) +
+                          C1836 * ((C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808 /
+                                       (2 * std::sqrt(C1817 + 1.)) -
+                                   (C1813 + std::sqrt(C1817 + 1.)) * C1808 * C3876 * C1808 /
+                                       (2 * std::sqrt(C1817 + 1.)))) /
+                             std::pow((C1813 + std::sqrt(C1817 + 1.)) * C1808, 2) +
+                         C5952;
+    const double C5954 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5955 = C1808 * 2 * ((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5954 +
+                         C1837 * C1808 * ((C3878 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+                             0.000004 * C1805 / C1804;
+    const double C5956 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5957 =
+        ((C1808 * std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5956) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3880 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5958 =
+        ((((((C5915 - C5936) - C5948) - C5710 * C3874 * (C3877 + C3879) / std::pow(C3881, 2)) -
+           C5950 * C1835 * (C3877 + C3879) / std::pow(C3881, 2)) -
+          C5953 * C1835 * C3874 / std::pow(C3881, 2)) -
+         C5955 * C1835 * C3874 / std::pow(C3881, 2)) +
+        C5957 * C1835 * C3874 * (C3877 + C3879) * 2 * C3881 / std::pow(C3881, 4);
+    const double C5959 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5960 = (C1814 * C1817 * 2.7077715630662916 * std::exp(-1.6455307846 * C1817) +
+                          C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817)) *
+                         C1836;
+    const double C5961 = -(C1814 * -1.6455307846 * std::exp(-1.6455307846 * C1817) * C1836 + C5960);
+    const double C5962 =
+        (C1810 * C3885 * C5959 + C1837 * C1810 * C3885 * 0.000002 * C1805 / C1804) +
+        ((C3883 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C1810 * C5961;
+    const double C5963 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5964 = (0.02556 * C1810 * (C3887 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5963) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5965 = C1836 * C1808 * (std::sqrt(C1817 + 1.) + (C1813 + std::sqrt(C1817 + 1.))) /
+                             std::sqrt(C1817 + 1.) +
+                         2 * std::sqrt(C1817 + 1.) * C1808 * C1835;
+    const double C5966 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5967 =
+        (((C5962 / std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+           C5964 / (C3889 * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) +
+          C5965 * C3888 /
+              (std::pow(C3889, 2) * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5966 * (C3886 - C3888 / C3889) * 2 * ((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1837 * (C3886 - C3888 / C3889) * ((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3890 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5968 =
+        (((((((C5774 + C1836 * C5853) + C3777 * C5711) + C1837 * C5903) + C3827 * C5712) +
+           C1835 * C5958) +
+          C3882 * C5710) -
+         C3641 * C5967) -
+        (C3891 + 0.) * C5717;
+    const double C5969 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5970 =
+        -0.000001 * C1810 * C5969 + C1837 * -0.000001 * C1810 * 0.000002 * C1805 / C1804;
+    const double C5971 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5972 =
+        C1810 * 0.000002 * C1805 * C5971 - 0.000001 * C1810 * 0.000002 * C1805 * C1837;
+    const double C5973 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5974 =
+        ((C5970 / std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) -
+          C5972 / (C1804 * std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 2))) -
+         C5973 * (C3894 - C3896 / C1804) * 2 * ((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1.) /
+             std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 4)) -
+        C1837 * (C3894 - C3896 / C1804) * ((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1.) *
+            0.000004 * C1805 /
+            (C1804 * std::pow((C3897 + 0.000002 * C1818 * C1805 / C1804) + 1., 4));
+    const double C5975 =
+        (0.00426 - (C1814 * C1817 * -1.6455307846 * std::exp(-1.6455307846 * C1817) +
+                    C1814 * std::exp(-1.6455307846 * C1817))) *
+        C1836;
+    const double C5976 = (0.02556 * C1810 * (C3899 - 0.000001 * C1818) / (2 * std::sqrt(sigmaBb)) +
+                          C1810 * 0.02556 * std::sqrt(sigmaBb) * C5975) -
+                         0.000001 * C1810 * 0.02556 * std::sqrt(sigmaBb) * C1837;
+    const double C5977 =
+        (0.02556 * std::log(C1813 + std::sqrt(C1817 + 1.)) / (2 * std::sqrt(sigmaBb) * C1808) +
+         C1835 * 0.02556 * std::sqrt(sigmaBb) / ((C1813 + std::sqrt(C1817 + 1.)) * C1808)) +
+        C1836 * 0.02556 * std::sqrt(sigmaBb) /
+            (2 * std::sqrt(C1817 + 1.) * (C1813 + std::sqrt(C1817 + 1.)) * C1808);
+    const double C5978 =
+        ((C1808 * std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1835 +
+          C1836 * std::pow((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1., 2) * C1808 /
+              (2 * std::sqrt(C1817 + 1.))) +
+         (C1813 + std::sqrt(C1817 + 1.)) * C1808 * 2 *
+             ((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1.) * C5977) +
+        C1837 * (C1813 + std::sqrt(C1817 + 1.)) * C1808 *
+            ((C3901 + 0.000002 * C1818 * C1805 / C1804) + 1.) * 0.000004 * C1805 / C1804;
+    const double C5979 =
+        ((((C5968 - C3642 * C5974) - (C3898 + 0.) * C5718) + C5976 * C3640 / C3902) -
+         C5978 * C3640 * C3900 / std::pow(C3902, 2)) +
+        (C3900 / C3902 - 0.) * C5716;
+    tensor.upper[34] = C5979;
 }
 
 } // namespace excgrid

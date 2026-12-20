@@ -1603,9 +1603,11 @@ const PureFunctional kVwn5("vwn5", false, &Vwn5Correlation, nullptr,
                            &Vwn5CorrelationSecondDerivatives, nullptr,
                            &Vwn5CorrelationThirdDerivatives, nullptr);
 const PureFunctional kVwn3("vwn3", false, &Vwn3Correlation, nullptr,
-                           &Vwn3CorrelationSecondDerivatives, nullptr, nullptr, nullptr);
+                           &Vwn3CorrelationSecondDerivatives, nullptr,
+                           &Vwn3CorrelationThirdDerivatives, nullptr);
 const PureFunctional kPw92("pw92", false, &Pw92Correlation, nullptr,
-                           &Pw92CorrelationSecondDerivatives, nullptr, nullptr, nullptr);
+                           &Pw92CorrelationSecondDerivatives, nullptr,
+                           &Pw92CorrelationThirdDerivatives, nullptr);
 
 // Each hybrid: a named term list, the folding static_assert on that list, and the
 // object built from it.
@@ -1622,9 +1624,9 @@ const HybridFunctional kSvwn("svwn", {0.0, 0.0, 0.0}, false, kSvwnTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kSpw92Terms = {{
     {TermRole::kLdaExchange, &SlaterExchange, nullptr, 1.0, &SlaterExchangeSecondDerivatives,
-     nullptr, nullptr, nullptr},
+     nullptr, &SlaterExchangeThirdDerivatives, nullptr},
     {TermRole::kCorrelation, &Pw92Correlation, nullptr, 1.0,
-     &Pw92CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
+     &Pw92CorrelationSecondDerivatives, nullptr, &Pw92CorrelationThirdDerivatives, nullptr},
 }};
 static_assert(FoldingRuleHolds(kSpw92Terms, 0.0),
               "spw92: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1642,18 +1644,23 @@ const PureFunctional kSrBecke88W033("sr_becke88_w033", true, nullptr, &SrBecke88
                                     nullptr, &SrBecke88ExchangeW033SecondDerivatives, nullptr,
                                     &SrBecke88ExchangeW033ThirdDerivatives);
 const PureFunctional kPw91X("pw91_x", true, nullptr, &Pw91Exchange, nullptr,
-                            &Pw91ExchangeSecondDerivatives, nullptr, nullptr);
+                            &Pw91ExchangeSecondDerivatives, nullptr,
+                            &Pw91ExchangeThirdDerivatives);
 const PureFunctional kPbeX("pbe_x", true, nullptr, &PbeExchange, nullptr,
                           &PbeExchangeSecondDerivatives, nullptr,
                           &PbeExchangeThirdDerivatives);
 const PureFunctional kRevPbeX("revpbe_x", true, nullptr, &RevPbeExchange, nullptr,
-                             &RevPbeExchangeSecondDerivatives, nullptr, nullptr);
+                             &RevPbeExchangeSecondDerivatives, nullptr,
+                             &RevPbeExchangeThirdDerivatives);
 const PureFunctional kRpbeX("rpbe_x", true, nullptr, &RpbeExchange, nullptr,
-                           &RpbeExchangeSecondDerivatives, nullptr, nullptr);
+                           &RpbeExchangeSecondDerivatives, nullptr,
+                           &RpbeExchangeThirdDerivatives);
 const PureFunctional kMPw91X("mpw91_x", true, nullptr, &MPw91Exchange, nullptr,
-                            &MPw91ExchangeSecondDerivatives, nullptr, nullptr);
+                            &MPw91ExchangeSecondDerivatives, nullptr,
+                            &MPw91ExchangeThirdDerivatives);
 const PureFunctional kPbeSolX("pbesol_x", true, nullptr, &PbeSolExchange, nullptr,
-                             &PbeSolExchangeSecondDerivatives, nullptr, nullptr);
+                             &PbeSolExchangeSecondDerivatives, nullptr,
+                             &PbeSolExchangeThirdDerivatives);
 
 const PureFunctional kLyp("lyp", true, nullptr, &LypCorrelation, nullptr,
                          &LypCorrelationSecondDerivatives, nullptr,
@@ -1662,9 +1669,11 @@ const PureFunctional kPbeC("pbe_c", true, nullptr, &PbeCorrelation, nullptr,
                           &PbeCorrelationSecondDerivatives, nullptr,
                           &PbeCorrelationThirdDerivatives);
 const PureFunctional kPw91c("pw91_c", true, nullptr, &Pw91Correlation, nullptr,
-                           &Pw91CorrelationSecondDerivatives, nullptr, nullptr);
+                           &Pw91CorrelationSecondDerivatives, nullptr,
+                           &Pw91CorrelationThirdDerivatives);
 const PureFunctional kP86("p86", true, nullptr, &P86Correlation, nullptr,
-                         &P86CorrelationSecondDerivatives, nullptr, nullptr);
+                         &P86CorrelationSecondDerivatives, nullptr,
+                         &P86CorrelationThirdDerivatives);
 
 // A functional family name means the full functional (R14).  The exchange-only
 // entries above carry the `_x` names; each family below is the full exchange
@@ -1682,9 +1691,9 @@ const HybridFunctional kPbe("pbe", {0.0, 0.0, 0.0}, true, kPbeFamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kPw91FamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &Pw91Exchange, 1.0, nullptr,
-     &Pw91ExchangeSecondDerivatives, nullptr, nullptr},
+     &Pw91ExchangeSecondDerivatives, nullptr, &Pw91ExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
+     &Pw91CorrelationSecondDerivatives, nullptr, &Pw91CorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kPw91FamilyTerms, 0.0),
               "pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1693,9 +1702,9 @@ const HybridFunctional kPw91("pw91", {0.0, 0.0, 0.0}, true, kPw91FamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kRevPbeFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &RevPbeExchange, 1.0, nullptr,
-     &RevPbeExchangeSecondDerivatives, nullptr, nullptr},
+     &RevPbeExchangeSecondDerivatives, nullptr, &RevPbeExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
+     &PbeCorrelationSecondDerivatives, nullptr, &PbeCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kRevPbeFamilyTerms, 0.0),
               "revpbe: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1704,9 +1713,9 @@ const HybridFunctional kRevPbe("revpbe", {0.0, 0.0, 0.0}, true, kRevPbeFamilyTer
 
 constexpr std::array<HybridFunctional::Term, 2> kRpbeFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &RpbeExchange, 1.0, nullptr,
-     &RpbeExchangeSecondDerivatives, nullptr, nullptr},
+     &RpbeExchangeSecondDerivatives, nullptr, &RpbeExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
+     &PbeCorrelationSecondDerivatives, nullptr, &PbeCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kRpbeFamilyTerms, 0.0),
               "rpbe: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1715,9 +1724,9 @@ const HybridFunctional kRpbe("rpbe", {0.0, 0.0, 0.0}, true, kRpbeFamilyTerms);
 
 constexpr std::array<HybridFunctional::Term, 2> kMPw91FamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &MPw91Exchange, 1.0, nullptr,
-     &MPw91ExchangeSecondDerivatives, nullptr, nullptr},
+     &MPw91ExchangeSecondDerivatives, nullptr, &MPw91ExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
+     &Pw91CorrelationSecondDerivatives, nullptr, &Pw91CorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kMPw91FamilyTerms, 0.0),
               "mpw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1726,9 +1735,9 @@ const HybridFunctional kMPw91("mpw91", {0.0, 0.0, 0.0}, true, kMPw91FamilyTerms)
 
 constexpr std::array<HybridFunctional::Term, 2> kPbeSolFamilyTerms = {{
     {TermRole::kGgaExchange, nullptr, &PbeSolExchange, 1.0, nullptr,
-     &PbeSolExchangeSecondDerivatives, nullptr, nullptr},
+     &PbeSolExchangeSecondDerivatives, nullptr, &PbeSolExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &PbeCorrelation, 1.0, nullptr,
-     &PbeCorrelationSecondDerivatives, nullptr, nullptr},
+     &PbeCorrelationSecondDerivatives, nullptr, &PbeCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kPbeSolFamilyTerms, 0.0),
               "pbesol: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1794,13 +1803,13 @@ const HybridFunctional kPbe0("pbe0", {0.25, 0.0, 0.0}, true, kPbe0Terms);
 
 constexpr std::array<HybridFunctional::Term, 4> kB3Pw91Terms = {{
     {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
-     nullptr, nullptr, nullptr},
+     nullptr, &SlaterExchangeThirdDerivatives, nullptr},
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.72, nullptr,
-     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
+     &Becke88ExchangeSecondDerivatives, nullptr, &Becke88ExchangeThirdDerivatives},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 0.19,
-     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
+     &Vwn5CorrelationSecondDerivatives, nullptr, &Vwn5CorrelationThirdDerivatives, nullptr},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 0.81, nullptr,
-     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
+     &Pw91CorrelationSecondDerivatives, nullptr, &Pw91CorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kB3Pw91Terms, 0.20),
               "b3pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1809,9 +1818,9 @@ const HybridFunctional kB3Pw91("b3pw91", {0.20, 0.0, 0.0}, true, kB3Pw91Terms);
 
 constexpr std::array<HybridFunctional::Term, 2> kMPw1Pw91Terms = {{
     {TermRole::kGgaExchange, nullptr, &MPw91Exchange, 0.75, nullptr,
-     &MPw91ExchangeSecondDerivatives, nullptr, nullptr},
+     &MPw91ExchangeSecondDerivatives, nullptr, &MPw91ExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &Pw91Correlation, 1.0, nullptr,
-     &Pw91CorrelationSecondDerivatives, nullptr, nullptr},
+     &Pw91CorrelationSecondDerivatives, nullptr, &Pw91CorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kMPw1Pw91Terms, 0.25),
               "mpw1pw91: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1822,9 +1831,9 @@ const HybridFunctional kMPw1Pw91("mpw1pw91", {0.25, 0.0, 0.0}, true, kMPw1Pw91Te
 // cancel against a FULL B88, leaving 0.50 becke88.
 constexpr std::array<HybridFunctional::Term, 2> kBHandHLypTerms = {{
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.50, nullptr,
-     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
+     &Becke88ExchangeSecondDerivatives, nullptr, &Becke88ExchangeThirdDerivatives},
     {TermRole::kCorrelation, nullptr, &LypCorrelation, 1.0, nullptr,
-     &LypCorrelationSecondDerivatives, nullptr, nullptr},
+     &LypCorrelationSecondDerivatives, nullptr, &LypCorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kBHandHLypTerms, 0.50),
               "bhandhlyp: the folding rule is violated - the DFT exchange weights must sum to "
@@ -1833,13 +1842,13 @@ const HybridFunctional kBHandHLyp("bhandhlyp", {0.50, 0.0, 0.0}, true, kBHandHLy
 
 constexpr std::array<HybridFunctional::Term, 4> kB3P86Terms = {{
     {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
-     nullptr, nullptr, nullptr},
+     nullptr, &SlaterExchangeThirdDerivatives, nullptr},
     {TermRole::kGgaExchange, nullptr, &Becke88Exchange, 0.72, nullptr,
-     &Becke88ExchangeSecondDerivatives, nullptr, nullptr},
+     &Becke88ExchangeSecondDerivatives, nullptr, &Becke88ExchangeThirdDerivatives},
     {TermRole::kCorrelation, &Vwn5Correlation, nullptr, 0.19,
-     &Vwn5CorrelationSecondDerivatives, nullptr, nullptr, nullptr},
+     &Vwn5CorrelationSecondDerivatives, nullptr, &Vwn5CorrelationThirdDerivatives, nullptr},
     {TermRole::kCorrelation, nullptr, &P86Correlation, 0.81, nullptr,
-     &P86CorrelationSecondDerivatives, nullptr, nullptr},
+     &P86CorrelationSecondDerivatives, nullptr, &P86CorrelationThirdDerivatives},
 }};
 static_assert(FoldingRuleHolds(kB3P86Terms, 0.20),
               "b3p86: the folding rule is violated - the DFT exchange weights must sum to "
