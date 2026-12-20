@@ -103,8 +103,8 @@ can cost far more than that default (the measured table is under
 needs more time passes `--kernel-timeout 0` and is a deliberate long run: the
 driver prints each kernel's wall time as it goes, on the failure path too,
 because a timed-out kernel's actual cost is the number the next bound has to
-rest on. The 0.4.0 tier generation was such a run, and it is the one that
-produced the table.
+rest on. Long tier generations are such runs, and the table records their
+measured costs.
 
 ### 4. Verify before committing
 
@@ -136,16 +136,16 @@ Three independent channels, and they cover different things:
   reference programs, consumed offline by `tests/d3_oracle_test.cpp` and the
   two D4 oracle tests through `tests/data/generated/`. Regenerate only in a
   controlled environment with the pinned programs installed, and change a
-  record only in a PR that states what moved; see
-  `docs/records/dispersion-oracle-records-0.23.0.md`.
+  record only in a PR that states what moved; the dispersion oracle record is
+  under `docs/records/`.
 - **The operation-count records** (`tools/dispersion_operation_counts.cpp`,
   regenerating `tests/data/dispersion_counts/`): the D3/D4 counters are
   observed at the real loop, factorisation and solve sites, and the two argon
   records pin the full-combinatorial counts under the raised 60 angstrom
   counting cutoffs. Regenerate them only with the pinned Release configuration
   the data folder's README states, and read a change in visited work, solve
-  orders or peak bytes as the regression signal — never elapsed time. See
-  `docs/records/dispersion-operation-counts-0.22.0.md`.
+  orders or peak bytes as the regression signal — never elapsed time. The
+  operation-count record is under `docs/records/`.
 - **The exact-condition identities.** Note that the UEG exact-condition and
   `VxcIntegratesToExc` identities are Slater-exchange identities only — their
   own comments say why — so they are not a channel that covers a new GGA
@@ -259,18 +259,14 @@ an analytic gradient reaches for, `PointThirdDerivativeTensor` what a TDDFT
 gradient reaches for). The order-1 tier (energy density + first derivatives) is
 what plain Vxc assembly consumes.
 
-**The third tier is per functional, not per skeleton.** The 0.15.0 tranche sets
-`athirdTierEnabled := True` (the default) in the tranche's drivers —
-`slater_exchange`, `vwn5_correlation`, `becke88_exchange`, `pbe_exchange`,
-`pbe_correlation`, `lyp_correlation`, and since 0.27.0
-`sr_becke88_exchange_w033` — and `False` in every other driver. A source outside the
-tranche emits no third function at all; the registry leaves its
-`ThirdDerivativeMask()` empty and the functional refuses the third tier by
-name. A later tranche flips one driver to `True`, adds its declaration, its
-registry pointer and its evidence rows; the second tier is untouched. The
-composites follow the mask: `pbe`, `pbe0` and `b3lyp` serve the third tier
-because every term they contain is in the tranche, and every other recipe stays
-empty.
+**The third tier is per functional, not per skeleton.** A driver leaves
+`athirdTierEnabled` at its default `True` only when its third tier is served;
+every other driver sets it `False`. A source that disables the flag emits no
+third function at all; the registry leaves its `ThirdDerivativeMask()` empty
+and the functional refuses the third tier by name. To add a functional, leave
+the flag at its default, add its declaration, its registry pointer and its
+tests; the second tier is untouched. The composites follow the mask: a
+composite serves the third tier when every term it contains is covered.
 
 **A source can decline the tiers.** Each derivative is taken symbolically, in
 full, once per upper-triangle or upper-simplex entry; it costs seconds for the
@@ -282,14 +278,11 @@ order-1 kernel alone. The skeletons wrap their tier functions in
 `ExTierEmissionGuard`, so a declined tier produces **no functions at all**
 rather than ones that would answer zeros; the cost of declining is that callers
 get the tier's own refusal, not a silently empty matrix. No shipped source
-declines the second tier any more — the owner rulings of 2026-10-19 and
-2026-11-30 funded it for every kernel — but the mechanism stays for a source
-whose differentiation is genuinely unaffordable. The third tier is emitted only
-for the `athirdTierEnabled` tranche above; that is a coverage decision, not this
-affordability flag, and the second tier is emitted for every source either way.
-The tau-tier sources (`tau_x`, `tpss_x`, `tpss_c`) are not on this path — the
-meta-GGA generator takes no such flag and always emits its second tier (and its
-third only when the tranche enables it).
+declines the second tier. The third tier has its own coverage switch,
+`athirdTierEnabled`, separate from this affordability mechanism; sources whose
+third tier is not served set `athirdTierEnabled := False`, and the
+affordability mechanism stays for a source whose differentiation is genuinely
+unaffordable.
 
 **The tier mode chooses which repair the differentiation needs.** The last
 element of `ExKernelGenerate`'s argument list is the mode:
@@ -366,10 +359,9 @@ first is also the function the tier's `TierGuard` mode calls:
   The third function declares its own, larger constant (`1e-45`, invisible
   above sigma ~ `1e-29`): its expressions square the guarded radical, and
   `s^4` underflows `1e-300` to 0/0. It covers the `asinh` exchanges' channel
-  radicals (`becke88`, `pw91`, `mpw91`) and, since the owner ruling of
-  2026-10-19, the correlation forms' total gradient (`pbe_c`, `pw91_c`,
-  `p86`); `ExSigmaRadicalScale` states the test that keeps the wider scope
-  safe;
+  radicals (`becke88`, `pw91`, `mpw91`) and the correlation forms' total
+  gradient (`pbe_c`, `pw91_c`, `p86`); `ExSigmaRadicalScale` states the test
+  that keeps the wider scope safe;
 - `ExCancelDensityPower` cancels the removable `rho * (k rho)^(-2/3)` the chain
   rule leaves in a spin-density derivative (`pbe`, `revpbe`, `rpbe`, `pbesol`,
   `pw91`), by the exponent identity rather than by a guard.
@@ -459,8 +451,8 @@ Push-built and the tag sets are associations.
 `tools/regenerate.py` refuses any emitted file holding a single statement over
 `MAX_STATEMENT_CHARS` (64 KiB), so a regression of this property fails by name
 at generation time rather than as a formatter out-of-memory hours later. The
-0.15.0 release record for the third tier, including the measured generation
-cost, is `docs/records/xc-third-derivative-0.15.0.md`.
+third-tier records under `docs/records/` include the measured generation
+costs.
 
 A GGA skeleton passes its three sigma arguments as radical-carrying variables, and
 that is what the third parameter of `ExSecondDerivativeEntries` and
@@ -492,10 +484,11 @@ of the emitted C++.
 A recipe takes a tier only when every one of its terms has one, so a hybrid
 built on a declined correlation refuses as a whole rather than returning the sum
 of the terms it happens to have. Every shipped recipe's terms all carry the
-second tier; only `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third pointers, and
-`tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` check
-b3lyp's materialised matrix and tensor against the weighted sum of its four
-terms rather than trusting the composition.
+second tier; `svwn`, `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third
+pointers, and `tests/second_derivative_test.cpp` and
+`tests/third_derivative_test.cpp` check b3lyp's materialised matrix and tensor
+against the weighted sum of its four terms rather than trusting the
+composition.
 
 ### The measured cost of the tiers
 
@@ -575,8 +568,8 @@ per-row values of the four reverted conventions that the internal
 of them. `tools/gen_d4_reference_counts.py` rebuilds
 `src/d4_reference_counts.inc` from that table with the program's own
 `set_refgw_num` rule (`nint` of the binning CN, a bin of n states giving each
-member n(n+1)/2 functions); it writes the pre-0.26.0 weighting-CN counts as the
-second array beside it. Both generators have `--check` modes and fetch their
+member n(n+1)/2 functions); it writes the alternative weighting-CN counts as
+the second array beside it. Both generators have `--check` modes and fetch their
 source; they are run per data change, never per build.
 
 `tools/gen_d4_element_probe.py` rebuilds the all-element oracle,
@@ -614,10 +607,10 @@ are generated, never hand-edited:
 excgrid-cuda-parity --json measurement.json          # a gated run
 excgrid-cuda-parity --no-gate --json measurement.json  # a fresh measurement
 python tools/gen_cuda_parity_bounds.py --json measurement.json \
-    --record docs/records/cuda-backend-0.25.0.md
+    --record <record.md>
 ```
 
-The generator refuses a row outside the 0.19.0 cross-compiler bar unless it is
+The generator refuses a row outside the cross-compiler bar unless it is
 a listed named exception, refuses a stale exception, and rewrites the record's
 generated section between its markers, so the prose cannot drift from the
 table. The record's `--check` mode verifies both outputs. The bounds ratchet
@@ -626,7 +619,7 @@ refuses a raised ceiling or a removed row unless the pull request's record diff
 names the row as `functional/tier/channel` with its old value, new value and
 cause; lowering a ceiling and adding a row are free.
 
-A row outside the 0.19.0 cross-compiler bar is a named exception; the
+A row outside the cross-compiler bar is a named exception; the
 condition probe (`tools/cuda_condition_probe.cpp`) is how the record attributes
 one: it reads `functional tier entry point` targets, reproduces the harness's
 point, and reports how far a one-ULP input perturbation moves the host value.

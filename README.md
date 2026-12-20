@@ -15,17 +15,15 @@ matrices, not a self-consistent field.
   and second order in the nuclear coordinates).
 - **XC kernels** — the energy density and its first derivatives, a
   second-derivative tier for every functional, and a third-derivative
-  contraction tier for the shipped tranche: 33 LDA, GGA, hybrid and meta-GGA
-  recipes ([full list below](#functionals)), generated from committed symbolic
-  sources.
+  contraction tier for the covered LDA and GGA functionals listed in the
+  kernel API. The LDA, GGA, hybrid and meta-GGA recipes are listed below and
+  are generated from committed symbolic sources.
 - **Interval remainder tier** — outward-rounded interval arithmetic and a
   bivariate truncated Taylor type, with straight-line templated closed-shell
-  LDA and PBE-family energy programs (`slater`, `vwn5`, `vwn3`, `pw92`, `svwn`,
-  `spw92`, `pbe`, `pbe_x`, `pbe_c`) and an API enclosing the beyond-quadratic
-  XC energy remainder at a grid point (`include/excgrid/xc_remainder.hpp`).
-  The remaining closed-shell GGA programs are follow-up work, and the
-  diffuse-basis PBE tightness row is recorded as a failure in the 0.29.0
-  record.
+  energy programs for the LDA names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and
+  `spw92` and the PBE-family names `pbe`, `pbe_x` and `pbe_c`, and an API
+  enclosing the beyond-quadratic XC energy remainder at a grid point
+  (`include/excgrid/xc_remainder.hpp`).
 - **D3 dispersion** — the Grimme DFT-D3 correction in its zero-damping and
   Becke–Johnson forms: energies and analytic coordinate gradients.
 - **D4 dispersion** — the charge- and coordination-number-dependent D4 model:
@@ -157,7 +155,7 @@ Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
 | `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol` | GGA composite | |
 | `b3lyp`, `pbe0`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` | hybrid | see `ExactExchangeParts()` |
 | `cam_b3lyp` | range-separated hybrid | 0.35 B88 + 0.46 short-range B88 + 0.19 VWN5 + 0.81 LYP; exact exchange {0.19, 0.46, 0.33} |
-| `tau_x` | meta-GGA exchange | second-order tau expansion; internal evidence only |
+| `tau_x` | meta-GGA exchange | second-order tau expansion; shape reference |
 | `tpss_x`, `tpss_c`, `tpss` | meta-GGA exchange, correlation and composite | TPSS; Libxc point-checked |
 
 A hybrid's exact exchange is reported by `ExactExchangeParts()` as
@@ -173,7 +171,7 @@ build the wrong operator.  excgrid evaluates only the density-functional part.
 
 | Document | What it covers |
 | --- | --- |
-| [docs/kernel-api.md](docs/kernel-api.md) | The frozen boundary contract: types, units, preconditions, derivative tiers |
+| [docs/kernel-api.md](docs/kernel-api.md) | The public API contract: types, units, preconditions, derivative tiers |
 | [docs/mainpage.md](docs/mainpage.md) | The published formulas the kernels implement |
 | [docs/maintainer-guide.md](docs/maintainer-guide.md) | Adding a functional; the codegen pipeline; the D4 reference data |
 | [CITATION.bib](CITATION.bib) | BibTeX for those references |
