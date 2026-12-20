@@ -3,7 +3,7 @@
 This record carries the additive interval-arithmetic XC remainder tier released in
 excgrid 0.29.0 as the closed-shell PBE-family increment: its runtime, the
 `TierInterval` generation pass, the public `xc_remainder.hpp` API, the validity
-and rounding checks, the water rows and the diffuse-basis failure.  It is not
+and rounding checks, the water rows, the diffuse-basis failure and the alkane ladder.  It is not
 the completion of the full functional and LDA-row programme:
 the remaining closed-shell LDA/GGA programs (including the LDA rows of the
 project table) are follow-up work, and open-shell is outside this release.
@@ -199,12 +199,45 @@ fallback share. The 18-bit radii used for the five diffuse systems are
 provisional R-B prototype values: H2O `1.18e-4`, NH3 `7.95e-5`, CH4 `4.0e-5`,
 HF `4.9e-5`, CO `1.705e-4`.
 
+## Alkane ladder (provisional radius)
+
+C4..C10 / def2-SVP on the shipped fine-pruned grid level 3 at the provisional
+18-bit scale radius `1.0e-4` (the per-system certificate radius is not yet
+available for this ladder).  pyscf evaluates the PBE density and direction
+ranges on each excgrid grid; the acceptance comparison is per atom,
+`C_xc/n_atoms <= mu/2 = 0.29`, and the per-atom log-log slope across the
+ladder is recorded.
+
+| molecule | atoms | kept points | status | C_xc (Eh) | C_xc/n_atoms | fallback share | routes (c/f/r) |
+|---|---:|---:|---|---:|---:|---:|---|
+| C4H10 | 14 | 224180 | ok | 4.20314 | 0.300224 | 0 | 224180 / 0 / 0 |
+| C5H12 | 17 | 270767 | ok | 5.23143 | 0.307731 | 0 | 270767 / 0 / 0 |
+| C6H14 | 20 | 317354 | ok | 6.26928 | 0.313464 | 0 | 317354 / 0 / 0 |
+| C7H16 | 23 | 363942 | ok | 7.31033 | 0.317841 | 0 | 363942 / 0 / 0 |
+| C8H18 | 26 | 410530 | ok | 8.35402 | 0.321309 | 0 | 410530 / 0 / 0 |
+| C9H20 | 29 | 457118 | ok | 9.39861 | 0.32409 | 0 | 457118 / 0 / 0 |
+| C10H22 | 32 | 503706 | ok | 10.4439 | 0.326372 | 0 | 503706 / 0 / 0 |
+
+Per-atom log-log slope: `0.1006`.
+
+**Status: fails the per-atom design-margin target.** Every row has
+`C_xc/n_atoms` above `mu/2 = 0.29` (0.300224 for C4H10 through 0.326372 for
+C10H22; all totals exceed `mu = 0.58` as well). All points took the centred
+route, the fallback share is 0, and the per-atom log-log slope is 0.1006 (slow
+superlinear growth). No radius reduction was applied. Per-row V1 sampling was
+not run for the alkane ladder in this run (V1 covers ordinary, guard-band,
+water-row and all five diffuse-row samples); that per-row check is a recorded
+follow-up.
+
+Reproduce with `python tools/verify_xc_remainder.py --rows alkanes --alkane-radii 1e-4`.
+
 ## Reproduction
 
 ```
 python tools/regenerate.py --check --only pbe_energy
 python tools/verify_xc_remainder.py --probe build/excgrid-xc-remainder-probe --rows v1,water,diffuse
 python tools/verify_xc_remainder.py --probe build/excgrid-xc-remainder-probe --rows libm
+python tools/verify_xc_remainder.py --probe build/excgrid-xc-remainder-probe --rows alkanes --alkane-radii 1e-4
 ```
 
 The water and diffuse run takes about 5 minutes on the verification machine
