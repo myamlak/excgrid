@@ -41,6 +41,7 @@ struct RemainderBound {
 };
 
 /// The interval tier version string; recorded with every bound gate.
+/// \returns The interval tier version string.
 /// \ingroup excgrid-kernel
 [[nodiscard]] EXCGRID_XC_EXPORT std::string_view XcIntervalTierVersion() noexcept;
 
