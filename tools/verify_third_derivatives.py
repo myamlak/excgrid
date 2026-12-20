@@ -15,10 +15,11 @@ contraction of the assembled third tensor.  A wrong group order in the
 assembly fails that check, so a green run cannot be an artefact of matching
 two identically wrong layouts.
 
-The check covers the 0.15.0 tranche only: the six third-tier kernels and the
-`pbe`, `pbe0`, `b3lyp` composites.  Every other registry name is sent to the
-probe too and must be refused through its empty mask; a value or a zero tensor
-there is a failure.  At an exactly zero total gradient a sigma-derivative entry
+The check covers every name whose third-derivative mask is non-empty: the
+shipped third-tier kernels, `pbe`, `pbe0`, `b3lyp`, `cam_b3lyp`,
+`sr_becke88_w033` and (since 0.28.2) `svwn`.  Every other registry name is
+sent to the probe too and must be refused through its empty mask; a value or a
+zero tensor there is a failure.  At an exactly zero total gradient a sigma-derivative entry
 is a corner, reported and counted, never a pass: Libxc's own kxc formulas are
 singular there and answer artefacts (a 1e40 scale, or a finite value that is
 not the limit), while the kernel's corner value is the true limit (measured
@@ -130,6 +131,7 @@ SECOND_SPECS = {
 FUNCTIONALS = [
     ("slater", "lda_x", "LDA"),
     ("vwn5", "lda_c_vwn", "LDA"),
+    ("svwn", "LDA_X+VWN5", "LDA"),
     ("becke88", "gga_x_b88", "GGA"),
     ("pbe_x", "gga_x_pbe", "GGA"),
     ("pbe_c", "gga_c_pbe", "GGA"),
@@ -147,7 +149,7 @@ LIBXC_OMEGA = {"gga_x_ityh": 0.33}
 #: The registry names outside the 0.15.0 tranche: the probe must refuse every
 #: one by name, through the empty ThirdDerivativeMask.
 REFUSED = [
-    "vwn3", "pw92", "svwn", "spw92", "pw91_x", "revpbe_x", "rpbe_x",
+    "vwn3", "pw92", "spw92", "pw91_x", "revpbe_x", "rpbe_x",
     "mpw91_x", "pbesol_x", "pw91_c", "p86", "pw91", "revpbe", "rpbe", "mpw91",
     "pbesol", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x", "tpss_x",
     "tpss_c", "tpss",
