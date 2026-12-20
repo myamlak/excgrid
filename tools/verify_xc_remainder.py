@@ -695,13 +695,16 @@ def run_alkane_rows(probe, jobs, radii):
             fx = build_fixture(probe, alkane(n), "def2-svp", radius, grid="fine-pruned", level=3)
             m = row_metrics(probe, fx, top=6, jobs=jobs)
             n_atoms = n + (2 * n + 2)
+            v1 = run_row_v1(probe, fx, npts=min(2000, fx["kept"]), jobs=jobs)
             rows[name] = {"n_atoms": n_atoms, "kept": fx["kept"], "digest": fx["digest"],
                           "grid": fx["grid"], "C_xc": m["C_xc"],
                           "C_xc_per_atom": (None if m["C_xc"] is None else m["C_xc"] / n_atoms),
                           "row_status": m["row_status"],
                           "fallback_share": m["fallback_share"],
                           "routes": [m["routes_centred"], m["routes_fallback"],
-                                     m["routes_refused"]]}
+                                     m["routes_refused"]],
+                          "v1_row": v1}
+            print(f"  {name}: {v1['checked']} V1 checked, {v1['failures']} failures", flush=True)
         xs = np.array([rows[f"C{n}H{2 * n + 2}"]["n_atoms"] for n in range(4, 11)], dtype=float)
         per_atom = [rows[f"C{n}H{2 * n + 2}"]["C_xc_per_atom"] for n in range(4, 11)]
         if any(value is None for value in per_atom):

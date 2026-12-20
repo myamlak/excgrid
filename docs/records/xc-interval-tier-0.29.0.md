@@ -224,10 +224,25 @@ Per-atom log-log slope: `0.1006`.
 `C_xc/n_atoms` above `mu/2 = 0.29` (0.300224 for C4H10 through 0.326372 for
 C10H22; all totals exceed `mu = 0.58` as well). All points took the centred
 route, the fallback share is 0, and the per-atom log-log slope is 0.1006 (slow
-superlinear growth). No radius reduction was applied. Per-row V1 sampling was
-not run for the alkane ladder in this run (V1 covers ordinary, guard-band,
-water-row and all five diffuse-row samples); that per-row check is a recorded
-follow-up.
+superlinear growth). No radius reduction was applied.
+
+Per-row V1 sampling (2000 random path samples on each row's own fixture,
+top order 6) passed on every alkane: no bound violations and no refused
+samples, and all samples took the centred route (`2000 / 0 / 0`).
+
+| molecule | V1 checked / samples | bound violations | refused samples | worst lower-R3 |
+|---|---:|---:|---:|---:|
+| C4H10 | 2000 / 2000 | 0 | 0 | -2.805e-21 |
+| C5H12 | 2000 / 2000 | 0 | 0 | -5.976e-21 |
+| C6H14 | 2000 / 2000 | 0 | 0 | -2.032e-19 |
+| C7H16 | 2000 / 2000 | 0 | 0 | -3.699e-21 |
+| C8H18 | 2000 / 2000 | 0 | 0 | -7.846e-21 |
+| C9H20 | 2000 / 2000 | 0 | 0 | -1.563e-19 |
+| C10H22 | 2000 / 2000 | 0 | 0 | -2.687e-21 |
+
+Each row's `v1_row` object carries these fields alongside the tightness
+metrics. The tightness row remains a recorded failure against
+`C_xc/n_atoms <= 0.29`; V1 validity is separate and passes.
 
 Reproduce with `python tools/verify_xc_remainder.py --rows alkanes --alkane-radii 1e-4`.
 
@@ -242,7 +257,8 @@ python tools/verify_xc_remainder.py --probe build/excgrid-xc-remainder-probe --r
 
 The water and diffuse run takes about 5 minutes on the verification machine
 (it prints the JSON summary and writes `--out`); V1 alone takes about 8 s after
-SymPy import, and the libm row about 3 s. The probe's
+SymPy import, and the libm row about 3 s. The alkane run (tightness plus
+per-row V1) takes about 39 minutes. The probe's
 `grid 3` mode builds the fine-pruned grid for the diffuse rows; its record is
 copied into the JSON output. `tests/xc_remainder_test.cpp` runs in the main test
 binary.
