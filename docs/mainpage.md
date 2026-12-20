@@ -1,17 +1,14 @@
 # excgrid
 
-The grid + XC-kernel + dispersion library: molecular block-grid
-construction (Murray-Handy-Laming radial, Lebedev-Laikov angular,
-Becke/SSF partition) and the geometric derivatives of its points and
-weights; the per-point LDA/GGA/hybrid/meta-GGA kernel family (energy
-density, first derivatives, a second-derivative tier for every functional
-and a third-derivative tier for a six-kernel tranche, Yacas-code-
-generated from the committed `xc_defs/*.ey` sources; an interval-arithmetic
-remainder tier with outward-rounded interval arithmetic and straight-line
-templated closed-shell LDA and PBE-family energy programs); and the Grimme D3
-and D4 dispersion with analytic gradients.  A component table and schema
-name what a kernel reads.  The frozen boundary contract is
-`docs/kernel-api.md`.
+The excgrid library provides molecular block grids (Murray-Handy-Laming radial,
+Lebedev-Laikov angular and Becke/SSF partition) with the geometric derivatives
+of their points and weights; per-point LDA, GGA, hybrid and meta-GGA XC kernels
+(energy density, first derivatives, a second-derivative tier for every
+functional, and a third-derivative tier for the covered LDA and GGA kernels,
+generated from the committed `xc_defs/*.ey` sources); interval-arithmetic
+remainder bounds for closed-shell LDA and PBE-family functionals; and Grimme
+D3 and D4 dispersion with analytic gradients.  The README is the usage guide, the component table and schema name
+what a kernel reads, and the public API contract is `docs/kernel-api.md`.
 
 ## References
 

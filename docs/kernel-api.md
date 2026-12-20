@@ -1,12 +1,10 @@
-# The excgrid kernel API — the frozen seam
+# The excgrid kernel API — the contract
 
-This document is the **frozen contract** between the excgrid library and its
-consumers. The header of record is
-[`include/excgrid/kernel.hpp`](../include/excgrid/kernel.hpp); this document is
-its specification, and where the two disagree the header is what compiles.
-
-Change procedure: a new version of this document plus a release-tag bump.
-Consumers pin a version and move only by an explicit bump.
+This document describes the public contract between the excgrid library and its
+consumers. The header [`include/excgrid/kernel.hpp`](../include/excgrid/kernel.hpp)
+is the compiled interface; this document explains its contract, and where the
+two disagree the header is what compiles. The compatibility promise is in
+section 8.
 
 Two public groups sit outside this document's sections and are documented by
 their own headers: the D4 parameter data
@@ -135,27 +133,27 @@ namespace excgrid {
   shorter than `K*m`, is `kRefusedUnsupportedCombination`. TDDFT uses u = v;
   quadratic response uses u != v.
 - **The second-derivative tier is shipped for every functional in the
-  registry; the third-derivative tier is shipped for the 0.15.0 tranche.**
-  The shipped third-tier masks are exactly `slater`, `vwn5`, `becke88`,
-  `pbe_x`, `pbe_c`, `lyp` and the composites `pbe`, `pbe0` and `b3lyp`, whose
-  every term is one of those six. Every other registry name publishes an empty
-  `ThirdDerivativeMask()` and is refused by name with
-  `kRefusedUnsupportedCapability`; a later tranche adds a name only with its
-  own evidence. Each tier is emitted from the same symbolic definition as its
-  order-1 kernel, and its contraction is taken from the materialised matrix or
-  tensor, so the two entry points of a tier cannot disagree. The second tier's
-  corner is still not finite in one family: `mpw91_x`'s two diagonal
-  sigma-sigma entries, whose curvature its `x^3.72` term makes genuinely
-  divergent (the emitted arithmetic is non-finite at exactly zero), and its two
-  `(rho, sigma)` entries, whose limits are finite but which stay unguarded
-  because the radicand shift that would close them would also turn the
-  divergent diagonals into large finite values. `p86`'s total-gradient form has
-  the same second-order divergence in its six sigma-sigma entries. The
-  `mpw1pw91`, `mpw91` and `b3p86` recipes inherit their components' holes
-  through the weighted sum. Both tiers report the non-finite entries rather
-  than a finite substitute, and `tests/second_derivative_test.cpp` and
-  `tests/third_derivative_test.cpp` pin the names rather than the numbers.
-  Every served third tier is finite at an exactly zero gradient.
+  registry; the third-derivative tier is shipped for the covered LDA and GGA
+  functionals.** The served third-tier masks are `slater`, `vwn5`, `svwn`,
+  `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp`, `pbe`, `pbe0`, `b3lyp`
+  and `cam_b3lyp`. Other registry names publish an empty
+  `ThirdDerivativeMask()` and refuse the third tier by name with
+  `kRefusedUnsupportedCapability`. Each tier is emitted from the same symbolic
+  definition as its order-1 kernel, and its contraction is taken from the
+  materialised matrix or tensor, so the two entry points of a tier cannot
+  disagree. The second-derivative tier's corner is not finite in one family:
+  `mpw91_x`'s two diagonal sigma-sigma entries, whose curvature its `x^3.72`
+  term makes genuinely divergent (the emitted arithmetic is non-finite at
+  exactly zero), and its two `(rho, sigma)` entries, whose limits are finite
+  but which stay unguarded because the radicand shift that would close them
+  would also turn the divergent diagonals into large finite values. `p86`'s
+  total-gradient form has the same second-order divergence in its six
+  sigma-sigma entries. The `mpw1pw91`, `mpw91` and `b3p86` recipes inherit
+  their components' holes through the weighted sum. The tier reports the
+  non-finite entries rather than a finite substitute, and
+  `tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` pin
+  the names rather than the numbers. Every served third tier is finite at an
+  exactly zero gradient.
 - **A tier spans the components its functional reads, and says which they are.**
   `SecondDerivativeMask()` and `ThirdDerivativeMask()` are the capability
   reports: an empty mask means the functional has no tier, and a non-empty one
@@ -171,9 +169,10 @@ namespace excgrid {
   `k(k+1)(k+2)/6 + j(j+1)/2 + i` — grouped by the largest component. The index
   depends only on the three components, so a narrower tier's tensor is a prefix
   of a wider one's packing. The shape carries 4 (LDA), 35 (GGA) and 84
-  (meta-GGA) entries; the 0.15.0 tranche ships the 4- and 35-entry tiers, and no
-  meta-GGA functional has a third tier yet. **The materialising entry point is evidence and debug
-  only, outside the consumer guarantee surface**: the hot path is
+  (meta-GGA) entries; the shipped third tiers use the 4- and 35-entry shapes,
+  and the meta-GGA entries have no third tier. **The
+  materialising entry point is a diagnostic companion, outside the consumer
+  guarantee surface**: the hot path is
   `EvaluatePointWithThirdDerivatives`, and `ThirdDerivativeMask()` reports that
   contracted tier — the materialising twin is served for exactly the same
   components. It exists because a contraction at a non-finite corner turns
@@ -191,20 +190,19 @@ namespace excgrid {
   functional does not read is not part of the request and is not a refusal.
   `UnspannedRequestComponents(requested, required, spanned)` names the
   uncovered ones.
-- **The refusal path remains, exercised by a stub and by any future source that
+- **The refusal path remains, exercised by a stub and by any source that
   declines.** A tier costs a full symbolic differentiation of the energy
   density — a second one for the second tier, a third for the third — and it
   owes finiteness wherever its order-1 kernel is finite with a finite curvature.
-  Every shipped kernel meets the cost test: the cost-gated tiers were generated
-  in a one-time owner-funded run. Every removable corner outside `mpw91_x` is
-  answered — the correlation forms' total-gradient edge by a radicand guard,
-  `pbesol_x`'s sigma-sigma entries by a sum-level cancellation (its `mu` crosses
-  as the exact division `10/81`, so a per-factor cancellation cannot reach
-  them), and `becke88`/`pw91_x`'s sigma-sigma entries by a stable closed form
-  (the `asinh` ratios of `include/excgrid/internal/asinh_over_x.hpp`, exact at
-  zero). A source that failed either test would emit its order-1 kernel alone —
-  no tier functions at all, not ones that answer zeros — and callers would get
-  the named refusal rather than a silently empty matrix.
+  Every removable corner outside `mpw91_x` is answered — the correlation forms'
+  total-gradient edge by a radicand guard, `pbesol_x`'s sigma-sigma entries by a
+  sum-level cancellation (its `mu` crosses as the exact division `10/81`, so a
+  per-factor cancellation cannot reach them), and `becke88`/`pw91_x`'s
+  sigma-sigma entries by a stable closed form (the `asinh` ratios of
+  `include/excgrid/internal/asinh_over_x.hpp`, exact at zero). A source without
+  a tier emits its order-1 kernel alone — no tier functions at all, not ones
+  that answer zeros — and callers get the named refusal rather than a silently
+  empty matrix.
 - **`Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb)` is a temporary adapter** for
   consumers that have not moved to `EvaluatePoint`. It fills the five
   densities/gradient invariants and cannot express the tau inputs, and a refusal
@@ -271,8 +269,8 @@ concern — `ExactExchangeParts()` states it): `b3lyp`, `pbe0`, `b3pw91`,
 `ConsumerSupport::rangeSeparatedExchange`.
 
 **Third-derivative coverage is per functional, through
-`ThirdDerivativeMask()`.** The tranche of record (0.15.0's six kernels, and
-since 0.27.0 `sr_becke88_w033`) ships it for exactly:
+`ThirdDerivativeMask()`.** The third-derivative tier is shipped for the
+covered LDA and GGA functionals:
 
 | Served | Mask width |
 |---|---|
@@ -280,24 +278,13 @@ since 0.27.0 `sr_becke88_w033`) ships it for exactly:
 | `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp` | 5 |
 | `pbe`, `pbe0`, `b3lyp`, `cam_b3lyp` (every term covered) | 5 |
 
-Every other registry name publishes an empty mask and refuses the third tier
-with `kRefusedUnsupportedCapability`. `svwn` and `bhandhlyp` are complete
-recipes — every term is a served kernel — but their evidence rows are not in
-this release; the rest carry a kernel without a third tier: the PW91 and
-PBE-variant exchange kernels (`pw91_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
-`pbesol_x`) and their one-term recipes (`pw91`, `revpbe`, `rpbe`, `mpw91`,
-`pbesol`), `pw91_c`, `p86` and the recipes built on them (`b3pw91`,
-`mpw1pw91`, `b3p86`), the LDA correlation kernels (`vwn3`, `pw92`) and
-`spw92`, and the kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`,
-`tpss`). A later tranche adds a name only with its own finite-difference and
-Libxc rows, plus a SymPy row once the planned derivative probe exists. The second-derivative tier is unaffected: it remains shipped
-for every functional. The evidence and the release record are in
-`docs/records/xc-third-derivative-0.15.0.md`, with the 0.27.0 additions in
-`docs/records/range-separated-hybrids-0.27.0.md`.
+Other registry names publish an empty mask and refuse the third tier with
+`kRefusedUnsupportedCapability`. A functional has a third tier only when its
+definition and tests include one. The second-derivative tier is shipped for
+every functional.
 
-**`tau_x` is the tier's first kernel and, with `tpss_x`, `tpss_c` and the
-combined `tpss`, one of the four shipped entries that read the kinetic-energy
-densities.** `tau_x` itself
+**`tau_x`, `tpss_x`, `tpss_c` and the combined `tpss` are the four shipped
+entries that read the kinetic-energy densities.** `tau_x` itself
 is the second-order gradient expansion of exchange in the iso-orbital (Pauli)
 variables, per spin channel: with
 tau_P = tau - |grad rho|^2 / (8 rho) and
@@ -308,12 +295,11 @@ and the slowly varying gas carries the exact 10/81 coefficient of the exchange
 gradient expansion. Its mask is all seven active components; of them the formula
 reads six — `sigmaAb` is not among them. The bare expansion's
 enhancement is unbounded above — the known failure of the second-order form where
-tau runs high — so the entry is the tier's shape reference rather than a
-production functional. Its evidence is internal, not a Libxc point check: the
-finite differences and exact conditions that travel with the tier, and the
-hand-written derivation of the same expansion
+tau runs high — so the entry is a shape reference rather than a production
+functional. Its behavior is pinned by finite-difference and exact-condition
+tests and by the hand-written derivation of the same expansion
 ([`src/meta_gga_reference.cpp`](../src/meta_gga_reference.cpp)) that the
-registry's tests cross-check the generated kernel against.
+registry tests cross-check the generated kernel against.
 
 **`tpss_x` and `tpss_c` are the TPSS meta-GGA of Tao, Perdew, Staroverov and
 Scuseria (Phys. Rev. Lett. 91, 146401 (2003)), exchange and correlation as
@@ -417,27 +403,24 @@ A build may resolve a **level** per atom: `GridLevelId`,
 `GridLevelDefinition{id, radialPoints, angularPoints, name, pruning}`,
 `AtomGridLevel{atomIndex, level}` and `GridLevelSet{definitions, assignments}`
 ([`include/excgrid/grid_level.hpp`](../include/excgrid/grid_level.hpp)). An
-empty assignment span means the legacy level (`kLegacyGridLevel` = 1, 75 x 302)
-for every atom; an explicit assignment must name exactly one entry per atom.
-The legacy `Create(geometry, params)` overload keeps its own code path and its
-output is bitwise unchanged.
+empty assignment span means level 1 (75 radial x 302 angular) for every atom;
+an explicit assignment must name exactly one entry per atom. The
+`Create(geometry, params)` overload uses the same level-1 grid through its
+parameterized path.
 
 The catalog carries three levels:
 
 | ID | Definition | Points per atom |
 |---|---|---|
-| 1 | `kLegacyGridLevelDefinition` ("legacy") | 75 radial x 302 angular |
-| 2 | `kFineGridLevelDefinition` ("fine") | 90 radial x 434 angular |
-| 3 | `kFinePrunedGridLevelDefinition` ("fine-pruned") | 90 radial, shell-wise angular schedule |
+| 1 | `kLegacyGridLevelDefinition` | 75 radial x 302 angular |
+| 2 | `kFineGridLevelDefinition` | 90 radial x 434 angular |
+| 3 | `kFinePrunedGridLevelDefinition` | 90 radial, shell-wise angular schedule |
 
-The fine level was frozen by an accuracy contract, not chosen: on a fixed,
-analytically integrable integrand suite over six fixtures (water, rotated
-water, ammonia, methane, benzene, palladium), its worst-case error does not
-exceed the legacy level's on any fixture, while every 350-angular pair and the
-75-radial pair regress on benzene. The suite, the measured matrix, the
-wrong-level control and the owner's 2026-12-03 decision are in
-`docs/records/grid-levels-0.17.0.md`; the contract itself is asserted by
-`tests/grid_budget_test.cpp`.
+The fine level is the unpruned 90 x 434 grid. On a fixed, analytically
+integrable integrand suite over six fixtures (water, rotated water, ammonia,
+methane, benzene, palladium), its worst-case error does not exceed the level-1
+grid's on any fixture, while every 350-angular pair and the 75-radial pair
+regress on benzene; `tests/grid_budget_test.cpp` asserts the contract.
 
 A level may also carry a shell-wise angular **pruning** schedule: a non-empty
 `std::span<const AngularRegion>` on `GridLevelDefinition`, where
@@ -451,17 +434,15 @@ Z > 10), with the SG-1 bounds 0.25/0.5/1.0/4.5, 0.1667/0.5/0.9/3.5 and
 closed, its bounds strictly increasing, every count a shipped Lebedev size not
 above `angularPoints`, and the maximum count equal to `angularPoints`; a
 malformed schedule refuses with `kInvalidArgument`, an unshipped size with
-`kAngularSizeUnavailable`. An empty schedule is the unpruned level and leaves
-the legacy and fine grids bitwise unchanged.
+`kAngularSizeUnavailable`. An empty schedule is the unpruned level; the level-1
+and fine grids are unpruned.
 
 `kFinePrunedGridLevelDefinition` (id 3, "fine-pruned") is the shipped pruned
 level: 90 radial points with the SG-1/NWChem shell-wise schedule in units of
 the atom's Bragg-Slater radius. Its counts are 110/194/434/434/434 for H-He and
 Li-Ne and 86/302/302/434/434 for heavier elements (434 in the valence and outer
-regions). The budget suite version 2, the negative control, the rotation and
-symmetry checks and the provider evidence are in
-`docs/records/grid-pruning-0.28.0.md`; the contract itself is asserted by
-`tests/grid_budget_test.cpp`.
+regions); `tests/grid_budget_test.cpp` asserts the contract, including rotation
+and symmetry checks.
 
 `BlockGrid::BuildRecord()` states the final grid: each atom's level ID, both
 point counts, the raw radial x angular product (for a pruned level, radial
@@ -529,10 +510,9 @@ The runtime under `include/excgrid/interval/` (`Interval`, `Taylor2<T, N>`)
 rounds every operation outward in round-to-nearest mode and needs no
 floating-point rounding-mode control. The generated straight-line programs are
 emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
-`xc_defs/*_interval.ey`). The evidence, the water top-order and radius rows,
-the diffuse-basis tightness failure and the validity checks are in
-`docs/records/xc-interval-tier-0.29.0.md`; the closed-shell LDA extension and
-its rows are in `docs/records/xc-interval-lda-0.30.0.md`.
+`xc_defs/*_interval.ey`).  The bound covers closed-shell functionals with a
+generated interval program; open-shell functionals and registry names without
+one return `kUnsupported`.
 
 ## 7. D3 dispersion
 
@@ -563,19 +543,19 @@ consumer may pair D3 with a method it brings from elsewhere.
   meaning, reorders the component table, exhausts its capacity or changes the
   composition semantics; a minor change activates a reserved identifier or
   request, or adds a functional over reserved ones. Identifiers `0` to `6` keep
-  the positions they arrived in. The third-derivative tier is a minor change: it
-  activates `Request::kThirdDerivativeContraction` (value 3) and defines the
-  layout of the `contracted` span that was reserved with it.
+  the positions they arrived in. The third-derivative request
+  `Request::kThirdDerivativeContraction` (value 3) uses the `contracted` span
+  whose layout is defined in section 3.
 - Aggregate field names above are API; adding fields is a minor release, changing
   semantics a major one (SemVer).
 - A shipped name's meaning is part of the contract. A change of meaning is a
-  semantic break: at 0.x it takes a MINOR bump and a line here — `pbe` became the
-  full functional at 0.11.0, its exchange half taking the name `pbe_x`; the same
-  rule holds for every family listed in section 4.
-- Kernel numerics may change only via the regeneration discipline
-  ([`tools/regenerate.py`](../tools/regenerate.py); committed generated output;
-  CI freshness check) and are pin-tested by the Libxc point checks via pyscf plus
-  the finite-difference and exact-condition tests in this repo's own suite.
+  semantic break: at 0.x it takes a MINOR bump and an entry here. A family name
+  is the full functional (`pbe` is `pbe_x` + `pbe_c`), and an exchange half
+  carries the `_x` suffix; the same rule holds for every family in section 4.
+- Kernel numerics are generated, not hand-edited
+  ([`tools/regenerate.py`](../tools/regenerate.py); committed generated output,
+  checked against its sources) and are pinned by the Libxc point checks via
+  pyscf plus the finite-difference and exact-condition tests in this repository.
 - No Eigen, no basis sets, no density matrices, no foreign framework types anywhere
   in the public surface — the boundary test (anything needing them belongs to the
   consumer).

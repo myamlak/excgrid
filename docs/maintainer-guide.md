@@ -259,18 +259,14 @@ an analytic gradient reaches for, `PointThirdDerivativeTensor` what a TDDFT
 gradient reaches for). The order-1 tier (energy density + first derivatives) is
 what plain Vxc assembly consumes.
 
-**The third tier is per functional, not per skeleton.** The 0.15.0 tranche sets
-`athirdTierEnabled := True` (the default) in the tranche's drivers —
-`slater_exchange`, `vwn5_correlation`, `becke88_exchange`, `pbe_exchange`,
-`pbe_correlation`, `lyp_correlation`, and since 0.27.0
-`sr_becke88_exchange_w033` — and `False` in every other driver. A source outside the
-tranche emits no third function at all; the registry leaves its
-`ThirdDerivativeMask()` empty and the functional refuses the third tier by
-name. A later tranche flips one driver to `True`, adds its declaration, its
-registry pointer and its evidence rows; the second tier is untouched. The
-composites follow the mask: `pbe`, `pbe0` and `b3lyp` serve the third tier
-because every term they contain is in the tranche, and every other recipe stays
-empty.
+**The third tier is per functional, not per skeleton.** A driver leaves
+`athirdTierEnabled` at its default `True` only when its third tier is served;
+every other driver sets it `False`. A source that disables the flag emits no
+third function at all; the registry leaves its `ThirdDerivativeMask()` empty
+and the functional refuses the third tier by name. To add a functional, leave
+the flag at its default, add its declaration, its registry pointer and its
+tests; the second tier is untouched. The composites follow the mask: a
+composite serves the third tier when every term it contains is covered.
 
 **A source can decline the tiers.** Each derivative is taken symbolically, in
 full, once per upper-triangle or upper-simplex entry; it costs seconds for the
@@ -282,14 +278,9 @@ order-1 kernel alone. The skeletons wrap their tier functions in
 `ExTierEmissionGuard`, so a declined tier produces **no functions at all**
 rather than ones that would answer zeros; the cost of declining is that callers
 get the tier's own refusal, not a silently empty matrix. No shipped source
-declines the second tier any more — the owner rulings of 2026-10-19 and
-2026-11-30 funded it for every kernel — but the mechanism stays for a source
-whose differentiation is genuinely unaffordable. The third tier is emitted only
-for the `athirdTierEnabled` tranche above; that is a coverage decision, not this
-affordability flag, and the second tier is emitted for every source either way.
-The tau-tier sources (`tau_x`, `tpss_x`, `tpss_c`) are not on this path — the
-meta-GGA generator takes no such flag and always emits its second tier (and its
-third only when the tranche enables it).
+declines the second tier. The third tier follows the same flag: sources that do
+not serve it set `athirdTierEnabled := False`, and the mechanism stays for a
+source whose differentiation is genuinely unaffordable.
 
 **The tier mode chooses which repair the differentiation needs.** The last
 element of `ExKernelGenerate`'s argument list is the mode:
@@ -366,10 +357,9 @@ first is also the function the tier's `TierGuard` mode calls:
   The third function declares its own, larger constant (`1e-45`, invisible
   above sigma ~ `1e-29`): its expressions square the guarded radical, and
   `s^4` underflows `1e-300` to 0/0. It covers the `asinh` exchanges' channel
-  radicals (`becke88`, `pw91`, `mpw91`) and, since the owner ruling of
-  2026-10-19, the correlation forms' total gradient (`pbe_c`, `pw91_c`,
-  `p86`); `ExSigmaRadicalScale` states the test that keeps the wider scope
-  safe;
+  radicals (`becke88`, `pw91`, `mpw91`) and the correlation forms' total
+  gradient (`pbe_c`, `pw91_c`, `p86`); `ExSigmaRadicalScale` states the test
+  that keeps the wider scope safe;
 - `ExCancelDensityPower` cancels the removable `rho * (k rho)^(-2/3)` the chain
   rule leaves in a spin-density derivative (`pbe`, `revpbe`, `rpbe`, `pbesol`,
   `pw91`), by the exponent identity rather than by a guard.
@@ -492,10 +482,11 @@ of the emitted C++.
 A recipe takes a tier only when every one of its terms has one, so a hybrid
 built on a declined correlation refuses as a whole rather than returning the sum
 of the terms it happens to have. Every shipped recipe's terms all carry the
-second tier; only `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third pointers, and
-`tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` check
-b3lyp's materialised matrix and tensor against the weighted sum of its four
-terms rather than trusting the composition.
+second tier; `svwn`, `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third
+pointers, and `tests/second_derivative_test.cpp` and
+`tests/third_derivative_test.cpp` check b3lyp's materialised matrix and tensor
+against the weighted sum of its four terms rather than trusting the
+composition.
 
 ### The measured cost of the tiers
 
