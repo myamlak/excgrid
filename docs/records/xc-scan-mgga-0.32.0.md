@@ -86,7 +86,7 @@ entries: worst relative deviations `r2scan_x` 1.224e-11, `r2scan_c` 9.397e-14,
 `tools/verify_third_derivatives.py` reports 10/10 refused registry names
 refused by name.  The regenerated numeric-contract reference (41 functionals x
 33 points x 2 tiers = 2706 results; gcc 15.2.0, x86_64-64, Release, fp off,
-revision `ddee70b5`) self-compares with 0 violations, and the 2310 former
+revision `1781636`) self-compares with 0 violations, and the 2310 former
 records differ from the previous reference by 0.  `tools/regenerate_test.py`
 passes 6/6 checks, `tools/check_freshness.py` reports the 35 codegen inputs
 current, `tools/gen_cuda_dispatch.py --check` matches its table,
