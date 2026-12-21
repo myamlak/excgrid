@@ -1,0 +1,34 @@
+// excgrid codegen source: the SCAN meta-GGA exchange.
+// Sun, Ruzsinszky and Perdew, Phys. Rev. Lett. 115, 036402 (2015).
+
+// <? WriteString("Auto-generated file, do not modify"); ?>
+#include "excgrid/kernel.hpp"
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_generate.ys");
+
+    ahelperDecls := "";
+    hLeft := ExScanLeftCutoff(0.667);
+    hRight := ExScanRightCutoff(0.8, 1.24);
+    ExHelperDefine("ScanFxAlphaX", hA, {
+        {hA <= hLeft, Exp(-0.667 * hA / (1. - hA))},
+        {hA < hRight, 0.},
+        {True, -1.24 * Exp(0.8 / (1. - hA))}
+    });
+    hGxGuard := ExScanGxGuard(4.9479);
+    ExHelperDefine("ScanGx", hA, {
+        {hA <= hGxGuard, 1.},
+        {True, 1. - Exp(-4.9479 * hA^(-1. / 4.))}
+    });
+
+    e := X'ScanExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
+
+    // The SCAN switch guards are derived in the generator; no third tier.
+    athirdTierEnabled := False;
+
+    ExKernelGenerate("ScanExchange", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB,
+                     TierRational);
+?>

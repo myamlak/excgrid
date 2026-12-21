@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.31.0 LANGUAGES CXX)
+project(excgrid VERSION 0.32.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -101,6 +101,10 @@ excgrid_component(xc
     generated/tau_x.cpp
     generated/tpss_correlation.cpp
     generated/tpss_exchange.cpp
+    generated/r2scan_correlation.cpp
+    generated/r2scan_exchange.cpp
+    generated/scan_correlation.cpp
+    generated/scan_exchange.cpp
     generated/vwn3_correlation.cpp
     generated/vwn5_correlation.cpp)
 
@@ -199,6 +203,10 @@ if (EXCGRID_BUILD_CUDA)
         cuda/generated/tau_x.cu
         cuda/generated/tpss_correlation.cu
         cuda/generated/tpss_exchange.cu
+        cuda/generated/r2scan_correlation.cu
+        cuda/generated/r2scan_exchange.cu
+        cuda/generated/scan_correlation.cu
+        cuda/generated/scan_exchange.cu
         cuda/generated/vwn3_correlation.cu
         cuda/generated/vwn5_correlation.cu)
     # NVCC 13.3 does not accept -std=c++23 with the VS 2026 host compiler
@@ -499,6 +507,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/second_derivative_test.cpp
         tests/third_derivative_test.cpp
         tests/tpss_test.cpp
+        tests/scan_test.cpp
         tests/xc_remainder_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
@@ -534,6 +543,10 @@ if (EXCGRID_BUILD_TESTS)
             cuda/generated/tau_x.cu
             cuda/generated/tpss_correlation.cu
             cuda/generated/tpss_exchange.cu
+            cuda/generated/r2scan_correlation.cu
+            cuda/generated/r2scan_exchange.cu
+            cuda/generated/scan_correlation.cu
+            cuda/generated/scan_exchange.cu
             cuda/generated/vwn3_correlation.cu
             cuda/generated/vwn5_correlation.cu)
         set_source_files_properties(${device_generated_sources} PROPERTIES LANGUAGE CXX)

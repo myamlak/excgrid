@@ -63,6 +63,10 @@ FUNCTIONALS = [
     ("tau_x.ey", "tau_x.cpp"),
     ("tpss_exchange.ey", "tpss_exchange.cpp"),
     ("tpss_correlation.ey", "tpss_correlation.cpp"),
+    ("r2scan_exchange.ey", "r2scan_exchange.cpp"),
+    ("r2scan_correlation.ey", "r2scan_correlation.cpp"),
+    ("scan_exchange.ey", "scan_exchange.cpp"),
+    ("scan_correlation.ey", "scan_correlation.cpp"),
 ]
 
 ROOT = Path(__file__).resolve().parent.parent

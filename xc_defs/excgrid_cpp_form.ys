@@ -109,7 +109,23 @@ LocalSymbols(exCppFormMathFunctions, exCppFormMathFunctionsDevice) [
       // (two-branch helpers).
       {"X'SrB88B0", "excgrid::internal::SrB88B0"},
       {"X'SrB88B1", "excgrid::internal::SrB88B1"},
-      {"X'SrB88B2", "excgrid::internal::SrB88B2"}
+      {"X'SrB88B2", "excgrid::internal::SrB88B2"},
+      // One-variable piecewise helpers emitted in the kernel's own file.
+      {"X'R2ScanFxAlphaX", "R2ScanFxAlphaXValue"},
+      {"X'R2ScanFxAlphaXD1", "R2ScanFxAlphaXD1"},
+      {"X'R2ScanFxAlphaXD2", "R2ScanFxAlphaXD2"},
+      {"X'R2ScanFxAlphaC", "R2ScanFxAlphaCValue"},
+      {"X'R2ScanFxAlphaCD1", "R2ScanFxAlphaCD1"},
+      {"X'R2ScanFxAlphaCD2", "R2ScanFxAlphaCD2"},
+      {"X'ScanFxAlphaX", "ScanFxAlphaXValue"},
+      {"X'ScanFxAlphaXD1", "ScanFxAlphaXD1"},
+      {"X'ScanFxAlphaXD2", "ScanFxAlphaXD2"},
+      {"X'ScanFxAlphaC", "ScanFxAlphaCValue"},
+      {"X'ScanFxAlphaCD1", "ScanFxAlphaCD1"},
+      {"X'ScanFxAlphaCD2", "ScanFxAlphaCD2"},
+      {"X'ScanGx", "ScanGxValue"},
+      {"X'ScanGxD1", "ScanGxD1"},
+      {"X'ScanGxD2", "ScanGxD2"}
     };
     // The device form routes the math through the host/device wrappers; the
     // AsinhOverX helpers are device-callable under the same qualified names.
@@ -129,7 +145,22 @@ LocalSymbols(exCppFormMathFunctions, exCppFormMathFunctionsDevice) [
       // (two-branch helpers).
       {"X'SrB88B0", "excgrid::internal::SrB88B0"},
       {"X'SrB88B1", "excgrid::internal::SrB88B1"},
-      {"X'SrB88B2", "excgrid::internal::SrB88B2"}
+      {"X'SrB88B2", "excgrid::internal::SrB88B2"},
+      {"X'R2ScanFxAlphaX", "R2ScanFxAlphaXValue"},
+      {"X'R2ScanFxAlphaXD1", "R2ScanFxAlphaXD1"},
+      {"X'R2ScanFxAlphaXD2", "R2ScanFxAlphaXD2"},
+      {"X'R2ScanFxAlphaC", "R2ScanFxAlphaCValue"},
+      {"X'R2ScanFxAlphaCD1", "R2ScanFxAlphaCD1"},
+      {"X'R2ScanFxAlphaCD2", "R2ScanFxAlphaCD2"},
+      {"X'ScanFxAlphaX", "ScanFxAlphaXValue"},
+      {"X'ScanFxAlphaXD1", "ScanFxAlphaXD1"},
+      {"X'ScanFxAlphaXD2", "ScanFxAlphaXD2"},
+      {"X'ScanFxAlphaC", "ScanFxAlphaCValue"},
+      {"X'ScanFxAlphaCD1", "ScanFxAlphaCD1"},
+      {"X'ScanFxAlphaCD2", "ScanFxAlphaCD2"},
+      {"X'ScanGx", "ScanGxValue"},
+      {"X'ScanGxD1", "ScanGxD1"},
+      {"X'ScanGxD2", "ScanGxD2"}
     };
 
     ExCppFormMathFunctions() :=

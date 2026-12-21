@@ -169,6 +169,7 @@ LIBXC_OMEGA = {"gga_x_ityh": 0.33}
 #: one by name, through the empty ThirdDerivativeMask.
 REFUSED = [
     "tau_x", "tpss_x", "tpss_c", "tpss",
+    "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
 ]
 
 #: Published parametrization differences, reported and counted as variants,

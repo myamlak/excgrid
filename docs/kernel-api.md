@@ -134,15 +134,16 @@ namespace excgrid {
   quadratic response uses u != v.
 - **The second-derivative tier is shipped for every functional in the
   registry; the third-derivative tier is shipped for every functional except
-  the four kinetic-energy entries.** The served third-tier masks are the 16
+  the ten kinetic-energy entries.** The served third-tier masks are the 16
   kernel entries with a third tier (`slater`, `vwn5`, `vwn3`, `pw92`, `becke88`,
   `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
   `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86`) and the 15 composites whose
   every term is one of them (`svwn`, `spw92`, `pbe`, `pw91`, `revpbe`, `rpbe`,
   `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`,
-  `bhandhlyp`, `b3p86`). The four kinetic-energy entries (`tau_x`, `tpss_x`,
-  `tpss_c`, `tpss`) publish an empty `ThirdDerivativeMask()` and refuse the
-  third tier by name with `kRefusedUnsupportedCapability`. Each tier is emitted
+  `bhandhlyp`, `b3p86`). The ten kinetic-energy entries (`tau_x`, `tpss_x`,
+  `tpss_c`, `tpss`, `r2scan_x`, `r2scan_c`, `r2scan`, `scan_x`, `scan_c`,
+  `scan`) publish an empty `ThirdDerivativeMask()` and refuse the third tier
+  by name with `kRefusedUnsupportedCapability`. Each tier is emitted
   from the same symbolic definition as its order-1 kernel, and its contraction
   is taken from the materialised matrix or tensor, so the two entry points of
   a tier cannot disagree. The `mpw91_x` family's corner is not finite: its two
@@ -262,9 +263,10 @@ Full functionals (R14 — a family name means the full functional): `pbe` (= `pb
 `pw91` (= `pw91_x` + `pw91_c`), `revpbe` (= `revpbe_x` + `pbe_c`), `rpbe`
 (= `rpbe_x` + `pbe_c`), `mpw91` (= `mpw91_x` + `pw91_c`), `pbesol`
 (= `pbesol_x` + `pbe_c`), `svwn`, `spw92`, `tpss`.
-Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c`; `tpss` is the combined TPSS
-entry (exchange + correlation at unit weight), and the halves remain entries of
-their own.
+Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c`, `r2scan_x`, `r2scan_c`,
+`scan_x`, `scan_c`; `tpss`, `r2scan` and `scan` are the combined entries
+(exchange + correlation at unit weight), and the halves remain entries of their
+own.
 GGA exchange, short-range: `sr_becke88_w033` (Becke 88 attenuated by the ITYH
 form at omega = 0.33 bohr^-1; the range-separated partner `cam_b3lyp` weights at
 0.46).
@@ -276,7 +278,7 @@ concern — `ExactExchangeParts()` states it): `b3lyp`, `pbe0`, `b3pw91`,
 
 **Third-derivative coverage is per functional, through
 `ThirdDerivativeMask()`.** The third-derivative tier is shipped for every
-registered functional except the four kinetic-energy entries:
+registered functional except the ten kinetic-energy entries:
 
 | Served | Mask width |
 |---|---|
@@ -284,13 +286,15 @@ registered functional except the four kinetic-energy entries:
 | `becke88`, `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`, `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86` | 5 |
 | `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` (every term covered) | 5 |
 
-The four kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`, `tpss`) publish
-an empty mask and refuse the third tier with `kRefusedUnsupportedCapability`.
+The ten kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`, `tpss`,
+`r2scan_x`, `r2scan_c`, `r2scan`, `scan_x`, `scan_c`, `scan`) publish an empty
+mask and refuse the third tier with `kRefusedUnsupportedCapability`.
 A functional has a third tier only when its definition and tests include one.
 The second-derivative tier is shipped for every functional.
 
-**`tau_x`, `tpss_x`, `tpss_c` and the combined `tpss` are the four shipped
-entries that read the kinetic-energy densities.** `tau_x` itself
+**`tau_x`, `tpss_x`, `tpss_c`, `tpss`, `r2scan_x`, `r2scan_c`, `r2scan`,
+`scan_x`, `scan_c` and `scan` are the ten shipped entries that read the
+kinetic-energy densities.** `tau_x` itself
 is the second-order gradient expansion of exchange in the iso-orbital (Pauli)
 variables, per spin channel: with
 tau_P = tau - |grad rho|^2 / (8 rho) and
@@ -323,6 +327,29 @@ domain `z = tau_W/tau <= 1` with `tau_W = sigma / (8 rho)` is assumed, as in
 Libxc's formula: a consumer that feeds `tau` below `tau_W` gets the unclamped
 expression (the kernel carries no branch), where Libxc's driver instead caps
 `sigma` at `8 rho tau` before evaluating.
+
+**`r2scan_x`, `r2scan_c` and `r2scan` are the regularized SCAN meta-GGA of
+Furness, Kaplan, Ning, Perdew and Sun (J. Phys. Chem. Lett. 11, 8208 (2020),
+with its 2020 correction 11, 9248 (2020)); `scan_x`, `scan_c` and `scan` are
+the original SCAN of Sun, Ruzsinszky and Perdew (Phys. Rev. Lett. 115, 036402
+(2015)).** Each entry takes the same seven collinear components as TPSS and
+carries the order-1 kernel and the full 28-entry second-derivative tier; the
+ten kinetic-energy entries, these six included, publish an empty third-tier
+mask and refuse it. The exchange halves are spin-scaled and read only their
+own spin's sigma; the correlation halves read the total sigma. Both
+switch functions are continuous with continuous first derivative at their
+joins (r2SCAN at alpha = 2.5); the r2SCAN second derivative has the finite
+jump recorded by the tests. SCAN's switch is set to exactly zero with zero
+derivatives in the neighbourhood of its essential singularity at alpha = 1,
+where the value and first two derivatives are below 1e-30, and its g_x
+helper is exactly one with zero derivatives below its own derived guard.
+The point check is Libxc 7.0.0's `mgga_x_r2scan`, `mgga_c_r2scan`,
+`mgga_x_scan` and `mgga_c_scan` to 1e-12 on energy density and 1e-10 on the
+seven first derivatives over a ten-thousand-point grid, with exact-condition
+and finite-difference checks in the test suite. The zero-gradient corner is
+finite: the helper guards carry no NaN or infinity into the sigma
+derivatives, and the spin-edge factors carry the same Tiny guards as the
+other tau-tier entries.
 
 **`pw91_c` and `p86` each differ from the point-check oracle, and both
 differences are deliberate and cited.** `pw91_c` implements the PW91

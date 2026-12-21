@@ -840,6 +840,7 @@ Function("ExProgramDeriv", {prog, v})
     ForEach(as, csl)
     [
         d := ExTotalDeriv(as[2], v, dmap);
+        If (ausesHelpers, d := ExRewriteHelperDerivs(d));
         If (d = 0,
             Association'Set(dmap, as[1], 0),
             [
@@ -850,6 +851,7 @@ Function("ExProgramDeriv", {prog, v})
         );
     ];
     dreduced := ExTotalDeriv(reduced, v, dmap);
+    If (ausesHelpers, dreduced := ExRewriteHelperDerivs(dreduced));
     {dreduced, out, Concat(csl, out), dmap};
 ];
 
@@ -1119,6 +1121,7 @@ Function("ExProgramDerivMapped", {csl, reduced, v, extMap})
     ForEach(as, csl)
     [
         d := ExTotalDeriv(as[2], v, dmap);
+        If (ausesHelpers, d := ExRewriteHelperDerivs(d));
         If (d = 0,
             Association'Set(dmap, as[1], 0),
             [
@@ -1132,6 +1135,7 @@ Function("ExProgramDerivMapped", {csl, reduced, v, extMap})
     ];
     out := Reverse(out);
     dred := ExTotalDeriv(reduced, v, dmap);
+    If (ausesHelpers, dred := ExRewriteHelperDerivs(dred));
     {dred, out, Concat(csl, out), dmap};
 ];
 
@@ -1149,9 +1153,18 @@ Function("ExFirstDerivOutput", {Pd, v, mode, gv, rest, sl})
     {rep[2], kept};
 ];
 
+// The GGA skeleton has five variables.  A meta-GGA definition handed to it
+// through the five-name list would leave its tau atoms undifferentiated and
+// silently mis-compile; refusing here is the arity check.
+ExAssertGgaVariables(e) := [
+    If (ExAtomOccurs(tauA, e) Or ExAtomOccurs(tauB, e),
+        WriteString(e));
+];
+
 // The GGA straight-line kernel on the program representation.
 ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
     Local(P, Pd, ecsl, eexpr, r, etier, gp);
+    ExAssertGgaVariables(e);
 
     asecondDerivativeEntries := {};
     athirdDerivativeEntries := {};
@@ -1346,45 +1359,67 @@ Function("ExHandPairForTriple", {a, b, c})
     found;
 ];
 
+// The generated piecewise helpers map one value symbol and its two derivative
+// symbols; the chain rule is supplied exactly as for the hand-written helpers.
+ahelperSymbolRules := {
+    {X'R2ScanFxAlphaX, X'R2ScanFxAlphaXD1, X'R2ScanFxAlphaXD2},
+    {X'R2ScanFxAlphaC, X'R2ScanFxAlphaCD1, X'R2ScanFxAlphaCD2},
+    {X'ScanFxAlphaX, X'ScanFxAlphaXD1, X'ScanFxAlphaXD2},
+    {X'ScanFxAlphaC, X'ScanFxAlphaCD1, X'ScanFxAlphaCD2},
+    {X'ScanGx, X'ScanGxD1, X'ScanGxD2}
+};
+
 // yacas carries no derivative rule for the stable asinh ratios a hand-supplied
 // entry writes (they are opaque symbols that the C++ printer maps to exact
 // helpers).  Deriv leaves them as unevaluated Deriv nodes; this walk supplies
 // the chain rule: A(x) = asinh(x)/x has A'(x) = 2 x AsinhOverXDerivX2(x) and
 // AsinhOverXDerivX2 has its own first derivative, AsinhOverXDeriv2X2.  The
-// sigma-bracket helpers carry the same rules: B0 -> B1 -> B2.
+// sigma-bracket helpers carry the same rules: B0 -> B1 -> B2.  The generated
+// one-variable helpers carry V -> D1 -> D2.
 Function("ExRewriteHelperDerivNode", {v, a})
 [
-    Local(la, w);
+    Local(la, w, result, matched, r);
     If (IsAtom(a),
         UnList({Deriv, v, a}),
         [
             la := Listify(a);
-            If ((Length(la) = 2) And (la[1] = X'SrB88B0),
+            result := 0;
+            matched := False;
+            If ((Length(la) = 2),
                 [
                     w := la[2];
-                    X'SrB88B1(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                ],
-            If ((Length(la) = 2) And (la[1] = X'SrB88B1),
-                [
-                    w := la[2];
-                    X'SrB88B2(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                ],
-            If ((Length(la) = 2) And (la[1] = X'AsinhOverX),
-                [
-                    w := la[2];
-                    2*w*X'AsinhOverXDeriv(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                ],
-            If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv),
-                [
-                    w := la[2];
-                    2*w*X'AsinhOverXDeriv2(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                ],
-            If ((Length(la) = 2) And (la[1] = X'AsinhOverXDeriv2),
-                [
-                    w := la[2];
-                    2*w*X'AsinhOverXDeriv3(w) * ExRewriteHelperDerivs(Deriv(v) w);
-                ],
-                UnList({Deriv, v, ExRewriteHelperDerivs(a)}))))));
+                    If (la[1] = X'SrB88B0,
+                        [ result := X'SrB88B1(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                          matched := True; ]);
+                    If (la[1] = X'SrB88B1,
+                        [ result := X'SrB88B2(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                          matched := True; ]);
+                    If (la[1] = X'AsinhOverX,
+                        [ result := 2*w*X'AsinhOverXDeriv(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                          matched := True; ]);
+                    If (la[1] = X'AsinhOverXDeriv,
+                        [ result := 2*w*X'AsinhOverXDeriv2(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                          matched := True; ]);
+                    If (la[1] = X'AsinhOverXDeriv2,
+                        [ result := 2*w*X'AsinhOverXDeriv3(w) * ExRewriteHelperDerivs(Deriv(v) w);
+                          matched := True; ]);
+                    ForEach(r, ahelperSymbolRules)
+                        [
+                            If (la[1] = r[1],
+                                [ result := UnList({r[2], w}) *
+                                      ExRewriteHelperDerivs(Deriv(v) w);
+                                  matched := True; ]);
+                            If (la[1] = r[2],
+                                [ result := UnList({r[3], w}) *
+                                      ExRewriteHelperDerivs(Deriv(v) w);
+                                  matched := True; ]);
+                            If (la[1] = r[3],
+                                [ result := 0;
+                                  matched := True; ]);
+                        ];
+                ]);
+            If (Not matched, result := UnList({Deriv, v, ExRewriteHelperDerivs(a)}));
+            result;
         ]
     );
 ];
@@ -1405,6 +1440,128 @@ Function("ExRewriteHelperDerivs", {e})
             ]
         );
     ]);
+];
+
+// --- Generated one-variable piecewise helpers -----------------------------
+//
+// The definitions of the piecewise switching functions live in the generated
+// kernel file: one inline function per helper returns the value and its first
+// two derivatives at its one argument.  Every region's derivatives come from
+// yacas differentiating that region's one-variable expression, and the guards
+// of the essential-zero regions are derived here from the closed forms.
+
+ahelperDecls := "";
+ausesHelpers := False;
+
+Function("ExHelperDerivExprs", {var, expr})
+[
+    Local(d1);
+    d1 := Deriv(var) expr;
+    {expr, d1, Deriv(var) d1};
+];
+
+Function("ExHelperEmit", {name, var, regions})
+[
+    Local(out, i, n, exprs, vname);
+    n := Length(regions);
+    vname := String(var);
+    out := ConcatStrings("EXCGRID_HD inline ExHelper2 ", name, "(double ", vname,
+                         ") noexcept {", Nl());
+    For (i := 1, i <= n - 1, i := i + 1)
+    [
+        exprs := ExHelperDerivExprs(var, regions[i][2]);
+        out := ConcatStrings(out,
+            "    if (", ExCppForm(regions[i][1]), ") {", Nl(),
+            "        return {", ExCppForm(exprs[1]), ", ", ExCppForm(exprs[2]), ", ",
+            ExCppForm(exprs[3]), "};", Nl(),
+            "    }", Nl());
+    ];
+    exprs := ExHelperDerivExprs(var, regions[n][2]);
+    out := ConcatStrings(out,
+        "    return {", ExCppForm(exprs[1]), ", ", ExCppForm(exprs[2]), ", ",
+        ExCppForm(exprs[3]), "};", Nl(),
+        "}", Nl(),
+        "EXCGRID_HD inline double ", name, "Value(double ", vname,
+        ") noexcept { return ", name, "(", vname, ").v; }", Nl(),
+        "EXCGRID_HD inline double ", name, "D1(double ", vname,
+        ") noexcept { return ", name, "(", vname, ").d1; }", Nl(),
+        "EXCGRID_HD inline double ", name, "D2(double ", vname,
+        ") noexcept { return ", name, "(", vname, ").d2; }", Nl(), Nl());
+    ahelperDecls := ConcatStrings(ahelperDecls, out);
+];
+
+Function("ExHelperDefine", {name, var, regions})
+[
+    ExHelperEmit(name, var, regions);
+    ausesHelpers := True;
+];
+
+// Largest absolute value of a value expression and its first two derivatives
+// at one point.
+Function("ExHelperMaxAbs3", {var, exprs, x})
+[
+    Local(m, v, e);
+    m := 0;
+    ForEach(e, exprs)
+    [
+        v := Abs(N(Eval(WithValue(var, x, e))));
+        If (v > m, m := v);
+    ];
+    m;
+];
+
+// The largest a in (0, 1) at which the left SCAN switch and both of its
+// derivatives are below 1e-30: the guard above which the branch is exactly
+// zero.  Value and derivatives are the closed forms of exp(-c1 a/(1 - a)).
+Function("ExScanLeftCutoff", {c1})
+[
+    Local(f, exprs, lo, hi, mid, k);
+    f := Exp(-c1 * hA / (1. - hA));
+    exprs := ExHelperDerivExprs(hA, f);
+    lo := N(0.);
+    hi := N(1. - 1e-12);
+    For (k := 1, k <= 80, k := k + 1)
+    [
+        mid := N((lo + hi) / 2.);
+        If (ExHelperMaxAbs3(hA, exprs, mid) > 1e-30, lo := mid, hi := mid);
+    ];
+    hi;
+];
+
+// The smallest a > 1 where the right SCAN switch and both derivatives first
+// stay below 1e-30 on the side towards 1: the guard below which the branch is
+// exactly zero.  Value and derivatives are the closed forms of -d exp(c2/(1-a)).
+Function("ExScanRightCutoff", {c2, d})
+[
+    Local(f, exprs, lo, hi, mid, k);
+    f := -d * Exp(c2 / (1. - hA));
+    exprs := ExHelperDerivExprs(hA, f);
+    lo := N(1. + 1e-12);
+    hi := N(3.);
+    For (k := 1, k <= 80, k := k + 1)
+    [
+        mid := N((lo + hi) / 2.);
+        If (ExHelperMaxAbs3(hA, exprs, mid) < 1e-30, lo := mid, hi := mid);
+    ];
+    lo;
+];
+
+// The largest p at which 1 - g_x(p) and its first two p derivatives are below
+// 1e-30, for g_x(p) = 1 - exp(-a1 p^(-1/4)): the guard below which g_x is
+// exactly 1 with zero derivatives.
+Function("ExScanGxGuard", {a1})
+[
+    Local(f, exprs, lo, hi, mid, k);
+    f := Exp(-a1 * hA^(-1. / 4.));
+    exprs := ExHelperDerivExprs(hA, f);
+    lo := N(1e-12);
+    hi := N(1.);
+    For (k := 1, k <= 80, k := k + 1)
+    [
+        mid := N((lo + hi) / 2.);
+        If (ExHelperMaxAbs3(hA, exprs, mid) < 1e-30, lo := mid, hi := mid);
+    ];
+    lo;
 ];
 
 // --- Streaming the third-tier arithmetic --------------------------------

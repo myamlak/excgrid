@@ -90,11 +90,18 @@ TEST(CudaDispatchTest, EveryRegisteredNameResolvesOrIsHostOnly) {
 
     // The host-only rows are the documented names without a device arm: the
     // range-separated composite and the short-range kernel it weights (erf
-    // bounds are unmeasured on the device).  The device refuses them by name
-    // and never falls back to the host evaluator.
-    ASSERT_EQ(hostOnly.size(), 2u);
+    // bounds are unmeasured on the device), and the six r2SCAN and SCAN names
+    // (their device parity bounds are unmeasured on the GPU).  The device
+    // refuses them by name and never falls back to the host evaluator.
+    ASSERT_EQ(hostOnly.size(), 8u);
     EXPECT_EQ(hostOnly[0], "sr_becke88_w033");
     EXPECT_EQ(hostOnly[1], "cam_b3lyp");
+    EXPECT_EQ(hostOnly[2], "r2scan_x");
+    EXPECT_EQ(hostOnly[3], "r2scan_c");
+    EXPECT_EQ(hostOnly[4], "r2scan");
+    EXPECT_EQ(hostOnly[5], "scan_x");
+    EXPECT_EQ(hostOnly[6], "scan_c");
+    EXPECT_EQ(hostOnly[7], "scan");
 }
 
 TEST(CudaDispatchTest, HostOnlyRowsHaveNoDeviceArm) {

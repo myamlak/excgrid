@@ -137,6 +137,18 @@ EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rh
         value += 1.0 * kernels::TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         value += 1.0 * kernels::TpssCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
+    case 35: // r2scan_x: host-only, no device arm
+        break;
+    case 36: // r2scan_c: host-only, no device arm
+        break;
+    case 37: // r2scan: host-only, no device arm
+        break;
+    case 38: // scan_x: host-only, no device arm
+        break;
+    case 39: // scan_c: host-only, no device arm
+        break;
+    case 40: // scan: host-only, no device arm
+        break;
     default:
         break;
     }
@@ -704,6 +716,18 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
+    case 35: // r2scan_x: host-only, no device arm
+        break;
+    case 36: // r2scan_c: host-only, no device arm
+        break;
+    case 37: // r2scan: host-only, no device arm
+        break;
+    case 38: // scan_x: host-only, no device arm
+        break;
+    case 39: // scan_c: host-only, no device arm
+        break;
+    case 40: // scan: host-only, no device arm
+        break;
     default:
         break;
     }

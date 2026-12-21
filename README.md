@@ -157,6 +157,8 @@ Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
 | `cam_b3lyp` | range-separated hybrid | 0.35 B88 + 0.46 short-range B88 + 0.19 VWN5 + 0.81 LYP; exact exchange {0.19, 0.46, 0.33} |
 | `tau_x` | meta-GGA exchange | second-order tau expansion; shape reference |
 | `tpss_x`, `tpss_c`, `tpss` | meta-GGA exchange, correlation and composite | TPSS; Libxc point-checked |
+| `r2scan_x`, `r2scan_c`, `r2scan` | meta-GGA exchange, correlation and composite | r2SCAN; Libxc point-checked |
+| `scan_x`, `scan_c`, `scan` | meta-GGA exchange, correlation and composite | SCAN; Libxc point-checked |
 
 A hybrid's exact exchange is reported by `ExactExchangeParts()` as
 `{fullRange, longRange, omega}`: the caller builds `fullRange K[1/r] +
