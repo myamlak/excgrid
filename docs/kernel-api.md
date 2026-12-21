@@ -541,15 +541,17 @@ The direction ranges are the S-metric bounds `a = 2 sqrt(2) s |psi|^2` and
 `b = 4 sqrt(2) s |psi| |grad psi|_F` computed at radius `s`; `lower <= 0`
 satisfies `R3 >= lower` for every admissible perturbation of radius at most
 `s`. The default path-jet route evaluates the scalar path
-`h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate `Taylor1<Interval,
-N>` jet over `t` segments and weights `W_j = (1 - t_j)^N - (1 - t_{j+1})^N`;
+`h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate
+`Taylor1<Interval, N>` jet over `t` segments and weights
+`W_j = (1 - t_j)^N - (1 - t_{j+1})^N`;
 it returns route `3` with the segment count. A path whose density interval
 reaches or crosses zero is refused with route `2` and reason `1`, and a
 strictly positive path whose interval enclosure is non-finite uses the
 value-only and path-piece fallback (route `1`) or is refused with reason `2`.
 The legacy centred bivariate route (`method = 0`) remains selectable only as
-an explicit non-certified comparison baseline. The shipped interval programs cover the closed-shell LDA
-names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and `spw92` and the PBE-family
+an explicit non-certified comparison baseline. The shipped interval programs
+cover the closed-shell LDA names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and
+`spw92` and the PBE-family
 names `pbe`, `pbe_x` and `pbe_c`; other registry names return `kUnsupported`
 and unknown names `kUnknownFunctional`.
 
