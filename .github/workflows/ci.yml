@@ -61,7 +61,7 @@ concurrency:
 # any more; verification breadth is.
 #
 # STANDARD HOSTED LABELS ONLY (windows-latest, windows-11-arm, ubuntu-latest,
-# ubuntu-24.04-arm, macos-latest, macos-15-intel).  Larger runners are billed
+# ubuntu-24.04-arm, macos-15-intel).  Larger runners are billed
 # and would break the free assumption - never add one here.
 #
 # What this library's risk actually is.  excgrid has no SIMD tier and no
@@ -80,7 +80,6 @@ concurrency:
 #   ubuntu-latest     Clang      Debug + Release  (LLVM 21; the -ffp-contract class)
 #   ubuntu-latest     ASan+UBSan Release          (highest value per minute here)
 #   ubuntu-24.04-arm  GCC        Release          (arm64: a different libm)
-#   macos-latest      AppleClang Release          (arm64)
 #   macos-15-intel    AppleClang Release          (x64)
 #   windows-latest    codegen freshness           (the vendored Yacas is win64)
 #   ubuntu-latest     zero-warning Doxygen gate   (blocking, on every change)
@@ -422,8 +421,9 @@ jobs:
           if-no-files-found: error
 
   # -------------------------------------------------------------------------
-  # macOS, AppleClang: macos-latest is Apple Silicon and macos-15-intel is the
-  # x64 runner.  Same suite, same Doxygen gate, two more libms.
+  # macOS, AppleClang: macos-15-intel is the x64 runner.  Same suite, same
+  # Doxygen gate, another libm.  The Apple Silicon lane was removed because
+  # GitHub-hosted macOS arm64 runners are unavailable.
   # -------------------------------------------------------------------------
   macos:
     name: macos ${{ matrix.label }}
@@ -433,9 +433,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
-            label: arm64
-            doxygen_asset: doxygen-1.18.0-mac-arm.zip
           - runner: macos-15-intel
             label: x64
             doxygen_asset: doxygen-1.18.0-mac-intel.zip
