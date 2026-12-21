@@ -330,10 +330,13 @@ jobs:
   # ubuntu-24.04-arm, GCC.  A second libm under the same kernels, and - with
   # the aarch64 pyscf wheel - a second architecture for the Libxc oracle.
   # -------------------------------------------------------------------------
+  # The third-tier tranche enlarged the generated translation units; the
+  # 4-core arm64 runner needs more than the former 60-minute cap to finish the
+  # build and the rest of the leg.
   linux-arm64:
     name: linux-arm64 gcc Release
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5
