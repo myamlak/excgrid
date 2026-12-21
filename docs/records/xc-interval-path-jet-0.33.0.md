@@ -81,7 +81,9 @@ Local runs on 2026-12-21 (Linux, gcc 15.2.0, Release): the full test suite
 passes 289/289 tests in 56 suites (52.5 s).  `tools/check_freshness.py` reports
 the 35 codegen inputs current, `tools/gen_cuda_dispatch.py --check` matches
 its table, `tools/regenerate_test.py` passes 6/6 checks, both generated
-fixture headers pass `--check`, and `git diff --check` is clean.
+fixture headers pass `--check`, and `git diff --check` is clean.  The libm
+primitive row is unchanged (`log` 0.50, `log1p` 0.63, `exp` 0.50, `sqrt` 0.50,
+`atan` 0.50, fixed-exponent `pow` 0.50 ulp).
 
 V1 validity (final path-jet default): ordinary 2000 samples checked, 0
 failures, 0 refused, routes 0 centred / 590 fallback / 1410 path jet, worst
@@ -118,7 +120,7 @@ from the previous record):
 | HF | 1.737764 failed | 0.732473 failed | 0 / 0 / 36165 / 0 | 0.00551563 | 2000 / 0 |
 | CO | partial 3.281885e119 refused | partial 5.127945e117 refused | 0 / 0 / 34661 / 1235 | 4.897048e116 | 1919 / 81 |
 
-The path jet reduces the four refusable/complete totals by factors 64 (H2O
+The path jet reduces the five refused/complete totals by factors 64 (H2O
 partial), 4096 (NH3), 54 (CH4), 2.4 (HF) and 64 (CO partial), with all
 strictly positive boxes routed path jet (fallback share 0).  The H2O and CO
 refusals are the four and 1235 density-boundary points recorded above; the
