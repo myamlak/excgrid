@@ -133,27 +133,33 @@ namespace excgrid {
   shorter than `K*m`, is `kRefusedUnsupportedCombination`. TDDFT uses u = v;
   quadratic response uses u != v.
 - **The second-derivative tier is shipped for every functional in the
-  registry; the third-derivative tier is shipped for the covered LDA and GGA
-  functionals.** The served third-tier masks are `slater`, `vwn5`, `svwn`,
-  `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp`, `pbe`, `pbe0`, `b3lyp`
-  and `cam_b3lyp`. Other registry names publish an empty
-  `ThirdDerivativeMask()` and refuse the third tier by name with
-  `kRefusedUnsupportedCapability`. Each tier is emitted from the same symbolic
-  definition as its order-1 kernel, and its contraction is taken from the
-  materialised matrix or tensor, so the two entry points of a tier cannot
-  disagree. The second-derivative tier's corner is not finite in one family:
-  `mpw91_x`'s two diagonal sigma-sigma entries, whose curvature its `x^3.72`
-  term makes genuinely divergent (the emitted arithmetic is non-finite at
-  exactly zero), and its two `(rho, sigma)` entries, whose limits are finite
-  but which stay unguarded because the radicand shift that would close them
-  would also turn the divergent diagonals into large finite values. `p86`'s
-  total-gradient form has the same second-order divergence in its six
-  sigma-sigma entries. The `mpw1pw91`, `mpw91` and `b3p86` recipes inherit
-  their components' holes through the weighted sum. The tier reports the
-  non-finite entries rather than a finite substitute, and
+  registry; the third-derivative tier is shipped for every functional except
+  the four kinetic-energy entries.** The served third-tier masks are the 16
+  kernel entries with a third tier (`slater`, `vwn5`, `vwn3`, `pw92`, `becke88`,
+  `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
+  `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86`) and the 15 composites whose
+  every term is one of them (`svwn`, `spw92`, `pbe`, `pw91`, `revpbe`, `rpbe`,
+  `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`,
+  `bhandhlyp`, `b3p86`). The four kinetic-energy entries (`tau_x`, `tpss_x`,
+  `tpss_c`, `tpss`) publish an empty `ThirdDerivativeMask()` and refuse the
+  third tier by name with `kRefusedUnsupportedCapability`. Each tier is emitted
+  from the same symbolic definition as its order-1 kernel, and its contraction
+  is taken from the materialised matrix or tensor, so the two entry points of
+  a tier cannot disagree. The `mpw91_x` family's corner is not finite: its two
+  diagonal sigma-sigma entries, whose curvature its `x^3.72` term makes
+  genuinely divergent (the emitted arithmetic is non-finite at exactly zero),
+  and its two `(rho, sigma)` entries, whose limits are finite but which stay
+  unguarded because the radicand shift that would close them would also turn
+  the divergent diagonals into large finite values. `p86`'s total-gradient
+  form has the same divergence in its six sigma-sigma entries. The
+  `mpw1pw91`, `mpw91` and `b3p86` recipes inherit their components' holes
+  through the weighted sum, and the third tier inherits the same corner; the
+  p86 family's third-tier mixed rho-sigma-sigma entries evaluate to guard-scale
+  finite values at exactly zero while their continuum limit is non-finite. The
+  tiers report the computed entries rather than a finite substitute, and
   `tests/second_derivative_test.cpp` and `tests/third_derivative_test.cpp` pin
-  the names rather than the numbers. Every served third tier is finite at an
-  exactly zero gradient.
+  the names and entries rather than the numbers. Every other served third tier
+  is finite at an exactly zero gradient.
 - **A tier spans the components its functional reads, and says which they are.**
   `SecondDerivativeMask()` and `ThirdDerivativeMask()` are the capability
   reports: an empty mask means the functional has no tier, and a non-empty one
@@ -269,19 +275,19 @@ concern — `ExactExchangeParts()` states it): `b3lyp`, `pbe0`, `b3pw91`,
 `ConsumerSupport::rangeSeparatedExchange`.
 
 **Third-derivative coverage is per functional, through
-`ThirdDerivativeMask()`.** The third-derivative tier is shipped for the
-covered LDA and GGA functionals:
+`ThirdDerivativeMask()`.** The third-derivative tier is shipped for every
+registered functional except the four kinetic-energy entries:
 
 | Served | Mask width |
 |---|---|
-| `slater`, `vwn5`, `svwn` | 2 |
-| `becke88`, `sr_becke88_w033`, `pbe_x`, `pbe_c`, `lyp` | 5 |
-| `pbe`, `pbe0`, `b3lyp`, `cam_b3lyp` (every term covered) | 5 |
+| `slater`, `vwn5`, `vwn3`, `pw92`, `svwn`, `spw92` | 2 |
+| `becke88`, `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`, `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86` | 5 |
+| `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` (every term covered) | 5 |
 
-Other registry names publish an empty mask and refuse the third tier with
-`kRefusedUnsupportedCapability`. A functional has a third tier only when its
-definition and tests include one. The second-derivative tier is shipped for
-every functional.
+The four kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`, `tpss`) publish
+an empty mask and refuse the third tier with `kRefusedUnsupportedCapability`.
+A functional has a third tier only when its definition and tests include one.
+The second-derivative tier is shipped for every functional.
 
 **`tau_x`, `tpss_x`, `tpss_c` and the combined `tpss` are the four shipped
 entries that read the kinetic-energy densities.** `tau_x` itself

@@ -330,10 +330,13 @@ jobs:
   # ubuntu-24.04-arm, GCC.  A second libm under the same kernels, and - with
   # the aarch64 pyscf wheel - a second architecture for the Libxc oracle.
   # -------------------------------------------------------------------------
+  # The third-tier tranche enlarged the generated translation units; the
+  # 4-core arm64 runner needs more than the former 60-minute cap to finish the
+  # build and the rest of the leg.
   linux-arm64:
     name: linux-arm64 gcc Release
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5
@@ -504,24 +507,22 @@ jobs:
   # 22.1.3 + the reachability prune and came back byte-identical.  The wheel
   # exists for win_amd64 (PyPI index, 2026-09-17).
   #
-  # TIMEOUT 120 MINUTES.  The eighteen kernels measured 2026-12-01 took about
-  # 26 minutes serial on the development machine (about 50 minutes in the
-  # gate's --check mode, which regenerates into a temp directory), and the
-  # hosted Windows runner took about 30 minutes for that gate on 2026-12-17.
-  # The 2026-12-17 measurement adds sr_becke88_exchange_w033 at 1125.8 s host
-  # and 1117.7 s device: about 45 minutes serial and about 90 minutes in
-  # --check mode on the development machine, still inside the bound.  The
-  # derivative tiers are the gate's long pole.  The driver keeps its default
-  # 3600 s per-kernel bound: the slowest healthy kernel measured is
-  # sr_becke88_exchange_w033 at 1125.8 s (tpss_correlation was 889 s), so the
-  # bound keeps a 3.2x margin and stops a non-terminating expansion by name
-  # long before the job timeout, which remains the backstop.  The timings are
-  # recorded in docs/maintainer-guide.md.
+  # TIMEOUT 240 MINUTES.  The 2026-12-20 third-tier tranche adds the large
+  # p86, pw91_exchange, pw91_correlation, mpw91_exchange and pw92 kernels:
+  # the measured serial host run is about 105 minutes (the nine new kernels
+  # alone are about 60 minutes more than the 45-minute pre-tranche run), and
+  # the gate's --check mode regenerates into a temp directory at about twice
+  # the serial cost, so the 240-minute cap leaves room for that run.  The
+  # driver keeps its default 3600 s per-kernel bound: the slowest healthy
+  # kernel measured is p86_correlation at 1774.3 s, so the bound keeps a 2.0x
+  # margin and stops a non-terminating expansion by name long before the job
+  # timeout, which remains the backstop.  The timings are recorded in
+  # docs/maintainer-guide.md.
   # -------------------------------------------------------------------------
   codegen-freshness:
     name: codegen-freshness (vendored Yacas 1.8.0, clang-format 22.1.3)
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5

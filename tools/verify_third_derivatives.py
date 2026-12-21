@@ -131,16 +131,35 @@ SECOND_SPECS = {
 FUNCTIONALS = [
     ("slater", "lda_x", "LDA"),
     ("vwn5", "lda_c_vwn", "LDA"),
+    ("vwn3", "lda_c_vwn_rpa", "LDA"),
+    ("pw92", "lda_c_pw", "LDA"),
     ("svwn", "LDA_X+VWN5", "LDA"),
+    ("spw92", "LDA_X+LDA_C_PW", "LDA"),
     ("becke88", "gga_x_b88", "GGA"),
+    ("sr_becke88_w033", "gga_x_ityh", "GGA"),
+    ("pw91_x", "gga_x_pw91", "GGA"),
     ("pbe_x", "gga_x_pbe", "GGA"),
-    ("pbe_c", "gga_c_pbe", "GGA"),
+    ("revpbe_x", "gga_x_pbe_r", "GGA"),
+    ("rpbe_x", "gga_x_rpbe", "GGA"),
+    ("mpw91_x", "gga_x_mpw91", "GGA"),
+    ("pbesol_x", "gga_x_pbe_sol", "GGA"),
     ("lyp", "gga_c_lyp", "GGA"),
+    ("pbe_c", "gga_c_pbe", "GGA"),
+    ("pw91_c", "gga_c_pw91", "GGA"),
+    ("p86", "gga_c_p86", "GGA"),
     ("pbe", "pbe", "GGA"),
+    ("pw91", "PW91", "GGA"),
+    ("revpbe", "REVPBE", "GGA"),
+    ("rpbe", "RPBE", "GGA"),
+    ("mpw91", "MPW91", "GGA"),
+    ("pbesol", "GGA_X_PBESOL + GGA_C_PBE", "GGA"),
     ("pbe0", "pbe0", "GGA"),
     ("b3lyp", "b3lyp5", "GGA"),
-    ("sr_becke88_w033", "gga_x_ityh", "GGA"),
     ("cam_b3lyp", "camb3lyp", "GGA"),
+    ("b3pw91", "0.08*LDA_X + 0.72*GGA_X_B88 + 0.19*LDA_C_VWN + 0.81*GGA_C_PW91", "GGA"),
+    ("mpw1pw91", "0.75*GGA_X_MPW91 + GGA_C_PW91", "GGA"),
+    ("bhandhlyp", "BHandHLYP", "GGA"),
+    ("b3p86", "0.08*LDA_X + 0.72*GGA_X_B88 + 0.19*LDA_C_VWN + 0.81*GGA_C_P86", "GGA"),
 ]
 
 #: Libxc's range-separation parameter for the kernels that carry one (bohr^-1).
@@ -149,14 +168,77 @@ LIBXC_OMEGA = {"gga_x_ityh": 0.33}
 #: The registry names outside the 0.15.0 tranche: the probe must refuse every
 #: one by name, through the empty ThirdDerivativeMask.
 REFUSED = [
-    "vwn3", "pw92", "spw92", "pw91_x", "revpbe_x", "rpbe_x",
-    "mpw91_x", "pbesol_x", "pw91_c", "p86", "pw91", "revpbe", "rpbe", "mpw91",
-    "pbesol", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x", "tpss_x",
-    "tpss_c", "tpss",
+    "tau_x", "tpss_x", "tpss_c", "tpss",
 ]
 
-#: The served tranche has no named variant: every entry is an oracle match.
-VARIANT_ORACLES = {}
+#: Published parametrization differences, reported and counted as variants,
+#: never passes.  The PW91 correlation difference is the same one recorded by
+#: verify_pyscf.py; PW92 here uses the exact f''(0) = 4/9/(2^(1/3)-1), while
+#: Libxc rounds it to 1.709921 (a 6.6e-8 difference).
+_PW91C_DIFFERS = (
+    "this rule's H1 carries the P86 C(rho) form, with the cubic 0.07389 rs^3 "
+    "term in the denominator; Libxc's gga_c_pw91 carries the Rasolt-Geldart "
+    "C_xc(rs), whose denominator is quadratic. Removing the cubic from this "
+    "rule reproduces gga_c_pw91 to 3.5e-16 at the sampled points, so the "
+    "difference is that one term and nothing else - Libxc is not truncating "
+    "our expression, the two sides follow different published fits.")
+_PW91C_CITATIONS = (
+    "our form: J. P. Perdew, Phys. Rev. B 33, 8822 (1986) (the C(n) of its "
+    "eq. 6); Libxc's form: M. Rasolt and D. J. W. Geldart, Phys. Rev. B 34, "
+    "1325 (1986), named as the source in Libxc's own gga_c_pw91 comment.")
+_PW92_DIFFERS = (
+    "this kernel uses the exact spin-interpolation curvature "
+    "f''(0) = 4/9/(2^(1/3)-1) = 1.709920934..., while Libxc uses the rounded "
+    "constant 1.709921; the 6.6e-8 difference is visible in the third "
+    "derivative on polarized points and is deliberate.")
+_PW92_CITATIONS = (
+    "J. P. Perdew and Y. Wang, Phys. Rev. B 45, 13244 (1992) for the "
+    "parametrization; the exact f''(0) follows from the definition of "
+    "f(z) = ((1+z)^(4/3)+(1-z)^(4/3)-2)/(2^(1/3)-1).")
+VARIANT_ORACLES = {
+    "pw91_c": {
+        "ceiling": 0.05,
+        "oracle": "gga_c_pw91",
+        "differs": _PW91C_DIFFERS,
+        "citations": _PW91C_CITATIONS,
+    },
+    "pw91": {
+        "ceiling": 0.05,
+        "oracle": "PW91",
+        "differs": _PW91C_DIFFERS,
+        "citations": _PW91C_CITATIONS,
+    },
+    "mpw91": {
+        "ceiling": 0.05,
+        "oracle": "MPW91",
+        "differs": _PW91C_DIFFERS,
+        "citations": _PW91C_CITATIONS,
+    },
+    "b3pw91": {
+        "ceiling": 0.12,
+        "oracle": "0.08*LDA_X + 0.72*GGA_X_B88 + 0.19*LDA_C_VWN + 0.81*GGA_C_PW91",
+        "differs": _PW91C_DIFFERS,
+        "citations": _PW91C_CITATIONS,
+    },
+    "mpw1pw91": {
+        "ceiling": 0.05,
+        "oracle": "0.75*GGA_X_MPW91 + GGA_C_PW91",
+        "differs": _PW91C_DIFFERS,
+        "citations": _PW91C_CITATIONS,
+    },
+    "pw92": {
+        "ceiling": 5.0e-7,
+        "oracle": "lda_c_pw",
+        "differs": _PW92_DIFFERS,
+        "citations": _PW92_CITATIONS,
+    },
+    "spw92": {
+        "ceiling": 5.0e-7,
+        "oracle": "LDA_X + lda_c_pw",
+        "differs": _PW92_DIFFERS,
+        "citations": _PW92_CITATIONS,
+    },
+}
 
 #: At an exactly zero total gradient these forms may answer a non-finite entry
 #: on either side: mpw91's x^3.72 curvature and p86's gamma exp(-a sqrt(gamma))
@@ -453,8 +535,13 @@ def compare(name, libxc_name, xctype, probe):
                 worst_where = f"point {index} entry {entry}"
 
             if error > TOLERANCE:
-                if variant:
+                if variant and error <= VARIANT_ORACLES[name]["ceiling"]:
                     variants += 1
+                elif variant:
+                    print(f"{name}: entry {entry} at point {index}: "
+                          f"{got:.12e} vs {ref:.12e} (rel {error:.2e}) exceeds "
+                          f"the named-variant ceiling {VARIANT_ORACLES[name]['ceiling']:.2e}")
+                    failures += 1
                 else:
                     print(f"{name}: entry {entry} at point {index}: "
                           f"{got:.12e} vs {ref:.12e} (rel {error:.2e})")

@@ -4,10 +4,11 @@ The excgrid library provides molecular block grids (Murray-Handy-Laming radial,
 Lebedev-Laikov angular and Becke/SSF partition) with the geometric derivatives
 of their points and weights; per-point LDA, GGA, hybrid and meta-GGA XC kernels
 (energy density, first derivatives, a second-derivative tier for every
-functional, and a third-derivative tier for the covered LDA and GGA kernels,
-generated from the committed `xc_defs/*.ey` sources); interval-arithmetic
-remainder bounds for closed-shell LDA and PBE-family functionals; and Grimme
-D3 and D4 dispersion with analytic gradients.  The README is the usage guide, the component table and schema name
+functional, and a third-derivative tier for every functional except the
+kinetic-energy meta-GGA entries, generated from the committed `xc_defs/*.ey`
+sources); interval-arithmetic remainder bounds for closed-shell LDA and
+PBE-family functionals; and Grimme D3 and D4 dispersion with analytic
+gradients.  The README is the usage guide, the component table and schema name
 what a kernel reads, and the public API contract is `docs/kernel-api.md`.
 
 ## References

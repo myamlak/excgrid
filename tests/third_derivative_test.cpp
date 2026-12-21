@@ -266,13 +266,15 @@ const std::array<std::string_view, 35> kEveryShippedName = {
     "tpss_c", "tpss",
 };
 
-// The tranche of record: the six 0.15.0 kernels, sr_becke88_w033 (0.27.0), and
-// the composites whose every term is one of them (including svwn, whose two
-// LSDA terms are slater and vwn5).  Everything else publishes an empty
-// ThirdDerivativeMask and refuses by name.
-const std::array<std::string_view, 12> kEveryThirdTieredName = {
-    "slater", "vwn5", "svwn", "becke88", "sr_becke88_w033", "pbe_x", "pbe_c", "lyp", "pbe",
-    "pbe0", "b3lyp", "cam_b3lyp",
+// The assembled tranche: the sixteen kernels with a third tier and every
+// composite whose every term is covered (svwn and bhandhlyp included).  The
+// tau/meta-GGA family still publishes an empty ThirdDerivativeMask and refuses
+// by name.
+const std::array<std::string_view, 31> kEveryThirdTieredName = {
+    "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92", "becke88", "sr_becke88_w033",
+    "pw91_x", "pbe_x", "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp", "pbe_c",
+    "pw91_c", "p86", "pbe", "pw91", "revpbe", "rpbe", "mpw91", "pbesol", "b3lyp",
+    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",
 };
 
 } // namespace
@@ -509,10 +511,18 @@ TEST(ThirdDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
     EXPECT_EQ(Find("pbe_x")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("pbe")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("b3lyp")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("vwn3")->ThirdDerivativeMask().ActiveCount(), 2u);
+    EXPECT_EQ(Find("pw92")->ThirdDerivativeMask().ActiveCount(), 2u);
+    EXPECT_EQ(Find("spw92")->ThirdDerivativeMask().ActiveCount(), 2u);
+    EXPECT_EQ(Find("pw91")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("p86")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("b3pw91")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("bhandhlyp")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("b3p86")->ThirdDerivativeMask().ActiveCount(), 5u);
     EXPECT_EQ(Find("tau_x")->ThirdDerivativeMask().ActiveCount(), 0u);
+    EXPECT_EQ(Find("tpss")->ThirdDerivativeMask().ActiveCount(), 0u);
     EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().ActiveCount(), 2u);
     EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().bits, Find("svwn")->RequiredMask().bits);
-    EXPECT_EQ(Find("bhandhlyp")->ThirdDerivativeMask().ActiveCount(), 0u);
 
     // A functional outside the tranche refuses through both entry points, and
     // leaves the caller's result and contracted span untouched.
@@ -670,35 +680,61 @@ TEST(ThirdDerivativeTest, TheThreeRefusalsAreDistinct) {
     EXPECT_EQ(uncovered.bits, 0u);
 }
 
-// At an exactly zero gradient every served tier must be finite and equal the
-// limit.  The divergent forms (mpw91_x's x^3.72 curvature, p86's
-// gamma exp(-a sqrt(gamma)) curvature) and the recipes built on them are
-// outside the 0.15.0 tranche and refuse by name, so no served function has a
-// corner hole to report.
+// At an exactly zero gradient every served tier must be finite wherever the
+// kernel is, and equal the limit.  Pinned holes: mpw91_x's x^3.72 third
+// curvature diverges there, the mpw91 family inherits it, p86's
+// gamma exp(-a sqrt(gamma)) triple-sigma entries are non-finite, and its
+// mixed rho-sigma-sigma entries (indices 7, 8, 13, 14, 16, 17, 23, 24, 26, 27,
+// 30 and 31) are guard-scale finite values at zero while their continuum limit
+// is non-finite; mpw1pw91 and b3p86 inherit their components' holes.  Every
+// other entry of every pinned name, and every entry of every other served
+// functional, must be finite and match the adjacent gradient.
+const std::array<std::size_t, 6> kMpw91NonfiniteEntries = {4, 7, 9, 22, 31, 34};
+const std::array<std::size_t, 10> kP86NonfiniteEntries = {
+    9, 15, 18, 19, 25, 28, 29, 32, 33, 34};
+const std::array<std::size_t, 12> kP86GuardScaleEntries = {
+    7, 8, 13, 14, 16, 17, 23, 24, 26, 27, 30, 31};
 
 TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
     constexpr double kNearlyZeroGradient = 1e-30;
+
+    const auto contains = [](const auto& indices, std::size_t k) {
+        return std::find(indices.begin(), indices.end(), k) != indices.end();
+    };
 
     for (const std::string_view name : kEveryThirdTieredName)
     {
         const XcFunctional* functional = Find(name);
         const std::size_t entries =
             ThirdEntryCount(functional->ThirdDerivativeMask().ActiveCount());
+        const bool mpw91Family =
+            name == "mpw91_x" || name == "mpw91" || name == "mpw1pw91";
+        const bool p86Family = name == "p86" || name == "b3p86";
 
         const PointThirdDerivativeTensor atZero =
             Materialise(*functional, ZeroGradientPoint(*functional, 0.0), name);
         const PointThirdDerivativeTensor adjacent =
             Materialise(*functional, ZeroGradientPoint(*functional, kNearlyZeroGradient), name);
 
-        bool anyHole = false;
         for (std::size_t k = 0; k < entries; ++k)
         {
-            if (!std::isfinite(atZero.upper[k]))
+            const bool expectedNonfinite =
+                (mpw91Family && contains(kMpw91NonfiniteEntries, k)) ||
+                (p86Family && contains(kP86NonfiniteEntries, k));
+            if (expectedNonfinite)
             {
-                anyHole = true;
+                EXPECT_FALSE(std::isfinite(atZero.upper[k]))
+                    << name << " expected non-finite entry " << k;
                 continue;
             }
-
+            if (p86Family && contains(kP86GuardScaleEntries, k))
+            {
+                EXPECT_TRUE(std::isfinite(atZero.upper[k]))
+                    << name << " expected guard-scale finite entry " << k;
+                continue;
+            }
+            ASSERT_TRUE(std::isfinite(atZero.upper[k]))
+                << name << " unexpected non-finite entry " << k;
             if (std::isfinite(adjacent.upper[k]))
             {
                 EXPECT_NEAR(atZero.upper[k], adjacent.upper[k],
@@ -706,8 +742,6 @@ TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
                     << name << " entry " << k;
             }
         }
-
-        EXPECT_FALSE(anyHole) << name;
     }
 }
 

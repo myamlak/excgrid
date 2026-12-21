@@ -484,7 +484,7 @@ of the emitted C++.
 A recipe takes a tier only when every one of its terms has one, so a hybrid
 built on a declined correlation refuses as a whole rather than returning the sum
 of the terms it happens to have. Every shipped recipe's terms all carry the
-second tier; `svwn`, `pbe`, `pbe0`, `b3lyp` and `cam_b3lyp` carry the third
+second tier; every composite whose terms are covered carries the third
 pointers, and `tests/second_derivative_test.cpp` and
 `tests/third_derivative_test.cpp` check b3lyp's materialised matrix and tensor
 against the weighted sum of its four terms rather than trusting the
@@ -494,46 +494,44 @@ composition.
 
 The times below are one serial run of each kernel's `.ey` through
 `tools/regenerate.py` on the development machine (vendored Yacas 1.8.0,
-clang-format 22.1.3, 2026-12-01; `sr_becke88_exchange_w033` measured
+clang-format 22.1.3; the nine third-tier kernels measured 2026-12-20 with
+concurrent development jobs running; the other kernels measured 2026-12-01 and
 2026-12-17), after both tiers were put in the size-bounded normal form and the
 third tier under the merged chain map. They are the number a `--kernel-timeout`
 bound has to rest on: the default is 3600 s because the slowest healthy kernel
-is sr_becke88_exchange_w033 at 1125.8 s (its device pass measured 1117.7 s;
-the two passes ran concurrently on separate processes),
-and the whole serial run is about 45 minutes (about twice that in the `--check`
-mode the CI gate uses, which regenerates into a temp directory): about 90
-minutes on the development machine against the freshness job's 120-minute
-bound, while the hosted Windows runner took about 30 minutes for the
-eighteen-kernel gate.
+is p86_correlation at 1774.3 s, and the whole serial host run is about 105
+minutes (about twice that in the `--check` mode the CI gate uses, which
+regenerates into a temp directory); the codegen-freshness job timeout is 240
+minutes to cover that run.
 
 | Kernel | Seconds | Third tier |
 |---|---|---|
+| p86_correlation | 1774.3 | yes |
 | sr_becke88_exchange_w033 | 1125.8 | yes |
 | tpss_correlation | 888.6 | no |
+| pw91_exchange | 814.0 | yes |
+| pw91_correlation | 595.0 | yes |
+| mpw91_exchange | 276.4 | yes |
 | pbe_correlation | 231.5 | yes |
+| pw92_correlation | 183.9 | yes |
 | vwn5_correlation | 123.9 | yes |
-| p86_correlation | 77.4 | no |
-| pw91_correlation | 76.7 | no |
+| vwn3_correlation | 67.6 | yes |
 | becke88_exchange | 43.7 | yes |
+| pbesol_exchange | 39.8 | yes |
+| revpbe_exchange | 37.4 | yes |
 | tpss_exchange | 34.1 | no |
+| rpbe_exchange | 30.6 | yes |
 | lyp_correlation | 24.7 | yes |
-| pw91_exchange | 17.5 | no |
-| pw92_correlation | 11.6 | no |
 | pbe_exchange | 10.3 | yes |
-| vwn3_correlation | 9.0 | no |
-| mpw91_exchange | 6.8 | no |
-| pbesol_exchange | 2.7 | no |
-| revpbe_exchange | 2.6 | no |
-| rpbe_exchange | 2.4 | no |
 | tau_x | 0.9 | no |
 | slater_exchange | 0.3 | yes |
 
 tpss_correlation is the one kernel with no third tier over ten minutes: its
 tau-tier second-derivative expressions are the largest in the tree, and the
 normal form splits them into thousands of declarations. It is a candidate for
-a hand-derived or further-factored tier in a later change. sr_becke88_exchange_w033
-is slower still and carries a third tier: its closed-form attenuation is
-differentiated symbolically through the error function.
+a hand-derived or further-factored tier in a later change. p86_correlation is
+slower still and carries a third tier: its piecewise total-gradient form is
+differentiated symbolically across its branches.
 
 
 ## Regenerating the angular tables
