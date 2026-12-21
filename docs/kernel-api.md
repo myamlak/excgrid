@@ -519,9 +519,17 @@ namespace excgrid {
         double densityFloor = 1e-14;
         int fallbackPathPieces = 8;
         int fallbackLadderRungs = 8;
+        std::uint8_t method = 1; // 0 legacy centred, 1 path jet
+        int pathSegments = 4;
+        int maxPathSegments = 4; // above pathSegments enables bisection
     };
-    struct RemainderBound { double lower; std::uint8_t route; };
-    std::string_view XcIntervalTierVersion();
+    struct RemainderBound {
+        double lower;
+        std::uint8_t route;  // 0 centred, 1 fallback, 2 refused, 3 path jet
+        std::uint8_t reason; // 0 none, 1 density boundary, 2 non-finite
+        int segments;
+    };
+    std::string_view XcIntervalTierVersion(); // "excgrid-interval-tier-2"
     Result<RemainderBound> XcRemainderLowerBound(
         std::string_view functional, double rho, double sigma,
         const RemainderDirection& direction, const RemainderBoundOptions& = {});
@@ -532,17 +540,23 @@ namespace excgrid {
 The direction ranges are the S-metric bounds `a = 2 sqrt(2) s |psi|^2` and
 `b = 4 sqrt(2) s |psi| |grad psi|_F` computed at radius `s`; `lower <= 0`
 satisfies `R3 >= lower` for every admissible perturbation of radius at most
-`s`. `route` is `0` for the centred Lagrange enclosure, `1` for the
-path-piece/zeroth-order fallback and `2` when both are non-finite at that
-point. The shipped interval programs cover the closed-shell LDA names `slater`,
-`vwn5`, `vwn3`, `pw92`, `svwn` and `spw92` and the PBE-family names `pbe`,
-`pbe_x` and `pbe_c`; other registry names return `kUnsupported` and unknown
-names `kUnknownFunctional`.
+`s`. The default path-jet route evaluates the scalar path
+`h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate `Taylor1<Interval,
+N>` jet over `t` segments and weights `W_j = (1 - t_j)^N - (1 - t_{j+1})^N`;
+it returns route `3` with the segment count. A path whose density interval
+reaches or crosses zero is refused with route `2` and reason `1`, and a
+strictly positive path whose interval enclosure is non-finite uses the
+value-only and path-piece fallback (route `1`) or is refused with reason `2`.
+The legacy centred bivariate route (`method = 0`) remains selectable only as
+an explicit non-certified comparison baseline. The shipped interval programs cover the closed-shell LDA
+names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and `spw92` and the PBE-family
+names `pbe`, `pbe_x` and `pbe_c`; other registry names return `kUnsupported`
+and unknown names `kUnknownFunctional`.
 
-The runtime under `include/excgrid/interval/` (`Interval`, `Taylor2<T, N>`)
-rounds every operation outward in round-to-nearest mode and needs no
-floating-point rounding-mode control. The generated straight-line programs are
-emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
+The runtime under `include/excgrid/interval/` (`Interval`, `Taylor1<T, N>` and
+`Taylor2<T, N>`) rounds every operation outward in round-to-nearest mode and
+needs no floating-point rounding-mode control. The generated straight-line
+programs are emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
 `xc_defs/*_interval.ey`).  The shipped programs cover closed-shell functionals
 only: known registry names without a generated program return `kUnsupported`,
 and unknown names return `kUnknownFunctional`.

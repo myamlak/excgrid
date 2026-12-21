@@ -1,8 +1,9 @@
 // CLI probe for the interval-tier remainder API.
 //
 // Point mode:
-//   xc-remainder-probe <functional> [topOrder densityFloor pieces rungs]
-// reads "rho sigma a b gradNorm" lines on stdin and prints "<lower> <route>" per line.
+//   xc-remainder-probe <functional> [topOrder densityFloor pieces rungs method segments maxSegments]
+// reads "rho sigma a b gradNorm" lines on stdin and prints
+// "<lower> <route> <reason> <segments>" per line (method 0 centred, 1 path jet).
 //
 // Grid mode:
 //   xc-remainder-probe grid <level>
@@ -114,7 +115,8 @@ int main(int argc, char** argv) {
     if (argc < 2)
     {
         std::fprintf(stderr,
-                     "usage: xc-remainder-probe <functional> [topOrder densityFloor pieces rungs]\n"
+                     "usage: xc-remainder-probe <functional> [topOrder densityFloor pieces rungs "
+                     "method segments maxSegments]\n"
                      "       xc-remainder-probe grid <level>\n"
                      "       xc-remainder-probe version\n");
         return 1;
@@ -139,6 +141,9 @@ int main(int argc, char** argv) {
     if (argc > 3) options.densityFloor = std::atof(argv[3]);
     if (argc > 4) options.fallbackPathPieces = std::atoi(argv[4]);
     if (argc > 5) options.fallbackLadderRungs = std::atoi(argv[5]);
+    if (argc > 6) options.method = static_cast<std::uint8_t>(std::atoi(argv[6]));
+    if (argc > 7) options.pathSegments = std::atoi(argv[7]);
+    if (argc > 8) options.maxPathSegments = std::atoi(argv[8]);
     std::string line;
     while (std::getline(std::cin, line))
     {
@@ -161,7 +166,8 @@ int main(int argc, char** argv) {
             std::printf("error %d\n", static_cast<int>(bound.error()));
             continue;
         }
-        std::printf("%.17g %u\n", bound->lower, static_cast<unsigned>(bound->route));
+        std::printf("%.17g %u %u %d\n", bound->lower, static_cast<unsigned>(bound->route),
+                    static_cast<unsigned>(bound->reason), bound->segments);
     }
     return 0;
 }

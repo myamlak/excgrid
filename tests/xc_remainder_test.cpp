@@ -4,11 +4,14 @@
 #include "excgrid/error.hpp"
 #include "excgrid/kernel.hpp"
 #include "excgrid/interval/interval.hpp"
+#include "excgrid/interval/taylor1.hpp"
 #include "excgrid/interval/taylor2.hpp"
 #include "excgrid/xc_remainder.hpp"
 
 #include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
+#include "data/generated/xc_remainder_diffuse_refused.hpp"
+#include "data/generated/xc_remainder_lda_boundary.hpp"
 
 #include <algorithm>
 #include <array>
@@ -30,6 +33,7 @@ using excgrid::XcIntervalTierVersion;
 using excgrid::XcRemainderLowerBound;
 using excgrid::XcRemainderLowerBoundBatch;
 using excgrid::numeric::Interval;
+using excgrid::numeric::Taylor1;
 using excgrid::numeric::Taylor2;
 
 // A tiny deterministic sample of doubles, including subnormal, zero, signs and infinities.
@@ -87,13 +91,13 @@ double PathSecondDerivative(double rho, double sigma, double dr, double x, doubl
 double ExactR3(double rho, double sigma, double dr, double x, double y,
                EnergyFunction energy = DoubleEnergy) {
     static constexpr std::array<double, 12> kNodes = {
-        0.009219682876640375, 0.0479413718147626, 0.11504866290284798, 0.19616157779240715,
-        0.2836771204454519, 0.3723132654424968, 0.6276867345575032, 0.7163228795545481,
-        0.8038384222075929, 0.884951337097152, 0.9520586281852374, 0.9907803171233596};
+        0.009219682876640378, 0.0479413718147626, 0.11504866290284765, 0.20634102285669126,
+        0.31608425050090994, 0.43738329574426554, 0.5626167042557344, 0.6839157494990901,
+        0.7936589771433087, 0.8849513370971523, 0.9520586281852375, 0.9907803171233596};
     static constexpr std::array<double, 12> kWeights = {
-        0.023587668193255913, 0.053469662997659215, 0.08003916427167312, 0.10158371336153296,
-        0.11674626826917741, 0.1245735229067014, 0.1245735229067014, 0.11674626826917741,
-        0.10158371336153296, 0.08003916427167312, 0.053469662997659215, 0.023587668193255913};
+        0.023587668193255706, 0.05346966299765953, 0.08003916427167321, 0.10158371336153287,
+        0.1167462682691773, 0.12457352290670134, 0.12457352290670134, 0.1167462682691773,
+        0.10158371336153287, 0.08003916427167321, 0.05346966299765953, 0.023587668193255706};
     const double h0 = PathSecondDerivative(rho, sigma, dr, x, y, 0.0, energy);
     double total = 0.0;
     for (std::size_t i = 0; i < kNodes.size(); ++i)
@@ -339,18 +343,25 @@ TEST(XcRemainderPrograms, LdaDoubleEnergyMatchesFirstTier) {
 }
 
 TEST(XcRemainderApi, VersionAndPointZero) {
-    EXPECT_FALSE(XcIntervalTierVersion().empty());
+    EXPECT_EQ(XcIntervalTierVersion(), "excgrid-interval-tier-2");
     const auto bound = XcRemainderLowerBound("pbe", 0.0, 0.0, {0.0, 0.0, 0.0});
     ASSERT_TRUE(bound.has_value());
     EXPECT_DOUBLE_EQ(bound->lower, 0.0);
-    EXPECT_EQ(bound->route, excgrid::kRemainderRouteCentred);
+    EXPECT_EQ(bound->route, excgrid::kRemainderRoutePathJet);
+    const auto centred = XcRemainderLowerBound(
+        "pbe", 0.0, 0.0, {0.0, 0.0, 0.0},
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+    ASSERT_TRUE(centred.has_value());
+    EXPECT_EQ(centred->route, excgrid::kRemainderRouteCentred);
     const auto movingDensity = XcRemainderLowerBound("pbe", 0.0, 0.0, {1e-3, 1e-3, 0.0});
     ASSERT_TRUE(movingDensity.has_value());
     EXPECT_EQ(movingDensity->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(movingDensity->reason, excgrid::kRemainderReasonDensityBoundary);
     EXPECT_LE(movingDensity->lower, 0.0);
     const auto movingGradient = XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, 0.8});
     ASSERT_TRUE(movingGradient.has_value());
     EXPECT_EQ(movingGradient->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(movingGradient->reason, excgrid::kRemainderReasonDensityBoundary);
     EXPECT_LE(movingGradient->lower, 0.0);
 }
 
@@ -373,6 +384,7 @@ TEST(XcRemainderApi, SupportsClosedShellLdaNames) {
     const auto moving = XcRemainderLowerBound("svwn", 0.0, 0.0, {1e-3, 0.0, 0.0});
     ASSERT_TRUE(moving.has_value());
     EXPECT_EQ(moving->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(moving->reason, excgrid::kRemainderReasonDensityBoundary);
 }
 
 TEST(XcRemainderApi, RefusesUnknownAndUnsupportedFunctionals) {
@@ -404,7 +416,15 @@ TEST(XcRemainderApi, RejectsInvalidInputsAndOptions) {
                                             RemainderBoundOptions{7, 1e-14, 8, 8},
                                             RemainderBoundOptions{6, -1.0, 8, 8},
                                             RemainderBoundOptions{6, 1e-14, 0, 8},
-                                            RemainderBoundOptions{6, 1e-14, 8, 33}})
+                                            RemainderBoundOptions{6, 1e-14, 8, 33},
+                                            RemainderBoundOptions{
+                                                6, 1e-14, 8, 8, 2, 4, 4},
+                                            RemainderBoundOptions{
+                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 0, 4},
+                                            RemainderBoundOptions{
+                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 2},
+                                            RemainderBoundOptions{
+                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 33}})
     {
         EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, good, bad).error(),
                   ErrorCode::kInvalidArgument);
@@ -553,6 +573,330 @@ TEST(XcRemainderV1, LdaAnalyticPathChecks) {
             EXPECT_GE(r3 + 1e-6 * f0, bound->lower)
                 << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
         }
+    }
+}
+
+TEST(Taylor1Arithmetic, DirectDivisionMatchesReciprocalProduct) {
+    using Jet = Taylor1<double, 6>;
+    const Jet t = Jet::Variable(0.4);
+    const Jet one(1.0);
+    const Jet a = t * t + Jet(0.3) * t + Jet(0.11);
+    const Jet b = one + Jet(0.2) * t + Jet(0.4) * t + Jet(0.05) * (t * t);
+    const Jet direct = a / b;
+    const Jet viaRecip = a * excgrid::numeric::Recip(b);
+    for (std::size_t k = 0; k < Jet::kSize; ++k)
+    {
+        EXPECT_NEAR(direct.c[k], viaRecip.c[k], 1e-13) << "k=" << k;
+    }
+}
+
+TEST(Taylor1Arithmetic, UnaryCompositionMatchesKnownSeries) {
+    using Jet = Taylor1<double, 6>;
+    const Jet x = Jet::Variable(0.5);
+    const Jet logSeries = excgrid::numeric::log(Jet(1.5) + x);
+    EXPECT_NEAR(logSeries.c[0], std::log(2.0), 1e-14);
+    EXPECT_NEAR(logSeries.c[1], 1.0 / 2.0, 1e-14);
+    EXPECT_NEAR(logSeries.c[2], -0.5 / (2.0 * 2.0), 1e-14);
+    EXPECT_NEAR(logSeries.c[3], (1.0 / 3.0) / (2.0 * 2.0 * 2.0), 1e-14);
+    const Jet expSeries = excgrid::numeric::exp(x);
+    EXPECT_NEAR(expSeries.c[0], std::exp(0.5), 1e-14);
+    EXPECT_NEAR(expSeries.c[1], std::exp(0.5), 1e-14);
+    EXPECT_NEAR(expSeries.c[2], 0.5 * std::exp(0.5), 1e-14);
+    EXPECT_NEAR(expSeries.c[3], std::exp(0.5) / 6.0, 1e-14);
+    const Jet atanSeries = excgrid::numeric::atan(x);
+    EXPECT_NEAR(atanSeries.c[0], std::atan(0.5), 1e-14);
+    EXPECT_NEAR(atanSeries.c[1], 1.0 / 1.25, 1e-14);
+    EXPECT_NEAR(atanSeries.c[2], -0.5 / (1.25 * 1.25), 1e-14);
+    const Jet cubeRoot = excgrid::numeric::powr(Jet(1.5) + x, 1, 3);
+    EXPECT_NEAR(cubeRoot.c[0], std::cbrt(2.0), 1e-14);
+    EXPECT_NEAR(cubeRoot.c[1], (1.0 / 3.0) * std::pow(2.0, -2.0 / 3.0), 1e-14);
+    const Jet eps = Jet(1e-12) * x;
+    const Jet l = excgrid::numeric::log1p(eps);
+    EXPECT_NEAR(l.c[1], 1e-12, 1e-20);
+    EXPECT_NEAR(l.c[2], -0.5e-24, 1e-28);
+}
+
+TEST(Taylor1PathIdentity, PolynomialCoefficientMatchesDirectExpansion) {
+    // F(rho, sigma) = rho^2 sigma along rho(t) = rho + t D,
+    // sigma(t) = sigma + 2 t X + t^2 Y.  Compare the Taylor1 coefficients with
+    // the direct expansion in u around t = t0.
+    const double rho = 0.7;
+    const double sigma = 0.3;
+    const double a = 0.05;
+    const double b = 0.04;
+    const double g = 0.8;
+    const auto F = [](const auto& r, const auto& s) { return r * r * s; };
+    using Jet = Taylor1<double, 6>;
+    for (const double d : {-a, 0.0, a})
+    {
+        for (const double x : {-g * b, 0.0, g * b})
+        {
+            for (const double y : {0.0, 0.5 * b * b, b * b})
+            {
+                const double t0 = 0.25;
+                const double r0 = rho + t0 * d;
+                const double s0 = sigma + 2.0 * t0 * x + t0 * t0 * y;
+                const double q0 = 2.0 * x + 2.0 * t0 * y;
+                Jet rhoPath(r0);
+                rhoPath.c[1] = d;
+                Jet sigmaPath(s0);
+                sigmaPath.c[1] = q0;
+                sigmaPath.c[2] = y;
+                const Jet h = F(rhoPath, sigmaPath);
+                // Coefficient of u^k in (r0 + d u)^2 (s0 + q0 u + y u^2).
+                const double exact[5] = {
+                    r0 * r0 * s0,
+                    2.0 * r0 * d * s0 + r0 * r0 * q0,
+                    d * d * s0 + 2.0 * r0 * d * q0 + r0 * r0 * y,
+                    d * d * q0 + 2.0 * r0 * d * y,
+                    d * d * y};
+                EXPECT_NEAR(h.c[0], exact[0], 1e-13);
+                EXPECT_NEAR(h.c[1], exact[1], 1e-13);
+                EXPECT_NEAR(h.c[2], exact[2], 1e-13);
+                EXPECT_NEAR(h.c[3], exact[3], 1e-13);
+                EXPECT_NEAR(h.c[4], exact[4], 1e-13);
+            }
+        }
+    }
+}
+
+TEST(TaylorLagrangeIdentity, SegmentedWeightsEncloseAndBoundTheRemainder) {
+    // F(rho, sigma) = rho^2 sigma has the exact path second derivative
+    // h''(t) = 2 d^2 s(t) + 4 r(t) d q(t) + 2 r(t)^2 y; the 12-point
+    // Gauss-Legendre integral is exact for the cubic integrand.
+    const double rho = 0.7;
+    const double sigma = 0.3;
+    const double dr = 0.05;
+    const double x = 0.04;
+    const double y = 0.002;
+    const auto F = [](const auto& r, const auto& s) { return r * r * s; };
+    const auto h = [&](double t) {
+        const double r = rho + t * dr;
+        const double s = sigma + 2.0 * t * x + t * t * y;
+        return r * r * s;
+    };
+    const auto h1 = [&](double t) {
+        const double r = rho + t * dr;
+        const double q = 2.0 * x + 2.0 * t * y;
+        const double s = sigma + 2.0 * t * x + t * t * y;
+        return 2.0 * r * dr * s + r * r * q;
+    };
+    const auto h2 = [&](double t) {
+        const double r = rho + t * dr;
+        const double s = sigma + 2.0 * t * x + t * t * y;
+        const double q = 2.0 * x + 2.0 * t * y;
+        return 2.0 * dr * dr * s + 4.0 * r * dr * q + 2.0 * r * r * y;
+    };
+    static constexpr std::array<double, 12> kNodes = {
+        0.009219682876640378, 0.0479413718147626, 0.11504866290284765, 0.20634102285669126,
+        0.31608425050090994, 0.43738329574426554, 0.5626167042557344, 0.6839157494990901,
+        0.7936589771433087, 0.8849513370971523, 0.9520586281852375, 0.9907803171233596};
+    static constexpr std::array<double, 12> kWeights = {
+        0.023587668193255706, 0.05346966299765953, 0.08003916427167321, 0.10158371336153287,
+        0.1167462682691773, 0.12457352290670134, 0.12457352290670134, 0.1167462682691773,
+        0.10158371336153287, 0.08003916427167321, 0.05346966299765953, 0.023587668193255706};
+    double exactR3 = 0.0;
+    for (std::size_t i = 0; i < kNodes.size(); ++i)
+    {
+        const double t = kNodes[i];
+        exactR3 += kWeights[i] * (1.0 - t) * (h2(t) - h2(0.0));
+    }
+    EXPECT_NEAR(exactR3, h(1.0) - h(0.0) - h1(0.0) - 0.5 * h2(0.0), 1e-13);
+
+    for (int order : {3, 4, 5, 6})
+    {
+        const auto run = [&]<int N>() {
+            using Jet = Taylor1<Interval, N>;
+            const Interval D(dr);
+            const Interval X(x);
+            const Interval Y(y);
+            Jet rhoPoint(rho);
+            rhoPoint.c[1] = D;
+            Jet sigmaPoint(sigma);
+            sigmaPoint.c[1] = 2.0 * X;
+            if constexpr (N >= 2)
+            {
+                sigmaPoint.c[2] = Y;
+            }
+            const Jet point = F(rhoPoint, sigmaPoint);
+            Interval lowered(0.0);
+            for (int k = 3; k < N; ++k)
+            {
+                lowered = lowered + point.c[static_cast<std::size_t>(k)];
+            }
+            for (const int pieces : {1, 2, 4, 8})
+            {
+                Interval sum(0.0);
+                Interval weightSum(0.0);
+                for (int j = 0; j < pieces; ++j)
+                {
+                    const double tLow = static_cast<double>(j) / static_cast<double>(pieces);
+                    const double tHigh =
+                        (j + 1 == pieces) ? 1.0 : static_cast<double>(j + 1) / static_cast<double>(pieces);
+                    const Jet t = Jet::Variable(Interval(tLow, tHigh));
+                    const Jet rhoPath = Jet(rho) + t * Jet(D);
+                    const Jet sigmaPath = Jet(sigma) + 2.0 * (t * Jet(X)) + (t * t) * Jet(Y);
+                    const Jet seg = F(rhoPath, sigmaPath);
+                    const Interval weight = excgrid::numeric::TaylorLagrangeWeight<N>(tLow, tHigh);
+                    const double exactWeight = std::pow(1.0 - tLow, N) - std::pow(1.0 - tHigh, N);
+                    EXPECT_LE(weight.lo, exactWeight);
+                    EXPECT_GE(weight.hi, exactWeight);
+                    EXPECT_GE(weight.lo, 0.0);
+                    sum = sum + weight * seg.c[static_cast<std::size_t>(N)];
+                    weightSum = weightSum + weight;
+                }
+                const Interval bound = lowered + sum;
+                EXPECT_TRUE(bound.IsFinite());
+                EXPECT_LE(bound.lo, exactR3 + 1e-12) << "N=" << N << " pieces=" << pieces;
+                EXPECT_LE(weightSum.lo, 1.0);
+                EXPECT_GE(weightSum.hi, 1.0);
+            }
+        };
+        switch (order)
+        {
+        case 3:
+            run.template operator()<3>();
+            break;
+        case 4:
+            run.template operator()<4>();
+            break;
+        case 5:
+            run.template operator()<5>();
+            break;
+        default:
+            run.template operator()<6>();
+            break;
+        }
+    }
+}
+
+TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
+    // Strictly positive path boxes below the density floor stay eligible for
+    // the path jet (Case A); reaching or crossing zero density is a named
+    // boundary refusal (Case C), not a floor fallback.
+    const auto belowFloor = XcRemainderLowerBound("pbe", 1e-12, 1e-20,
+                                                  {0.5e-12, 1e-10, 1e-10});
+    ASSERT_TRUE(belowFloor.has_value());
+    EXPECT_TRUE(std::isfinite(belowFloor->lower));
+    EXPECT_LE(belowFloor->lower, 0.0);
+    EXPECT_NE(belowFloor->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(belowFloor->reason, excgrid::kRemainderReasonNone);
+
+    const auto atBoundary = XcRemainderLowerBound("pbe", 1e-6, 1e-12, {1e-6, 1e-7, 1e-6});
+    ASSERT_TRUE(atBoundary.has_value());
+    EXPECT_EQ(atBoundary->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(atBoundary->reason, excgrid::kRemainderReasonDensityBoundary);
+    EXPECT_DOUBLE_EQ(atBoundary->lower, 0.0);
+
+    const auto crossing = XcRemainderLowerBound("pbe", 1e-6, 1e-12, {2e-6, 1e-7, 1e-6});
+    ASSERT_TRUE(crossing.has_value());
+    EXPECT_EQ(crossing->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(crossing->reason, excgrid::kRemainderReasonDensityBoundary);
+
+    // The legacy centred method remains selectable as a comparison baseline.
+    const RemainderDirection direction{0.02, 0.05, 0.8};
+    const auto pathJet = XcRemainderLowerBound(
+        "pbe", 0.31, 0.7, direction,
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
+    const auto centred = XcRemainderLowerBound(
+        "pbe", 0.31, 0.7, direction,
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+    ASSERT_TRUE(pathJet.has_value());
+    ASSERT_TRUE(centred.has_value());
+    EXPECT_EQ(pathJet->route, excgrid::kRemainderRoutePathJet);
+    EXPECT_EQ(pathJet->segments, 4);
+    EXPECT_EQ(centred->route, excgrid::kRemainderRouteCentred);
+    EXPECT_EQ(centred->segments, 0);
+    EXPECT_LE(pathJet->lower, 0.0);
+    EXPECT_LE(centred->lower, 0.0);
+    EXPECT_TRUE(std::isfinite(pathJet->lower));
+    EXPECT_TRUE(std::isfinite(centred->lower));
+
+    for (const int segments : {2, 4, 8, 16})
+    {
+        const auto bound = XcRemainderLowerBound(
+            "pbe", 0.31, 0.7, direction,
+            RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, segments,
+                                  segments});
+        ASSERT_TRUE(bound.has_value());
+        EXPECT_EQ(bound->route, excgrid::kRemainderRoutePathJet);
+        EXPECT_EQ(bound->segments, segments);
+        EXPECT_TRUE(std::isfinite(bound->lower));
+        EXPECT_LE(bound->lower, 0.0);
+    }
+
+    const auto fixed = XcRemainderLowerBound(
+        "pbe", 0.31, 0.7, direction,
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 2, 2});
+    const auto adaptive = XcRemainderLowerBound(
+        "pbe", 0.31, 0.7, direction,
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 2, 8});
+    ASSERT_TRUE(fixed.has_value());
+    ASSERT_TRUE(adaptive.has_value());
+    EXPECT_EQ(adaptive->route, excgrid::kRemainderRoutePathJet);
+    EXPECT_GE(adaptive->segments, 2);
+    EXPECT_LE(adaptive->segments, 8);
+    EXPECT_GE(adaptive->lower, fixed->lower - 1e-15);
+}
+
+TEST(XcRemainderPathJet, LegacyDiffuseRefusedPointsAreClassified) {
+    constexpr std::size_t kExpected = 1239;
+    ASSERT_EQ(sizeof(excgrid_test_data::kXcRemainderDiffuseRefused) /
+                  sizeof(excgrid_test_data::kXcRemainderDiffuseRefused[0]),
+              kExpected);
+    int densityBoundary = 0;
+    int strictlyPositive = 0;
+    for (const auto& point : excgrid_test_data::kXcRemainderDiffuseRefused)
+    {
+        const auto bound = XcRemainderLowerBound(
+            "pbe", point.rho, point.sigma,
+            RemainderDirection{point.a, point.b, point.gradNorm});
+        ASSERT_TRUE(bound.has_value());
+        if (point.a >= point.rho)
+        {
+            ++densityBoundary;
+            EXPECT_EQ(bound->route, excgrid::kRemainderRouteRefused);
+            EXPECT_EQ(bound->reason, excgrid::kRemainderReasonDensityBoundary);
+            EXPECT_DOUBLE_EQ(bound->lower, 0.0);
+        } else
+        {
+            ++strictlyPositive;
+            EXPECT_TRUE(std::isfinite(bound->lower));
+            EXPECT_LE(bound->lower, 0.0);
+            if (bound->route == excgrid::kRemainderRouteRefused)
+            {
+                EXPECT_EQ(bound->reason, excgrid::kRemainderReasonNonFinite);
+            }
+        }
+    }
+    EXPECT_EQ(densityBoundary + strictlyPositive, static_cast<int>(kExpected));
+    EXPECT_EQ(strictlyPositive, 0);
+}
+
+TEST(XcRemainderPathJet, LdaBoundaryPointsRefuseDefaultAndLegacyCertifies) {
+    constexpr std::size_t kExpected = 2;
+    ASSERT_EQ(sizeof(excgrid_test_data::kXcRemainderLdaBoundary) /
+                  sizeof(excgrid_test_data::kXcRemainderLdaBoundary[0]),
+              kExpected);
+    for (const auto& point : excgrid_test_data::kXcRemainderLdaBoundary)
+    {
+        EXPECT_GT(point.rho, 0.0);
+        EXPECT_GT(point.a, point.rho);
+        EXPECT_EQ(point.a_over_rho > 1.0, true);
+        const auto defaultBound = XcRemainderLowerBound(
+            "svwn", point.rho, 0.0, RemainderDirection{point.a, 0.0, 0.0});
+        ASSERT_TRUE(defaultBound.has_value());
+        EXPECT_EQ(defaultBound->route, excgrid::kRemainderRouteRefused);
+        EXPECT_EQ(defaultBound->reason, excgrid::kRemainderReasonDensityBoundary);
+        EXPECT_DOUBLE_EQ(defaultBound->lower, 0.0);
+
+        const auto legacyBound = XcRemainderLowerBound(
+            "svwn", point.rho, 0.0, RemainderDirection{point.a, 0.0, 0.0},
+            RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+        ASSERT_TRUE(legacyBound.has_value());
+        EXPECT_EQ(legacyBound->route, excgrid::kRemainderRouteFallback);
+        EXPECT_TRUE(std::isfinite(legacyBound->lower));
+        EXPECT_LE(legacyBound->lower, 0.0);
     }
 }
 
