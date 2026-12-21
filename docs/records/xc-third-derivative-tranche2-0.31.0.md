@@ -18,7 +18,7 @@ With these kernels, the composites whose every term has a third tier are
 wired in the registry: `spw92`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol`,
 `b3pw91`, `mpw1pw91`, `bhandhlyp` and `b3p86`; `svwn` was already unlocked by
 0.28.2.  The served third-tier set is therefore 31 of the 35 registry names:
-the seven 0.15.0 kernels, `sr_becke88_w033` (0.27.0), the nine above, and the
+the six 0.15.0 kernels, `sr_becke88_w033` (0.27.0), the nine above, and the
 composites whose every term is covered.  The four kinetic-energy entries
 (`tau_x`, `tpss_x`, `tpss_c`, `tpss`) remain refused through their empty
 `ThirdDerivativeMask` with `kRefusedUnsupportedCapability`.
@@ -35,9 +35,13 @@ third entries after the order-1 tags).
 `tests/third_derivative_test.cpp`: `kEveryThirdTieredName` now has 31 names;
 the contraction-against-second-tier, materialised-tensor-sum,
 second-difference-of-first-tier, zero-gradient-corner and coverage-report
-tests iterate over all of them.  The zero-gradient corner test pins the known
-divergent entries of the mpw91 and p86 families exactly as the second tier
-test does, and asserts no other served functional has a corner hole.
+tests iterate over all of them.  The zero-gradient corner test pins the exact
+non-finite index sets of the mpw91 family (4, 7, 9, 22, 31, 34) and the p86
+family (9, 15, 18, 19, 25, 28, 29, 32, 33, 34), asserts that the p86 family's
+guard-scale finite mixed rho-sigma-sigma entries (7, 8, 13, 14, 16, 17, 23, 24,
+26, 27, 30, 31) are finite, and requires every other entry of every served
+functional to be finite and match the adjacent gradient; any non-finite index
+outside the pinned sets fails.
 
 `tests/registry_test.cpp`, `tools/verify_pyscf.py` and the numeric contract
 (tiers 1 and 2) are unaffected in their existing scope; `pw91_c` keeps its
@@ -45,18 +49,19 @@ documented variant oracle (the P86 C(rho) form against Libxc's
 Rasolt-Geldart C_xc(rs)).
 
 Local runs (2026-12-20, Linux, gcc 15.2.0, Release): the full ctest suite
-passed 274/274 tests.  The zero-gradient corner test pins the mpw91 family
-holes and the p86 family's guard-scale finite mixed rho-sigma-sigma entries
-(7, 8, 13, 14, 16, 17, 23, 24, 26, 27, 30, 31; their continuum limit is
-non-finite).  `tools/verify_third_derivatives.py` against Libxc
+passed 274/274 tests.  The zero-gradient corner test asserts the exact
+non-finite sets above, the guard-scale finite mixed entries above, and finite
+adjacent agreement for every other entry.  `tools/verify_third_derivatives.py` against Libxc
 `eval_xc(deriv=3)` passed for every oracle match with the named variants
 reported and not counted as passes: `pw91_c`, `pw91`, `mpw91`, `b3pw91` and
 `mpw1pw91` carry the PW91 correlation C(rho) form rather than Libxc's
 Rasolt-Geldart form, and `pw92`/`spw92` use the exact
-`f''(0) = 4/9/(2^(1/3)-1)` rather than Libxc's rounded 1.709921.  `pbesol`
-compared against the explicit `GGA_X_PBESOL + GGA_C_PBE` recipe and `b3p86`
-against its explicit component recipe; both were oracle matches.  The four
-refused names were refused by name.
+`f''(0) = 4/9/(2^(1/3)-1)` rather than Libxc's rounded 1.709921.  The variant
+deviations are bounded so a regression inside a variant functional fails: the
+ceiling is 0.05 for the PW91-correlation family (0.12 for `b3pw91`) and
+`5e-7` for the PW92 family.  `pbesol` compared against the explicit
+`GGA_X_PBESOL + GGA_C_PBE` recipe and `b3p86` against its explicit component
+recipe; both were oracle matches.  The four refused names were refused by name.
 
 ## Generation and freshness
 

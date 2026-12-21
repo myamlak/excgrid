@@ -683,27 +683,32 @@ TEST(ThirdDerivativeTest, TheThreeRefusalsAreDistinct) {
 // At an exactly zero gradient every served tier must be finite wherever the
 // kernel is, and equal the limit.  Pinned holes: mpw91_x's x^3.72 third
 // curvature diverges there, the mpw91 family inherits it, p86's
-// gamma exp(-a sqrt(gamma)) mixed rho-sigma-sigma entries (indices 7, 8, 13,
-// 14, 16, 17, 23, 24, 26, 27, 30 and 31) are guard-scale finite values at zero
-// while their continuum limit is non-finite, and mpw1pw91 and b3p86 inherit
-// their components' holes.
-const std::array<std::string_view, 5> kThirdTierHolesAtZeroGradient = {
-    "mpw91_x", "mpw91", "mpw1pw91", "p86", "b3p86"};
-const std::array<std::size_t, 12> kP86ThirdCornerEntries = {
+// gamma exp(-a sqrt(gamma)) triple-sigma entries are non-finite, and its
+// mixed rho-sigma-sigma entries (indices 7, 8, 13, 14, 16, 17, 23, 24, 26, 27,
+// 30 and 31) are guard-scale finite values at zero while their continuum limit
+// is non-finite; mpw1pw91 and b3p86 inherit their components' holes.  Every
+// other entry of every pinned name, and every entry of every other served
+// functional, must be finite and match the adjacent gradient.
+const std::array<std::size_t, 6> kMpw91NonfiniteEntries = {4, 7, 9, 22, 31, 34};
+const std::array<std::size_t, 10> kP86NonfiniteEntries = {
+    9, 15, 18, 19, 25, 28, 29, 32, 33, 34};
+const std::array<std::size_t, 12> kP86GuardScaleEntries = {
     7, 8, 13, 14, 16, 17, 23, 24, 26, 27, 30, 31};
 
 TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
     constexpr double kNearlyZeroGradient = 1e-30;
+
+    const auto contains = [](const auto& indices, std::size_t k) {
+        return std::find(indices.begin(), indices.end(), k) != indices.end();
+    };
 
     for (const std::string_view name : kEveryThirdTieredName)
     {
         const XcFunctional* functional = Find(name);
         const std::size_t entries =
             ThirdEntryCount(functional->ThirdDerivativeMask().ActiveCount());
-        const bool pinnedTierHole =
-            std::find(kThirdTierHolesAtZeroGradient.begin(),
-                      kThirdTierHolesAtZeroGradient.end(), name) !=
-            kThirdTierHolesAtZeroGradient.end();
+        const bool mpw91Family =
+            name == "mpw91_x" || name == "mpw91" || name == "mpw1pw91";
         const bool p86Family = name == "p86" || name == "b3p86";
 
         const PointThirdDerivativeTensor atZero =
@@ -711,24 +716,25 @@ TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
         const PointThirdDerivativeTensor adjacent =
             Materialise(*functional, ZeroGradientPoint(*functional, kNearlyZeroGradient), name);
 
-        bool anyHole = false;
         for (std::size_t k = 0; k < entries; ++k)
         {
-            if (!std::isfinite(atZero.upper[k]))
+            const bool expectedNonfinite =
+                (mpw91Family && contains(kMpw91NonfiniteEntries, k)) ||
+                (p86Family && contains(kP86NonfiniteEntries, k));
+            if (expectedNonfinite)
             {
-                anyHole = true;
-                EXPECT_TRUE(pinnedTierHole) << name << " entry " << k;
+                EXPECT_FALSE(std::isfinite(atZero.upper[k]))
+                    << name << " expected non-finite entry " << k;
                 continue;
             }
-
-            if (p86Family &&
-                std::find(kP86ThirdCornerEntries.begin(), kP86ThirdCornerEntries.end(), k) !=
-                    kP86ThirdCornerEntries.end())
+            if (p86Family && contains(kP86GuardScaleEntries, k))
             {
-                anyHole = true;
+                EXPECT_TRUE(std::isfinite(atZero.upper[k]))
+                    << name << " expected guard-scale finite entry " << k;
                 continue;
             }
-
+            ASSERT_TRUE(std::isfinite(atZero.upper[k]))
+                << name << " unexpected non-finite entry " << k;
             if (std::isfinite(adjacent.upper[k]))
             {
                 EXPECT_NEAR(atZero.upper[k], adjacent.upper[k],
@@ -736,8 +742,6 @@ TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
                     << name << " entry " << k;
             }
         }
-
-        EXPECT_EQ(anyHole, pinnedTierHole) << name;
     }
 }
 

@@ -197,36 +197,43 @@ _PW92_CITATIONS = (
     "f(z) = ((1+z)^(4/3)+(1-z)^(4/3)-2)/(2^(1/3)-1).")
 VARIANT_ORACLES = {
     "pw91_c": {
+        "ceiling": 0.05,
         "oracle": "gga_c_pw91",
         "differs": _PW91C_DIFFERS,
         "citations": _PW91C_CITATIONS,
     },
     "pw91": {
+        "ceiling": 0.05,
         "oracle": "PW91",
         "differs": _PW91C_DIFFERS,
         "citations": _PW91C_CITATIONS,
     },
     "mpw91": {
+        "ceiling": 0.05,
         "oracle": "MPW91",
         "differs": _PW91C_DIFFERS,
         "citations": _PW91C_CITATIONS,
     },
     "b3pw91": {
+        "ceiling": 0.12,
         "oracle": "0.08*LDA_X + 0.72*GGA_X_B88 + 0.19*LDA_C_VWN + 0.81*GGA_C_PW91",
         "differs": _PW91C_DIFFERS,
         "citations": _PW91C_CITATIONS,
     },
     "mpw1pw91": {
+        "ceiling": 0.05,
         "oracle": "0.75*GGA_X_MPW91 + GGA_C_PW91",
         "differs": _PW91C_DIFFERS,
         "citations": _PW91C_CITATIONS,
     },
     "pw92": {
+        "ceiling": 5.0e-7,
         "oracle": "lda_c_pw",
         "differs": _PW92_DIFFERS,
         "citations": _PW92_CITATIONS,
     },
     "spw92": {
+        "ceiling": 5.0e-7,
         "oracle": "LDA_X + lda_c_pw",
         "differs": _PW92_DIFFERS,
         "citations": _PW92_CITATIONS,
@@ -528,8 +535,13 @@ def compare(name, libxc_name, xctype, probe):
                 worst_where = f"point {index} entry {entry}"
 
             if error > TOLERANCE:
-                if variant:
+                if variant and error <= VARIANT_ORACLES[name]["ceiling"]:
                     variants += 1
+                elif variant:
+                    print(f"{name}: entry {entry} at point {index}: "
+                          f"{got:.12e} vs {ref:.12e} (rel {error:.2e}) exceeds "
+                          f"the named-variant ceiling {VARIANT_ORACLES[name]['ceiling']:.2e}")
+                    failures += 1
                 else:
                     print(f"{name}: entry {entry} at point {index}: "
                           f"{got:.12e} vs {ref:.12e} (rel {error:.2e})")
