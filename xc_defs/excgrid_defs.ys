@@ -596,3 +596,251 @@ X'TpssCorrelation(rhoA, rhoB, gaa, gab, gbb, ta, tb) := [
     rev := eps * (1. + cc * aux2) - (1. + cc) * aux2 * par;
     n * rev * (1. + X'TpssD * rev * aux2 * aux);
 ];
+
+// --- The SCAN and r2SCAN meta-GGAs -----------------------------------------
+//
+// Sun, Ruzsinszky and Perdew, Phys. Rev. Lett. 115, 036402 (2015); Furness,
+// Kaplan, Ning, Perdew and Sun, J. Phys. Chem. Lett. 11, 8208 (2020) and its
+// 2020 correction 11, 9248 (2020).  The exchange is spin-scaled; the pieces
+// below are transcribed in the reduced variables used by the papers and by
+// Libxc 7.0.0's maple definitions.
+
+X'ScanH0x := 1.174;
+
+X'ScanK1 := 0.065;
+
+X'ScanA1 := 4.9479;
+
+X'ScanMuGE := 10. / 81.;
+
+X'ScanR2Dp2 := 0.361;
+
+X'ScanR2Eta := 0.001;
+
+// The squared reduced gradient p = s_sigma^2 of one spin channel.
+X'MetaP(rho, sigma) :=
+    sigma / (4. * (6. * Pi^2)^(2. / 3.) * (rho + X'Tiny)^(8. / 3.) + X'Tiny);
+
+// The squared total reduced gradient s^2 = sigma_total / [4 (3 pi^2)^(2/3) n^(8/3)].
+X'ScanS2Total(rho, sigma) :=
+    sigma / (4. * (3. * Pi^2)^(2. / 3.) * (rho + X'Tiny)^(8. / 3.));
+
+// The spin-polynomial of the SCAN/r2SCAN correlation G_c(zeta).
+X'ScanGc(z) :=
+    (1. - 2.363 * (2.^(1. / 3.) - 1.) * X'Fz(z)) * (1. - z^12);
+
+// ((1 + zeta)^(5/3) + (1 - zeta)^(5/3)) / 2, the d(zeta) of the r2SCAN gradient
+// correction.
+X'ScanFzetaK(z) :=
+    1. / 2. * ((1. + z * (1. - X'Tiny))^(5. / 3.) +
+               (1. - z * (1. - X'Tiny))^(5. / 3.));
+
+// The rSCAN/r2SCAN degree-7 switching polynomial on [0, 2.5], from the
+// published coefficients (ascending powers, a^0 through a^7).
+X'R2ScanFxPoly(a) :=
+    1. - 0.667 * a - 0.4445555 * a^2 - 0.663086601049 * a^3
+    + 1.45129704449 * a^4 - 0.887998041597 * a^5 + 0.234528941479 * a^6
+    - 0.023185843322 * a^7;
+
+X'R2ScanFcPoly(a) :=
+    1. - 0.64 * a - 0.4352 * a^2 - 1.535685604549 * a^3
+    + 3.061560252175 * a^4 - 1.915710236206 * a^5 + 0.516884468372 * a^6
+    - 0.051848879792 * a^7;
+
+// -sum_i i ff[9-i] * (1 - h0x) of the r2SCAN exchange, from the exchange
+// coefficient list; the polynomial's weighted sum at 1.
+X'R2ScanC2x :=
+    -(1. * 1. + 2. * (-0.667) + 3. * (-0.4445555) + 4. * (-0.663086601049)
+      + 5. * 1.45129704449 + 6. * (-0.887998041597) + 7. * 0.234528941479
+      + 8. * (-0.023185843322)) * (1. - 1.174);
+
+// The correlation weighted sum dfc2 = f'(1) of the correlation coefficient list.
+X'R2ScanDfc2 :=
+    1. * (-0.64) + 2. * (-0.4352) + 3. * (-1.535685604549)
+    + 4. * 3.061560252175 + 5. * (-1.915710236206)
+    + 6. * 0.516884468372 + 7. * (-0.051848879792);
+
+// The SCAN exchange alpha and the r2SCAN regularized exchange alpha, per spin.
+X'ScanAlphaX(rho, sigma, tau) :=
+    (tau - sigma / (8. * (rho + X'Tiny))) / X'TauUnif(rho);
+
+X'R2ScanAlphaX(rho, sigma, tau) :=
+    (tau - sigma / (8. * (rho + X'Tiny))) /
+    (X'TauUnif(rho) + X'ScanR2Eta * sigma / (8. * (rho + X'Tiny)));
+
+// The r2SCAN exchange variable x(p) of its equation S10.
+X'R2ScanXv(p) :=
+    ((20. / 27. + X'ScanR2Eta * 5. / 3.) * X'R2ScanC2x
+     * Exp(-p^2 / X'ScanR2Dp2^4) + X'ScanMuGE) * p;
+
+X'ScanH1x(x) := 1. + X'ScanK1 * x / (X'ScanK1 + x);
+
+X'R2ScanFxChannel(rho, sigma, tau) := [
+    Local(p, alpha, xv, h1, fa, gx);
+    p := X'MetaP(rho, sigma);
+    alpha := X'R2ScanAlphaX(rho, sigma, tau);
+    xv := X'R2ScanXv(p);
+    h1 := X'ScanH1x(xv);
+    fa := X'R2ScanFxAlphaX(alpha);
+    gx := X'ScanGx(p);
+    (h1 + fa * (X'ScanH0x - h1)) * gx;
+];
+
+X'R2ScanExchange(rhoA, rhoB, gaa, gab, gbb, ta, tb) :=
+    -X'Cx * (rhoA^(4. / 3.) * X'R2ScanFxChannel(rhoA, gaa, ta)
+             + rhoB^(4. / 3.) * X'R2ScanFxChannel(rhoB, gbb, tb));
+
+// --- r2SCAN correlation ----------------------------------------------------
+//
+// The PW92 LDA correlation at the modified constants (a values rounded in the
+// fourth decimal as in Libxc's modified lda_c_pw), the PBE gamma and the
+// r2SCAN beta(rs).
+
+X'ScanEcLda0(rs) :=
+    -0.0285764 / (1. + 0.0889 * Sqrt(rs) + 0.125541 * rs);
+
+X'ScanEcLda0Deriv(rs) := [
+    Local(D);
+    D := 1. + 0.0889 * Sqrt(rs) + 0.125541 * rs;
+    0.0285764 * (0.0889 / (2. * Sqrt(rs)) + 0.125541) / D^2;
+];
+
+X'ScanGInf(s2) := (1. + 4. * 0.12802585262625815 * s2)^(-1. / 4.);
+
+// dGc/dr at fixed A, a1, b1..b4, by the derivative of the closed form.
+X'GcDeriv(r, A, a1, b1, b2, b3, b4) := [
+    Local(B, Bp, Q);
+    B := b1 * Sqrt(r) + b2 * r + b3 * r^(3. / 2.) + b4 * r^2;
+    Bp := b1 / (2. * Sqrt(r)) + b2 + 1.5 * b3 * Sqrt(r) + 2. * b4 * r;
+    Q := 1. + 1. / (2. * A * B);
+    -2. * A * a1 * Ln(Q) + 2. * A * (1. + a1 * r) * Bp / (B * (2. * A * B + 1.));
+];
+
+// d(eps_c^PW92)/drs at fixed zeta, for the modified PW92 constants of PBE /
+// r2SCAN.
+X'PbeCorrEcDerivRs(rho, z) := [
+    Local(r, Ac, EcP, EcF, dAc, dP, dF);
+    r := X'Rs(rho);
+    Ac := X'Gc(r, 0.0168869, 0.11125, 10.357, 3.6231, 0.88026, 0.49671);
+    EcP := X'Gc(r, 0.0310907, 0.2137, 7.5957, 3.5876, 1.6382, 0.49294);
+    EcF := X'Gc(r, 0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517);
+    dAc := X'GcDeriv(r, 0.0168869, 0.11125, 10.357, 3.6231, 0.88026, 0.49671);
+    dP := X'GcDeriv(r, 0.0310907, 0.2137, 7.5957, 3.5876, 1.6382, 0.49294);
+    dF := X'GcDeriv(r, 0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517);
+    dP - dAc * X'Fz(z) * (1. - z^4) / X'D2Fz0
+        + (dF - dP) * X'Fz(z) * z^4;
+];
+
+X'R2ScanW1(rho, z) :=
+    Exp(-X'PbeCorrEc(rho, z) / (X'PbeCorrGamma * X'Phi(z)^3)) - 1.;
+
+X'R2ScanBeta(rs) :=
+    0.066724550603149220 * (1. + 0.1 * rs) / (1. + 0.1778 * rs);
+
+// The correlation alpha of SCAN and the regularized one of r2SCAN.
+X'ScanAlphaC(rhoA, rhoB, gaa, gab, gbb, ta, tb) := [
+    Local(n, sig);
+    n := rhoA + rhoB;
+    sig := gaa + 2. * gab + gbb;
+    (ta + tb - sig / (8. * n)) / (X'TauUnif(rhoA) + X'TauUnif(rhoB));
+];
+
+X'R2ScanAlphaC(rhoA, rhoB, gaa, gab, gbb, ta, tb) := [
+    Local(n, sig);
+    n := rhoA + rhoB;
+    sig := gaa + 2. * gab + gbb;
+    (ta + tb - sig / (8. * n)) /
+        (X'TauUnif(rhoA) + X'TauUnif(rhoB) + X'ScanR2Eta * sig / (8. * n));
+];
+
+// e_c^0 per particle of SCAN, written through the summed log so the uniform
+// limit does not cancel the LDA term against H0.
+X'ScanE0PerParticle(rho, z, s2) :=
+    0.0285764 * Ln(1. + (Exp(X'ScanEcLda0(X'Rs(rho)) / 0.0285764) - 1.)
+                        * X'ScanGInf(s2)) * X'ScanGc(z);
+
+X'R2ScanCorrelation(rhoA, rhoB, gaa, gab, gbb, ta, tb) := [
+    Local(n, z, rs, sig, s2, mphi, fpw, w1, t2, y, dy, g, ec1, ec0,
+          elsda0, elsda1, delsda0, delsda1, alpha, fa);
+    n := rhoA + rhoB;
+    z := (rhoA - rhoB) / n;
+    rs := X'Rs(n);
+    sig := gaa + 2. * gab + gbb;
+    s2 := X'ScanS2Total(n, sig);
+    mphi := X'Phi(z);
+    fpw := X'PbeCorrEc(n, z);
+    w1 := X'R2ScanW1(n, z);
+    t2 := (sig / (n + X'Tiny)^(8. / 3.)) / (16. * 2.^(2. / 3.) * mphi^2 * rs);
+    y := X'R2ScanBeta(rs) * t2 / (X'PbeCorrGamma * w1);
+    elsda0 := X'ScanEcLda0(rs) * X'ScanGc(z);
+    elsda1 := fpw;
+    delsda0 := X'ScanEcLda0Deriv(rs) * X'ScanGc(z);
+    delsda1 := X'PbeCorrEcDerivRs(n, z);
+    dy := (X'R2ScanDfc2 /
+           (27. * X'PbeCorrGamma * X'ScanFzetaK(z) * mphi^3 * w1))
+          * (20. * rs * (delsda0 - delsda1)
+             - 45. * X'ScanR2Eta * (elsda0 - elsda1))
+          * s2 * Exp(-s2^2 / X'ScanR2Dp2^4);
+    g := (1. + 4. * (y - dy))^(-1. / 4.);
+    ec1 := X'PbeCorrGamma * mphi^3 *
+           Ln(1. + (Exp(fpw / (X'PbeCorrGamma * mphi^3)) - 1.) * g);
+    ec0 := X'ScanE0PerParticle(n, z, s2);
+    alpha := X'R2ScanAlphaC(rhoA, rhoB, gaa, gab, gbb, ta, tb);
+    fa := X'R2ScanFxAlphaC(alpha);
+    n * (ec1 + fa * (ec0 - ec1));
+];
+
+// --- SCAN exchange and correlation -----------------------------------------
+//
+// Shared switch coefficients of SCAN.
+
+// sqrt(5913/405000), the exact constant written as a double so the top-level
+// assignment does not run yacas's symbolic square root at load time.
+X'ScanB2 := 0.12083045973594572;
+
+X'ScanB1 := (511. / 13500.) / (2. * X'ScanB2);
+
+X'ScanB3 := 0.5;
+
+X'ScanB4 := X'ScanMuGE^2 / X'ScanK1 - 1606. / 18225. - X'ScanB1^2;
+
+// scan_y(p, alpha) of the SCAN exchange (Sun, Ruzsinszky, Perdew 2015).
+X'ScanY(p, a) :=
+    X'ScanMuGE * p + X'ScanB4 * p^2 * Exp(-X'ScanB4 * p / X'ScanMuGE)
+    + (X'ScanB1 * p + X'ScanB2 * (1. - a) * Exp(-X'ScanB3 * (1. - a)^2))^2;
+
+X'ScanFxChannel(rho, sigma, tau) := [
+    Local(p, alpha, y, h1, fa, gx);
+    p := X'MetaP(rho, sigma);
+    alpha := X'ScanAlphaX(rho, sigma, tau);
+    y := X'ScanY(p, alpha);
+    h1 := X'ScanH1x(y);
+    fa := X'ScanFxAlphaX(alpha);
+    gx := X'ScanGx(p);
+    (h1 + fa * (X'ScanH0x - h1)) * gx;
+];
+
+X'ScanExchange(rhoA, rhoB, gaa, gab, gbb, ta, tb) :=
+    -X'Cx * (rhoA^(4. / 3.) * X'ScanFxChannel(rhoA, gaa, ta)
+             + rhoB^(4. / 3.) * X'ScanFxChannel(rhoB, gbb, tb));
+
+X'ScanCorrelation(rhoA, rhoB, gaa, gab, gbb, ta, tb) := [
+    Local(n, z, rs, sig, s2, mphi, fpw, w1, t2, y, g, ec1, e0, alpha, fa);
+    n := rhoA + rhoB;
+    z := (rhoA - rhoB) / n;
+    rs := X'Rs(n);
+    sig := gaa + 2. * gab + gbb;
+    s2 := X'ScanS2Total(n, sig);
+    mphi := X'Phi(z);
+    fpw := X'PbeCorrEc(n, z);
+    w1 := X'R2ScanW1(n, z);
+    t2 := (sig / (n + X'Tiny)^(8. / 3.)) / (16. * 2.^(2. / 3.) * mphi^2 * rs);
+    y := X'R2ScanBeta(rs) * t2 / (X'PbeCorrGamma * w1);
+    g := (1. + 4. * y)^(-1. / 4.);
+    ec1 := X'PbeCorrGamma * mphi^3 *
+           Ln(1. + (Exp(fpw / (X'PbeCorrGamma * mphi^3)) - 1.) * g);
+    e0 := X'ScanE0PerParticle(n, z, s2);
+    alpha := X'ScanAlphaC(rhoA, rhoB, gaa, gab, gbb, ta, tb);
+    fa := X'ScanFxAlphaC(alpha);
+    n * (ec1 + fa * (e0 - ec1));
+];

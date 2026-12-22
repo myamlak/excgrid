@@ -195,21 +195,21 @@ std::array<std::pair<excgrid::Component, double>, excgrid::kComponentCapacity> G
              {excgrid::Component::TauB, TauUniform(kRhoB)}}};
 }
 
-const std::array<std::string_view, 35> kEveryShippedName = {
+const std::array<std::string_view, 41> kEveryShippedName = {
     "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
     "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-    "tpss_c", "tpss",
+    "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
 };
 
 // Every shipped name carries a second-derivative tier; mpw91_x, and the entries built on it, is the one analytically divergent corner.
-const std::array<std::string_view, 35> kEveryTieredName = {
+const std::array<std::string_view, 41> kEveryTieredName = {
     "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
     "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-    "tpss_c", "tpss",
+    "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
 };
 
 const std::array<std::string_view, 0> kEveryUntieredName = {};

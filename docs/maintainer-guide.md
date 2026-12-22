@@ -49,7 +49,8 @@ zero exit is not evidence the step worked.
 Yacas' own error banners (`Error in file`, `File not found`, `bad argument
 number`, ...) or lacks the kernel shape (an `excgrid` namespace line plus a
 `result.` assignment), and it aborts before blessing the manifest.
-`tools/regenerate_test.py` drives both reproduced exit-0 failures through it.
+`tools/regenerate_test.py` drives both reproduced exit-0 failures and the
+seven-variable-through-five-variable arity refusal through it.
 
 Before assuming a functional's form fits, check which skeleton it needs. There
 are five: the LDA and GGA shapes; `xc_defs/excgrid_gga_piecewise_skeleton.ey`
@@ -62,7 +63,14 @@ kernel where the others emit a narrower one. All five emit the functional's
 second-derivative matrix from the same expression.
 The tau tier's own example is `xc_defs/tau_x.ey`, and it is four lines: the rule
 is in `excgrid_defs.ys`, the `.ey` is the call plus `ExKernelGenerate` with its
-seven named components.
+seven named components. The r2SCAN and SCAN drivers (`r2scan_*.ey`, `scan_*.ey`)
+additionally register one-variable piecewise helpers with `ExHelperDefine`: the
+emitted kernel carries an inline `ExHelper2` value/d1/d2 function for each
+helper, yacas differentiates each region's one-variable expression, and the
+SCAN switch and `g_x` guards are derived in `excgrid_generate.ys` as the
+largest argument at which the value and first two derivatives fall below
+1e-30. The GGA skeleton refuses a definition that still carries `tauA` or
+`tauB`, so a meta-GGA rule cannot slip through its five-name call.
 
 ### 3. Run `tools/regenerate.py` once
 
@@ -118,6 +126,8 @@ Three independent channels, and they cover different things:
   its per-slot summary, and put the new kernel's numbers in the commit message
   rather than implying a pass. A new kernel does not inherit coverage: add it
   to the script's `FUNCTIONALS` table or it is silently uncompared.
+  `tools/verify_scan.py` runs the same check for the r2SCAN and SCAN entries
+  over a ten-thousand-point grid.
 - **The finite-difference tests** for novel functionals — no external
   reference needed. They enumerate their kernels explicitly
   ([`tests/kernel_test.cpp`](../tests/kernel_test.cpp)), so a new kernel is
@@ -495,13 +505,14 @@ composition.
 The times below are one serial run of each kernel's `.ey` through
 `tools/regenerate.py` on the development machine (vendored Yacas 1.8.0,
 clang-format 22.1.3; the nine third-tier kernels measured 2026-12-20 with
-concurrent development jobs running; the other kernels measured 2026-12-01 and
-2026-12-17), after both tiers were put in the size-bounded normal form and the
-third tier under the merged chain map. They are the number a `--kernel-timeout`
-bound has to rest on: the default is 3600 s because the slowest healthy kernel
-is p86_correlation at 1774.3 s, and the whole serial host run is about 105
+concurrent development jobs running; the r2SCAN and SCAN kernels measured
+2026-12-21; the other kernels measured 2026-12-01 and 2026-12-17), after both
+tiers were put in the size-bounded normal form and the third tier under the
+merged chain map. They are the number a `--kernel-timeout` bound has to rest
+on: the default is 3600 s because the slowest healthy kernel is
+p86_correlation at 1774.3 s, and the whole serial host run is about 115
 minutes (about twice that in the `--check` mode the CI gate uses, which
-regenerates into a temp directory); the codegen-freshness job timeout is 240
+regenerates into a temp directory); the codegen-freshness job timeout is 300
 minutes to cover that run.
 
 | Kernel | Seconds | Third tier |
@@ -511,11 +522,15 @@ minutes to cover that run.
 | tpss_correlation | 888.6 | no |
 | pw91_exchange | 814.0 | yes |
 | pw91_correlation | 595.0 | yes |
+| r2scan_correlation | 330.7 | no |
 | mpw91_exchange | 276.4 | yes |
 | pbe_correlation | 231.5 | yes |
 | pw92_correlation | 183.9 | yes |
+| scan_correlation | 172.0 | no |
 | vwn5_correlation | 123.9 | yes |
 | vwn3_correlation | 67.6 | yes |
+| scan_exchange | 58.0 | no |
+| r2scan_exchange | 47.3 | no |
 | becke88_exchange | 43.7 | yes |
 | pbesol_exchange | 39.8 | yes |
 | revpbe_exchange | 37.4 | yes |

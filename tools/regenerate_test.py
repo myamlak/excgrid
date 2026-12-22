@@ -210,13 +210,39 @@ def _run():
             if list(tmp_dir.glob("*.partial")):
                 failures.append(f"{label}: a .partial file was left behind")
 
+        # 4b. The arity guard: a seven-variable meta-GGA definition handed
+        # through the five-variable GGA list is refused, not mis-compiled.
+        checks += 1
+        arity_ey = tmp_dir / "meta_through_gga.ey"
+        arity_ey.write_text(
+            '// probe\n<?\n    Builtin\'Precision\'Set(16);\n    Use("excgrid_defs.ys");\n'
+            '    Use("excgrid_generate.ys");\n\n'
+            '    e := X\'TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);\n\n'
+            '    ExKernelGenerate("MetaThroughGga", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);\n?>\n',
+            encoding="utf-8", newline="\n")
+        arity_target = tmp_dir / "arity.cpp"
+        arity_target.write_bytes(SENTINEL)
+        refused, message = _drive(regenerate.generate_one, yacas, scripts_root, arity_ey,
+                                  arity_target)
+        if not refused:
+            failures.append("4b. ARITY: a seven-variable definition through the five-variable "
+                            "list was ACCEPTED")
+        elif arity_target.read_bytes() != SENTINEL:
+            failures.append("4b. ARITY: refused, but the target was still rewritten")
+        elif "bad argument number" not in message:
+            failures.append(f"4b. ARITY: refusal does not quote 'bad argument number': {message}")
+        elif arity_ey.name not in message:
+            failures.append(f"4b. ARITY: refusal does not name {arity_ey.name}")
+        elif list(tmp_dir.glob("*.partial")):
+            failures.append("4b. ARITY: a .partial file was left behind")
+
     if failures:
         print("regenerate self-test FAILED:")
         for line in failures:
             print(f"  {line}")
         return 1
     print(f"regenerate self-test: {checks}/{checks} checks pass "
-          "(healthy-control, error-with-exit-0 x2, predicate, prune)")
+          "(healthy-control, error-with-exit-0 x2, arity, predicate, prune)")
     return 0
 
 

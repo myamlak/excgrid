@@ -46,6 +46,12 @@ enum class FunctionalId : int {
     kTpssx = 32, // tpss_x
     kTpssc = 33, // tpss_c
     kTpss = 34, // tpss
+    kR2scanx = 35, // r2scan_x
+    kR2scanc = 36, // r2scan_c
+    kR2scan = 37, // r2scan
+    kScanx = 38, // scan_x
+    kScanc = 39, // scan_c
+    kScan = 40, // scan
 };
 
 /// Resolves a registered name to its device identifier, or -1 when the
@@ -91,6 +97,12 @@ inline int FindDeviceFunctionalId(const char* name) noexcept {
         {"tpss_x", 32},
         {"tpss_c", 33},
         {"tpss", 34},
+        {"r2scan_x", 35},
+        {"r2scan_c", 36},
+        {"r2scan", 37},
+        {"scan_x", 38},
+        {"scan_c", 39},
+        {"scan", 40},
     };
 
     for (const Row& row : kRows) {
@@ -148,6 +160,12 @@ EXCGRID_HD inline double DeviceExchangeFraction(int id) noexcept {
     case 32: return 0.0;
     case 33: return 0.0;
     case 34: return 0.0;
+    case 35: return 0.0; // host-only
+    case 36: return 0.0; // host-only
+    case 37: return 0.0; // host-only
+    case 38: return 0.0; // host-only
+    case 39: return 0.0; // host-only
+    case 40: return 0.0; // host-only
     default: return 0.0;
     }
 }
@@ -191,6 +209,12 @@ EXCGRID_HD inline int DeviceSecondDerivativeEntries(int id) noexcept {
     case 32: return 28; // tpss_x
     case 33: return 28; // tpss_c
     case 34: return 28; // tpss
+    case 35: return 0; // r2scan_x (host-only)
+    case 36: return 0; // r2scan_c (host-only)
+    case 37: return 0; // r2scan (host-only)
+    case 38: return 0; // scan_x (host-only)
+    case 39: return 0; // scan_c (host-only)
+    case 40: return 0; // scan (host-only)
     default: return 0;
     }
 }
@@ -201,6 +225,12 @@ EXCGRID_HD inline bool DeviceIsHostOnly(int id) noexcept {
     switch (id) {
     case 7: return true; // sr_becke88_w033
     case 25: return true; // cam_b3lyp
+    case 35: return true; // r2scan_x
+    case 36: return true; // r2scan_c
+    case 37: return true; // r2scan
+    case 38: return true; // scan_x
+    case 39: return true; // scan_c
+    case 40: return true; // scan
     default: return false;
     }
 }

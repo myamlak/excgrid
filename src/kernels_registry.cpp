@@ -65,6 +65,70 @@ void TpssCorrelationSecondDerivatives(double rhoA,
                                       double tauB,
                                       PointSecondDerivativeMatrix& matrix);
 
+// The r2SCAN and SCAN halves, from generated/r2scan_exchange.cpp,
+// generated/r2scan_correlation.cpp, generated/scan_exchange.cpp and
+// generated/scan_correlation.cpp.
+XcKernelValue R2ScanExchange(double rhoA,
+                             double rhoB,
+                             double sigmaAa,
+                             double sigmaAb,
+                             double sigmaBb,
+                             double tauA,
+                             double tauB);
+void R2ScanExchangeSecondDerivatives(double rhoA,
+                                     double rhoB,
+                                     double sigmaAa,
+                                     double sigmaAb,
+                                     double sigmaBb,
+                                     double tauA,
+                                     double tauB,
+                                     PointSecondDerivativeMatrix& matrix);
+XcKernelValue R2ScanCorrelation(double rhoA,
+                                double rhoB,
+                                double sigmaAa,
+                                double sigmaAb,
+                                double sigmaBb,
+                                double tauA,
+                                double tauB);
+void R2ScanCorrelationSecondDerivatives(double rhoA,
+                                        double rhoB,
+                                        double sigmaAa,
+                                        double sigmaAb,
+                                        double sigmaBb,
+                                        double tauA,
+                                        double tauB,
+                                        PointSecondDerivativeMatrix& matrix);
+XcKernelValue ScanExchange(double rhoA,
+                           double rhoB,
+                           double sigmaAa,
+                           double sigmaAb,
+                           double sigmaBb,
+                           double tauA,
+                           double tauB);
+void ScanExchangeSecondDerivatives(double rhoA,
+                                   double rhoB,
+                                   double sigmaAa,
+                                   double sigmaAb,
+                                   double sigmaBb,
+                                   double tauA,
+                                   double tauB,
+                                   PointSecondDerivativeMatrix& matrix);
+XcKernelValue ScanCorrelation(double rhoA,
+                              double rhoB,
+                              double sigmaAa,
+                              double sigmaAb,
+                              double sigmaBb,
+                              double tauA,
+                              double tauB);
+void ScanCorrelationSecondDerivatives(double rhoA,
+                                      double rhoB,
+                                      double sigmaAa,
+                                      double sigmaAb,
+                                      double sigmaBb,
+                                      double tauA,
+                                      double tauB,
+                                      PointSecondDerivativeMatrix& matrix);
+
 namespace {
 // The components each tier spans: a prefix of the identifier table, in identifier
 // order, so a component's kernel slot is its own identifier value.
@@ -1751,6 +1815,18 @@ const std::array<TauRecipeFunctional::Term, 2> kTpssTerms = {{
 }};
 const TauRecipeFunctional kTpss("tpss", kTpssTerms);
 
+const std::array<TauRecipeFunctional::Term, 2> kR2ScanTerms = {{
+    {&R2ScanExchange, &R2ScanExchangeSecondDerivatives, nullptr, 1.0},
+    {&R2ScanCorrelation, &R2ScanCorrelationSecondDerivatives, nullptr, 1.0},
+}};
+const TauRecipeFunctional kR2Scan("r2scan", kR2ScanTerms);
+
+const std::array<TauRecipeFunctional::Term, 2> kScanTerms = {{
+    {&ScanExchange, &ScanExchangeSecondDerivatives, nullptr, 1.0},
+    {&ScanCorrelation, &ScanCorrelationSecondDerivatives, nullptr, 1.0},
+}};
+const TauRecipeFunctional kScan("scan", kScanTerms);
+
 // 0.08, not the published 0.80: the Slater weight folded against a FULL B88 kernel.
 constexpr std::array<HybridFunctional::Term, 4> kB3LypTerms = {{
     {TermRole::kLdaExchange, &SlaterExchange, nullptr, 0.08, &SlaterExchangeSecondDerivatives,
@@ -1861,13 +1937,21 @@ const TauTierFunctional kTauX("tau_x", &TauXExchange, &TauXExchangeSecondDerivat
 const TauTierFunctional kTpssX("tpss_x", &TpssExchange, &TpssExchangeSecondDerivatives, nullptr);
 const TauTierFunctional kTpssC("tpss_c", &TpssCorrelation, &TpssCorrelationSecondDerivatives,
                                nullptr);
+const TauTierFunctional kR2ScanX("r2scan_x", &R2ScanExchange, &R2ScanExchangeSecondDerivatives,
+                                 nullptr);
+const TauTierFunctional kR2ScanC("r2scan_c", &R2ScanCorrelation,
+                                 &R2ScanCorrelationSecondDerivatives, nullptr);
+const TauTierFunctional kScanX("scan_x", &ScanExchange, &ScanExchangeSecondDerivatives, nullptr);
+const TauTierFunctional kScanC("scan_c", &ScanCorrelation, &ScanCorrelationSecondDerivatives,
+                               nullptr);
 
-const std::array<const XcFunctional*, 35> kRegistry = {
+const std::array<const XcFunctional*, 41> kRegistry = {
     &kSlater, &kVwn5,    &kVwn3,  &kPw92,   &kSvwn,     &kSpw92,      &kBecke88, &kSrBecke88W033,
     &kPw91X,  &kPbeX,    &kRevPbeX, &kRpbeX, &kMPw91X, &kPbeSolX,    &kLyp,     &kPbeC,
     &kPw91c,  &kP86,     &kPbe,   &kPw91,   &kRevPbe,   &kRpbe,       &kMPw91,   &kPbeSol,
     &kB3Lyp,  &kCamB3Lyp, &kPbe0, &kB3Pw91, &kMPw1Pw91, &kBHandHLyp,  &kB3P86,   &kTauX,
-    &kTpssX,  &kTpssC,   &kTpss,
+    &kTpssX,  &kTpssC,   &kTpss,  &kR2ScanX, &kR2ScanC, &kR2Scan,     &kScanX,  &kScanC,
+    &kScan,
 };
 
 const std::array<std::string_view, kRegistry.size()> kNames = {
@@ -1875,7 +1959,8 @@ const std::array<std::string_view, kRegistry.size()> kNames = {
     "sr_becke88_w033", "pw91_x", "pbe_x", "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",
     "pbe_c",  "pw91_c",   "p86",   "pbe",    "pw91",     "revpbe",     "rpbe",    "mpw91",
     "pbesol", "b3lyp",    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91",  "bhandhlyp", "b3p86",
-    "tau_x",  "tpss_x",   "tpss_c", "tpss",
+    "tau_x",  "tpss_x",   "tpss_c", "tpss",  "r2scan_x", "r2scan_c",  "r2scan",  "scan_x",
+    "scan_c", "scan",
 };
 
 } // namespace

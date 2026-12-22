@@ -356,9 +356,9 @@ TEST_F(MetaGgaReferenceTest, TheRegistryResolvesTheReferenceAndRequiresTau) {
     EXPECT_TRUE(Reference().UsesGradient());
     EXPECT_DOUBLE_EQ(Reference().ExchangeFraction(), 0.0);
 
-    // The tau tier is exactly the reference, the two TPSS halves and their
-    // combined entry; every other entry must stay free of the kinetic-energy
-    // densities.
+    // The tau tier is exactly the reference, the TPSS, r2SCAN and SCAN halves
+    // and their combined entries; every other entry must stay free of the
+    // kinetic-energy densities.
     std::vector<std::string_view> tauTier;
     int checked = 0;
 
@@ -380,7 +380,9 @@ TEST_F(MetaGgaReferenceTest, TheRegistryResolvesTheReferenceAndRequiresTau) {
     }
 
     EXPECT_EQ(tauTier,
-              (std::vector<std::string_view>{kReferenceName, "tpss_x", "tpss_c", "tpss"}));
+              (std::vector<std::string_view>{kReferenceName, "tpss_x", "tpss_c", "tpss",
+                                             "r2scan_x", "r2scan_c", "r2scan",
+                                             "scan_x", "scan_c", "scan"}));
 
     EXPECT_GT(checked, 0) << "no shipped LDA/GGA functional was examined";
 }

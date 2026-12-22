@@ -56,3 +56,11 @@ tau_x 0.0 TauXExchange:1.0
 tpss_x 0.0 TpssExchange:1.0
 tpss_c 0.0 TpssCorrelation:1.0
 tpss 0.0 TpssExchange:1.0,TpssCorrelation:1.0
+# Host-only: the r2SCAN and SCAN names have no device arm until their device
+# parity bounds are measured on the GPU; the device API refuses them by name.
+r2scan_x host-only
+r2scan_c host-only
+r2scan host-only
+scan_x host-only
+scan_c host-only
+scan host-only

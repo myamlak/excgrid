@@ -31,6 +31,17 @@ The formulas and data the kernels implement:
   density functional for the electronic exchange energy: Generalized
   gradient approximation*, Phys. Rev. B 33 (1986) 8800; J. P. Perdew, in
   *Electronic Structure of Solids '91*.
+- TPSS: J. Tao, J. P. Perdew, V. N. Staroverov, G. E. Scuseria, *Climbing
+  the density functional ladder: Nonempirical meta-generalized gradient
+  approximation designed for molecules and solids*, Phys. Rev. Lett. 91
+  (2003) 146401.
+- SCAN: J. Sun, A. Ruzsinszky, J. P. Perdew, *Strongly constrained and
+  appropriately normed semilocal density functional*, Phys. Rev. Lett. 115
+  (2015) 036402.
+- r2SCAN: J. W. Furness, A. D. Kaplan, J. Ning, J. P. Perdew, J. Sun,
+  *Accurate and numerically efficient r2SCAN meta-generalized gradient
+  approximation*, J. Phys. Chem. Lett. 11 (2020) 8208; correction 11
+  (2020) 9248.
 - PBE exchange/correlation: J. P. Perdew, K. Burke, M. Ernzerhof,
   *Generalized gradient approximation made simple*, Phys. Rev. Lett. 77
   (1996) 3865.

@@ -4,13 +4,13 @@
 // upper simplex over the caller's mask; the Tiny guards keep every expression
 // finite, so no edge branches.
 
-<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl())); ?>
+<? If(ExCppDevice = 1, WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl() : "#include \"excgrid/internal/xc_math.hpp\"" : Nl()), If(Not (ahelperDecls = ""), WriteString("#include \"excgrid/xc_device_qualifiers.hpp\"" : Nl()))); ?>
 #include <cmath>
 #include <limits>
 
 <? If(ExCppDevice = 1, WriteString("namespace excgrid::device::kernels {"), WriteString("namespace excgrid {")); ?>
 
-<? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA,
+<? If (Not (ahelperDecls = ""), WriteString("struct ExHelper2 { double v, d1, d2; };" : Nl() : Nl() : ahelperDecls)); ?><? If(ExCppDevice = 1, WriteString("EXCGRID_HD ")); ?>XcKernelValue <? WriteString(fname); ?>(double rhoA,
                                        double rhoB,
                                        double sigmaAa,
                                        double sigmaAb,

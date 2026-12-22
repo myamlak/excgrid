@@ -1,0 +1,31 @@
+// excgrid codegen source: the r2SCAN meta-GGA correlation.
+// Furness, Kaplan, Ning, Perdew and Sun, J. Phys. Chem. Lett. 11, 8208 (2020)
+// and 11, 9248 (2020).
+
+// <? WriteString("Auto-generated file, do not modify"); ?>
+#include "excgrid/kernel.hpp"
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_generate.ys");
+
+    MaxEvalDepth(1000000);
+
+    ahelperDecls := "";
+    ExHelperDefine("R2ScanFxAlphaC", hA, {
+        {hA <= 0., Exp(-0.64 * hA / (1. - hA))},
+        {hA <= 2.5, X'R2ScanFcPoly(hA)},
+        {True, -0.7 * Exp(1.5 / (1. - hA))}
+    });
+
+    e := X'R2ScanCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
+
+    // The kernel carries order 1 and the second-derivative tier; the third
+    // tier is refused in the registry.
+    athirdTierEnabled := False;
+
+    ExKernelGenerate("R2ScanCorrelation", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB,
+                     TierRational);
+?>

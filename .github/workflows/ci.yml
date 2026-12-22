@@ -260,6 +260,9 @@ jobs:
       - name: Libxc point checks (pyscf)
         if: matrix.oracle == 1
         run: python3 tools/verify_pyscf.py
+      - name: r2SCAN and SCAN Libxc point checks (pyscf)
+        if: matrix.oracle == 1
+        run: python3 tools/verify_scan.py
       - name: CAM-B3LYP composition and wrong-split control (pyscf)
         if: matrix.oracle == 1
         run: python3 tools/verify_rsh_controls.py
@@ -372,6 +375,8 @@ jobs:
           if-no-files-found: error
       - name: Libxc point checks (pyscf)
         run: python3 tools/verify_pyscf.py
+      - name: r2SCAN and SCAN Libxc point checks (pyscf)
+        run: python3 tools/verify_scan.py
       - name: CAM-B3LYP composition and wrong-split control (pyscf)
         run: python3 tools/verify_rsh_controls.py
 
@@ -507,12 +512,13 @@ jobs:
   # 22.1.3 + the reachability prune and came back byte-identical.  The wheel
   # exists for win_amd64 (PyPI index, 2026-09-17).
   #
-  # TIMEOUT 240 MINUTES.  The 2026-12-20 third-tier tranche adds the large
-  # p86, pw91_exchange, pw91_correlation, mpw91_exchange and pw92 kernels:
-  # the measured serial host run is about 105 minutes (the nine new kernels
-  # alone are about 60 minutes more than the 45-minute pre-tranche run), and
-  # the gate's --check mode regenerates into a temp directory at about twice
-  # the serial cost, so the 240-minute cap leaves room for that run.  The
+  # TIMEOUT 300 MINUTES.  The 2026-12-20 third-tier tranche took the measured
+  # serial host run to about 105 minutes; the 2026-12-21 r2SCAN and SCAN
+  # kernels add about 10 minutes more (r2scan_correlation 330.7 s,
+  # scan_correlation 172.0 s, scan_exchange 58.0 s, r2scan_exchange 47.3 s),
+  # so the serial host run is about 115 minutes.  The gate's --check mode
+  # regenerates into a temp directory at about twice the serial cost, and the
+  # 300-minute cap leaves about 30% room over that run.  The
   # driver keeps its default 3600 s per-kernel bound: the slowest healthy
   # kernel measured is p86_correlation at 1774.3 s, so the bound keeps a 2.0x
   # margin and stops a non-terminating expansion by name long before the job
@@ -522,7 +528,7 @@ jobs:
   codegen-freshness:
     name: codegen-freshness (vendored Yacas 1.8.0, clang-format 22.1.3)
     runs-on: windows-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5

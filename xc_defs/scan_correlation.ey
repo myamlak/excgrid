@@ -1,0 +1,32 @@
+// excgrid codegen source: the SCAN meta-GGA correlation.
+// Sun, Ruzsinszky and Perdew, Phys. Rev. Lett. 115, 036402 (2015).
+
+// <? WriteString("Auto-generated file, do not modify"); ?>
+#include "excgrid/kernel.hpp"
+
+<?
+    Builtin'Precision'Set(16);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_generate.ys");
+
+    MaxEvalDepth(1000000);
+
+    ahelperDecls := "";
+    hLeft := ExScanLeftCutoff(0.64);
+    hRight := ExScanRightCutoff(1.5, 0.7);
+    ExHelperDefine("ScanFxAlphaC", hA, {
+        {hA <= hLeft, Exp(-0.64 * hA / (1. - hA))},
+        {hA < hRight, 0.},
+        {True, -0.7 * Exp(1.5 / (1. - hA))}
+    });
+
+    e := X'ScanCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
+
+    // SCAN's essential-zero switch and g_x guard are inside the generated
+    // helpers; no third tier.
+    athirdTierEnabled := False;
+
+    ExKernelGenerate("ScanCorrelation", e, rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB,
+                     TierRational);
+?>
