@@ -538,9 +538,18 @@ namespace excgrid {
 ```
 
 The direction ranges are the S-metric bounds `a = 2 sqrt(2) s |psi|^2` and
-`b = 4 sqrt(2) s |psi| |grad psi|_F` computed at radius `s`; `lower <= 0`
-satisfies `R3 >= lower` for every admissible perturbation of radius at most
-`s`. The default path-jet route evaluates the scalar path
+`b = 4 sqrt(2) s |psi| |grad psi|_F` computed at radius `s`. The certified
+admissible direction domain is the geometric gradient-perturbation set:
+`|delta rho| <= a` and a gradient change vector `delta g` with Euclidean norm
+`||delta g|| <= b` gives `X = g . delta g` and `Y = ||delta g||^2` satisfying
+`|X| <= gradNorm b`, `0 <= Y <= b^2` and the Cauchy coupling
+`X^2 <= gradNorm^2 Y`. The independent box over `(D, X, Y)` is used only as a
+conservative outer enclosure inside interval arithmetic, never as an enlarged
+certified domain. For every route other than `kRemainderRouteRefused`,
+`lower <= 0` satisfies `R3 >= lower` for every admissible perturbation of
+radius at most `s`; for `kRemainderRouteRefused` (route `2`) `lower` is the
+placeholder `0.0` and no bound is claimed. The default path-jet route
+evaluates the scalar path
 `h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate
 `Taylor1<Interval, N>` jet over `t` segments and weights
 `W_j = (1 - t_j)^N - (1 - t_{j+1})^N`;

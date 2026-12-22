@@ -336,26 +336,24 @@ template <ProgramKind K, int N>
     return true;
 }
 
-[[nodiscard]] bool IntersectEnclosures(const Interval& first, const Interval& second,
-                                       Interval& out) noexcept {
-    const bool firstUsable = !(std::isnan(first.lo) || std::isnan(first.hi));
-    const bool secondUsable = !(std::isnan(second.lo) || std::isnan(second.hi));
-    if (!firstUsable && !secondUsable)
+[[nodiscard]] bool IntersectEnclosures(const Interval& pathCoefficient,
+                                       const Interval& boxCoefficient, Interval& out) noexcept {
+    // A non-finite path coefficient is a failure of the path jet: the caller
+    // must take Case B (fallback or kRemainderReasonNonFinite), never silently
+    // substitute a finite legacy box coefficient.  A non-finite box coefficient
+    // only disables the optional intersection and keeps the finite path jet.
+    if (!pathCoefficient.IsFinite())
     {
         return false;
     }
-    if (!firstUsable)
+    if (!boxCoefficient.IsFinite())
     {
-        out = second;
-        return !(std::isnan(out.lo) || std::isnan(out.hi));
-    }
-    if (!secondUsable)
-    {
-        out = first;
+        out = pathCoefficient;
         return true;
     }
-    out = Interval(std::max(first.lo, second.lo), std::min(first.hi, second.hi));
-    return out.lo <= out.hi;
+    out = Interval(std::max(pathCoefficient.lo, boxCoefficient.lo),
+                   std::min(pathCoefficient.hi, boxCoefficient.hi));
+    return out.IsFinite() && out.lo <= out.hi;
 }
 
 template <ProgramKind K, int N>
@@ -498,6 +496,13 @@ template <ProgramKind K, int N>
     {
         const double rhoLow = rho - a;
         const double rhoHigh = rho + a;
+        // The legacy full-box top coefficient uses the geometric-coupling
+        // admissible domain documented on RemainderDirection: for a gradient
+        // change vector delta g with |delta g| <= b, the path gradient norm
+        // ranges over [max(gradNorm - b, 0), gradNorm + b] and sigma'(t) over
+        // qPrime.  The path pieces enclose the larger independent box; their
+        // intersection with this geometric box still encloses every admissible
+        // geometric path.
         const double gradLow = std::max(gradNorm - b, 0.0);
         const double gradHigh = gradNorm + b;
         const T boxRho = T::Variable(Interval(rhoLow, rhoHigh), 0);

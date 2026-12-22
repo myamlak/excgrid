@@ -512,10 +512,10 @@ TEST(XcRemainderV1, SmallAnalyticPathChecks) {
             "pbe", rho, sigma, RemainderDirection{a, b, g}, RemainderBoundOptions{6, 1e-14, 8, 8});
         ASSERT_TRUE(bound.has_value());
         for (const std::array<double, 3>& direction : std::array<std::array<double, 3>, 4>{
-                 std::array<double, 3>{a, g * b, 0.0},
-                 std::array<double, 3>{-a, -g * b, 0.0},
+                 std::array<double, 3>{a, g * b, b * b},
+                 std::array<double, 3>{-a, -g * b, b * b},
                  std::array<double, 3>{0.0, 0.0, b * b},
-                 std::array<double, 3>{0.5 * a, 0.25 * g * b, 0.5 * b * b}})
+                 std::array<double, 3>{0.5 * a, 0.5 * g * b, 0.25 * b * b}})
         {
             const double endSigma = sigma + 2.0 * direction[1] + direction[2];
             if (endSigma < 0.0 || rho + direction[0] <= 0.0)
@@ -557,10 +557,10 @@ TEST(XcRemainderV1, LdaAnalyticPathChecks) {
             "svwn", rho, sigma, RemainderDirection{a, b, g}, RemainderBoundOptions{6, 1e-14, 8, 8});
         ASSERT_TRUE(bound.has_value());
         for (const std::array<double, 3>& direction : std::array<std::array<double, 3>, 4>{
-                 std::array<double, 3>{a, g * b, 0.0},
-                 std::array<double, 3>{-a, -g * b, 0.0},
+                 std::array<double, 3>{a, g * b, b * b},
+                 std::array<double, 3>{-a, -g * b, b * b},
                  std::array<double, 3>{0.0, 0.0, b * b},
-                 std::array<double, 3>{0.5 * a, 0.25 * g * b, 0.5 * b * b}})
+                 std::array<double, 3>{0.5 * a, 0.5 * g * b, 0.25 * b * b}})
         {
             const double endSigma = sigma + 2.0 * direction[1] + direction[2];
             if (endSigma < 0.0 || rho + direction[0] <= 0.0)
@@ -614,6 +614,233 @@ TEST(Taylor1Arithmetic, UnaryCompositionMatchesKnownSeries) {
     const Jet l = excgrid::numeric::log1p(eps);
     EXPECT_NEAR(l.c[1], 1e-12, 1e-20);
     EXPECT_NEAR(l.c[2], -0.5e-24, 1e-28);
+}
+
+TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
+    using Jet = Taylor1<Interval, 6>;
+    constexpr int kMaxOrder = 6;
+    const auto factorial = [](int k) {
+        long double value = 1.0L;
+        for (int i = 2; i <= k; ++i)
+        {
+            value *= static_cast<long double>(i);
+        }
+        return value;
+    };
+    const auto makeVariable = [](double lo, double hi, double c1Lo = 1.0, double c1Hi = 1.0) {
+        Jet x;
+        x.c[0] = Interval(lo, hi);
+        x.c[1] = Interval(c1Lo, c1Hi);
+        return x;
+    };
+    const auto checkContains = [&](const char* name, int k, const Interval& got, long double exact) {
+        const long double tol = 1e-13L * std::fabs(exact) + 1e-17L;
+        EXPECT_LE(static_cast<long double>(got.lo), exact + tol)
+            << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
+        EXPECT_GE(static_cast<long double>(got.hi), exact - tol)
+            << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
+    };
+    // log over a wide positive base.
+    {
+        const double lo = 0.25;
+        const double hi = 4.0;
+        const Jet got = excgrid::numeric::log(makeVariable(lo, hi));
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double xv : std::array<double, 5>{lo, 0.5 * (lo + hi), hi, 0.625, 3.5})
+            {
+                const long double x = xv;
+                const long double exact =
+                    (k == 0) ? std::log(x)
+                             : (((k % 2 == 1) ? 1.0L : -1.0L) /
+                                (static_cast<long double>(k) * std::pow(x, k)));
+                checkContains("log", k, got.c[static_cast<std::size_t>(k)], exact);
+            }
+        }
+    }
+    // log1p over a wide base whose 1 + x stays positive.
+    {
+        const double lo = -0.8;
+        const double hi = 3.0;
+        const Jet got = excgrid::numeric::log1p(makeVariable(lo, hi));
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double xv : std::array<double, 5>{lo, 0.0, 0.5 * (lo + hi), 1.0, hi})
+            {
+                const long double u = static_cast<long double>(xv) + 1.0L;
+                const long double exact =
+                    (k == 0) ? std::log1p(static_cast<long double>(xv))
+                             : (((k % 2 == 1) ? 1.0L : -1.0L) /
+                                (static_cast<long double>(k) * std::pow(u, k)));
+                checkContains("log1p", k, got.c[static_cast<std::size_t>(k)], exact);
+            }
+        }
+    }
+    // exp over a wide negative-to-positive base.
+    {
+        const double lo = -3.0;
+        const double hi = 2.0;
+        const Jet got = excgrid::numeric::exp(makeVariable(lo, hi));
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double xv : std::array<double, 5>{lo, -1.5, 0.0, 0.75, hi})
+            {
+                const long double exact =
+                    std::exp(static_cast<long double>(xv)) / factorial(k);
+                checkContains("exp", k, got.c[static_cast<std::size_t>(k)], exact);
+            }
+        }
+    }
+    // atan over a wide symmetric base, against the differentiated closed forms.
+    {
+        const double lo = -4.0;
+        const double hi = 4.0;
+        const Jet got = excgrid::numeric::atan(makeVariable(lo, hi));
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double xv : std::array<double, 5>{-4.0, -1.0, 0.0, 1.0, 4.0})
+            {
+                const long double x = xv;
+                const long double x2 = x * x;
+                const long double den = 1.0L + x2;
+                long double numerator = 0.0L;
+                switch (k)
+                {
+                case 0:
+                    checkContains("atan", k, got.c[0], std::atan(x));
+                    continue;
+                case 1:
+                    numerator = 1.0L;
+                    break;
+                case 2:
+                    numerator = -2.0L * x;
+                    break;
+                case 3:
+                    numerator = 2.0L * (3.0L * x2 - 1.0L);
+                    break;
+                case 4:
+                    numerator = -24.0L * x * (x2 - 1.0L);
+                    break;
+                case 5:
+                    numerator = 24.0L * (5.0L * x2 * x2 - 10.0L * x2 + 1.0L);
+                    break;
+                default:
+                    numerator = -240.0L * x * (x2 - 3.0L) * (3.0L * x2 - 1.0L);
+                    break;
+                }
+                const long double exact =
+                    numerator / (std::pow(den, k) * factorial(k));
+                checkContains("atan", k, got.c[static_cast<std::size_t>(k)], exact);
+            }
+        }
+    }
+    // sqrt over a near-zero and wide positive base.
+    {
+        const double lo = 1e-12;
+        const double hi = 4.0;
+        const Jet got = excgrid::numeric::sqrt(makeVariable(lo, hi));
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            long double falling = 1.0L;
+            for (int i = 0; i < k; ++i)
+            {
+                falling *= 0.5L - static_cast<long double>(i);
+            }
+            for (double xv : std::array<double, 5>{lo, 1e-6, 0.25, 1.0, hi})
+            {
+                const long double exact =
+                    falling / factorial(k) *
+                    std::pow(static_cast<long double>(xv), 0.5L - static_cast<long double>(k));
+                checkContains("sqrt", k, got.c[static_cast<std::size_t>(k)], exact);
+            }
+        }
+    }
+    // Positive and negative rational exponents over a wide positive base.
+    {
+        const double lo = 0.1;
+        const double hi = 9.0;
+        const Jet x = makeVariable(lo, hi);
+        for (const auto& exponent : std::array<std::array<int, 2>, 4>{
+                 std::array<int, 2>{4, 3}, std::array<int, 2>{-2, 3},
+                 std::array<int, 2>{5, 2}, std::array<int, 2>{-2, 1}})
+        {
+            const int numeratorInt = exponent[0];
+            const int denominatorInt = exponent[1];
+            const Jet got = excgrid::numeric::powr(x, numeratorInt, denominatorInt);
+            const long double p = static_cast<long double>(numeratorInt) /
+                                  static_cast<long double>(denominatorInt);
+            for (int k = 0; k <= kMaxOrder; ++k)
+            {
+                long double falling = 1.0L;
+                for (int i = 0; i < k; ++i)
+                {
+                    falling *= p - static_cast<long double>(i);
+                }
+                for (double xv : std::array<double, 5>{lo, 0.5, 1.0, 3.0, hi})
+                {
+                    const long double exact =
+                        falling / factorial(k) *
+                        std::pow(static_cast<long double>(xv), p - static_cast<long double>(k));
+                    checkContains("powr", k, got.c[static_cast<std::size_t>(k)], exact);
+                }
+            }
+        }
+    }
+    // Reciprocal with a wide constant coefficient and a wide linear direction.
+    {
+        Jet x;
+        x.c[0] = Interval(0.2, 5.0);
+        x.c[1] = Interval(0.5, 2.0);
+        const Jet got = excgrid::numeric::Recip(x);
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double pv : std::array<double, 4>{0.2, 1.0, 2.5, 5.0})
+            {
+                for (double qv : std::array<double, 4>{0.5, 1.0, 1.5, 2.0})
+                {
+                    const long double sign = (k % 2 == 0) ? 1.0L : -1.0L;
+                    const long double exact =
+                        sign * std::pow(static_cast<long double>(qv), k) /
+                        std::pow(static_cast<long double>(pv), k + 1);
+                    checkContains("Recip", k, got.c[static_cast<std::size_t>(k)], exact);
+                }
+            }
+        }
+    }
+    // Direct series division of two wide linear jets against the closed quotient.
+    {
+        Jet num;
+        num.c[0] = Interval(-1.0, 2.0);
+        num.c[1] = Interval(0.2, 3.0);
+        Jet den;
+        den.c[0] = Interval(0.3, 2.5);
+        den.c[1] = Interval(-0.4, 0.8);
+        const Jet got = num / den;
+        for (int k = 0; k <= kMaxOrder; ++k)
+        {
+            for (double pv : std::array<double, 3>{0.3, 1.0, 2.5})
+            {
+                for (double qv : std::array<double, 3>{-0.4, 0.0, 0.8})
+                {
+                    for (double a0v : std::array<double, 3>{-1.0, 0.5, 2.0})
+                    {
+                        for (double a1v : std::array<double, 3>{0.2, 1.0, 3.0})
+                        {
+                            const long double p = pv;
+                            const long double q = qv;
+                            const long double a0 = a0v;
+                            const long double a1 = a1v;
+                            const long double exact =
+                                (k == 0) ? (a0 / p)
+                                         : ((a1 * p - a0 * q) *
+                                            std::pow(-q, k - 1) / std::pow(p, k + 1));
+                            checkContains("division", k, got.c[static_cast<std::size_t>(k)], exact);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 TEST(Taylor1PathIdentity, PolynomialCoefficientMatchesDirectExpansion) {
@@ -773,14 +1000,20 @@ TEST(TaylorLagrangeIdentity, SegmentedWeightsEncloseAndBoundTheRemainder) {
 TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     // Strictly positive path boxes below the density floor stay eligible for
     // the path jet (Case A); reaching or crossing zero density is a named
-    // boundary refusal (Case C), not a floor fallback.
-    const auto belowFloor = XcRemainderLowerBound("pbe", 1e-12, 1e-20,
-                                                  {0.5e-12, 1e-10, 1e-10});
+    // boundary refusal (Case C), not a floor fallback.  This fixture is
+    // genuinely sub-floor: rho - a = 5.25e-16 <= densityFloor = 1e-14 and > 0.
+    const double subFloorRho = 1.05e-14;
+    const double subFloorA = 0.95 * subFloorRho;
+    ASSERT_GT(subFloorRho - subFloorA, 0.0);
+    ASSERT_LE(subFloorRho - subFloorA, 1e-14);
+    const auto belowFloor = XcRemainderLowerBound(
+        "pbe", subFloorRho, 0.09, RemainderDirection{subFloorA, 0.03, 0.3});
     ASSERT_TRUE(belowFloor.has_value());
+    EXPECT_EQ(belowFloor->route, excgrid::kRemainderRoutePathJet);
+    EXPECT_EQ(belowFloor->reason, excgrid::kRemainderReasonNone);
+    EXPECT_EQ(belowFloor->segments, 4);
     EXPECT_TRUE(std::isfinite(belowFloor->lower));
     EXPECT_LE(belowFloor->lower, 0.0);
-    EXPECT_NE(belowFloor->route, excgrid::kRemainderRouteRefused);
-    EXPECT_EQ(belowFloor->reason, excgrid::kRemainderReasonNone);
 
     const auto atBoundary = XcRemainderLowerBound("pbe", 1e-6, 1e-12, {1e-6, 1e-7, 1e-6});
     ASSERT_TRUE(atBoundary.has_value());
@@ -811,6 +1044,24 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     EXPECT_LE(centred->lower, 0.0);
     EXPECT_TRUE(std::isfinite(pathJet->lower));
     EXPECT_TRUE(std::isfinite(centred->lower));
+    EXPECT_GE(pathJet->lower, centred->lower);
+
+    for (const int order : {3, 4, 5, 6})
+    {
+        const auto pj = XcRemainderLowerBound(
+            "pbe", 0.31, 0.7, direction,
+            RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
+        const auto legacy = XcRemainderLowerBound(
+            "pbe", 0.31, 0.7, direction,
+            RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+        ASSERT_TRUE(pj.has_value());
+        ASSERT_TRUE(legacy.has_value());
+        EXPECT_EQ(pj->route, excgrid::kRemainderRoutePathJet);
+        EXPECT_EQ(pj->segments, 4);
+        EXPECT_EQ(legacy->route, excgrid::kRemainderRouteCentred);
+        EXPECT_TRUE(std::isfinite(pj->lower));
+        EXPECT_GE(pj->lower, legacy->lower) << "order=" << order;
+    }
 
     for (const int segments : {2, 4, 8, 16})
     {
@@ -823,6 +1074,31 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
         EXPECT_EQ(bound->segments, segments);
         EXPECT_TRUE(std::isfinite(bound->lower));
         EXPECT_LE(bound->lower, 0.0);
+        EXPECT_GE(bound->lower, centred->lower);
+    }
+
+    // The water worst point is where the legacy full-box bound dominates the
+    // segmented path top coefficient; the returned path-jet bound must still
+    // never lose to the centred bound.
+    constexpr double kWaterRho = 0.00032693540457667244;
+    constexpr double kWaterSigma = 6.613371100814796e-07;
+    const RemainderDirection waterDirection{2.060325805814365e-06, 3.136229155005971e-06,
+                                            0.0008132263584522329};
+    for (const int order : {3, 4, 5, 6})
+    {
+        const auto pj = XcRemainderLowerBound(
+            "pbe", kWaterRho, kWaterSigma, waterDirection,
+            RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
+        const auto legacy = XcRemainderLowerBound(
+            "pbe", kWaterRho, kWaterSigma, waterDirection,
+            RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+        ASSERT_TRUE(pj.has_value());
+        ASSERT_TRUE(legacy.has_value());
+        EXPECT_EQ(pj->route, excgrid::kRemainderRoutePathJet);
+        EXPECT_EQ(pj->segments, 4);
+        EXPECT_EQ(legacy->route, excgrid::kRemainderRouteCentred);
+        EXPECT_TRUE(std::isfinite(pj->lower));
+        EXPECT_GE(pj->lower, legacy->lower) << "water order=" << order;
     }
 
     const auto fixed = XcRemainderLowerBound(
@@ -834,9 +1110,46 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     ASSERT_TRUE(fixed.has_value());
     ASSERT_TRUE(adaptive.has_value());
     EXPECT_EQ(adaptive->route, excgrid::kRemainderRoutePathJet);
-    EXPECT_GE(adaptive->segments, 2);
-    EXPECT_LE(adaptive->segments, 8);
-    EXPECT_GE(adaptive->lower, fixed->lower - 1e-15);
+    EXPECT_EQ(fixed->segments, 2);
+    EXPECT_GT(adaptive->segments, fixed->segments);
+    EXPECT_EQ(adaptive->segments, 8);
+    EXPECT_GT(adaptive->lower, fixed->lower);
+}
+
+TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
+    // Overflowing density/path pressure makes the path jet non-finite while
+    // the value-only fallback remains finite on a strictly positive box.
+    const auto fallback = XcRemainderLowerBound(
+        "pbe", 1e-14, 1e-30, RemainderDirection{0.9e-14, 0.001, 1e-15});
+    ASSERT_TRUE(fallback.has_value());
+    EXPECT_EQ(fallback->route, excgrid::kRemainderRouteFallback);
+    EXPECT_EQ(fallback->reason, excgrid::kRemainderReasonNone);
+    EXPECT_EQ(fallback->segments, 0);
+    EXPECT_TRUE(std::isfinite(fallback->lower));
+    EXPECT_LE(fallback->lower, 0.0);
+
+    // Regression for the non-finite path-coefficient handling: the path
+    // coefficient overflows at this tiny-density box while the legacy box
+    // coefficient stays finite.  The path route must fail to Case B rather
+    // than report route 3 with the substituted box coefficient.
+    const auto recovered = XcRemainderLowerBound(
+        "pbe", 1e-14, 1e-20, RemainderDirection{1e-15, 1e-10, 1e-10});
+    ASSERT_TRUE(recovered.has_value());
+    EXPECT_EQ(recovered->route, excgrid::kRemainderRouteFallback);
+    EXPECT_EQ(recovered->reason, excgrid::kRemainderReasonNone);
+    EXPECT_EQ(recovered->segments, 0);
+    EXPECT_TRUE(std::isfinite(recovered->lower));
+    EXPECT_LE(recovered->lower, 0.0);
+
+    // An underflowed-density point where both the path jet and the fallback
+    // are non-finite must take the named non-finite refusal, not path jet.
+    const auto refused = XcRemainderLowerBound(
+        "pbe", 1e-300, 1e-300, RemainderDirection{0.9e-300, 1e-150, 1e-150});
+    ASSERT_TRUE(refused.has_value());
+    EXPECT_EQ(refused->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(refused->reason, excgrid::kRemainderReasonNonFinite);
+    EXPECT_EQ(refused->segments, 0);
+    EXPECT_DOUBLE_EQ(refused->lower, 0.0);
 }
 
 TEST(XcRemainderPathJet, LegacyDiffuseRefusedPointsAreClassified) {

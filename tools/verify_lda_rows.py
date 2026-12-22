@@ -13,7 +13,10 @@ are recomputed with the same state and the new C_xc.
 
 Requires PySCF and NumPy; the committed row numbers were measured with PySCF
 2.14.0 and NumPy 2.5.2 (the level-1 grid and fixture arrays depend on those
-versions).
+versions).  This is the optional molecular-row verification tool, not part of
+ctest: the C++ suite pins only the two HF density-boundary points and the
+classified diffuse-refused points, while reproducing the twelve molecular rows
+rests on this PySCF tool and the pinned environment above.
 
 Usage:
     python tools/verify_lda_rows.py --probe build/excgrid-xc-remainder-probe [--out FILE]
@@ -429,10 +432,15 @@ def main():
             for basis, rows in result["rows"].items():
                 for name, row in rows.items():
                     if (basis, name) in (("6-31g", "HF"), ("6-31g*", "HF")):
+                        reasons = row["refusal_reasons"]
+                        refused_total = row["routes"][2]
                         if (row["C_xc"] is not None or row["boundary_count"] != 1 or
-                                row["refusal_reasons"]["density_boundary"] != 1):
-                            default_mismatches.append((basis, name, "expected refusal",
-                                                       row["C_xc"], row["boundary_count"]))
+                                refused_total != 1 or reasons["density_boundary"] != 1 or
+                                reasons["non_finite"] != 0 or sum(reasons.values()) != 1):
+                            default_mismatches.append((
+                                basis, name, "expected refusal",
+                                (row["C_xc"], row["boundary_count"], refused_total, reasons),
+                                (None, 1, 1, {"density_boundary": 1, "non_finite": 0})))
                     else:
                         expected = EXPECTED[(basis, name)]
                         for key in ("C_xc", "ratio_b", "ratio_b2"):

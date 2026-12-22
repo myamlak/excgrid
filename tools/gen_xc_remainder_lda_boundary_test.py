@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the deterministic HF LDA density-boundary fixture.
+"""Generate the pinned HF LDA density-boundary fixture.
 
 The default path-jet route refuses an LDA row when any point has a >= rho
 (the symmetric density path reaches zero).  Both HF rows (6-31G and 6-31G*)
@@ -8,14 +8,26 @@ writes those points to tests/data/generated/xc_remainder_lda_boundary.hpp so
 tests/xc_remainder_test.cpp can pin default refusal and the legacy baseline
 behaviour without PySCF at test time.
 
+The numeric fixture bytes are environment-dependent: the SCF tail point in
+the 6-31G row moves with BLAS/thread reduction order (the release-record run
+used PySCF 2.14.0 and NumPy 2.5.2).  The default --check is therefore
+invariant-based: it verifies the two-row/four-field structure, one point per
+HF basis, positivity, the a >= rho density-boundary geometry and the
+a_over_rho consistency in both the committed header and the current run.
+Pass --check-exact only on the pinned environment when byte identity is
+required.
+
 Usage:
     python tools/gen_xc_remainder_lda_boundary_test.py --probe build/excgrid-xc-remainder-probe
     python tools/gen_xc_remainder_lda_boundary_test.py --check --probe ...
+    python tools/gen_xc_remainder_lda_boundary_test.py --check-exact --probe ...
     python tools/gen_xc_remainder_lda_boundary_test.py --json verify.json
 """
 
 import argparse
+import math
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -74,12 +86,46 @@ def render(collected):
     return "\n".join(lines)
 
 
+def parse_header(text):
+    points = []
+    for line in text.splitlines():
+        match = re.match(r"^\s*\{([^}]*)\},?\s*$", line)
+        if not match:
+            continue
+        fields = [field.strip() for field in match.group(1).split(",")]
+        if len(fields) != 4:
+            continue
+        try:
+            points.append((int(fields[3]), float.fromhex(fields[0]),
+                           float.fromhex(fields[1]), float.fromhex(fields[2])))
+        except ValueError:
+            continue
+    return points
+
+
+def validate_points(points, label):
+    if len(points) != 2:
+        raise SystemExit(f"{label}: expected 2 boundary points, got {len(points)}")
+    if sorted(point[0] for point in points) != [0, 1]:
+        raise SystemExit(f"{label}: expected one point for each HF basis (0 and 1)")
+    for basis, rho, a, ratio in points:
+        if not all(math.isfinite(v) for v in (rho, a, ratio)):
+            raise SystemExit(f"{label}: non-finite boundary point {rho}, {a}, {ratio}")
+        if not (rho > 0.0 and a > 0.0 and a >= rho):
+            raise SystemExit(f"{label}: basis {basis} point is not density-boundary geometry")
+        if not math.isclose(ratio, a / rho, rel_tol=1e-12, abs_tol=1e-15):
+            raise SystemExit(f"{label}: basis {basis} a_over_rho inconsistent with a / rho")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", default=str(ROOT / "build" / "excgrid-xc-remainder-probe"))
     parser.add_argument("--json", default="", help="read a saved verify_lda_rows.py output")
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check", action="store_true",
+                        help="invariant-based check of the committed fixture and current run")
+    parser.add_argument("--check-exact", action="store_true",
+                        help="byte-identity check (pinned environment only)")
     args = parser.parse_args()
     if args.json:
         import json
@@ -90,10 +136,21 @@ def main():
             raise SystemExit(f"probe not found: {args.probe}")
         collected = collect_from_probe(args.probe, args.jobs)
     text = render(collected)
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != text:
-            raise SystemExit("stale generated LDA boundary fixture")
-        print(f"{OUTPUT.relative_to(ROOT)} is current ({len(collected)} points)")
+    if args.check or args.check_exact:
+        if not OUTPUT.exists():
+            raise SystemExit("missing committed LDA boundary fixture")
+        existing = OUTPUT.read_text(encoding="utf-8")
+        if args.check_exact:
+            if existing != text:
+                raise SystemExit("stale generated LDA boundary fixture (exact bytes)")
+            print(f"{OUTPUT.relative_to(ROOT)} is byte-identical ({len(collected)} points)")
+            return 0
+        validate_points(parse_header(existing), "committed fixture")
+        validate_points([(basis, rho, a, ratio) for basis, rho, a, ratio in collected],
+                        "current run")
+        print(f"{OUTPUT.relative_to(ROOT)} check OK: 2 density-boundary points "
+              "(invariant-based; numeric values follow the pinned PySCF/NumPy/BLAS/thread "
+              "environment)")
         return 0
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(text, encoding="utf-8", newline="\n")

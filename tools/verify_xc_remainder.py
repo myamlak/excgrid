@@ -442,6 +442,9 @@ def v1_points(npts, guard=False, seed=12345):
     rng = random.Random(seed)
     points = []
     samples = []
+    # Direction samples are geometric gradient-perturbation paths: a gradient
+    # change vector delta of norm delta_norm <= b gives X = g . delta and
+    # Y = ||delta||^2, so x^2 <= g^2 y (the admissible domain on RemainderDirection).
     if guard:
         for i in range(600):
             r = 10.0 ** rng.uniform(-14.0, -8.0)
@@ -451,14 +454,16 @@ def v1_points(npts, guard=False, seed=12345):
             points.append((r, g * g, a, b, g))
             if i % 4 == 0:
                 dr = a * rng.choice((-1.0, 1.0))
-                x = g * b * rng.choice((-1.0, 1.0))
-                y = b * b * rng.choice((0.0, 1.0))
+                delta_norm = b * rng.choice((0.0, 1.0))
+                x = g * delta_norm * rng.choice((-1.0, 1.0))
+                y = delta_norm * delta_norm
             else:
                 dr = a * rng.uniform(-1.0, 1.0)
-                x = g * b * rng.uniform(-1.0, 1.0)
-                y = b * b * rng.uniform(0.0, 1.0)
+                delta_norm = b * rng.uniform(0.0, 1.0)
+                x = g * delta_norm * rng.uniform(-1.0, 1.0)
+                y = delta_norm * delta_norm
             samples.append((dr, x, y))
-        # Deterministic boundary samples around both guard scales.
+        # Deterministic geometric boundary samples around both guard scales.
         for r0 in (9.0e-15, 1.0e-14, 1.1e-14, 2.0e-14, 5.0e-14, 1.0e-13, 2.0e-13,
                    4.0e-13, 6.0e-13, 1.0e-12, 2.0e-12, 1.0e-11):
             for mult in (0.0, 0.5, 0.8):
@@ -466,7 +471,7 @@ def v1_points(npts, guard=False, seed=12345):
                 g = 0.3
                 a = r * mult
                 b = g * mult
-                for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
+                for dr, x, y in ((-a, -g * b, b * b), (a, g * b, b * b), (0.0, 0.0, b * b)):
                     points.append((r, g * g, a, b, g))
                     samples.append((dr, x, y))
         # Targeted points just above the density floor with a nearly rho: the
@@ -476,7 +481,7 @@ def v1_points(npts, guard=False, seed=12345):
             g = 0.3
             a = 0.95 * r
             b = 0.1 * g
-            for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
+            for dr, x, y in ((-a, -g * b, b * b), (a, g * b, b * b), (0.0, 0.0, b * b)):
                 points.append((r, g * g, a, b, g))
                 samples.append((dr, x, y))
     else:
@@ -488,12 +493,14 @@ def v1_points(npts, guard=False, seed=12345):
             points.append((r, g * g, a, b, g))
             if i % 5 == 0:
                 dr = a * rng.choice((-1.0, 1.0))
-                x = g * b * rng.choice((-1.0, 1.0))
-                y = b * b * rng.choice((0.0, 1.0))
+                delta_norm = b * rng.choice((0.0, 1.0))
+                x = g * delta_norm * rng.choice((-1.0, 1.0))
+                y = delta_norm * delta_norm
             else:
                 dr = a * rng.uniform(-1.0, 1.0)
-                x = g * b * rng.uniform(-1.0, 1.0)
-                y = b * b * rng.uniform(0.0, 1.0)
+                delta_norm = b * rng.uniform(0.0, 1.0)
+                x = g * delta_norm * rng.uniform(-1.0, 1.0)
+                y = delta_norm * delta_norm
             samples.append((dr, x, y))
     return points, samples
 

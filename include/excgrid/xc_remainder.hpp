@@ -11,10 +11,17 @@
 namespace excgrid {
 
 /// Per-point direction ranges from the S-metric bound.
+/// The certified domain is the geometric gradient-perturbation set: every
+/// admissible path has |delta rho| <= a and comes from a gradient change
+/// vector delta g with Euclidean norm <= b, so the scalar path invariants
+/// X = g . delta g and Y = ||delta g||^2 satisfy |X| <= gradNorm b,
+/// 0 <= Y <= b^2 and the Cauchy coupling X^2 <= gradNorm^2 Y.  The
+/// independent box over (delta rho, X, Y) is only a conservative outer
+/// enclosure used inside the interval arithmetic.
 /// \ingroup excgrid-kernel
 struct RemainderDirection {
     double a = 0.0;        ///< |delta rho| <= a.
-    double b = 0.0;        ///< |delta grad rho| <= b.
+    double b = 0.0;        ///< Euclidean norm ||delta grad rho||_2 <= b.
     double gradNorm = 0.0; ///< |grad rho_0|.
 };
 
@@ -51,9 +58,13 @@ inline constexpr std::uint8_t kRemainderReasonNonFinite = 2;       ///< Interval
 /// A per-point lower bound of the beyond-quadratic XC energy remainder R3.
 /// \ingroup excgrid-kernel
 struct RemainderBound {
-    double lower = 0.0;   ///< R3 >= lower at this point (lower <= 0); valid for s <= s_box.
+    /// For every route other than kRemainderRouteRefused, a certified lower
+    /// bound R3 >= lower (lower <= 0) valid for s <= s_box; for
+    /// kRemainderRouteRefused this is the placeholder 0.0 and no bound is
+    /// claimed.
+    double lower = 0.0;
     std::uint8_t route = kRemainderRouteCentred; ///< 0 centred, 1 fallback, 2 refused, 3 path jet.
-    std::uint8_t reason = kRemainderReasonNone;  ///< 0 none, 1 density boundary, 2 non-finite.
+    std::uint8_t reason = kRemainderReasonNone;  ///< 0 none (certified), 1 density boundary, 2 non-finite.
     int segments = 0;     ///< t-segments evaluated by the path-jet route; 0 otherwise.
 };
 
@@ -63,14 +74,18 @@ struct RemainderBound {
 [[nodiscard]] EXCGRID_XC_EXPORT std::string_view XcIntervalTierVersion() noexcept;
 
 /// Lower bound of the beyond-quadratic remainder of the closed-shell functional's
-/// energy density along every admissible perturbation path at one point.  The
-/// direction ranges are those computed at radius s_box; the bound covers s <= s_box.
-/// The default method evaluates the path-conditioned Taylor1 top coefficient over
-/// the segmented Taylor-Lagrange weights; a path reaching rho = 0 is refused with
-/// kRemainderReasonDensityBoundary, and a strictly positive path whose jet is
-/// non-finite uses the value-only/path-piece fallback or refuses with
-/// kRemainderReasonNonFinite.  Setting method to kRemainderMethodCentred selects
-/// the legacy bivariate box as a comparison baseline.
+/// energy density along every admissible geometric perturbation path at one point.
+/// The direction ranges are those computed at radius s_box; the bound covers
+/// s <= s_box and the coupled direction domain described by RemainderDirection.
+/// For every route other than kRemainderRouteRefused the returned lower is a
+/// certified bound R3 >= lower; for kRemainderRouteRefused (route 2) lower is
+/// the placeholder 0.0 and no bound is claimed.  The default method evaluates the
+/// path-conditioned Taylor1 top coefficient over the segmented Taylor-Lagrange
+/// weights; a path reaching rho = 0 is refused with kRemainderReasonDensityBoundary,
+/// and a strictly positive path whose jet is non-finite uses the value-only /
+/// path-piece fallback or refuses with kRemainderReasonNonFinite.  Setting method
+/// to kRemainderMethodCentred selects the legacy bivariate box as a comparison
+/// baseline.
 /// The shipped interval-tier programs cover the closed-shell LDA names "slater",
 /// "vwn5", "vwn3", "pw92", "svwn" and "spw92" and the PBE-family names "pbe",
 /// "pbe_x" and "pbe_c".  Other known registry names return kUnsupported and

@@ -11,10 +11,16 @@
 // The path-conditioned remainder evaluates a scalar path h(t) = F(rho + t D,
 // sigma + 2 t X + t^2 Y) with this jet so that the common parameter t is
 // carried through both density arguments before any interval range is taken.
+//
+// The admissible direction domain is the coupled geometric set: X and Y come
+// from a gradient change vector delta g with norm <= b, so X^2 <= g^2 Y.
+// Independent component boxes are conservative outer enclosures of that set.
 
 #include "excgrid/interval/interval.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <limits>
@@ -22,14 +28,22 @@
 
 namespace excgrid::numeric {
 
+/// Univariate truncated Taylor polynomial of degree N over coefficient type T.
+/// \tparam T Coefficient type (for example Interval or double).
+/// \tparam N Maximum polynomial degree.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 struct Taylor1 {
     static_assert(N >= 0, "Taylor order must be non-negative");
-    static constexpr std::size_t kSize = static_cast<std::size_t>(N + 1);
-    std::array<T, kSize> c{};
+    static constexpr std::size_t kSize = static_cast<std::size_t>(N + 1); ///< Number of stored coefficients.
+    std::array<T, kSize> c{}; ///< Coefficients c[k] of the monomials u^k.
 
+    /// Constructs the zero polynomial.
     Taylor1() noexcept = default;
 
+    /// Constructs a constant polynomial from a convertible value.
+    /// \tparam U A type convertible to T.
+    /// \param value The constant coefficient.
     template <class U>
         requires std::convertible_to<U, T> &&
                  (!std::same_as<std::remove_cvref_t<U>, Taylor1>)
@@ -37,6 +51,9 @@ struct Taylor1 {
         c[0] = T(value);
     }
 
+    /// Constructs the linear variable u with constant coefficient \p centre.
+    /// \param centre The constant term of the variable.
+    /// \returns The jet (centre, 1, 0, ...).
     [[nodiscard]] static Taylor1 Variable(const T& centre) noexcept {
         Taylor1 out;
         out.c[0] = centre;
@@ -47,6 +64,9 @@ struct Taylor1 {
         return out;
     }
 
+    /// Adds another Taylor polynomial coefficientwise.
+    /// \param other The jet to add.
+    /// \returns This jet after addition.
     [[nodiscard]] Taylor1& operator+=(const Taylor1& other) noexcept {
         for (std::size_t k = 0; k < kSize; ++k)
         {
@@ -55,6 +75,9 @@ struct Taylor1 {
         return *this;
     }
 
+    /// Subtracts another Taylor polynomial coefficientwise.
+    /// \param other The jet to subtract.
+    /// \returns This jet after subtraction.
     [[nodiscard]] Taylor1& operator-=(const Taylor1& other) noexcept {
         for (std::size_t k = 0; k < kSize; ++k)
         {
@@ -64,6 +87,13 @@ struct Taylor1 {
     }
 };
 
+/// Adds two univariate Taylor polynomials coefficientwise.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a Left summand.
+/// \param b Right summand.
+/// \returns The coefficientwise sum.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator+(const Taylor1<T, N>& a,
                                              const Taylor1<T, N>& b) noexcept {
@@ -75,6 +105,13 @@ template <class T, int N>
     return out;
 }
 
+/// Subtracts one univariate Taylor polynomial from another.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a Minuend.
+/// \param b Subtrahend.
+/// \returns The coefficientwise difference.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator-(const Taylor1<T, N>& a,
                                              const Taylor1<T, N>& b) noexcept {
@@ -86,6 +123,12 @@ template <class T, int N>
     return out;
 }
 
+/// Negates a univariate Taylor polynomial coefficientwise.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The jet to negate.
+/// \returns The coefficientwise negation.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator-(const Taylor1<T, N>& a) noexcept {
     Taylor1<T, N> out;
@@ -99,6 +142,15 @@ template <class T, int N>
 // Truncated product, skipping coefficients below the known lowest degrees of
 // the two factors (the zero coefficients carry no information and skipping
 // them is exact).
+/// Truncated product skipping coefficients below known lowest degrees.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a First factor.
+/// \param b Second factor.
+/// \param minDegreeA Known lowest nonzero degree of \p a.
+/// \param minDegreeB Known lowest nonzero degree of \p b.
+/// \returns The product truncated at degree N.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> MultiplyRestricted(const Taylor1<T, N>& a,
                                                       const Taylor1<T, N>& b, int minDegreeA,
@@ -123,12 +175,26 @@ template <class T, int N>
     return out;
 }
 
+/// Multiplies two univariate Taylor polynomials, truncated at degree N.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a Left factor.
+/// \param b Right factor.
+/// \returns The truncated product.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator*(const Taylor1<T, N>& a,
                                              const Taylor1<T, N>& b) noexcept {
     return MultiplyRestricted(a, b, 0, 0);
 }
 
+/// Scales every coefficient of a Taylor polynomial by a coefficient value.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The jet to scale.
+/// \param scalar The multiplicative scalar.
+/// \returns The scaled jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> Scale(const Taylor1<T, N>& a, const T& scalar) noexcept {
     Taylor1<T, N> out;
@@ -139,21 +205,49 @@ template <class T, int N>
     return out;
 }
 
+/// Scales a Taylor polynomial by a double value.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The jet to scale.
+/// \param value The scalar multiplier.
+/// \returns The scaled jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator*(const Taylor1<T, N>& a, double value) noexcept {
     return Scale(a, T(value));
 }
 
+/// Scales a Taylor polynomial by a double value on the left.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param value The scalar multiplier.
+/// \param a The jet to scale.
+/// \returns The scaled jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator*(double value, const Taylor1<T, N>& a) noexcept {
     return Scale(a, T(value));
 }
 
+/// Divides every coefficient of a Taylor polynomial by a double value.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The numerator jet.
+/// \param value The nonzero scalar denominator.
+/// \returns The scaled jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator/(const Taylor1<T, N>& a, double value) noexcept {
     return Scale(a, T(1.0) / T(value));
 }
 
+/// Adds a constant to the zeroth coefficient of a Taylor polynomial.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The jet.
+/// \param value The constant term to add.
+/// \returns The shifted jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator+(const Taylor1<T, N>& a, double value) noexcept {
     Taylor1<T, N> out = a;
@@ -161,11 +255,25 @@ template <class T, int N>
     return out;
 }
 
+/// Adds a constant on the left of a Taylor polynomial.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param value The constant term to add.
+/// \param a The jet.
+/// \returns The shifted jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator+(double value, const Taylor1<T, N>& a) noexcept {
     return a + value;
 }
 
+/// Subtracts a constant from the zeroth coefficient of a Taylor polynomial.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a The jet.
+/// \param value The constant term to subtract.
+/// \returns The shifted jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator-(const Taylor1<T, N>& a, double value) noexcept {
     Taylor1<T, N> out = a;
@@ -173,6 +281,13 @@ template <class T, int N>
     return out;
 }
 
+/// Subtracts a Taylor polynomial from a constant.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param value The constant minuend.
+/// \param a The jet subtrahend.
+/// \returns The shifted negated jet plus \p value.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator-(double value, const Taylor1<T, N>& a) noexcept {
     Taylor1<T, N> out = -a;
@@ -180,6 +295,13 @@ template <class T, int N>
     return out;
 }
 
+/// Composes a univariate jet with a scalar function given by derivatives.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The inner jet whose constant term is the expansion range.
+/// \param derivatives f^(k) evaluated over x.c[0], for k = 0..N.
+/// \returns The composed Taylor polynomial of f(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> ComposeUnary(
     const Taylor1<T, N>& x,
@@ -207,6 +329,12 @@ template <class T, int N>
     return out;
 }
 
+/// Returns the reciprocal 1 / x of a univariate Taylor polynomial.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The jet to invert (x.c[0] must not contain zero).
+/// \returns The truncated reciprocal jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> Recip(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
@@ -224,6 +352,13 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Divides one univariate Taylor polynomial by another.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param a Numerator jet.
+/// \param b Denominator jet (b.c[0] must not contain zero).
+/// \returns The truncated quotient jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator/(const Taylor1<T, N>& a,
                                              const Taylor1<T, N>& b) noexcept {
@@ -243,11 +378,24 @@ template <class T, int N>
     return out;
 }
 
+/// Divides a scalar by a univariate Taylor polynomial.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param value The scalar numerator.
+/// \param a Denominator jet (a.c[0] must not contain zero).
+/// \returns The truncated quotient jet.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> operator/(double value, const Taylor1<T, N>& a) noexcept {
     return Taylor1<T, N>(value) / a;
 }
 
+/// Composes a univariate jet with the natural logarithm.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x Positive-base jet.
+/// \returns The Taylor polynomial of log(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> log(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
@@ -266,6 +414,12 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a univariate jet with log(1 + x).
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x Jet with 1 + x.c[0] bounded away from zero.
+/// \returns The Taylor polynomial of log1p(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> log1p(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
@@ -284,6 +438,12 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a univariate jet with the exponential function.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The inner jet.
+/// \returns The Taylor polynomial of exp(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> exp(const Taylor1<T, N>& x) noexcept {
     const T e = exp(x.c[0]);
@@ -295,6 +455,12 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a univariate jet with the arctangent function.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The inner jet.
+/// \returns The Taylor polynomial of atan(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> atan(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
@@ -316,6 +482,13 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a univariate jet with a real power x^exponent.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The base jet.
+/// \param exponent The real exponent.
+/// \returns The Taylor polynomial of x(u)^exponent.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> PowTaylor(const Taylor1<T, N>& x, double exponent) noexcept {
     const T u = x.c[0];
@@ -355,6 +528,15 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes an interval jet with a rational power x^(numerator/denominator).
+/// The exponent is widened to enclose the real quotient and the falling
+/// derivatives are enclosed over that widened exponent range.
+/// \tparam N Polynomial degree.
+/// \param x The base jet (positive base for non-integer exponents).
+/// \param numerator The exponent numerator.
+/// \param denominator The nonzero exponent denominator.
+/// \returns The enclosed Taylor polynomial.
+/// \ingroup excgrid-kernel
 template <int N>
 [[nodiscard]] inline Taylor1<Interval, N> PowTaylorRational(const Taylor1<Interval, N>& x,
                                                             int numerator,
@@ -395,6 +577,11 @@ template <int N>
 
 /// Enclosure of the exact Taylor-Lagrange weight
 /// (1 - tLow)^N - (1 - tHigh)^N on a segment [tLow, tHigh] of [0, 1].
+/// \tparam N Taylor-Lagrange order.
+/// \param tLow Segment lower endpoint in [0, 1].
+/// \param tHigh Segment upper endpoint in [0, 1].
+/// \returns The non-negative weight enclosure.
+/// \ingroup excgrid-kernel
 template <int N>
 [[nodiscard]] inline Interval TaylorLagrangeWeight(double tLow, double tHigh) noexcept {
     const Interval one(1.0);
@@ -407,11 +594,25 @@ template <int N>
     return weight;
 }
 
+/// Composes a univariate jet with the square root.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x Non-negative-base jet.
+/// \returns The Taylor polynomial of sqrt(x(u)).
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> sqrt(const Taylor1<T, N>& x) noexcept {
     return PowTaylor(x, 0.5);
 }
 
+/// Composes a univariate jet with the rational power x^(numerator/denominator).
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The base jet.
+/// \param numerator The exponent numerator.
+/// \param denominator The nonzero exponent denominator.
+/// \returns The Taylor polynomial of the rational power.
+/// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> powr(const Taylor1<T, N>& x, int numerator,
                                         int denominator) noexcept {

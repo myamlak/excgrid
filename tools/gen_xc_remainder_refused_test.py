@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the deterministic diffuse-refused fixture for the path-jet tests.
+"""Generate the pinned diffuse-refused fixture for the path-jet tests.
 
 Runs the legacy centred method (method 0) through the remainder probe on the
 exact H2O and CO 6-31+G* fine-pruned diffuse fixtures of verify_xc_remainder.py
@@ -9,14 +9,25 @@ data: tests/xc_remainder_test.cpp classifies every old refused point under the
 path-jet route (density boundary versus strictly positive box) so no old
 refusal can silently disappear.
 
+The numeric fixture bytes follow the pinned PySCF/NumPy/BLAS/thread
+environment used for the release record (PySCF 2.14.0, NumPy 2.5.2).
+The default --check is invariant-based: it verifies that the committed header
+and the current run have the same per-system point counts, that both systems
+(0 = H2O, 1 = CO) are represented, and that every entry is finite with the
+zero-crossing density geometry a >= rho.  Pass --check-exact only on the
+pinned environment when byte identity is required.
+
 Usage:
     python tools/gen_xc_remainder_refused_test.py --probe build/excgrid-xc-remainder-probe
     python tools/gen_xc_remainder_refused_test.py --check --probe ...
+    python tools/gen_xc_remainder_refused_test.py --check-exact --probe ...
     python tools/gen_xc_remainder_refused_test.py --json verify.json   # reuse a saved run
 """
 
 import argparse
+import math
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -91,12 +102,52 @@ def render(collected):
     return "\n".join(lines)
 
 
+def parse_header(text):
+    points = []
+    for line in text.splitlines():
+        match = re.match(r"^\s*\{([^}]*)\},?\s*$", line)
+        if not match:
+            continue
+        fields = [field.strip() for field in match.group(1).split(",")]
+        if len(fields) != 6:
+            continue
+        try:
+            points.append((int(fields[5]), [float.fromhex(field) for field in fields[:5]]))
+        except ValueError:
+            continue
+    return points
+
+
+def validate_points(points, label):
+    if not points:
+        raise SystemExit(f"{label}: no refused points collected")
+    counts = {}
+    for system, values in points:
+        if system not in (0, 1):
+            raise SystemExit(f"{label}: unknown system index {system}")
+        rho, sigma, a, b, grad = values
+        if not all(math.isfinite(v) for v in values):
+            raise SystemExit(f"{label}: non-finite refused point {values}")
+        if not (rho > 0.0 and sigma >= 0.0 and a >= 0.0 and b >= 0.0 and grad >= 0.0):
+            raise SystemExit(f"{label}: invalid refused point {values}")
+        if a < rho:
+            raise SystemExit(f"{label}: legacy refused point is not zero-crossing geometry "
+                             f"(a < rho): {values}")
+        counts[system] = counts.get(system, 0) + 1
+    if set(counts) != {0, 1}:
+        raise SystemExit(f"{label}: expected both H2O (0) and CO (1), got {sorted(counts)}")
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", default=str(ROOT / "build" / "excgrid-xc-remainder-probe"))
     parser.add_argument("--json", default="", help="read a saved verify_xc_remainder.py output")
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check", action="store_true",
+                        help="invariant-based check of the committed fixture and current run")
+    parser.add_argument("--check-exact", action="store_true",
+                        help="byte-identity check (pinned environment only)")
     args = parser.parse_args()
     if args.json:
         import json
@@ -107,10 +158,23 @@ def main():
             raise SystemExit(f"probe not found: {args.probe}")
         collected = collect_from_probe(args.probe, args.jobs)
     text = render(collected)
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != text:
-            raise SystemExit("stale generated diffuse-refused fixture")
-        print(f"{OUTPUT.relative_to(ROOT)} is current ({len(collected)} points)")
+    if args.check or args.check_exact:
+        if not OUTPUT.exists():
+            raise SystemExit("missing committed diffuse-refused fixture")
+        existing = OUTPUT.read_text(encoding="utf-8")
+        if args.check_exact:
+            if existing != text:
+                raise SystemExit("stale generated diffuse-refused fixture (exact bytes)")
+            print(f"{OUTPUT.relative_to(ROOT)} is byte-identical ({len(collected)} points)")
+            return 0
+        committed_counts = validate_points(parse_header(existing), "committed fixture")
+        current_counts = validate_points(collected, "current run")
+        if committed_counts != current_counts:
+            raise SystemExit(f"stale diffuse-refused fixture counts: committed "
+                             f"{committed_counts}, current {current_counts}")
+        print(f"{OUTPUT.relative_to(ROOT)} check OK: {len(collected)} refused points "
+              f"(H2O {current_counts[0]}, CO {current_counts[1]}; invariant-based; numeric "
+              "values follow the pinned PySCF/NumPy/BLAS/thread environment)")
         return 0
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(text, encoding="utf-8", newline="\n")
