@@ -207,8 +207,9 @@ density-boundary points (counted as failures, not hidden).  Worst
   `N = 4` must fail and `N = 5` is marginal does not describe the final code;
   `N = 6` remains the default for continuity.
 - No kernel expression changed in this release; the numeric-contract
-  reference and its 2706 records are unchanged.  Libm widening assumptions
-  are unchanged from the 0.29.0/0.30.0 records.
+  reference and its 2706 records are carried unchanged from 0.32.0
+  (reference revision `1781636`).  Libm widening assumptions are unchanged
+  from the 0.29.0/0.30.0 records.
 
 ## Reproduction
 
