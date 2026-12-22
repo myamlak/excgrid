@@ -266,6 +266,9 @@ jobs:
       - name: CAM-B3LYP composition and wrong-split control (pyscf)
         if: matrix.oracle == 1
         run: python3 tools/verify_rsh_controls.py
+      - name: Open-shell Gram geometry reference checks
+        if: matrix.oracle == 1
+        run: python3 tools/verify_open_shell_gram.py
       - name: Third-derivative Libxc point checks (pyscf, deriv=3)
         if: matrix.oracle == 1
         run: python3 tools/verify_third_derivatives.py
@@ -379,6 +382,8 @@ jobs:
         run: python3 tools/verify_scan.py
       - name: CAM-B3LYP composition and wrong-split control (pyscf)
         run: python3 tools/verify_rsh_controls.py
+      - name: Open-shell Gram geometry reference checks
+        run: python3 tools/verify_open_shell_gram.py
 
   # -------------------------------------------------------------------------
   # windows-11-arm, MSVC arm64.

@@ -128,6 +128,12 @@ Three independent channels, and they cover different things:
   to the script's `FUNCTIONALS` table or it is silently uncompared.
   `tools/verify_scan.py` runs the same check for the r2SCAN and SCAN entries
   over a ten-thousand-point grid.
+- **The open-shell interval geometry reference**
+  (`tools/verify_open_shell_gram.py`) checks the four-vector Gram lift, exact
+  support endpoints, rank-two Schur relation, sharp cross-channel optimizer
+  and deliberate negative controls for the spin-resolved interval tier.  It
+  labels the product-ball model as an outer model until the S-metric derivation
+  is recorded, and it changes no production API.
 - **The finite-difference tests** for novel functionals — no external
   reference needed. They enumerate their kernels explicitly
   ([`tests/kernel_test.cpp`](../tests/kernel_test.cpp)), so a new kernel is
