@@ -12,9 +12,9 @@ refusal can silently disappear.
 The numeric fixture bytes follow the pinned PySCF/NumPy/BLAS/thread
 environment used for the release record (PySCF 2.14.0, NumPy 2.5.2).
 The default --check is invariant-based: it verifies that the committed header
-and the current run have the same per-system point counts, that both systems
-(0 = H2O, 1 = CO) are represented, and that every entry is finite with the
-zero-crossing density geometry a >= rho.  Pass --check-exact only on the
+and the current run have the pinned per-system split (H2O 4, CO 1235; systems
+0 = H2O, 1 = CO), and that every entry is finite with the zero-crossing
+density geometry a >= rho.  Pass --check-exact only on the
 pinned environment when byte identity is required.
 
 Usage:
@@ -34,6 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 OUTPUT = ROOT / "tests" / "data" / "generated" / "xc_remainder_diffuse_refused.hpp"
 NAMES = ("H2O", "CO")
+EXPECTED_COUNTS = {0: 4, 1: 1235}
 
 
 def collect_from_verify(verifier_output):
@@ -136,6 +137,8 @@ def validate_points(points, label):
         counts[system] = counts.get(system, 0) + 1
     if set(counts) != {0, 1}:
         raise SystemExit(f"{label}: expected both H2O (0) and CO (1), got {sorted(counts)}")
+    if counts != EXPECTED_COUNTS:
+        raise SystemExit(f"{label}: expected pinned split {EXPECTED_COUNTS}, got {counts}")
     return counts
 
 

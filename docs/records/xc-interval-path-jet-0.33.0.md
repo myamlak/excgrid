@@ -45,11 +45,13 @@ identity is `excgrid-interval-tier-2`.
   (Case A); a strictly positive box whose path jet is non-finite attempts the
   value-only / path-piece fallback (Case B, where the zeroth-order fallback
   evaluates the generated energy directly on the interval box) and otherwise
-  refuses with `kRemainderReasonNonFinite`.  For every non-refused route
-  `lower <= 0` is a certified lower bound at radius at most `s_box`; for a
-  refused route `lower = 0.0` is a placeholder and no bound is claimed.  The
-  legacy centred method remains selectable only as an explicit non-certified
-  comparison baseline.
+  refuses with `kRemainderReasonNonFinite`.  Under the default path-jet method,
+  routes path jet and its Case B fallback return a certified lower bound
+  (`lower <= 0` at radius at most `s_box`); a refused route returns placeholder
+  `0.0` and claims no bound.  The legacy centred method remains selectable
+  only as an explicit non-certified comparison baseline: every result from
+  `method = kRemainderMethodCentred` is non-certified regardless of route,
+  including its fallback route.
 - `tools/xc_remainder_probe.cpp` accepts the optional method, initial-segment
   and maximum-segment arguments and prints `lower route reason segments`.
   `tools/verify_xc_remainder.py` counts route 3 and the refusal reasons,
@@ -65,7 +67,7 @@ identity is `excgrid-interval-tier-2`.
   every old refused point is classified as a named density-boundary refusal.
   Its numeric bytes follow the pinned PySCF 2.14.0 / NumPy 2.5.2 / BLAS /
   thread environment used for the release record; the script's default
-  `--check` is invariant-based (per-system point counts, both systems,
+  `--check` is invariant-based (the pinned H2O 4 / CO 1235 split, both systems,
   finiteness and zero-crossing `a >= rho` geometry) rather than byte-exact
   across machines (`--check-exact` is pinned-environment only).
 - The same boundary rule exposes a finding in the legacy 12-row LDA fixtures:
@@ -175,11 +177,19 @@ Segment ladder (lower bound; old centred vs path-jet partition, final probe):
 | point | legacy | 2 segments | 4 segments | 8 segments | 16 segments | adaptive 4→16 |
 |---|---:|---:|---:|---:|---:|---:|
 | illustrative diffuse tail (`rho=2.86e-6, sigma=3.54e-11, a/rho=0.247, b/g=0.173`) | -3559.265 | -55.6139 | -0.886589 | -0.0376111 | -0.00978144 | -0.00469941 |
-| NH3 worst point (`rho=1.045e-8, sigma=4.80e-16, a/rho=0.543, b/g=0.543`) | -4.450e24 | -6.953e22 | -1.086e21 | -1.086e21 | -1.941e20 | -8.624e19 |
+| NH3 worst point (`rho=1.045e-8, sigma=4.80e-16, a/rho=0.543, b/g=0.543`) | -4.450e24 | -1.916353e-10 | -1.916353e-10 | -1.916353e-10 | -1.916353e-10 | -1.916353e-10 |
 
-The water worst point is unchanged from the legacy bound at every segment
-count (`-4.117315753191535e-12`), because the segment partition never widens
-the legacy box there and the intersection retains the tighter enclosure.
+Both rows are final-probe values.  The illustrative diffuse-tail point has
+independent-box `sigma - 2 g b = 2.315e-11 > 0`, positive density lower edge
+`rho - a = 2.153e-6 > 0`, and a finite path coefficient, so its segment ladder
+is unchanged.  The NH3 worst point takes Case B fallback (route `1`) at every
+segment count because its path coefficient is non-finite where the sigma
+interval crosses zero; every segment column therefore reports the same
+fallback lower bound `-1.916353e-10`, while the legacy bound remains
+`-4.450025e24`.  The water worst point is unchanged from the legacy bound at
+every segment count (`-4.117315753191535e-12`), because the segment partition
+never widens the legacy box there and the intersection retains the tighter
+enclosure.
 
 LDA molecular rows (12 legacy SVWN rows on 6-31G and 6-31G*): with the
 default path-jet route ten rows remain certified and agree with the 0.30.0
@@ -191,8 +201,8 @@ point each.  With `--method 0` the legacy baseline reproduces all twelve
 recorded `C_xc` values within the record tolerance and has 0 refused points
 (the check command prints `rows check OK: 10 rows match the release record
 within 1e-4; the two HF rows are refused at their one density-boundary point
-each` for the default route and `legacy method reproduces all 12
-release-record rows` for the baseline).  No row is claimed as a certified
+each` for the default route and `rows check OK: legacy method reproduces all
+12 release-record rows` for the baseline).  No row is claimed as a certified
 path-jet pass where a boundary point is refused.
 The two pinned boundary points in
 `tests/data/generated/xc_remainder_lda_boundary.hpp` are checked by

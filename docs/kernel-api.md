@@ -545,11 +545,12 @@ admissible direction domain is the geometric gradient-perturbation set:
 `|X| <= gradNorm b`, `0 <= Y <= b^2` and the Cauchy coupling
 `X^2 <= gradNorm^2 Y`. The independent box over `(D, X, Y)` is used only as a
 conservative outer enclosure inside interval arithmetic, never as an enlarged
-certified domain. For every route other than `kRemainderRouteRefused`,
-`lower <= 0` satisfies `R3 >= lower` for every admissible perturbation of
-radius at most `s`; for `kRemainderRouteRefused` (route `2`) `lower` is the
-placeholder `0.0` and no bound is claimed. The default path-jet route
-evaluates the scalar path
+certified domain. With the default path-jet method, routes `3` (path jet)
+and `1` (its Case B fallback) return `lower <= 0` satisfying `R3 >= lower`
+for every admissible perturbation of radius at most `s`; route `2` (refused)
+returns the placeholder `0.0` and claims no bound. The legacy centred method
+(`method = 0`) returns non-certified comparison values regardless of route,
+including its fallback route. The default path-jet route evaluates the scalar path
 `h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate
 `Taylor1<Interval, N>` jet over `t` segments and weights
 `W_j = (1 - t_j)^N - (1 - t_{j+1})^N`;
@@ -558,7 +559,8 @@ reaches or crosses zero is refused with route `2` and reason `1`, and a
 strictly positive path whose interval enclosure is non-finite uses the
 value-only and path-piece fallback (route `1`) or is refused with reason `2`.
 The legacy centred bivariate route (`method = 0`) remains selectable only as
-an explicit non-certified comparison baseline. The shipped interval programs
+an explicit non-certified comparison baseline; no route from that method is
+certified. The shipped interval programs
 cover the closed-shell LDA names `slater`, `vwn5`, `vwn3`, `pw92`, `svwn` and
 `spw92` and the PBE-family
 names `pbe`, `pbe_x` and `pbe_c`; other registry names return `kUnsupported`
