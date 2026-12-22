@@ -7,10 +7,13 @@ four-vector Gram lift and checks the identities, endpoint witnesses, Schur
 complement relation, sharp one-dimensional cross-invariant optimizer and
 deliberate negative controls of the spin-resolved direction geometry.
 
-It makes no production API change and does not claim the S-metric radii yet:
-the product-ball model (|r_s| <= a_s, ||h_s|| <= b_s) is an outer model until
-the spin-resolved S-metric derivation proves every physical perturbation lies
-inside it.  The model is labelled as product-ball outer throughout.
+It also checks the gate-1 product-ball radius families (density-extremal,
+gradient-extremal, one-spin, opposite-spin, antiparallel-gradient and
+large-angle) against min(Lemma 1, Lemma 2) per-spin radii and the pure
+linear-algebra negative controls N1-N5 and N8 of the Q-740 answer.  The model
+remains the product-ball outer set (|r_s| <= a_s, ||h_s|| <= b_s), labelled
+product-ball outer throughout; it is not the exact coupled set and makes no
+production admission claim.
 
 Run from the tree root:
 
@@ -273,6 +276,95 @@ def random_ball(rng, radius):
     return radius * (rng.random() ** (1.0 / 3.0)) * v
 
 
+def projector_basis(P):
+    """Orthonormal occupied and virtual basis columns of a spin projector."""
+    w, V = np.linalg.eigh(0.5 * (P + P.T))
+    occ = V[:, w > 0.5]
+    virt = V[:, w <= 0.5]
+    return occ, virt
+
+
+def spin_geometry(psi, J, P, radius):
+    """Per-spin gate-1 geometry and min(Lemma 1, Lemma 2) radii (Q-740)."""
+    o = P @ psi
+    v = psi - o
+    rho = float(o @ o)
+    vv = float(v @ v)
+    Jo = P @ J
+    Jv = J - Jo
+    oJ = Jo.T @ o
+    vJ = Jv.T @ v
+    K_rr = 4.0 * rho * vv
+    K_hh = 4.0 * (vv * (Jo.T @ Jo) + rho * (Jv.T @ Jv)
+                  + np.outer(oJ, vJ) + np.outer(vJ, oJ))
+    psi2 = float(psi @ psi)
+    J_spec = float(np.linalg.norm(J, 2))
+    a1 = radius * psi2
+    b1 = 2.0 * radius * math.sqrt(psi2) * J_spec
+    a2 = radius * math.sqrt(max(K_rr, 0.0)) + radius * radius * max(rho, vv)
+    lam = math.sqrt(max(float(np.linalg.eigvalsh(K_hh)[-1]), 0.0))
+    nJo = float(np.linalg.norm(Jo, 2))
+    nJv = float(np.linalg.norm(Jv, 2))
+    b2 = radius * lam + 2.0 * radius * radius * (
+        nJo * math.sqrt(rho) + nJv * math.sqrt(vv))
+    return {
+        "o": o, "v": v, "rho": rho, "vv": vv, "Jo": Jo, "Jv": Jv,
+        "K_rr": K_rr, "K_hh": K_hh, "psi2": psi2, "J_spec": J_spec,
+        "a1": a1, "a2": a2, "b1": b1, "b2": b2,
+        "a": min(a1, a2), "b": min(b1, b2),
+    }
+
+
+def build_projector_delta(C, Q, W, radius):
+    """Construct Delta = P' - P with principal sin(theta) = radius * sv(W)."""
+    if W.size == 0 or np.linalg.norm(W) == 0.0:
+        return np.zeros((C.shape[0], C.shape[0]))
+    y, sv, z = np.linalg.svd(W, full_matrices=False)
+    sn = radius * sv / np.linalg.norm(sv)
+    cs = np.sqrt(np.maximum(1.0 - sn * sn, 0.0))
+    new = (C + (C @ y) @ np.diag(cs - 1.0) @ y.T
+           + (Q @ z.T) @ np.diag(sn) @ y.T)
+    return new @ new.T - C @ C.T
+
+
+def perturbation_stats(psi, J, Delta):
+    """Return (r, ||h||_2, h) for Delta = P' - P."""
+    r = float(psi @ Delta @ psi)
+    h = 2.0 * (J.T @ (Delta @ psi))
+    return r, float(np.linalg.norm(h)), h
+
+
+def density_extremal_W(psi, C, Q):
+    W = np.outer(C.T @ psi, Q.T @ psi)
+    return W / np.linalg.norm(W)
+
+
+def gradient_extremal_W(g, psi, C, Q):
+    d = np.linalg.eigh(g["K_hh"])[1][:, -1]
+    W = (np.outer(C.T @ (g["Jo"] @ d), Q.T @ psi)
+         + np.outer(C.T @ psi, Q.T @ (g["Jv"] @ d)))
+    return W / np.linalg.norm(W), d
+
+
+def synthetic_open_shell_point(unbalanced=False):
+    """Deterministic synthetic orthonormal-basis point for the radius families."""
+    n = 6
+    if unbalanced:
+        occ_norm = 0.1
+        virt_norm = math.sqrt(0.99)
+        psi = np.array([occ_norm / math.sqrt(3.0)] * 3
+                       + [virt_norm / math.sqrt(3.0)] * 3, dtype=float)
+    else:
+        psi = np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], dtype=float) / math.sqrt(2.0)
+    J = np.array([
+        [1.0, 0.2, -0.1], [-0.3, 0.8, 0.4], [0.2, -0.5, 0.6],
+        [0.5, 0.1, -0.4], [-0.2, 0.3, 0.7], [0.1, -0.6, 0.2],
+    ], dtype=float)
+    P_A = np.diag([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
+    P_B = np.diag([1.0, 1.0, 0.0, 0.0, 0.0, 0.0])
+    return psi, J, P_A, P_B
+
+
 def test_gram_identities(checks, rng):
     families = []
     gA = np.array([1.0, 0.0, 0.0])
@@ -516,6 +608,212 @@ def test_closed_shell_and_zero_paths(checks, rng):
               "asymmetric spin labels preserved")
 
 
+def test_radii_families(checks):
+    """Families 1-6 of the Q-740 gate-1 sharpness tests (pure linear algebra)."""
+    psi, J, P_A, P_B = synthetic_open_shell_point()
+    radii = (5.8e-5, 0.01, 0.3)
+    for name, P in (("A", P_A), ("B", P_B)):
+        C, Q = projector_basis(P)
+        for radius in radii:
+            g = spin_geometry(psi, J, P, radius)
+            W1 = density_extremal_W(psi, C, Q)
+            W2, _d = gradient_extremal_W(g, psi, C, Q)
+            for family, W in (("family1-density-extremal", W1),
+                              ("family2-gradient-extremal", W2)):
+                Delta = build_projector_delta(C, Q, W, radius)
+                r, hnorm, _h = perturbation_stats(psi, J, Delta)
+                checks.ok(abs(r) <= g["a"] * (1.0 + 1e-10),
+                          f"{family} spin {name} r bound radius={radius:g}",
+                          f"|r|={abs(r)} a={g['a']}")
+                checks.ok(hnorm <= g["b"] * (1.0 + 1e-10),
+                          f"{family} spin {name} h bound radius={radius:g}",
+                          f"||h||={hnorm} b={g['b']}")
+                checks.ok(abs(r) > 0.1 * g["a"],
+                          f"{family} spin {name} exercises r radius={radius:g}")
+                checks.ok(hnorm > 0.1 * g["b"],
+                          f"{family} spin {name} exercises h radius={radius:g}")
+
+    # Family 3: one-spin density-extremal perturbation (Delta_B = 0).
+    P_closed = np.diag([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
+    C, Q = projector_basis(P_closed)
+    for radius in radii:
+        g = spin_geometry(psi, J, P_closed, radius)
+        Delta_A = build_projector_delta(C, Q, density_extremal_W(psi, C, Q), radius)
+        r_A, h_A, _ = perturbation_stats(psi, J, Delta_A)
+        # Spin B sees zero perturbation; its outer radii are still valid.
+        checks.ok(abs(r_A) <= g["a"] * (1.0 + 1e-10)
+                  and h_A <= g["b"] * (1.0 + 1e-10),
+                  f"family3 one-spin bound radius={radius:g}",
+                  f"r={r_A} h={h_A} a={g['a']} b={g['b']}")
+        checks.ok(abs(r_A) > 0.1 * g["a"],
+                  f"family3 one-spin exercises spin A radius={radius:g}")
+
+    # Family 4: opposite spins, s_A = s_B = S/sqrt(2), family 1 on A and -1 on B.
+    for radius in (0.01, 0.3):
+        t_spin = radius / math.sqrt(2.0)
+        C, Q = projector_basis(P_closed)
+        g = spin_geometry(psi, J, P_closed, radius)
+        W = density_extremal_W(psi, C, Q)
+        Delta_A = build_projector_delta(C, Q, W, t_spin)
+        Delta_B = build_projector_delta(C, Q, -W, t_spin)
+        r_A, h_A, _ = perturbation_stats(psi, J, Delta_A)
+        r_B, h_B, _ = perturbation_stats(psi, J, Delta_B)
+        checks.ok(r_A * r_B < 0.0, f"family4 opposite spin density signs S={radius:g}")
+        for tag, r, h in (("A", r_A, h_A), ("B", r_B, h_B)):
+            checks.ok(abs(r) <= g["a"] * (1.0 + 1e-10)
+                      and h <= g["b"] * (1.0 + 1e-10),
+                      f"family4 opposite spins bound {tag} S={radius:g}")
+        checks.ok(abs(r_A) > 0.1 * g["a"] and abs(r_B) > 0.1 * g["a"],
+                  f"family4 opposite spins exercise density S={radius:g}")
+
+    # Family 5: antiparallel gradients, family 2 with W_B = -W_A.
+    for radius in (0.01, 0.3):
+        t_spin = radius / math.sqrt(2.0)
+        C, Q = projector_basis(P_closed)
+        g = spin_geometry(psi, J, P_closed, radius)
+        W, _d = gradient_extremal_W(g, psi, C, Q)
+        Delta_A = build_projector_delta(C, Q, W, t_spin)
+        Delta_B = build_projector_delta(C, Q, -W, t_spin)
+        _r_A, h_A, vec_A = perturbation_stats(psi, J, Delta_A)
+        _r_B, h_B, vec_B = perturbation_stats(psi, J, Delta_B)
+        dot = float(vec_A @ vec_B)
+        checks.ok(dot < 0.0, f"family5 antiparallel gradient dot S={radius:g}", str(dot))
+        checks.ok(h_A <= g["b"] * (1.0 + 1e-10)
+                  and h_B <= g["b"] * (1.0 + 1e-10),
+                  f"family5 antiparallel gradient bound S={radius:g}")
+        checks.ok(h_A > 0.1 * g["b"] and h_B > 0.1 * g["b"],
+                  f"family5 antiparallel gradient exercises h S={radius:g}")
+
+    # Family 6: large-angle S = 0.3 with unbalanced occupied/virtual weights;
+    # Lemma 2's S^2 term is active and the dropped-S^2 bound is broken.
+    psi_u, J_u, P_u, _P_ub = synthetic_open_shell_point(unbalanced=True)
+    C_u, Q_u = projector_basis(P_u)
+    radius = 0.3
+    g_u = spin_geometry(psi_u, J_u, P_u, radius)
+    W_u = density_extremal_W(psi_u, C_u, Q_u)
+    Delta_u = build_projector_delta(C_u, Q_u, W_u, radius)
+    r_u, h_u, _ = perturbation_stats(psi_u, J_u, Delta_u)
+    checks.ok(abs(r_u) <= g_u["a"] * (1.0 + 1e-10)
+              and h_u <= g_u["b"] * (1.0 + 1e-10),
+              "family6 large-angle unbalanced bound")
+    no_s2_a = radius * math.sqrt(max(g_u["K_rr"], 0.0))
+    checks.ok(abs(r_u) > no_s2_a * 1.1,
+              "family6 large-angle breaks Lemma 2 without S^2",
+              f"|r|={abs(r_u)} noS2={no_s2_a}")
+    # Large-angle gradient-extremal witness on the balanced point as well.
+    g_l = spin_geometry(psi, J, P_closed, radius)
+    W_l, _d = gradient_extremal_W(g_l, psi, C, Q)
+    Delta_l = build_projector_delta(C, Q, W_l, radius)
+    r_l, h_l, _ = perturbation_stats(psi, J, Delta_l)
+    checks.ok(abs(r_l) <= g_l["a"] * (1.0 + 1e-10)
+              and h_l <= g_l["b"] * (1.0 + 1e-10),
+              "family6 large-angle gradient bound")
+
+
+def test_radii_negative_controls(checks):
+    """N1-N5 and N8 of the Q-740 answer (pure linear algebra)."""
+    psi, J, P_A, _P_B = synthetic_open_shell_point()
+    P_closed = np.diag([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
+    C, Q = projector_basis(P_closed)
+
+    # N1: halving the sharp closed-shell radius fails family 3 by sqrt(2).
+    for radius in (0.01, 0.3):
+        g = spin_geometry(psi, J, P_closed, radius)
+        Delta_A = build_projector_delta(C, Q, density_extremal_W(psi, C, Q), radius)
+        r_A, _h_A, _ = perturbation_stats(psi, J, Delta_A)
+        half_sharp = (radius / math.sqrt(2.0)) * g["psi2"]
+        expected = math.sqrt(2.0) * math.sqrt(1.0 - radius * radius)
+        checks.near(abs(r_A) / half_sharp, expected,
+                    f"N1 halved sharp closed-shell radius broken S={radius:g}", 1e-8)
+        checks.ok(abs(r_A) / half_sharp > 1.3,
+                  f"N1 family 3 exceeds halved sharp radius S={radius:g}")
+
+    # N2: raw AO norms instead of S^-1 break family 1.
+    overlap = np.array([[1.0, 0.8], [0.8, 1.0]])
+    ev, U = np.linalg.eigh(overlap)
+    sinvsqrt = U @ np.diag(ev ** -0.5) @ U.T
+    phi = np.array([1.0, 0.0])
+    psi_ao = sinvsqrt @ phi
+    J_ao = np.array([[1.0, 0.2, -0.1], [0.0, 0.5, 0.3]])
+    P_ao = np.diag([1.0, 0.0])
+    C_ao, Q_ao = projector_basis(P_ao)
+    radius = 0.01
+    g_ao = spin_geometry(psi_ao, J_ao, P_ao, radius)
+    Delta_ao = build_projector_delta(C_ao, Q_ao,
+                                     density_extremal_W(psi_ao, C_ao, Q_ao), radius)
+    r_ao, h_ao, _ = perturbation_stats(psi_ao, J_ao, Delta_ao)
+    raw_psi2 = float(phi @ phi)
+    raw_J2 = float(np.linalg.norm(J_ao, 2))
+    raw_a = radius * raw_psi2
+    raw_b = 2.0 * radius * math.sqrt(raw_psi2) * raw_J2
+    checks.ok(abs(r_ao) > raw_a * 1.05,
+              "N2 raw AO norm r bound broken by family 1",
+              f"|r|={abs(r_ao)} raw_a={raw_a}")
+    checks.ok(h_ao > raw_b * 1.0,
+              "N2 raw AO norm h bound broken by family 1",
+              f"||h||={h_ao} raw_b={raw_b}")
+
+    # N3: dropping the S^2 term from Lemma 2 breaks family 6 at S=0.3.
+    psi_u, J_u, P_u, _ = synthetic_open_shell_point(unbalanced=True)
+    C_u, Q_u = projector_basis(P_u)
+    radius = 0.3
+    g_u = spin_geometry(psi_u, J_u, P_u, radius)
+    Delta_u = build_projector_delta(C_u, Q_u,
+                                    density_extremal_W(psi_u, C_u, Q_u), radius)
+    r_u, _h_u, _ = perturbation_stats(psi_u, J_u, Delta_u)
+    no_s2 = radius * math.sqrt(max(g_u["K_rr"], 0.0))
+    checks.ok(abs(r_u) > no_s2 * 1.1,
+              "N3 dropped S^2 Lemma 2 bound rejected",
+              f"|r|={abs(r_u)} noS2={no_s2}")
+
+    # N4: a product corner signed against K_rh violates the exact ellipsoid
+    # test by a large factor while the outer product-ball check accepts it.
+    radius = 0.01
+    g = spin_geometry(psi, J, P_A, radius)
+    # Use the full 4x4 K_s (r,hx,hy,hz) on the synthetic point.
+    K = np.zeros((4, 4))
+    K[0, 0] = g["K_rr"]
+    K[0, 1:] = K[1:, 0] = 4.0 * (g["vv"] * (g["Jo"].T @ g["o"])
+                                 + g["rho"] * (g["Jv"].T @ g["v"]))
+    K[1:, 1:] = g["K_hh"]
+    _vals, vecs = np.linalg.eigh(K[1:, 1:])
+    d = vecs[:, -1]
+    krh = K[0, 1:] @ d
+    sign = -1.0 if krh >= 0.0 else 1.0  # opposite to the K_rh direction
+    y = np.zeros(4)
+    y[0] = g["a"]
+    y[1:] = sign * g["b"] * d
+    ellipsoid = float(y @ np.linalg.pinv(K) @ y) / (radius * radius)
+    outer_accept = (abs(y[0]) <= g["a"] + 1e-15
+                    and float(np.linalg.norm(y[1:])) <= g["b"] + 1e-15)
+    checks.ok(ellipsoid > 2.0, "N4 exact ellipsoid rejects product corner",
+              f"value/S^2={ellipsoid}")
+    checks.ok(outer_accept, "N4 outer product-ball check accepts product corner")
+
+    # N5: a component box changes under rotation while the ball does not.
+    h = np.array([1.0, 0.25, -0.4])
+    R = rotation_matrix(np.array([0.3, -1.0, 0.7]), 1.234)
+    ball_before = float(np.linalg.norm(h))
+    ball_after = float(np.linalg.norm(R @ h))
+    box_before = float(np.max(np.abs(h)))
+    box_after = float(np.max(np.abs(R @ h)))
+    checks.near(ball_before, ball_after, "N5 ball invariant under rotation", 1e-12)
+    checks.ok(abs(box_before - box_after) > 0.1,
+              "N5 component box changes under rotation",
+              f"before={box_before} after={box_after}")
+
+    # N8: a symmetric matrix that is not a projector difference exceeds
+    # Lemma 1 by sqrt(2); condition 1 (exact projectors) is required.
+    radius = 0.01
+    psi2 = float(psi @ psi)
+    Delta_np = math.sqrt(2.0) * radius * np.outer(psi, psi) / psi2
+    r_np = float(psi @ Delta_np @ psi)
+    a1 = radius * psi2
+    checks.near(r_np / a1, math.sqrt(2.0), "N8 non-projector exceeds Lemma 1", 1e-12)
+    checks.ok(abs(float(np.trace(Delta_np))) > 0.0,
+              "N8 non-projector has nonzero trace")
+
+
 def test_negative_controls(checks):
     # Signed yAB: anti-parallel saturated directions give yAB = -bA*bB.
     gA = np.array([1.0, 0.0, 0.0])
@@ -591,6 +889,8 @@ def run_checks(seed=20261221):
     test_schur_and_strata(checks, rng)
     test_closed_shell_and_zero_paths(checks, rng)
     test_negative_controls(checks)
+    test_radii_families(checks)
+    test_radii_negative_controls(checks)
     return checks
 
 
@@ -602,7 +902,7 @@ def main():
     checks = run_checks(args.seed)
     result = {
         "schema": "excgrid_open_shell_gram_reference_v1",
-        "model": "product-ball outer (not yet the exact spin-resolved S-metric derivation)",
+        "model": "product-ball outer (gate-1 product-ball outer model; not the exact coupled set)",
         "seed": args.seed,
         "checks_passed": checks.passed,
         "checks_failed": len(checks.failed),
