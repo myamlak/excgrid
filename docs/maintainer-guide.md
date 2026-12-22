@@ -130,10 +130,11 @@ Three independent channels, and they cover different things:
   over a ten-thousand-point grid.
 - **The open-shell interval geometry reference**
   (`tools/verify_open_shell_gram.py`) checks the four-vector Gram lift, exact
-  support endpoints, rank-two Schur relation, sharp cross-channel optimizer
-  and deliberate negative controls for the spin-resolved interval tier.  It
-  labels the product-ball model as an outer model until the S-metric derivation
-  is recorded, and it changes no production API.
+  support endpoints, rank-two Schur relation, sharp cross-channel optimizer,
+  the gate-1 radius families 1-6 and negative controls N1-N5 and N8 for the
+  spin-resolved interval tier.  It labels the product-ball model as a proved
+  outer model (`direction_set=product_balls_outer`,
+  `direction_set_exact=false`) and changes no production API.
 - **The finite-difference tests** for novel functionals — no external
   reference needed. They enumerate their kernels explicitly
   ([`tests/kernel_test.cpp`](../tests/kernel_test.cpp)), so a new kernel is
