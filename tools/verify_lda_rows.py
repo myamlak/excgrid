@@ -13,7 +13,10 @@ are recomputed with the same state and the new C_xc.
 
 Requires PySCF and NumPy; the committed row numbers were measured with PySCF
 2.14.0 and NumPy 2.5.2 (the level-1 grid and fixture arrays depend on those
-versions).
+versions).  This is the optional molecular-row verification tool, not part of
+ctest: the C++ suite pins only the two HF density-boundary points and the
+classified diffuse-refused points, while reproducing the twelve molecular rows
+rests on this PySCF tool and the pinned environment above.
 
 Usage:
     python tools/verify_lda_rows.py --probe build/excgrid-xc-remainder-probe [--out FILE]
@@ -28,7 +31,8 @@ from pyscf import gto
 from pyscf.dft.gen_grid import Grids
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_xc_remainder import S_GUARD, exact_r3_lda, lda_double_energy, run_probe
+from verify_xc_remainder import (PROBE_OPTIONS, S_GUARD, exact_r3_lda,
+                                 lda_double_energy, run_probe)
 
 MOLS = {
     "H2O": "O 0 0 0.1173; H 0 0.7572 -0.4692; H 0 -0.7572 -0.4692",
@@ -324,9 +328,15 @@ def run_row(probe, name, atom, basis, mol_index, basis_index, jobs):
     _, s_initial = bound(gn, mu, gam)
     s_box = max(s_initial, 1e-8)
     a = 2.0 * np.sqrt(2.0) * s_box * phi2
+    boundary_mask = a >= rho
+    boundary_points = [
+        {"rho": float(rho[i]), "a": float(a[i]), "a_over_rho": float(a[i] / rho[i])}
+        for i in np.where(boundary_mask)[0]
+    ]
     rows = list(zip(rho.tolist(), [0.0] * len(rho), a.tolist(),
                     [0.0] * len(rho), [0.0] * len(rho)))
-    lower, route = run_probe(probe, rows, functional="svwn", top=6, jobs=jobs)
+    lower, route, reason, _segments = run_probe(probe, rows, functional="svwn", top=6,
+                                                jobs=jobs)
     coeff = np.maximum(0.0, -lower) / s_box ** 2
     refused = route == 2
     cxc = float((weights * coeff).sum())
@@ -349,9 +359,17 @@ def run_row(probe, name, atom, basis, mol_index, basis_index, jobs):
         "s_box": float(s_box), "mu": float(mu), "gam": float(gam), "gn": float(gn),
         "points": int(len(rho)), "weight": float(weights.sum()),
         "routes": [int((route == 0).sum()), int((route == 1).sum()), int(refused.sum())],
+        "routes_path_jet": int((route == 3).sum()),
+        "refusal_reasons": {
+            "density_boundary": int(((route == 2) & (reason == 1)).sum()),
+            "non_finite": int(((route == 2) & (reason == 2)).sum()),
+        },
         "routes_weight": [float(weights[route == 0].sum()), float(weights[route == 1].sum()),
                           float(weights[refused].sum())],
+        "routes_weight_path_jet": float(weights[route == 3].sum()),
         "max_a_over_rho": float((a / rho).max()), "min_rho": float(rho.min()),
+        "boundary_count": int(boundary_mask.sum()),
+        "boundary_points": boundary_points,
         "C_xc": cxc if not refused.any() else None,
         "fallback_share": None if cxc == 0 else fallback / cxc,
         "worst_lower_minus_zero": float((-lower).max()),
@@ -370,7 +388,14 @@ def main():
     parser.add_argument("--out", default="")
     parser.add_argument("--check", action="store_true",
                         help="compare the rows with the numbers in the release record")
+    parser.add_argument("--method", type=int, default=1,
+                        help="0 centred (legacy baseline), 1 path jet (default)")
+    parser.add_argument("--segments", type=int, default=4,
+                        help="initial path-jet t-segments (default 4)")
+    parser.add_argument("--max-segments", type=int, default=4,
+                        help="maximum path-jet t-segments")
     args = parser.parse_args()
+    PROBE_OPTIONS[:] = [str(args.method), str(args.segments), str(args.max_segments)]
     if not Path(args.probe).exists():
         raise SystemExit(f"probe not found: {args.probe}")
     result = {"rows": {}}
@@ -380,9 +405,11 @@ def main():
         for mol_index, (name, atom) in enumerate(MOLS.items()):
             row = run_row(args.probe, name, atom, basis, mol_index, basis_index, args.jobs)
             result["rows"][basis][name] = row
-            print(basis, name, f"C_xc={row['C_xc']:.8g} ratio_b={row['ratio_b']:.4f} "
+            cxc_text = "None" if row["C_xc"] is None else f"{row['C_xc']:.8g}"
+            print(basis, name, f"C_xc={cxc_text} ratio_b={row['ratio_b']:.4f} "
                   f"ratio_b2={row['ratio_b2']:.4f} v1={row['v1_row']['checked']}/"
-                  f"{row['v1_row']['samples']} fail={row['v1_row']['failures']}", flush=True)
+                  f"{row['v1_row']['samples']} fail={row['v1_row']['failures']} "
+                  f"refused={row['refusal_reasons']}", flush=True)
             if args.check:
                 expected = EXPECTED[(basis, name)]
                 for key in ("C_xc", "ratio_b", "ratio_b2"):
@@ -391,11 +418,42 @@ def main():
     if args.out:
         Path(args.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if args.check:
-        if mismatches:
-            for basis, name, key, got, exp in mismatches:
-                print(f"row mismatch: {basis} {name} {key}: got {got}, expected {exp}")
-            raise SystemExit(1)
-        print("rows check OK: 12 rows match the release record")
+        if args.method == 0:
+            if mismatches:
+                for basis, name, key, got, exp in mismatches:
+                    print(f"row mismatch: {basis} {name} {key}: got {got}, expected {exp}")
+                raise SystemExit(1)
+            print("rows check OK: legacy method reproduces all 12 release-record rows")
+        else:
+            # The default path-jet route refuses the two HF rows at their one
+            # density-boundary point each (a >= rho); the other ten rows must
+            # match the 0.30.0 record within the comparison tolerance.
+            default_mismatches = []
+            for basis, rows in result["rows"].items():
+                for name, row in rows.items():
+                    if (basis, name) in (("6-31g", "HF"), ("6-31g*", "HF")):
+                        reasons = row["refusal_reasons"]
+                        refused_total = row["routes"][2]
+                        if (row["C_xc"] is not None or row["boundary_count"] != 1 or
+                                refused_total != 1 or reasons["density_boundary"] != 1 or
+                                reasons["non_finite"] != 0 or sum(reasons.values()) != 1):
+                            default_mismatches.append((
+                                basis, name, "expected refusal",
+                                (row["C_xc"], row["boundary_count"], refused_total, reasons),
+                                (None, 1, 1, {"density_boundary": 1, "non_finite": 0})))
+                    else:
+                        expected = EXPECTED[(basis, name)]
+                        for key in ("C_xc", "ratio_b", "ratio_b2"):
+                            if (row[key] is None or
+                                    abs(row[key] - expected[key]) > 1e-4 * abs(expected[key])):
+                                default_mismatches.append((basis, name, key, row[key],
+                                                           expected[key]))
+            if default_mismatches:
+                for basis, name, key, got, exp in default_mismatches:
+                    print(f"row mismatch: {basis} {name} {key}: got {got}, expected {exp}")
+                raise SystemExit(1)
+            print("rows check OK: 10 rows match the release record within 1e-4; "
+                  "the two HF rows are refused at their one density-boundary point each")
     print(json.dumps(result, indent=2))
 
 

@@ -29,8 +29,16 @@ Run from the tree root:
     python tools/verify_xc_remainder.py --probe build/excgrid-xc-remainder-probe
     python tools/verify_xc_remainder.py --rows v1,water,diffuse
 
+The default enclosure is the path-conditioned `Taylor1` route
+(`excgrid-interval-tier-2`); `--method 0` selects the legacy centred bivariate
+route as a comparison baseline, and `--segments/--max-segments` select the
+path-jet partition.  `--diffuse-legacy` also runs the legacy route on each
+diffuse fixture and classifies its refused points by density geometry.
+
 Usage: python tools/verify_xc_remainder.py [--probe path] [--rows LIST] [--jobs N]
-                                           [--out FILE]
+                                           [--out FILE] [--method 0|1]
+                                           [--segments N] [--max-segments N]
+                                           [--diffuse-legacy]
 """
 
 import argparse
@@ -224,11 +232,20 @@ def exact_r3_lda(functional, rho, dr):
 
 # ---------------------------------------------------------------- probe driver
 
+# Extra probe positional arguments selected from the command line:
+# [method, pathSegments, maxPathSegments].
+PROBE_OPTIONS = []
+
+# Optional number of worst weighted points to include as per-point diagnostics.
+TOP_K = 0
+
+
 def run_probe(probe, rows, functional="pbe", top=6, floor=S_GUARD, pieces=8, rungs=8, jobs=1):
     """Run the bound probe over rows [(rho, sigma, a, b, g0), ...] in parallel chunks."""
     n = len(rows)
     if n == 0:
-        return np.empty(0), np.empty(0, dtype=int)
+        return (np.empty(0), np.empty(0, dtype=int), np.empty(0, dtype=int),
+                np.empty(0, dtype=int))
     jobs = max(1, min(int(jobs), n))
     bounds = [(n * i) // jobs for i in range(jobs + 1)]
     chunks = [rows[bounds[i]:bounds[i + 1]] for i in range(jobs)]
@@ -237,15 +254,18 @@ def run_probe(probe, rows, functional="pbe", top=6, floor=S_GUARD, pieces=8, run
         text = "".join(f"{r:.17g} {s:.17g} {a:.17g} {b:.17g} {g:.17g}\n"
                        for r, s, a, b, g in chunk)
         completed = subprocess.run(
-            [probe, functional, str(top), str(floor), str(pieces), str(rungs)],
+            [probe, functional, str(top), str(floor), str(pieces), str(rungs),
+             *PROBE_OPTIONS],
             input=text, capture_output=True, text=True, check=True)
         out = []
         for line in completed.stdout.splitlines():
             parts = line.split()
             if parts[0] == "error":
-                out.append((0.0, 2))
+                out.append((0.0, 2, 0, 0))
             else:
-                out.append((float(parts[0]), int(parts[1])))
+                reason = int(parts[2]) if len(parts) > 2 else 0
+                segments = int(parts[3]) if len(parts) > 3 else 0
+                out.append((float(parts[0]), int(parts[1]), reason, segments))
         if len(out) != len(chunk):
             raise RuntimeError(f"probe returned {len(out)} rows for {len(chunk)} inputs")
         return out
@@ -256,7 +276,9 @@ def run_probe(probe, rows, functional="pbe", top=6, floor=S_GUARD, pieces=8, run
             results.extend(part)
     lower = np.array([p[0] for p in results], dtype=float)
     route = np.array([p[1] for p in results], dtype=int)
-    return lower, route
+    reason = np.array([p[2] for p in results], dtype=int)
+    segments = np.array([p[3] for p in results], dtype=int)
+    return lower, route, reason, segments
 
 
 def probe_grid(probe, mol, level=3):
@@ -337,12 +359,47 @@ def build_fixture(probe, atom, basis, s_box, grid="unpruned", level=3):
     return fx
 
 
-def row_metrics(probe, fx, top=6, jobs=1):
+def row_metrics(probe, fx, top=6, jobs=1, top_k=None):
     rows = list(zip(fx["rho"].tolist(), fx["sig0"].tolist(), fx["a"].tolist(),
                     fx["b"].tolist(), fx["g0"].tolist()))
-    lower, route = run_probe(probe, rows, top=top, jobs=jobs)
+    lower, route, reason, segments = run_probe(probe, rows, top=top, jobs=jobs)
     coeff = np.maximum(0.0, -lower) / fx["s_box"] ** 2
+    if top_k is None:
+        top_k = TOP_K
+    top_points = None
+    if top_k and len(coeff):
+        order = np.argsort(-coeff)[:int(top_k)]
+        top_points = []
+        for i in order:
+            rho_i = float(fx["rho"][i])
+            g_i = float(fx["g0"][i])
+            top_points.append({
+                "index": int(i),
+                "rho": rho_i,
+                "sigma": float(fx["sig0"][i]),
+                "a": float(fx["a"][i]),
+                "b": float(fx["b"][i]),
+                "gradNorm": g_i,
+                "a_over_rho": (float(fx["a"][i]) / rho_i) if rho_i > 0.0 else None,
+                "b_over_grad": (float(fx["b"][i]) / g_i) if g_i > 0.0 else None,
+                "weight": float(fx["w"][i]),
+                "lower": float(lower[i]),
+                "contribution": float(fx["w"][i] * coeff[i]),
+                "route": int(route[i]),
+                "reason": int(reason[i]),
+                "segments": int(segments[i]),
+            })
     refused = int((route == 2).sum())
+    refused_mask = route == 2
+    positive_box = fx["rho"] > fx["a"]
+    sub_floor_box = positive_box & (fx["rho"] - fx["a"] <= S_GUARD)
+    refusal_reasons = {
+        "density_boundary": int(((route == 2) & (reason == 1)).sum()),
+        "non_finite": int(((route == 2) & (reason == 2)).sum()),
+        "strictly_positive_sub_floor": int((refused_mask & sub_floor_box).sum()),
+        "strictly_positive_above_floor": int((refused_mask & positive_box & ~sub_floor_box).sum()),
+        "zero_crossing_geometry": int((refused_mask & ~positive_box).sum()),
+    }
     if refused:
         ok_points = route != 2
         partial_coeff = np.where(ok_points, coeff, 0.0)
@@ -352,11 +409,15 @@ def row_metrics(probe, fx, top=6, jobs=1):
                 "C_xc": None, "margin_mu_over_C": None, "row_status": "refused",
                 "routes_centred": int((route == 0).sum()),
                 "routes_fallback": int((route == 1).sum()),
+                "routes_path_jet": int((route == 3).sum()),
                 "routes_refused": refused,
+                "refusal_reasons": refusal_reasons,
+                "segments_used": int(segments.max()) if len(segments) else 0,
                 "fallback_share": None, "max_point_weight_bound": None,
                 "partial_C_xc_ok_points": partial,
                 "partial_max_point_weight_bound_ok_points": partial_max,
-                "lower": lower, "route": route}
+                "top_points": top_points,
+                "lower": lower, "route": route, "reason": reason, "segments": segments}
     cxc = float((fx["w"] * coeff).sum())
     fallback = float((fx["w"] * coeff * (route == 1)).sum())
     return {"topOrder": int(top), "s": fx["s_box"], "points": int(len(lower)),
@@ -364,10 +425,14 @@ def row_metrics(probe, fx, top=6, jobs=1):
             "row_status": "ok",
             "routes_centred": int((route == 0).sum()),
             "routes_fallback": int((route == 1).sum()),
+            "routes_path_jet": int((route == 3).sum()),
             "routes_refused": 0,
+            "refusal_reasons": refusal_reasons,
+            "segments_used": int(segments.max()) if len(segments) else 0,
             "fallback_share": (fallback / cxc if cxc > 0 else 0.0),
             "max_point_weight_bound": float((fx["w"] * coeff).max()) if len(coeff) else 0.0,
-            "lower": lower, "route": route}
+            "top_points": top_points,
+            "lower": lower, "route": route, "reason": reason, "segments": segments}
 
 
 # ---------------------------------------------------------------- V1 checks
@@ -377,6 +442,9 @@ def v1_points(npts, guard=False, seed=12345):
     rng = random.Random(seed)
     points = []
     samples = []
+    # Direction samples are geometric gradient-perturbation paths: a gradient
+    # change vector delta of norm delta_norm <= b gives X = g . delta and
+    # Y = ||delta||^2, so x^2 <= g^2 y (the admissible domain on RemainderDirection).
     if guard:
         for i in range(600):
             r = 10.0 ** rng.uniform(-14.0, -8.0)
@@ -386,14 +454,16 @@ def v1_points(npts, guard=False, seed=12345):
             points.append((r, g * g, a, b, g))
             if i % 4 == 0:
                 dr = a * rng.choice((-1.0, 1.0))
-                x = g * b * rng.choice((-1.0, 1.0))
-                y = b * b * rng.choice((0.0, 1.0))
+                delta_norm = b * rng.choice((0.0, 1.0))
+                x = g * delta_norm * rng.choice((-1.0, 1.0))
+                y = delta_norm * delta_norm
             else:
                 dr = a * rng.uniform(-1.0, 1.0)
-                x = g * b * rng.uniform(-1.0, 1.0)
-                y = b * b * rng.uniform(0.0, 1.0)
+                delta_norm = b * rng.uniform(0.0, 1.0)
+                x = g * delta_norm * rng.uniform(-1.0, 1.0)
+                y = delta_norm * delta_norm
             samples.append((dr, x, y))
-        # Deterministic boundary samples around both guard scales.
+        # Deterministic geometric boundary samples around both guard scales.
         for r0 in (9.0e-15, 1.0e-14, 1.1e-14, 2.0e-14, 5.0e-14, 1.0e-13, 2.0e-13,
                    4.0e-13, 6.0e-13, 1.0e-12, 2.0e-12, 1.0e-11):
             for mult in (0.0, 0.5, 0.8):
@@ -401,7 +471,7 @@ def v1_points(npts, guard=False, seed=12345):
                 g = 0.3
                 a = r * mult
                 b = g * mult
-                for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
+                for dr, x, y in ((-a, -g * b, b * b), (a, g * b, b * b), (0.0, 0.0, b * b)):
                     points.append((r, g * g, a, b, g))
                     samples.append((dr, x, y))
         # Targeted points just above the density floor with a nearly rho: the
@@ -411,7 +481,7 @@ def v1_points(npts, guard=False, seed=12345):
             g = 0.3
             a = 0.95 * r
             b = 0.1 * g
-            for dr, x, y in ((-a, -g * b, b * b), (a, g * b, 0.0), (0.0, 0.0, b * b)):
+            for dr, x, y in ((-a, -g * b, b * b), (a, g * b, b * b), (0.0, 0.0, b * b)):
                 points.append((r, g * g, a, b, g))
                 samples.append((dr, x, y))
     else:
@@ -423,18 +493,20 @@ def v1_points(npts, guard=False, seed=12345):
             points.append((r, g * g, a, b, g))
             if i % 5 == 0:
                 dr = a * rng.choice((-1.0, 1.0))
-                x = g * b * rng.choice((-1.0, 1.0))
-                y = b * b * rng.choice((0.0, 1.0))
+                delta_norm = b * rng.choice((0.0, 1.0))
+                x = g * delta_norm * rng.choice((-1.0, 1.0))
+                y = delta_norm * delta_norm
             else:
                 dr = a * rng.uniform(-1.0, 1.0)
-                x = g * b * rng.uniform(-1.0, 1.0)
-                y = b * b * rng.uniform(0.0, 1.0)
+                delta_norm = b * rng.uniform(0.0, 1.0)
+                x = g * delta_norm * rng.uniform(-1.0, 1.0)
+                y = delta_norm * delta_norm
             samples.append((dr, x, y))
     return points, samples
 
 
 def _v1_result(probe, points, samples, jobs):
-    lower, route = run_probe(probe, points, jobs=jobs)
+    lower, route, reason, _segments = run_probe(probe, points, jobs=jobs)
     rho = np.array([p[0] for p in points])
     sigma = np.array([p[1] for p in points])
     a = np.array([p[2] for p in points])
@@ -454,7 +526,12 @@ def _v1_result(probe, points, samples, jobs):
         "refused_points": int(refused.sum()),
         "routes": {"centred": int((route == 0).sum()),
                    "fallback": int((route == 1).sum()),
+                   "path_jet": int((route == 3).sum()),
                    "refused": int(refused.sum())},
+        "refusal_reasons": {
+            "density_boundary": int(((route == 2) & (reason == 1)).sum()),
+            "non_finite": int(((route == 2) & (reason == 2)).sum()),
+        },
         "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf))),
     }
     return result, failures, (rho, sigma, a, b, dr, x, y, r3, lower, route)
@@ -490,7 +567,8 @@ def _lda_v1(probe, functional, npts, guard, seed, jobs):
         rho = 10.0 ** rng.uniform(-7.0, 1.0, size=npts)
         a = rho * rng.uniform(0.001, 0.6, size=npts)
     rows = list(zip(rho.tolist(), [0.0] * npts, a.tolist(), [0.0] * npts, [0.0] * npts))
-    lower, route = run_probe(probe, rows, functional=functional, top=6, jobs=jobs)
+    lower, route, reason, _segments = run_probe(probe, rows, functional=functional, top=6,
+                                                jobs=jobs)
     dr = a * rng.uniform(-1.0, 1.0, size=npts)
     if npts >= 5:
         dr[::5] = a[::5] * rng.choice((-1.0, 1.0), size=len(dr[::5]))
@@ -504,7 +582,12 @@ def _lda_v1(probe, functional, npts, guard, seed, jobs):
             "bound_violations": int(len(violations)), "refused_points": int(refused.sum()),
             "routes": {"centred": int((route == 0).sum()),
                        "fallback": int((route == 1).sum()),
+                       "path_jet": int((route == 3).sum()),
                        "refused": int(refused.sum())},
+            "refusal_reasons": {
+                "density_boundary": int(((route == 2) & (reason == 1)).sum()),
+                "non_finite": int(((route == 2) & (reason == 2)).sum()),
+            },
             "boxes_floor_reached": int((rho - a <= S_GUARD).sum()),
             "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf)))}
 
@@ -531,7 +614,7 @@ def run_row_v1(probe, fx, npts=2000, seed=20261220, jobs=1, top=6):
     a = fx["a"][idx]
     b = fx["b"][idx]
     rows = list(zip(rho.tolist(), sigma.tolist(), a.tolist(), b.tolist(), g.tolist()))
-    lower, route = run_probe(probe, rows, top=top, jobs=jobs)
+    lower, route, reason, _segments = run_probe(probe, rows, top=top, jobs=jobs)
     cos_theta = rng.uniform(-1.0, 1.0, size=npts)
     delta_norm = b * np.sqrt(rng.uniform(0.0, 1.0, size=npts))
     delta_z = delta_norm * cos_theta
@@ -554,7 +637,12 @@ def run_row_v1(probe, fx, npts=2000, seed=20261220, jobs=1, top=6):
             "bound_violations": int(len(violations)), "refused_points": int(refused.sum()),
             "routes": {"centred": int((route == 0).sum()),
                        "fallback": int((route == 1).sum()),
+                       "path_jet": int((route == 3).sum()),
                        "refused": int(refused.sum())},
+            "refusal_reasons": {
+                "density_boundary": int(((route == 2) & (reason == 1)).sum()),
+                "non_finite": int(((route == 2) & (reason == 2)).sum()),
+            },
             "worst_lower_minus_r3": float(np.max(np.where(ok, lower - r3, -np.inf)))}
 
 
@@ -757,9 +845,9 @@ def alkane(n_carbon):
 def run_water_rows(probe, jobs):
     fx = build_fixture(probe, DIFFUSE_ATOMS["H2O"], "6-31g", S_WATER, grid="unpruned")
     out = {"fixture": {"grid": fx["grid"], "points": fx["kept"], "digest": fx["digest"]}}
-    for top in (6, 5, 4):
+    for top in (6, 5, 4, 3):
         m = row_metrics(probe, fx, top=top, jobs=jobs)
-        out[f"top_{top}"] = {k: v for k, v in m.items() if k not in ("lower", "route")}
+        out[f"top_{top}"] = {k: v for k, v in m.items() if k not in ("lower", "route", "reason", "segments")}
     for s in (2.0e-5, 2.0e-4):
         scale = s / S_WATER
         fx_s = dict(fx)
@@ -767,17 +855,50 @@ def run_water_rows(probe, jobs):
         fx_s["b"] = fx["b"] * scale
         fx_s["s_box"] = s
         m = row_metrics(probe, fx_s, top=6, jobs=jobs)
-        out[f"radius_{s:.6g}"] = {k: v for k, v in m.items() if k not in ("lower", "route")}
+        out[f"radius_{s:.6g}"] = {k: v for k, v in m.items() if k not in ("lower", "route", "reason", "segments")}
     out["naive_hull_C_xc"] = naive_hull_cxc(fx)
     out["v1_ordinary"] = run_v1(probe, 2000, guard=False, jobs=jobs)
     out["v1_guard"] = run_v1(probe, 708, guard=True, jobs=jobs)
     out["v1_water_row"] = run_row_v1(probe, fx, npts=2000, jobs=jobs)
     out["v1_water_top5"] = run_row_v1(probe, fx, npts=2000, jobs=jobs, top=5)
     out["v1_water_top4"] = run_row_v1(probe, fx, npts=2000, jobs=jobs, top=4)
+    out["v1_water_top3"] = run_row_v1(probe, fx, npts=2000, jobs=jobs, top=3)
     return out
 
 
-def run_diffuse_rows(probe, jobs, names=None):
+def legacy_refused_fixture(probe, fx, jobs):
+    """Run the legacy centred method on the same fixture and classify its refusals."""
+    saved = list(PROBE_OPTIONS)
+    PROBE_OPTIONS[:] = ["0", "4", "4"]
+    try:
+        rows = list(zip(fx["rho"].tolist(), fx["sig0"].tolist(), fx["a"].tolist(),
+                        fx["b"].tolist(), fx["g0"].tolist()))
+        lower, route, reason, _segments = run_probe(probe, rows, top=6, jobs=jobs)
+    finally:
+        PROBE_OPTIONS[:] = saved
+    mask = route == 2
+    positive_box = fx["rho"] > fx["a"]
+    sub_floor = positive_box & (fx["rho"] - fx["a"] <= S_GUARD)
+    indices = np.where(mask)[0]
+    points = [[float(fx["rho"][i]), float(fx["sig0"][i]), float(fx["a"][i]),
+               float(fx["b"][i]), float(fx["g0"][i])] for i in indices]
+    return {
+        "count": int(mask.sum()),
+        "indices": [int(i) for i in indices],
+        "points": points,
+        "classes": {
+            "strictly_positive_sub_floor": int((mask & sub_floor).sum()),
+            "strictly_positive_above_floor": int((mask & positive_box & ~sub_floor).sum()),
+            "zero_crossing_geometry": int((mask & ~positive_box).sum()),
+        },
+        "reasons": {
+            "density_boundary": int((reason[mask] == 1).sum()),
+            "non_finite": int((reason[mask] == 2).sum()),
+        },
+    }
+
+
+def run_diffuse_rows(probe, jobs, names=None, legacy=False):
     out = {}
     for name in (names or list(S_DIFFUSE)):
         s1 = S_DIFFUSE[name]
@@ -785,7 +906,9 @@ def run_diffuse_rows(probe, jobs, names=None):
         m = row_metrics(probe, fx, top=6, jobs=jobs)
         rec = {"grid": fx["grid"], "kept": fx["kept"], "digest": fx["digest"],
                "record": fx["record"]}
-        rec.update({k: v for k, v in m.items() if k not in ("lower", "route")})
+        rec.update({k: v for k, v in m.items() if k not in ("lower", "route", "reason", "segments")})
+        if legacy:
+            rec["legacy_refused"] = legacy_refused_fixture(probe, fx, jobs)
         rec["v1_row"] = run_row_v1(probe, fx, npts=min(2000, fx["kept"]), jobs=jobs)
         out[name] = rec
     return out
@@ -868,9 +991,23 @@ def main():
     parser.add_argument("--out", default="")
     parser.add_argument("--diffuse-names", default="")
     parser.add_argument("--alkane-radii", default="1.0e-4,1.5e-4")
+    parser.add_argument("--method", type=int, default=1,
+                        help="0 centred (legacy baseline), 1 path jet (default)")
+    parser.add_argument("--segments", type=int, default=4,
+                        help="initial path-jet t-segments (default 4)")
+    parser.add_argument("--max-segments", type=int, default=4,
+                        help="maximum path-jet t-segments; above --segments enables bisection")
+    parser.add_argument("--diffuse-legacy", action="store_true",
+                        help="also run the legacy centred method on the diffuse fixtures")
+    parser.add_argument("--top-k", type=int, default=0,
+                        help="include this many worst weighted points as per-point diagnostics")
     args = parser.parse_args()
+    global TOP_K
+    TOP_K = max(0, args.top_k)
     if not Path(args.probe).exists():
         raise SystemExit(f"probe not found: {args.probe} (build excgrid-xc-remainder-probe)")
+    global PROBE_OPTIONS
+    PROBE_OPTIONS = [str(args.method), str(args.segments), str(args.max_segments)]
     rows = {item.strip() for item in args.rows.split(",") if item.strip()}
     if "all" in rows:
         rows = {"v1", "water", "diffuse", "alkanes", "lda"}
@@ -893,7 +1030,8 @@ def main():
         result["rows"]["water"] = run_water_rows(args.probe, args.jobs)
     if "diffuse" in rows:
         names = [n.strip() for n in args.diffuse_names.split(",") if n.strip()] or None
-        result["rows"]["diffuse"] = run_diffuse_rows(args.probe, args.jobs, names=names)
+        result["rows"]["diffuse"] = run_diffuse_rows(args.probe, args.jobs, names=names,
+                                                     legacy=args.diffuse_legacy)
     if "alkanes" in rows:
         radii = [float(x) for x in args.alkane_radii.split(",") if x.strip()]
         result["rows"]["alkanes"] = run_alkane_rows(args.probe, args.jobs, radii)
