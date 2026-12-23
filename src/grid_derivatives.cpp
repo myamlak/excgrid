@@ -215,7 +215,8 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Ge
                                               ? derivs::DerivativeOrder::kSecond
                                               : derivs::DerivativeOrder::kFirst;
 
-    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
+    Result<derivs::DerivativeScratch> scratch =
+        derivs::MakeDerivativeScratch(geometry, depth, params.partition);
     if (!scratch)
     {
         return std::unexpected(scratch.error());
@@ -249,11 +250,19 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         return std::unexpected(resolved.error());
     }
 
+    const Result<RadialMap> usedMap = internal::UsedRadialMap(*resolved);
+
+    if (!usedMap)
+    {
+        return std::unexpected(usedMap.error());
+    }
+
     const derivs::DerivativeOrder depth = order == DerivativeOrder::kSecond
                                               ? derivs::DerivativeOrder::kSecond
                                               : derivs::DerivativeOrder::kFirst;
 
-    Result<derivs::DerivativeScratch> scratch = derivs::MakeDerivativeScratch(geometry, depth);
+    Result<derivs::DerivativeScratch> scratch =
+        derivs::MakeDerivativeScratch(geometry, depth, params.partition);
     if (!scratch)
     {
         return std::unexpected(scratch.error());
@@ -271,7 +280,8 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
 
     for (const GridLevelDefinition& level : resolved->catalog)
     {
-        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent);
+        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent,
+                                         level.radialMap);
 
         if (!radial)
         {

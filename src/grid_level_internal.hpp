@@ -169,6 +169,12 @@ struct ResolvedLevels {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
 
+        if (definition.radialMap != RadialMap::kMurrayHandyLaming &&
+            definition.radialMap != RadialMap::kTreutlerAhlrichsM4)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
         const Result<void> pruning = ValidateLevelPruning(definition);
         if (!pruning)
         {
@@ -225,6 +231,30 @@ struct ResolvedLevels {
     }
 
     return resolved;
+}
+
+/// The one radial map shared by a resolved level set's used levels.  A build
+/// record carries a single map, so mixed maps among used levels are refused
+/// with kInvalidArgument rather than recorded ambiguously.
+/// \param resolved The resolved level set.
+/// \returns The used radial map, or kInvalidArgument for a mixed assignment.
+[[nodiscard]] inline Result<RadialMap> UsedRadialMap(const ResolvedLevels& resolved) {
+    if (resolved.perAtom.empty())
+    {
+        return RadialMap::kMurrayHandyLaming;
+    }
+
+    const RadialMap map = resolved.catalog[resolved.perAtom.front()].radialMap;
+
+    for (const std::size_t index : resolved.perAtom)
+    {
+        if (resolved.catalog[index].radialMap != map)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+    }
+
+    return map;
 }
 
 } // namespace excgrid::internal

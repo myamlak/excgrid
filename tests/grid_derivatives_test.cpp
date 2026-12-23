@@ -391,6 +391,62 @@ TEST(GridDerivativeProviderTest, FirstOrderAgreesWithTheDirectComputation) {
     EXPECT_EQ(visited, FlatCount(geometry, *basis));
 }
 
+TEST(GridDerivativeProviderTest, DistancePartitionAgreesWithTheDirectComputation) {
+    const Geometry geometry = Triatomic();
+    GridParams params = BlockParams();
+    params.partition = excgrid::PartitionKind::kDistanceSsf;
+    const std::size_t width = 3U * geometry.atoms.size();
+
+    const excgrid::Result<GridBasis> basis = MakeGridBasis(params);
+    ASSERT_TRUE(basis.has_value());
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, params, DerivativeOrder::kSecond);
+    ASSERT_TRUE(provider.has_value());
+
+    const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kSecond,
+                                              params.partition);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives reference;
+
+    std::size_t visited = 0;
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+        ASSERT_EQ(provider->Evaluate(block, request, buffers.View(block)), DerivativeStatus::kOk);
+
+        for (std::size_t index = 0; index < block.pointCount; ++index)
+        {
+            const PointId id = Identify(geometry, *basis, block, index);
+            EvaluatePointWeight(geometry, *basis, id, scratch, reference);
+
+            const double* weightFirst = buffers.weightFirst.data() + index * width;
+            for (std::size_t column = 0; column < width; ++column)
+            {
+                EXPECT_EQ(weightFirst[column], reference.first[column])
+                    << "coordinate " << column << " of point " << index;
+            }
+
+            const double* weightSecond = buffers.weightSecond.data() + index * width * width;
+            for (std::size_t entry = 0; entry < width * width; ++entry)
+            {
+                EXPECT_EQ(weightSecond[entry], reference.second[entry])
+                    << "point " << index << " entry " << entry;
+            }
+
+            EXPECT_NEAR(reference.value, block.weights[index],
+                        1e-12 * (1.0 + std::abs(block.weights[index])))
+                << "point " << index;
+            ++visited;
+        }
+    }
+
+    EXPECT_EQ(visited, grid->TotalPointCount());
+}
+
 // Coordinate half is identically zero; the weight half is the pass's matrix, mirrored.
 TEST(GridDerivativeProviderTest, SecondOrderAgreesWithTheDirectComputation) {
     const Geometry geometry = Triatomic();
@@ -828,6 +884,66 @@ TEST(GridDerivativeProviderTest, ProviderWithLevelsAgreesWithTheDirectComputatio
                         << "point " << index << " of a block";
                 }
             }
+
+            const double* weight = buffers.weightFirst.data() + index * width;
+            for (std::size_t column = 0; column < width; ++column)
+            {
+                EXPECT_EQ(weight[column], reference.first[column])
+                    << "coordinate " << column << " of point " << index;
+            }
+
+            EXPECT_NEAR(reference.value, block.weights[index],
+                        1e-12 * (1.0 + std::abs(block.weights[index])))
+                << "point " << index;
+            ++visited;
+        }
+    }
+
+    EXPECT_EQ(visited, grid->TotalPointCount());
+}
+
+TEST(GridDerivativeProviderTest, ProviderWithM4LevelAgreesWithTheDirectComputation) {
+    const Geometry geometry = Triatomic();
+    GridParams params = BlockParams();
+    params.partition = excgrid::PartitionKind::kDistanceSsf;
+    const std::size_t width = 3U * geometry.atoms.size();
+
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {excgrid::GridLevelDefinition{2, 20, 14, "m4", {},
+                                      excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params, levels);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<BlockGridDerivativeProvider> provider =
+        BlockGridDerivativeProvider::Create(geometry, params, levels, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    auto radial = excgrid::RadialGrid::Create(20, params.alpha, params.radialExponent,
+                                              excgrid::RadialMap::kTreutlerAhlrichsM4);
+    auto angular = excgrid::AngularGrid::Create(14);
+    ASSERT_TRUE(radial.has_value());
+    ASSERT_TRUE(angular.has_value());
+    const GridBasis basis{*radial, *angular};
+
+    const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
+    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst,
+                                              params.partition);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives reference;
+
+    std::size_t visited = 0;
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+        ASSERT_EQ(provider->Evaluate(block, request, buffers.View(block)), DerivativeStatus::kOk);
+
+        for (std::size_t index = 0; index < block.pointCount; ++index)
+        {
+            const PointId id = Identify(geometry, basis, block, index);
+            EvaluatePointWeight(geometry, basis, id, scratch, reference);
 
             const double* weight = buffers.weightFirst.data() + index * width;
             for (std::size_t column = 0; column < width; ++column)

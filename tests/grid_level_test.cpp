@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -148,6 +149,79 @@ TEST(GridLevelTest, AMixedLevelHonoursEachAtom) {
 
     EXPECT_GT(atom0, 0u);
     EXPECT_LE(atom0, 75u * 50u);
+}
+
+
+TEST(GridLevelTest, TheBuildRecordCarriesThePartitionAndRadialMap) {
+    const excgrid::Geometry geometry = Water();
+
+    const auto legacy = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(legacy.has_value());
+    EXPECT_EQ(legacy->BuildRecord().partition, excgrid::PartitionKind::kRadiusSumSsf);
+    EXPECT_EQ(legacy->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
+
+    excgrid::GridParams params;
+    params.partition = excgrid::PartitionKind::kDistanceSsf;
+    const auto distance = excgrid::BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(distance.has_value());
+    EXPECT_EQ(distance->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
+    EXPECT_EQ(distance->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
+
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {excgrid::GridLevelDefinition{2, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+    const auto mapped = excgrid::BlockGrid::Create(geometry, params, levels);
+    ASSERT_TRUE(mapped.has_value());
+    EXPECT_EQ(mapped->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
+    EXPECT_EQ(mapped->BuildRecord().radialMap, excgrid::RadialMap::kTreutlerAhlrichsM4);
+
+    // Every retained point of atom 0 lies on one of the M4 radial shells.
+    auto radial = excgrid::RadialGrid::Create(30, 0.5, 2,
+                                              excgrid::RadialMap::kTreutlerAhlrichsM4);
+    ASSERT_TRUE(radial.has_value());
+    std::size_t atom0Points = 0;
+
+    for (const excgrid::Block& block : mapped->Blocks())
+    {
+        for (std::size_t p = 0; p < block.pointCount; ++p)
+        {
+            if (block.atomIndex[p] != 0)
+            {
+                continue;
+            }
+
+            const std::array<double, 3>& center = geometry.atoms[0].position;
+            const double dx = block.points[p][0] - center[0];
+            const double dy = block.points[p][1] - center[1];
+            const double dz = block.points[p][2] - center[2];
+            const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            double gap = std::numeric_limits<double>::infinity();
+
+            for (const double shell : radial->Points())
+            {
+                gap = std::min(gap, std::abs(distance - shell));
+            }
+
+            EXPECT_LE(gap, 1e-12) << "atom 0 point " << p;
+            ++atom0Points;
+        }
+    }
+
+    EXPECT_GT(atom0Points, 0u);
+}
+
+TEST(GridLevelTest, MixedRadialMapsAreRefused) {
+    const excgrid::Geometry geometry = Water();
+    const std::array<excgrid::GridLevelDefinition, 2> definitions = {
+        {excgrid::GridLevelDefinition{2, 30, 14, "mhl", {}, excgrid::RadialMap::kMurrayHandyLaming},
+         excgrid::GridLevelDefinition{3, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 3}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+
+    const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
+    ASSERT_FALSE(grid.has_value());
+    EXPECT_EQ(grid.error(), excgrid::ErrorCode::kInvalidArgument);
 }
 
 } // namespace

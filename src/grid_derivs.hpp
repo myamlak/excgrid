@@ -29,7 +29,9 @@ struct SwitchValue {
 };
 
 /// Evaluates the switch and its derivatives.
-/// \param mu The switch argument, (r_c - r_d) / (rad_c + rad_d).
+/// \param mu The switch argument: (r_c - r_d) / (rad_c + rad_d) for the
+///        radius-sum partition, or nu = mu_ab + k_ab (1 - mu_ab^2) with
+///        mu_ab = (r_c - r_d) / R_cd for the distance partition.
 [[nodiscard]] SwitchValue SsfSwitch(double mu) noexcept;
 
 /// The Bragg-Slater covalent radius of an element, in Bohr.
@@ -47,6 +49,7 @@ enum class DerivativeOrder {
 struct DerivativeScratch {
     std::size_t atomCount = 0; ///< N: atoms in the geometry.
     DerivativeOrder order = DerivativeOrder::kFirst; ///< Which orders to build.
+    PartitionKind partition = PartitionKind::kRadiusSumSsf; ///< The partition differentiated.
 
     std::vector<double> radius; ///< N: Bragg-Slater radius per atom, Bohr.
     std::vector<double> distance; ///< N: |point - atom|.
@@ -71,19 +74,36 @@ struct DerivativeScratch {
     std::vector<double> prefix; ///< N + 1: running product of switchValue.
     std::vector<double> suffix; ///< N + 1: the same, from the far end.
 
+    // The distance-partition pass.  These stay empty for the radius-sum
+    // partition, so that partition's footprint and evaluation are unchanged.
+    std::vector<double> sqrtRadius; ///< N: sqrt(Bragg-Slater radius).
+    std::vector<double> nucSumFirst; ///< 3N: raw sum gradient wrt nuclear coordinates.
+    std::vector<double> nucOwnFirst; ///< 3N: raw owner gradient wrt nuclear coordinates.
+    std::vector<double> factorGradient; ///< 9N: one switch factor's local 3-atom gradient.
+    std::vector<double> ownSecond; ///< (3N)^2: raw owner Hessian, second order only.
+
     /// The scratch's whole footprint, in doubles.
     [[nodiscard]] std::size_t DoubleCount() const noexcept;
 
     /// The scratch's footprint per point, in doubles, excluding the O(N^2)
-    /// output the caller owns.
-    [[nodiscard]] static std::size_t PerPointDoubles(std::size_t atomCount) noexcept;
+    /// output the caller owns.  \p partition and \p order select the formula;
+    /// the defaults are the radius-sum first-order pass.
+    [[nodiscard]] static std::size_t PerPointDoubles(
+        std::size_t atomCount,
+        PartitionKind partition = PartitionKind::kRadiusSumSsf,
+        DerivativeOrder order = DerivativeOrder::kFirst) noexcept;
 };
 
 /// Builds the scratch for a geometry, with the radii resolved once.
+/// \param geometry The molecule.
+/// \param order Which derivative orders the pass will build.
+/// \param partition The partition to differentiate.
 /// \returns The scratch, or kMissingBraggSlaterRadius for an atom the radius
-/// table does not carry.
-[[nodiscard]] Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry,
-                                                              DerivativeOrder order);
+/// table does not carry, or kInvalidArgument for an unknown partition.
+[[nodiscard]] Result<DerivativeScratch> MakeDerivativeScratch(
+    const Geometry& geometry,
+    DerivativeOrder order,
+    PartitionKind partition = PartitionKind::kRadiusSumSsf);
 
 /// One point's weight and its derivatives with respect to the nuclear
 /// coordinates.

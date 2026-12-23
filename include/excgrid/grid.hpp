@@ -32,20 +32,26 @@ namespace excgrid {
 #pragma warning(disable : 4251)
 #endif
 
-/// A radial quadrature for the atomic radial coordinate: the Murray-Handy-Laming
-/// substitution (Mol. Phys. 78 (1993) 997) with Euler-Maclaurin trapezoidal
-/// points, r(q) = alpha * (q / (1 - q))^m at q_i = i / N, N = pointCount + 1.
+/// A radial quadrature for the atomic radial coordinate: either the
+/// Murray-Handy-Laming substitution (Mol. Phys. 78 (1993) 997) with
+/// Euler-Maclaurin trapezoidal points, r(q) = alpha * (q / (1 - q))^m at
+/// q_i = i / (pointCount + 1), or the Treutler-Ahlrichs M4 mapping
+/// (J. Chem. Phys. 102 (1995) 346) at unit scale.
 /// \ingroup excgrid-grid
 class EXCGRID_GRID_EXPORT RadialGrid {
 public:
     /// Creates the quadrature.
-    /// \param pointCount Radial points; the outermost lies at alpha * pointCount^m.
-    /// \param alpha Length scale of the mapping (Bohr).
-    /// \param exponent The mapping exponent m; 2 is the standard choice.
-    /// \returns The grid, or kInvalidArgument for a zero point count or exponent.
+    /// \param pointCount Radial points.
+    /// \param alpha Length scale of the MHL mapping (Bohr); unused by M4.
+    /// \param exponent The MHL mapping exponent m; 2 is the standard choice;
+    ///        unused by M4.
+    /// \param map The radial map.
+    /// \returns The grid, or kInvalidArgument for a zero point count, a zero
+    ///          MHL exponent, or an unknown map.
     static Result<RadialGrid> Create(std::size_t pointCount,
                                      double alpha,
-                                     std::size_t exponent = 2);
+                                     std::size_t exponent = 2,
+                                     RadialMap map = RadialMap::kMurrayHandyLaming);
 
     /// The radial point count.
     /// \returns The point count.
@@ -137,6 +143,7 @@ struct GridParams {
     std::size_t radialExponent = 2; ///< The MHL mapping exponent m.
     double trimWeight = 1e-15; ///< Points with |weight| below this are dropped.
     std::size_t blockTarget = 1024; ///< Spatial re-batching target (points per block).
+    PartitionKind partition = PartitionKind::kRadiusSumSsf; ///< The atom partition.
 };
 
 /// One spatial block: the parallel and cache unit every consumer walks.  Points
@@ -186,6 +193,8 @@ struct GridBuildRecord {
     std::size_t totalRetainedPoints = 0; ///< Points in the final grid.
     std::size_t blockTarget = 0;         ///< The re-batching target the build used.
     double trimWeight = 0.0;             ///< The weight threshold the build used.
+    PartitionKind partition = PartitionKind::kRadiusSumSsf; ///< The atom partition used.
+    RadialMap radialMap = RadialMap::kMurrayHandyLaming;    ///< The radial map used.
     bool usedCustomAngularRule = false;  ///< True for the AngularRuleView overloads.
     std::string angularRuleName;         ///< Empty: no stable rule name is supplied.
 };
@@ -220,11 +229,13 @@ public:
                                     const AngularRuleView& rule);
 
     /// Builds the grid from a resolved level set: each atom's level selects
-    /// its radial and angular point counts, the common parameters stay
-    /// GridParams'.  An empty assignment span means the legacy level for every
-    /// atom; the legacy definition is kLegacyGridLevelDefinition.  An explicit
-    /// assignment must name exactly one entry per atom with no duplicates and
-    /// no out-of-range indices.
+    /// its radial map and its radial and angular point counts, the common
+    /// parameters stay GridParams'.  An empty assignment span means the legacy
+    /// level for every atom; the legacy definition is
+    /// kLegacyGridLevelDefinition.  An explicit assignment must name exactly
+    /// one entry per atom with no duplicates and no out-of-range indices.  All
+    /// used levels must share one RadialMap; a mixed map is refused with
+    /// kInvalidArgument.
     ///
     /// The existing Create overloads keep their own code path; this one shares
     /// the same per-atom construction, trimming and re-batching, so the point

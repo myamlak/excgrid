@@ -1,6 +1,7 @@
 
 #include "excgrid/grid.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -166,6 +167,103 @@ double ReferenceOwnerWeight(const std::array<double, 3>& point,
     return total > 0.0 ? raw[owner] / total : raw[owner];
 }
 
+// The unrestricted distance-denominator reference: mu = (r_a - r_b) / R_ab
+// with the Treutler-Ahlrichs adjustment and the SSF switch, normalized over
+// every atom with no locality pruning or near-nucleus shortcut.
+double ReferenceDistanceOwnerWeight(const std::array<double, 3>& point,
+                                    const excgrid::Geometry& geometry,
+                                    std::size_t owner) {
+    const std::size_t atomCount = geometry.atoms.size();
+    std::vector<double> distance(atomCount);
+    std::vector<double> radius(atomCount);
+
+    for (std::size_t a = 0; a < atomCount; ++a)
+    {
+        const double dx = point[0] - geometry.atoms[a].position[0];
+        const double dy = point[1] - geometry.atoms[a].position[1];
+        const double dz = point[2] - geometry.atoms[a].position[2];
+        distance[a] = std::sqrt(dx * dx + dy * dy + dz * dz);
+        radius[a] = RadiusOf(geometry.atoms[a].atomicNumber);
+    }
+
+    std::vector<double> raw(atomCount, 1.0);
+
+    for (std::size_t a = 0; a < atomCount; ++a)
+    {
+        double weight = 1.0;
+
+        for (std::size_t b = 0; b < atomCount; ++b)
+        {
+            if (b == a)
+            {
+                continue;
+            }
+
+            const std::array<double, 3>& ca = geometry.atoms[a].position;
+            const std::array<double, 3>& cb = geometry.atoms[b].position;
+            const double dx = ca[0] - cb[0];
+            const double dy = ca[1] - cb[1];
+            const double dz = ca[2] - cb[2];
+            const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            const double mu = pairDistance > 0.0 ? (distance[a] - distance[b]) / pairDistance : 0.0;
+            const double denominator = 4.0 * std::sqrt(radius[a] * radius[b]);
+            const double k = denominator > 0.0
+                                  ? std::clamp((radius[b] - radius[a]) / denominator, -0.5, 0.5)
+                                  : 0.0;
+            const double nu = mu + k * (1.0 - mu * mu);
+            weight *= Switch(nu);
+
+            if (weight == 0.0)
+            {
+                break;
+            }
+        }
+
+        raw[a] = weight;
+    }
+
+    double total = 0.0;
+
+    for (const double weight : raw)
+    {
+        total += weight;
+    }
+
+    return total > 0.0 ? raw[owner] / total : raw[owner];
+}
+
+excgrid::Geometry Methane() {
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({6, {0.0, 0.0, 0.0}});
+    constexpr double component = 1.09 * 1.8897261246257702 / 1.7320508075688772;
+    geometry.atoms.push_back({1, {component, component, component}});
+    geometry.atoms.push_back({1, {component, -component, -component}});
+    geometry.atoms.push_back({1, {-component, component, -component}});
+    geometry.atoms.push_back({1, {-component, -component, component}});
+
+    return geometry;
+}
+
+excgrid::Geometry Butane() {
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({6, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({6, {2.6, 1.3, 0.0}});
+    geometry.atoms.push_back({6, {5.2, 0.0, 0.0}});
+    geometry.atoms.push_back({6, {7.8, 1.3, 0.0}});
+    geometry.atoms.push_back({1, {-1.2, 1.4, 0.5}});
+    geometry.atoms.push_back({1, {-1.2, -1.4, 0.5}});
+    geometry.atoms.push_back({1, {-1.4, 0.0, -0.9}});
+    geometry.atoms.push_back({1, {1.3, 3.2, 0.6}});
+    geometry.atoms.push_back({1, {1.3, 3.2, -0.6}});
+    geometry.atoms.push_back({1, {3.9, -1.9, 0.6}});
+    geometry.atoms.push_back({1, {3.9, -1.9, -0.6}});
+    geometry.atoms.push_back({1, {9.0, 2.7, 0.5}});
+    geometry.atoms.push_back({1, {9.0, 0.0, -0.7}});
+    geometry.atoms.push_back({1, {9.0, 2.7, -1.0}});
+
+    return geometry;
+}
+
 double QuadratureWeight(const excgrid::Block& block,
                         std::size_t index,
                         const excgrid::Geometry& geometry,
@@ -302,6 +400,79 @@ TEST(BlockGridPartitionTest, OwnerWeightMatchesThePairwiseReference) {
 
     EXPECT_GT(checked, 20000u);
     EXPECT_GT(nonzero, 20000u);
+}
+
+
+TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) {
+    struct Case {
+        excgrid::Geometry geometry;
+        std::size_t radialPoints;
+        std::size_t angularPoints;
+        const char* label;
+    };
+
+    std::vector<Case> cases;
+    cases.push_back({Methane(), 20, 26, "methane"});
+    cases.push_back({Butane(), 15, 14, "butane"});
+    cases.push_back({Chain(50), 12, 14, "50-atom chain"});
+
+    std::size_t checked = 0;
+    std::size_t nonzero = 0;
+    double largestGap = 0.0;
+
+    for (const Case& entry : cases)
+    {
+        excgrid::GridParams params;
+        params.radialPoints = entry.radialPoints;
+        params.angularPoints = entry.angularPoints;
+        params.partition = excgrid::PartitionKind::kDistanceSsf;
+
+        auto grid = excgrid::BlockGrid::Create(entry.geometry, params);
+        ASSERT_TRUE(grid.has_value()) << entry.label;
+        ASSERT_EQ(grid->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
+        ASSERT_EQ(grid->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
+        ASSERT_GT(grid->TotalPointCount(), 0u);
+
+        auto radial = excgrid::RadialGrid::Create(params.radialPoints, params.alpha,
+                                                  params.radialExponent);
+        auto angular = excgrid::AngularGrid::Create(params.angularPoints);
+        ASSERT_TRUE(radial.has_value());
+        ASSERT_TRUE(angular.has_value());
+
+        for (const excgrid::Block& block : grid->Blocks())
+        {
+            ASSERT_EQ(block.pointCount, block.weights.size());
+            ASSERT_EQ(block.pointCount, block.atomIndex.size());
+
+            for (std::size_t index = 0; index < block.pointCount; ++index)
+            {
+                const double quadrature =
+                    QuadratureWeight(block, index, entry.geometry, *radial, *angular);
+                const double extracted = block.weights[index] / quadrature;
+                const double reference =
+                    ReferenceDistanceOwnerWeight(block.points[index], entry.geometry,
+                                                 block.atomIndex[index]);
+                const double scale = std::max(std::abs(reference), 1e-300);
+                const double gap = std::abs(extracted - reference) / scale;
+                largestGap = std::max(largestGap, gap);
+
+                ASSERT_GT(quadrature, 0.0);
+                EXPECT_LE(gap, 1e-15)
+                    << entry.label << " atom=" << block.atomIndex[index] << " point=" << index
+                    << " extracted=" << extracted << " reference=" << reference;
+                ++checked;
+
+                if (reference > 0.0)
+                {
+                    ++nonzero;
+                }
+            }
+        }
+    }
+
+    EXPECT_GT(checked, 10000u);
+    EXPECT_GT(nonzero, 10000u);
+    EXPECT_LE(largestGap, 1e-15);
 }
 
 } // namespace

@@ -167,7 +167,8 @@ excgrid::Geometry Displaced(const excgrid::Geometry& geometry,
 void CheckFirstDerivativesAgainstDifference(const excgrid::Geometry& geometry,
                                             const PointCase& pointCase,
                                             DerivativeScratch& scratch,
-                                            PointWeightDerivatives& out) {
+                                            PointWeightDerivatives& out,
+                                            bool allowPlateau = false) {
     const std::size_t atomCount = geometry.atoms.size();
     const double analyticValue = WeightAt(geometry, pointCase, scratch, out);
     const std::vector<double> analytic = out.first;
@@ -195,8 +196,12 @@ void CheckFirstDerivativesAgainstDifference(const excgrid::Geometry& geometry,
         }
     }
 
-    // Guard against a vacuous pass: the fixture must have live pairs.
-    EXPECT_GT(largest, 1e-3) << pointCase.label << " has no live pair";
+    // Guard against a vacuous pass: the fixture must have live pairs, except
+    // where the test deliberately includes a plateau point.
+    if (!allowPlateau)
+    {
+        EXPECT_GT(largest, 1e-3) << pointCase.label << " has no live pair";
+    }
 }
 
 /// Four evaluations at two steps; `scale` is the magnitude the difference's round-off rides on.
@@ -998,10 +1003,12 @@ TEST(GridDerivSecondTest, CoordinateSecondDerivativeIsExactlyZero) {
 // Diagonal entries against a second difference, mixed against a four-corner cross; both fixtures.
 void CheckOnePointHessian(const std::string& label,
                           const excgrid::Geometry& geometry,
-                          const GridBasis& basis) {
+                          const GridBasis& basis,
+                          excgrid::PartitionKind partition =
+                              excgrid::PartitionKind::kRadiusSumSsf) {
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
-    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond);
+    auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond, partition);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
@@ -1942,6 +1949,165 @@ TEST(GridDerivSecondTest, ASymmetricFixtureKeepsItsAtomOrderUnderADisplacement) 
     }
 
     EXPECT_EQ(displaced, 6u * 3u * geometry.atoms.size());
+}
+
+
+TEST(GridDerivPairTest, DistancePartitionOneAtomWeightIsOneWithZeroDerivative) {
+    const excgrid::Geometry geometry = SingleAtom();
+    auto scratchValue =
+        MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
+                              excgrid::PartitionKind::kDistanceSsf);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives out;
+
+    for (const PointCase& pointCase :
+         std::vector<PointCase>{{0, {0.0, 0.0, 1.0}, "one atom"}, {0, {2.5, 1.0, -0.5}, "far out"}})
+    {
+        const double weight = WeightAt(geometry, pointCase, scratch, out);
+
+        EXPECT_DOUBLE_EQ(weight, 1.0) << pointCase.label;
+        ASSERT_EQ(out.first.size(), 3u);
+
+        for (const double entry : out.first)
+        {
+            EXPECT_EQ(entry, 0.0) << pointCase.label;
+        }
+    }
+}
+
+TEST(GridDerivPairTest, DistancePartitionWeightDerivativeMatchesCentralDifference) {
+    for (const excgrid::Geometry& geometry : {HydrogenPair(), JitteredPair()})
+    {
+        auto scratchValue =
+            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
+                                  excgrid::PartitionKind::kDistanceSsf);
+        ASSERT_TRUE(scratchValue.has_value());
+        DerivativeScratch& scratch = *scratchValue;
+        PointWeightDerivatives out;
+
+        for (const PointCase& pointCase : PairPointCases())
+        {
+            CheckFirstDerivativesAgainstDifference(geometry, pointCase, scratch, out, true);
+        }
+    }
+
+    // The hetero pair's point offsets are relative to its own internuclear
+    // separation, so it uses the live cases from the radius-sum test.
+    const excgrid::Geometry hetero = CarbonOxygen();
+    auto scratchValue = MakeDerivativeScratch(hetero, DerivativeOrder::kFirst,
+                                              excgrid::PartitionKind::kDistanceSsf);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives out;
+
+    for (const PointCase& pointCase : std::vector<PointCase>{
+             {0, {0.0, 0.0, 0.9}, "carbon side, toward oxygen"},
+             {0, {0.0, 0.0, 1.6}, "carbon side, inside the window"},
+             {1, {0.0, 0.0, -0.9}, "oxygen side, toward carbon"},
+         })
+    {
+        CheckFirstDerivativesAgainstDifference(hetero, pointCase, scratch, out);
+    }
+}
+
+TEST(GridDerivPairTest, DistancePartitionHeteroatomPointSeesDistanceTerms) {
+    // At an off-axis point of a heteroatom pair the weight moves with the
+    // internuclear distance as well as the two point distances; the direct
+    // difference includes all three and has non-zero analytic entries.
+    const excgrid::Geometry geometry = CarbonOxygen();
+    auto scratchValue =
+        MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
+                              excgrid::PartitionKind::kDistanceSsf);
+    ASSERT_TRUE(scratchValue.has_value());
+    DerivativeScratch& scratch = *scratchValue;
+    PointWeightDerivatives out;
+
+    for (const PointCase& pointCase : std::vector<PointCase>{
+             {0, {1.1, 0.3, 0.8}, "off axis toward oxygen"},
+             {1, {-0.7, 0.4, -0.9}, "off axis on oxygen"},
+         })
+    {
+        const double weight = WeightAt(geometry, pointCase, scratch, out);
+        EXPECT_GT(weight, 0.0);
+        EXPECT_LT(weight, 1.0);
+        CheckFirstDerivativesAgainstDifference(geometry, pointCase, scratch, out);
+    }
+}
+
+TEST(GridDerivPairTest, DistancePartitionDerivativeSumsToZeroOverAtoms) {
+    for (const excgrid::Geometry& geometry : {HydrogenPair(), CarbonOxygen()})
+    {
+        auto scratchValue =
+            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
+                                  excgrid::PartitionKind::kDistanceSsf);
+        ASSERT_TRUE(scratchValue.has_value());
+        DerivativeScratch& scratch = *scratchValue;
+        PointWeightDerivatives out;
+
+        for (const PointCase& pointCase : PairPointCases())
+        {
+            EvaluatePartitionWeight(
+                geometry, AttachedPoint(geometry, pointCase), pointCase.owner, scratch, out);
+
+            for (std::size_t component = 0; component < 3; ++component)
+            {
+                double sum = 0.0;
+
+                for (std::size_t atom = 0; atom < geometry.atoms.size(); ++atom)
+                {
+                    sum += out.first[3 * atom + component];
+                }
+
+                EXPECT_NEAR(sum, 0.0, 1e-12) << pointCase.label << " component " << component;
+            }
+        }
+    }
+}
+
+TEST(GridDerivSecondTest, DistancePartitionTwoAtomOnePointSecondDerivativeMatchesCentralDifference) {
+    excgrid::GridParams params;
+    params.radialPoints = 8;
+    params.angularPoints = 6;
+    auto basis = MakeGridBasis(params);
+    ASSERT_TRUE(basis.has_value());
+
+    CheckOnePointHessian("the distance-partition collinear pair", HydrogenPair(), *basis,
+                         excgrid::PartitionKind::kDistanceSsf);
+    CheckOnePointHessian("the distance-partition heteroatom pair", CarbonOxygen(), *basis,
+                         excgrid::PartitionKind::kDistanceSsf);
+    CheckOnePointHessian("the distance-partition jittered pair", JitteredPair(), *basis,
+                         excgrid::PartitionKind::kDistanceSsf);
+}
+
+
+TEST(GridDerivPairTest, DistancePartitionWeightsSumToOne) {
+    for (const excgrid::Geometry& geometry : {HydrogenPair(), CarbonOxygen()})
+    {
+        auto scratchValue =
+            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
+                                  excgrid::PartitionKind::kDistanceSsf);
+        ASSERT_TRUE(scratchValue.has_value());
+        DerivativeScratch& scratch = *scratchValue;
+        PointWeightDerivatives out;
+
+        for (const std::array<double, 3>& point : {std::array<double, 3>{0.3, 0.2, 0.4},
+                                                   std::array<double, 3>{1.1, -0.5, 0.3},
+                                                   std::array<double, 3>{0.0, 0.0, 0.9}})
+        {
+            double sum = 0.0;
+
+            for (std::size_t owner = 0; owner < geometry.atoms.size(); ++owner)
+            {
+                EvaluatePartitionWeight(geometry, point, owner, scratch, out);
+                EXPECT_GE(out.value, 0.0);
+                EXPECT_LE(out.value, 1.0);
+                sum += out.value;
+            }
+
+            EXPECT_NEAR(sum, 1.0, 1e-13) << point[0] << " " << point[1] << " " << point[2];
+        }
+    }
 }
 
 } // namespace
