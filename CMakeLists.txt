@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.33.0 LANGUAGES CXX)
+project(excgrid VERSION 0.34.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -297,6 +297,41 @@ endif()
 # additional contraction guarantee (owner decision 2026-12-03; see the
 # numeric-contract record).
 function(excgrid_set_fp_contract_off target)
+    # Unsafe floating-point flags from a parent project would defeat the
+    # per-target contraction pin and the Boys fast-exponential assumptions.
+    # Refuse them for every first-party configure, whatever the build type.
+    set(_excgrid_unsafe_fp_flags
+        "-ffast-math"
+        "-Ofast"
+        "-funsafe-math-optimizations"
+        "-fassociative-math"
+        "/fp:fast")
+    set(_excgrid_checked_flag_vars CMAKE_CXX_FLAGS)
+    if(CMAKE_BUILD_TYPE)
+        string(TOUPPER "${CMAKE_BUILD_TYPE}" _excgrid_build_upper)
+        list(APPEND _excgrid_checked_flag_vars "CMAKE_CXX_FLAGS_${_excgrid_build_upper}")
+    endif()
+    if(CMAKE_CONFIGURATION_TYPES)
+        foreach(_excgrid_config IN LISTS CMAKE_CONFIGURATION_TYPES)
+            string(TOUPPER "${_excgrid_config}" _excgrid_config_upper)
+            list(APPEND _excgrid_checked_flag_vars
+                "CMAKE_CXX_FLAGS_${_excgrid_config_upper}")
+        endforeach()
+    endif()
+    list(REMOVE_DUPLICATES _excgrid_checked_flag_vars)
+    foreach(_excgrid_flag_var IN LISTS _excgrid_checked_flag_vars)
+        if(NOT DEFINED ${_excgrid_flag_var})
+            continue()
+        endif()
+        set(_excgrid_flag_text "${${_excgrid_flag_var}}")
+        foreach(_excgrid_unsafe_flag IN LISTS _excgrid_unsafe_fp_flags)
+            if(_excgrid_flag_text MATCHES "(^|[ \t;])${_excgrid_unsafe_flag}([ \t;]|$)")
+                message(FATAL_ERROR
+                    "excgrid: ${_excgrid_flag_var} contains ${_excgrid_unsafe_flag}; "
+                    "remove unsafe floating-point flags from the parent build")
+            endif()
+        endforeach()
+    endforeach()
     # The state string carries no parentheses: CMake drops a definition whose
     # value contains them, with a warning in every consumer configure.  The
     # mechanism behind the state is the option beside it and the build record.
