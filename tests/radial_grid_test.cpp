@@ -2,6 +2,7 @@
 #include "excgrid/grid.hpp"
 
 #include <cmath>
+#include <numbers>
 #include <gtest/gtest.h>
 
 namespace {
@@ -41,6 +42,64 @@ TEST(RadialGridTest, IntegratesExponential) {
 TEST(RadialGridTest, RejectsZeroSize) {
     EXPECT_FALSE(excgrid::RadialGrid::Create(0, 0.5).has_value());
     EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 0).has_value());
+    EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 2, static_cast<excgrid::RadialMap>(7))
+                     .has_value());
+}
+
+TEST(RadialGridTest, TreutlerAhlrichsM4ShapeAndOrder) {
+    auto grid = excgrid::RadialGrid::Create(75, 0.5, 2, excgrid::RadialMap::kTreutlerAhlrichsM4);
+
+    ASSERT_TRUE(grid.has_value());
+    ASSERT_EQ(grid->Size(), 75u);
+
+    for (std::size_t i = 0; i < grid->Size(); ++i)
+    {
+        EXPECT_GT(grid->Points()[i], 0.0);
+        EXPECT_GT(grid->Weights()[i], 0.0);
+
+        if (i > 0)
+        {
+            EXPECT_GT(grid->Points()[i], grid->Points()[i - 1]);
+        }
+    }
+
+    // The outermost and innermost radial points follow the closed form,
+    // evaluated in the stable half-angle variables.
+    const auto radialAt = [](double theta) {
+        const double sinHalf = std::sin(0.5 * theta);
+        const double cosHalf = std::cos(0.5 * theta);
+        const double onePlusX = 2.0 * cosHalf * cosHalf;
+        const double logTerm = -2.0 * std::log(sinHalf);
+
+        return std::pow(onePlusX, 0.6) * logTerm / std::log(2.0);
+    };
+    const double outerR = radialAt(std::numbers::pi / 76.0);
+    EXPECT_NEAR(grid->Points().back(), outerR, 1e-13 * outerR);
+    const double innerR = radialAt(std::numbers::pi * 75.0 / 76.0);
+    EXPECT_NEAR(grid->Points().front(), innerR, 1e-13 * innerR);
+}
+
+TEST(RadialGridTest, TreutlerAhlrichsM4IntegratesOneCentreGaussians) {
+    // Unit-scale M4 at 75 points over a wide exponent range.  The angular
+    // part of an s Gaussian integrates exactly to 4 pi, so the radial sum
+    // 4 pi sum_i w_i r_i^2 exp(-a r_i^2) approximates (pi/a)^(3/2).
+    auto grid = excgrid::RadialGrid::Create(75, 0.5, 2, excgrid::RadialMap::kTreutlerAhlrichsM4);
+    ASSERT_TRUE(grid.has_value());
+
+    for (const double exponent : {0.15, 0.3, 1.0, 10.0, 100.0, 300.0, 903.17, 1200.0})
+    {
+        double sum = 0.0;
+
+        for (std::size_t i = 0; i < grid->Size(); ++i)
+        {
+            const double r = grid->Points()[i];
+            sum += grid->Weights()[i] * r * r * std::exp(-exponent * r * r);
+        }
+
+        const double radial = sum * 4.0 * std::numbers::pi;
+        const double exact = std::pow(std::numbers::pi / exponent, 1.5);
+        EXPECT_LE(std::abs(radial - exact), 1e-10 * exact) << "exponent " << exponent;
+    }
 }
 
 } // namespace

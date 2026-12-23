@@ -14,6 +14,20 @@ namespace excgrid {
 /// \ingroup excgrid-grid
 using GridLevelId = std::uint16_t;
 
+/// The radial map a grid level uses to place its radial points.
+/// \ingroup excgrid-grid
+enum class RadialMap : std::uint8_t {
+    kMurrayHandyLaming = 0,  ///< The Murray-Handy-Laming map, r = alpha (q/(1-q))^m.
+    kTreutlerAhlrichsM4 = 1, ///< The Treutler-Ahlrichs M4 map, unit scale.
+};
+
+/// The atom partition used to combine the atomic sub-grids.
+/// \ingroup excgrid-grid
+enum class PartitionKind : std::uint8_t {
+    kRadiusSumSsf = 0, ///< The pre-0.35 radius-sum denominator, kept for old records.
+    kDistanceSsf = 1,  ///< The internuclear distance denominator with Treutler adjustment.
+};
+
 /// The legacy level: 75 radial points by 302 Lebedev angular points — the
 /// point grid every consumer has always received.
 /// \ingroup excgrid-grid
@@ -55,6 +69,8 @@ struct GridLevelDefinition {
     /// Lebedev sizes, and have angularPoints as its maximum count.  The spans
     /// must outlive the build or provider call that reads them.
     std::span<const AngularRegion> pruning = {};
+    /// The radial map for this level's shells.
+    RadialMap radialMap = RadialMap::kMurrayHandyLaming;
 };
 
 /// One atom's level assignment.

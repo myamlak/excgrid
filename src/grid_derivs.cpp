@@ -94,19 +94,47 @@ std::size_t DerivativeScratch::DoubleCount() const noexcept {
     return radius.capacity() + distance.capacity() + lo.capacity() + hi.capacity() + u.capacity() +
            sumFirst.capacity() + ownFirst.capacity() + gradient.capacity() + chain.capacity() +
            member.capacity() + active.capacity() + mark.capacity() + switchValue.capacity() +
-           switchFirst.capacity() + switchSecond.capacity() + prefix.capacity() + suffix.capacity();
+           switchFirst.capacity() + switchSecond.capacity() + prefix.capacity() + suffix.capacity() +
+           sqrtRadius.capacity() + nucSumFirst.capacity() + nucOwnFirst.capacity() +
+           factorGradient.capacity() + ownSecond.capacity();
 }
 
-std::size_t DerivativeScratch::PerPointDoubles(std::size_t atomCount) noexcept {
+std::size_t DerivativeScratch::PerPointDoubles(std::size_t atomCount,
+                                               PartitionKind partition,
+                                               DerivativeOrder order) noexcept {
     // Thirteen N-sized slots, the 3N unit vector and 3N chain, two N + 1 products: 21 N + 2.
-    return 21 * atomCount + 2;
+    const std::size_t base = 21 * atomCount + 2;
+
+    if (partition != PartitionKind::kDistanceSsf)
+    {
+        return base;
+    }
+
+    // sqrtRadius N, two 3N nuclear gradients, 9N factor gradients: 16 N more.
+    const std::size_t distanceBase = base + 16 * atomCount;
+
+    if (order != DerivativeOrder::kSecond)
+    {
+        return distanceBase;
+    }
+
+    return distanceBase + 9 * atomCount * atomCount;
 }
 
-Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry, DerivativeOrder order) {
+Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry,
+                                                DerivativeOrder order,
+                                                PartitionKind partition) {
+    if (partition != PartitionKind::kRadiusSumSsf &&
+        partition != PartitionKind::kDistanceSsf)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
     DerivativeScratch scratch;
     const std::size_t atomCount = geometry.atoms.size();
     scratch.atomCount = atomCount;
     scratch.order = order;
+    scratch.partition = partition;
     scratch.radius.reserve(atomCount);
 
     for (const Atom& atom : geometry.atoms)
@@ -137,6 +165,26 @@ Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry, Deriva
     scratch.prefix.assign(atomCount + 1, 0.0);
     scratch.suffix.assign(atomCount + 1, 0.0);
     scratch.active.reserve(atomCount);
+
+    if (partition == PartitionKind::kDistanceSsf)
+    {
+        scratch.sqrtRadius.resize(atomCount);
+
+        for (std::size_t a = 0; a < atomCount; ++a)
+        {
+            scratch.sqrtRadius[a] = std::sqrt(scratch.radius[a]);
+        }
+
+        scratch.nucSumFirst.assign(3 * atomCount, 0.0);
+        scratch.nucOwnFirst.assign(3 * atomCount, 0.0);
+        scratch.factorGradient.assign(9 * atomCount, 0.0);
+
+        if (order == DerivativeOrder::kSecond)
+        {
+            const std::size_t width = 3 * atomCount;
+            scratch.ownSecond.assign(width * width, 0.0);
+        }
+    }
 
     return scratch;
 }
@@ -260,11 +308,527 @@ void EvaluatePointWeight(const Geometry& geometry,
     EvaluatePointWeight(geometry, basis.radial, basis.angular, id, scratch, out);
 }
 
+namespace {
+
+// The distance-partition weight and its first two derivatives with respect to
+// the nuclear coordinates, with the point attached to `owner`.  Each ordered
+// switch depends on r_c, r_d and the internuclear distance R_cd; its local
+// derivatives are accumulated in a three-slot frame (owner, c, d), then mapped
+// to the nuclear coordinates (duplicate slots sum, which handles c == owner
+// and d == owner without special forms).
+void EvaluatePartitionWeightDistance(const Geometry& geometry,
+                                     const std::array<double, 3>& point,
+                                     std::size_t owner,
+                                     DerivativeScratch& scratch,
+                                     PointWeightDerivatives& out) {
+    const std::size_t atomCount = geometry.atoms.size();
+    const std::size_t width = 3 * atomCount;
+    const bool secondOrder = scratch.order == DerivativeOrder::kSecond;
+
+    std::vector<double>& distance = scratch.distance;
+    std::vector<double>& u = scratch.u;
+
+    for (std::size_t a = 0; a < atomCount; ++a)
+    {
+        const std::array<double, 3>& center = geometry.atoms[a].position;
+        const double dx = point[0] - center[0];
+        const double dy = point[1] - center[1];
+        const double dz = point[2] - center[2];
+        const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const double inverse = r > 0.0 ? 1.0 / r : 0.0;
+        distance[a] = r;
+        u[3 * a] = dx * inverse;
+        u[3 * a + 1] = dy * inverse;
+        u[3 * a + 2] = dz * inverse;
+    }
+
+    if (secondOrder)
+    {
+        if (out.second.size() != width * width)
+        {
+            out.second.assign(width * width, 0.0);
+        } else
+        {
+            std::fill(out.second.begin(), out.second.end(), 0.0);
+        }
+
+        out.dirty.clear();
+        std::vector<double>& ownSecond = scratch.ownSecond;
+
+        if (ownSecond.size() != width * width)
+        {
+            ownSecond.assign(width * width, 0.0);
+        } else
+        {
+            std::fill(ownSecond.begin(), ownSecond.end(), 0.0);
+        }
+    } else
+    {
+        out.second.clear();
+    }
+
+    std::vector<double>& sumGrad = scratch.nucSumFirst;
+    std::vector<double>& ownGrad = scratch.nucOwnFirst;
+    std::fill(sumGrad.begin(), sumGrad.end(), 0.0);
+    std::fill(ownGrad.begin(), ownGrad.end(), 0.0);
+
+    if (++scratch.generation == 0u)
+    {
+        std::fill(scratch.mark.begin(), scratch.mark.end(), 0u);
+        scratch.generation = 1u;
+    }
+
+    std::vector<std::size_t>& active = scratch.active;
+    std::vector<unsigned>& mark = scratch.mark;
+    std::vector<std::size_t>& member = scratch.member;
+    std::vector<double>& switchValue = scratch.switchValue;
+    std::vector<double>& switchFirst = scratch.switchFirst;
+    std::vector<double>& switchSecond = scratch.switchSecond;
+    std::vector<double>& prefix = scratch.prefix;
+    std::vector<double>& suffix = scratch.suffix;
+    std::vector<double>& factorGradient = scratch.factorGradient;
+    std::vector<double>& ownSecond = scratch.ownSecond;
+    const std::vector<double>& radius = scratch.radius;
+    const std::vector<double>& sqrtRadius = scratch.sqrtRadius;
+
+    active.clear();
+
+    const auto addActive = [&](std::size_t a) {
+        if (mark[a] != scratch.generation)
+        {
+            mark[a] = scratch.generation;
+            active.push_back(a);
+        }
+    };
+
+    double sumValue = 0.0;
+    double ownValue = 0.0;
+
+    for (std::size_t c = 0; c < atomCount; ++c)
+    {
+        std::size_t memberCount = 0;
+        bool dead = false;
+
+        for (std::size_t d = 0; d < atomCount; ++d)
+        {
+            if (d == c)
+            {
+                continue;
+            }
+
+            const std::array<double, 3>& cc = geometry.atoms[c].position;
+            const std::array<double, 3>& cd = geometry.atoms[d].position;
+            const double dx = cc[0] - cd[0];
+            const double dy = cc[1] - cd[1];
+            const double dz = cc[2] - cd[2];
+            const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            const double mu = pairDistance > 0.0 ? (distance[c] - distance[d]) / pairDistance : 0.0;
+            const double denominator = 4.0 * sqrtRadius[c] * sqrtRadius[d];
+            const double k = denominator > 0.0
+                                  ? std::clamp((radius[d] - radius[c]) / denominator, -0.5, 0.5)
+                                  : 0.0;
+            const double nu = mu + k * (1.0 - mu * mu);
+            const SwitchValue step = SsfSwitch(nu);
+
+            if (step.value == 0.0 && step.first == 0.0 && step.second == 0.0)
+            {
+                dead = true;
+                break;
+            }
+
+            if (step.value == 1.0 && step.first == 0.0 && step.second == 0.0)
+            {
+                continue; // the factor is exactly one with zero derivatives
+            }
+
+            member[memberCount] = d;
+            switchValue[memberCount] = step.value;
+            switchFirst[memberCount] = step.first;
+            switchSecond[memberCount] = step.second;
+            ++memberCount;
+        }
+
+        if (dead)
+        {
+            continue;
+        }
+
+        prefix[0] = 1.0;
+
+        for (std::size_t i = 0; i < memberCount; ++i)
+        {
+            prefix[i + 1] = prefix[i] * switchValue[i];
+        }
+
+        suffix[memberCount] = 1.0;
+
+        for (std::size_t i = memberCount; i > 0; --i)
+        {
+            suffix[i - 1] = suffix[i] * switchValue[i - 1];
+        }
+
+        const double cellValue = prefix[memberCount];
+        const bool ownCell = c == owner;
+        sumValue += cellValue;
+
+        if (ownCell)
+        {
+            ownValue = cellValue;
+        }
+
+        addActive(c);
+
+        for (std::size_t i = 0; i < memberCount; ++i)
+        {
+            addActive(member[i]);
+        }
+
+        if (memberCount == 0)
+        {
+            continue;
+        }
+
+        const auto globalIndex = [&](std::size_t local, std::size_t memberAtom) -> std::size_t {
+            const std::size_t slot = local / 3;
+            const std::size_t component = local % 3;
+            const std::size_t atom = slot == 0 ? owner : (slot == 1 ? c : memberAtom);
+            return 3 * atom + component;
+        };
+
+        for (std::size_t i = 0; i < memberCount; ++i)
+        {
+            const std::size_t d = member[i];
+            const std::array<double, 3>& cc = geometry.atoms[c].position;
+            const std::array<double, 3>& cd = geometry.atoms[d].position;
+            const double dx = cc[0] - cd[0];
+            const double dy = cc[1] - cd[1];
+            const double dz = cc[2] - cd[2];
+            const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            const double mu = pairDistance > 0.0 ? (distance[c] - distance[d]) / pairDistance : 0.0;
+            const double denominator = 4.0 * sqrtRadius[c] * sqrtRadius[d];
+            const double k = denominator > 0.0
+                                  ? std::clamp((radius[d] - radius[c]) / denominator, -0.5, 0.5)
+                                  : 0.0;
+
+            double A = 0.0;
+            double P = 0.0;
+            double A2 = 0.0;
+            double B = 0.0;
+            double C = 0.0;
+
+            if (pairDistance > 0.0)
+            {
+                const double oneMinus = 1.0 - 2.0 * k * mu;
+                const double gmu = switchFirst[i] * oneMinus;
+                const double gpmu = switchSecond[i] * oneMinus * oneMinus -
+                                    2.0 * k * switchFirst[i];
+                const double inverse = 1.0 / pairDistance;
+                const double inverseSquare = inverse * inverse;
+                A = gmu * inverse;
+                P = -mu * gmu * inverse;
+                A2 = gpmu * inverseSquare;
+                B = -(gmu + mu * gpmu) * inverseSquare;
+                C = (2.0 * mu * gmu + mu * mu * gpmu) * inverseSquare;
+            }
+
+            std::array<double, 9> gC = {};
+            std::array<double, 9> gM = {};
+            std::array<double, 9> gR = {};
+            std::array<std::array<double, 9>, 9> HC = {};
+            std::array<std::array<double, 9>, 9> HM = {};
+            std::array<std::array<double, 9>, 9> HR = {};
+
+            // Slot 0 is the owner atom, slot 1 is cell atom c, slot 2 is member d.
+            if (c != owner)
+            {
+                const double* uc = u.data() + 3 * c;
+
+                for (std::size_t p = 0; p < 3; ++p)
+                {
+                    gC[p] = uc[p];
+                    gC[3 + p] = -uc[p];
+                }
+
+                const double rc = distance[c];
+
+                if (rc > 0.0)
+                {
+                    const double inverse = 1.0 / rc;
+
+                    for (std::size_t p = 0; p < 3; ++p)
+                    {
+                        for (std::size_t q = 0; q < 3; ++q)
+                        {
+                            const double block =
+                                ((p == q ? 1.0 : 0.0) - uc[p] * uc[q]) * inverse;
+                            HC[p][q] += block;
+                            HC[3 + p][3 + q] += block;
+                            HC[p][3 + q] -= block;
+                            HC[3 + p][q] -= block;
+                        }
+                    }
+                }
+            }
+
+            if (d != owner)
+            {
+                const double* um = u.data() + 3 * d;
+
+                for (std::size_t p = 0; p < 3; ++p)
+                {
+                    gM[p] = um[p];
+                    gM[6 + p] = -um[p];
+                }
+
+                const double rm = distance[d];
+
+                if (rm > 0.0)
+                {
+                    const double inverse = 1.0 / rm;
+
+                    for (std::size_t p = 0; p < 3; ++p)
+                    {
+                        for (std::size_t q = 0; q < 3; ++q)
+                        {
+                            const double block =
+                                ((p == q ? 1.0 : 0.0) - um[p] * um[q]) * inverse;
+                            HM[p][q] += block;
+                            HM[6 + p][6 + q] += block;
+                            HM[p][6 + q] -= block;
+                            HM[6 + p][q] -= block;
+                        }
+                    }
+                }
+            }
+
+            if (pairDistance > 0.0)
+            {
+                const double e[3] = {dx / pairDistance, dy / pairDistance, dz / pairDistance};
+
+                for (std::size_t p = 0; p < 3; ++p)
+                {
+                    gR[3 + p] = e[p];
+                    gR[6 + p] = -e[p];
+                }
+
+                const double inverse = 1.0 / pairDistance;
+
+                for (std::size_t p = 0; p < 3; ++p)
+                {
+                    for (std::size_t q = 0; q < 3; ++q)
+                    {
+                        const double block =
+                            ((p == q ? 1.0 : 0.0) - e[p] * e[q]) * inverse;
+                        HR[3 + p][3 + q] += block;
+                        HR[6 + p][6 + q] += block;
+                        HR[3 + p][6 + q] -= block;
+                        HR[6 + p][3 + q] -= block;
+                    }
+                }
+            }
+
+            std::array<double, 9> gradS = {};
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                gradS[a] = A * gC[a] - A * gM[a] + P * gR[a];
+            }
+
+            const double cof = prefix[i] * suffix[i + 1];
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                if (gradS[a] == 0.0)
+                {
+                    continue;
+                }
+
+                const std::size_t index = globalIndex(a, d);
+                const double term = cof * gradS[a];
+                sumGrad[index] += term;
+
+                if (ownCell)
+                {
+                    ownGrad[index] += term;
+                }
+            }
+
+            if (!secondOrder)
+            {
+                continue;
+            }
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                factorGradient[9 * i + a] = gradS[a];
+            }
+
+            std::array<std::array<double, 9>, 9> HS = {};
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                for (std::size_t b = 0; b < 9; ++b)
+                {
+                    HS[a][b] =
+                        A2 * gC[a] * gC[b] + A2 * gM[a] * gM[b] -
+                        A2 * (gC[a] * gM[b] + gM[a] * gC[b]) +
+                        B * (gC[a] * gR[b] + gR[a] * gC[b]) -
+                        B * (gM[a] * gR[b] + gR[a] * gM[b]) +
+                        C * gR[a] * gR[b] + A * HC[a][b] - A * HM[a][b] + P * HR[a][b];
+                }
+            }
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                for (std::size_t b = a + 1; b < 9; ++b)
+                {
+                    HS[b][a] = HS[a][b];
+                }
+            }
+
+            for (std::size_t a = 0; a < 9; ++a)
+            {
+                const std::size_t ga = globalIndex(a, d);
+
+                for (std::size_t b = 0; b < 9; ++b)
+                {
+                    const double term = cof * HS[a][b];
+
+                    if (term == 0.0)
+                    {
+                        continue;
+                    }
+
+                    const std::size_t gb = globalIndex(b, d);
+                    out.second[ga * width + gb] += term;
+
+                    if (ownCell)
+                    {
+                        ownSecond[ga * width + gb] += term;
+                    }
+                }
+            }
+        }
+
+        if (!secondOrder || memberCount < 2)
+        {
+            continue;
+        }
+
+        for (std::size_t i = 0; i < memberCount; ++i)
+        {
+            double middle = prefix[i];
+
+            for (std::size_t j = i + 1; j < memberCount; ++j)
+            {
+                const double cofij = middle * suffix[j + 1];
+
+                for (std::size_t a = 0; a < 9; ++a)
+                {
+                    const double gi = factorGradient[9 * i + a];
+
+                    if (gi == 0.0)
+                    {
+                        continue;
+                    }
+
+                    const std::size_t ga = globalIndex(a, member[i]);
+
+                    for (std::size_t b = 0; b < 9; ++b)
+                    {
+                        const double gj = factorGradient[9 * j + b];
+
+                        if (gj == 0.0)
+                        {
+                            continue;
+                        }
+
+                        const double term = cofij * gi * gj;
+                        const std::size_t gb = globalIndex(b, member[j]);
+                        out.second[ga * width + gb] += term;
+                        out.second[gb * width + ga] += term;
+
+                        if (ownCell)
+                        {
+                            ownSecond[ga * width + gb] += term;
+                            ownSecond[gb * width + ga] += term;
+                        }
+                    }
+                }
+
+                middle *= switchValue[j];
+            }
+        }
+    }
+
+    const double weight = sumValue > 0.0 ? ownValue / sumValue : ownValue;
+    out.value = weight;
+    out.activeAtoms = active.size();
+    out.first.assign(3 * atomCount, 0.0);
+
+    if (sumValue > 0.0)
+    {
+        const double inverseSum = 1.0 / sumValue;
+
+        for (std::size_t e = 0; e < 3 * atomCount; ++e)
+        {
+            out.first[e] = (ownGrad[e] - weight * sumGrad[e]) * inverseSum;
+        }
+
+        if (secondOrder && !active.empty())
+        {
+            for (std::size_t bi = 0; bi < active.size(); ++bi)
+            {
+                const std::size_t b = active[bi];
+
+                for (std::size_t ci = bi; ci < active.size(); ++ci)
+                {
+                    const std::size_t c = active[ci];
+
+                    for (std::size_t l = 0; l < 3; ++l)
+                    {
+                        const std::size_t mBegin = (b == c) ? l : 0;
+
+                        for (std::size_t m = mBegin; m < 3; ++m)
+                        {
+                            const std::size_t row = 3 * b + l;
+                            const std::size_t column = 3 * c + m;
+                            const std::size_t upper = row * width + column;
+                            const std::size_t lower = column * width + row;
+                            const double value =
+                                (ownSecond[upper] - weight * out.second[upper] -
+                                 out.first[row] * sumGrad[column] -
+                                 out.first[column] * sumGrad[row]) *
+                                inverseSum;
+                            out.second[upper] = value;
+
+                            if (b != c || l != m)
+                            {
+                                out.second[lower] = value;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    out.dirty.assign(active.begin(), active.end());
+}
+
+} // namespace
+
 void EvaluatePartitionWeight(const Geometry& geometry,
                              const std::array<double, 3>& point,
                              std::size_t owner,
                              DerivativeScratch& scratch,
                              PointWeightDerivatives& out) {
+    if (scratch.partition == PartitionKind::kDistanceSsf)
+    {
+        EvaluatePartitionWeightDistance(geometry, point, owner, scratch, out);
+        return;
+    }
+
     const std::size_t atomCount = geometry.atoms.size();
 
     if (scratch.atomCount != atomCount)
@@ -273,7 +837,8 @@ void EvaluatePartitionWeight(const Geometry& geometry,
         // geometry is re-resolved here.  Its radii were validated when its
         // grid was created, so a missing entry is a caller contract violation
         // and nothing is computed.
-        Result<DerivativeScratch> rebuilt = MakeDerivativeScratch(geometry, scratch.order);
+        Result<DerivativeScratch> rebuilt =
+            MakeDerivativeScratch(geometry, scratch.order, scratch.partition);
 
         if (!rebuilt)
         {
