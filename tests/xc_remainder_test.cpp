@@ -18,6 +18,8 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
+#include <random>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +32,7 @@ using excgrid::RemainderBound;
 using excgrid::RemainderBoundOptions;
 using excgrid::RemainderDirection;
 using excgrid::XcIntervalTierVersion;
+using excgrid::XcPointEvaluationBounds;
 using excgrid::XcRemainderLowerBound;
 using excgrid::XcRemainderLowerBoundBatch;
 using excgrid::numeric::Interval;
@@ -1211,6 +1214,168 @@ TEST(XcRemainderPathJet, LdaBoundaryPointsRefuseDefaultAndLegacyCertifies) {
         EXPECT_TRUE(std::isfinite(legacyBound->lower));
         EXPECT_LE(legacyBound->lower, 0.0);
     }
+}
+
+
+TEST(XcRemainderTwoSided, RandomPathRemaindersLieInsideEnclosure) {
+    std::mt19937_64 rng(0x5eed1234ULL);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> logRho;
+    for (int i = 0; i < 180; ++i)
+    {
+        logRho.push_back(std::pow(10.0, -6.0 + 6.0 * unit(rng)));
+    }
+    std::size_t inside = 0;
+    for (const double rho : logRho)
+    {
+        const double g = std::pow(10.0, -2.0 + 2.5 * unit(rng));
+        const double sigma = g * g;
+        const double a = std::min(rho * (0.02 + 0.18 * unit(rng)), rho * 0.5);
+        const double b = g * (0.01 + 0.09 * unit(rng));
+        const auto bound = XcRemainderLowerBound(
+            "pbe", rho, sigma, RemainderDirection{a, b, g},
+            RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
+        ASSERT_TRUE(bound.has_value());
+        if (bound->route == excgrid::kRemainderRouteRefused)
+        {
+            continue;
+        }
+        EXPECT_LE(bound->lower, bound->upper);
+        const double f0 = std::abs(DoubleEnergy(rho, sigma));
+        const double scale = std::max({1.0, f0, std::abs(bound->lower), std::abs(bound->upper)});
+        for (const std::array<double, 3>& direction : std::array<std::array<double, 3>, 4>{
+                 std::array<double, 3>{a, g * b, b * b},
+                 std::array<double, 3>{-a, -g * b, b * b},
+                 std::array<double, 3>{0.0, 0.0, b * b},
+                 std::array<double, 3>{0.5 * a, 0.5 * g * b, 0.25 * b * b}})
+        {
+            if (rho + direction[0] <= 0.0)
+            {
+                continue;
+            }
+            const double r3 = ExactR3(rho, sigma, direction[0], direction[1], direction[2]);
+            EXPECT_LE(bound->lower - 1e-9 * scale, r3)
+                << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
+            EXPECT_GE(bound->upper + 1e-9 * scale, r3)
+                << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b
+                << " upper=" << bound->upper << " r3=" << r3;
+            ++inside;
+        }
+    }
+    EXPECT_GT(inside, 600u);
+}
+
+TEST(XcRemainderTwoSided, OutwardRoundedRadiusRefusesTheDensityBoundary) {
+    // The largest double below rho is widened by one ulp to rho itself, so the
+    // path reaches zero density at this radius and must be refused as a
+    // boundary case.  Without outward rounding, a < rho would stay eligible.
+    const double rho = 1.0;
+    const double a = std::nextafter(rho, 0.0);
+    ASSERT_LT(a, rho);
+    const auto bound = XcRemainderLowerBound(
+        "pbe", rho, 0.4, RemainderDirection{a, 1e-3, std::sqrt(0.4)});
+    ASSERT_TRUE(bound.has_value());
+    EXPECT_EQ(bound->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(bound->reason, excgrid::kRemainderReasonDensityBoundary);
+    EXPECT_DOUBLE_EQ(bound->lower, 0.0);
+    EXPECT_DOUBLE_EQ(bound->upper, 0.0);
+    EXPECT_DOUBLE_EQ(bound->c2, 0.0);
+}
+
+TEST(XcRemainderTwoSided, C2TermMatchesLdaClosedFormAndZeroControl) {
+    const double rho = 0.7;
+    const double sigma = 0.0;
+    RemainderDirection plain{1e-3, 0.0, 0.0};
+    const auto withoutC2 = XcRemainderLowerBound("slater", rho, sigma, plain);
+    ASSERT_TRUE(withoutC2.has_value());
+    EXPECT_DOUBLE_EQ(withoutC2->c2, 0.0);
+
+    RemainderDirection withC2 = plain;
+    withC2.y1Density = 1e-3;
+    withC2.y2Density = 2e-5;
+    withC2.radius = 0.05;
+    const auto bound = XcRemainderLowerBound("slater", rho, sigma, withC2);
+    ASSERT_TRUE(bound.has_value());
+    ASSERT_NE(bound->route, excgrid::kRemainderRouteRefused);
+    EXPECT_GT(bound->c2, 0.0);
+
+    // Slater energy density Cx rho^(4/3), Cx = -(3/4)(3/pi)^(1/3):
+    // f_rr = (4/9) Cx rho^(-2/3), N11 = |f_rr|/2; gradient-block terms vanish.
+    const double cx = -0.75 * std::cbrt(3.0 / std::numbers::pi);
+    const double n11 = (2.0 / 9.0) * std::abs(cx) * std::pow(rho, -2.0 / 3.0);
+    const double e = withC2.y2Density + withC2.radius * withC2.radius * withC2.y1Density;
+    const double expected = n11 * (2.0 * withC2.y1Density * e + e * e);
+    EXPECT_NEAR(bound->c2, expected, 1e-12 * expected + 1e-300);
+
+    // The record check must refuse a point whose C2 was set to zero.
+    const auto recordAccepts = [](const RemainderBound& value) { return value.c2 > 0.0; };
+    EXPECT_FALSE(recordAccepts(*withoutC2));
+    EXPECT_TRUE(recordAccepts(*bound));
+}
+
+TEST(XcRemainderTwoSided, PbeC2IncludesGradientBlocks) {
+    const double rho = 0.31;
+    const double sigma = 0.7;
+    const double g = std::sqrt(sigma);
+    RemainderDirection direction{0.02, 0.05, g};
+    direction.y1Density = 1e-3;
+    direction.y1Gradient = 2e-3;
+    direction.y2Density = 3e-5;
+    direction.y2Gradient = 4e-5;
+    direction.radius = 1e-2;
+    const auto bound = XcRemainderLowerBound("pbe", rho, sigma, direction);
+    ASSERT_TRUE(bound.has_value());
+    EXPECT_TRUE(std::isfinite(bound->c2));
+    EXPECT_GT(bound->c2, 0.0);
+}
+
+TEST(XcEvaluationBounds, ZeroWidthIntervalsEncloseValuesAndDerivatives) {
+    const double rho = 0.37;
+    const double sigma = 0.52;
+    auto bounds = XcPointEvaluationBounds("pbe", rho, sigma);
+    ASSERT_TRUE(bounds.has_value());
+    using T = Taylor2<double, 2>;
+    const T point = excgrid::generated::PbeEnergy(T::Variable(rho, 0), T::Variable(sigma, 1));
+    const double e = point.c[0];
+    const double er = point.c[T::Index(1, 0)];
+    const double es = point.c[T::Index(0, 1)];
+    const double err = 2.0 * point.c[T::Index(2, 0)];
+    const double ers = point.c[T::Index(1, 1)];
+    const double ess = 2.0 * point.c[T::Index(0, 2)];
+    EXPECT_LE(bounds->energyDensity.lo, e + 1e-15 * std::abs(e));
+    EXPECT_GE(bounds->energyDensity.hi, e - 1e-15 * std::abs(e));
+    EXPECT_LE(bounds->vRho.lo, er + 1e-14 * std::max(1.0, std::abs(er)));
+    EXPECT_GE(bounds->vRho.hi, er - 1e-14 * std::max(1.0, std::abs(er)));
+    EXPECT_LE(bounds->vSigma.lo, es + 1e-14 * std::max(1.0, std::abs(es)));
+    EXPECT_GE(bounds->vSigma.hi, es - 1e-14 * std::max(1.0, std::abs(es)));
+    EXPECT_LE(bounds->fRhoRho.lo, err + 1e-12 * std::max(1.0, std::abs(err)));
+    EXPECT_GE(bounds->fRhoRho.hi, err - 1e-12 * std::max(1.0, std::abs(err)));
+    EXPECT_LE(bounds->fRhoSigma.lo, ers + 1e-12 * std::max(1.0, std::abs(ers)));
+    EXPECT_GE(bounds->fRhoSigma.hi, ers - 1e-12 * std::max(1.0, std::abs(ers)));
+    EXPECT_LE(bounds->fSigmaSigma.lo, ess + 1e-12 * std::max(1.0, std::abs(ess)));
+    EXPECT_GE(bounds->fSigmaSigma.hi, ess - 1e-12 * std::max(1.0, std::abs(ess)));
+    EXPECT_TRUE(bounds->energyDensity.IsFinite());
+    EXPECT_TRUE(bounds->vRho.IsFinite());
+    EXPECT_TRUE(bounds->vSigma.IsFinite());
+    EXPECT_TRUE(bounds->fRhoRho.IsFinite());
+    EXPECT_TRUE(bounds->fRhoSigma.IsFinite());
+    EXPECT_TRUE(bounds->fSigmaSigma.IsFinite());
+
+    for (const std::string_view name : {"slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
+    {
+        const auto lda = XcPointEvaluationBounds(name, rho, 0.0);
+        ASSERT_TRUE(lda.has_value()) << name;
+        EXPECT_TRUE(lda->energyDensity.IsFinite());
+        EXPECT_TRUE(lda->fRhoRho.IsFinite());
+    }
+    EXPECT_EQ(XcPointEvaluationBounds("b3lyp", rho, sigma).error(),
+              ErrorCode::kUnsupported);
+    EXPECT_EQ(XcPointEvaluationBounds("nope", rho, sigma).error(),
+              ErrorCode::kUnknownFunctional);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", -1.0, sigma).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(),
+              ErrorCode::kInvalidArgument);
 }
 
 } // namespace

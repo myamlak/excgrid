@@ -1,6 +1,7 @@
 #pragma once
 
 #include "excgrid/error.hpp"
+#include "excgrid/interval/interval.hpp"
 #include "excgrid/xc_export.h"
 
 #include <cstddef>
@@ -23,6 +24,17 @@ struct RemainderDirection {
     double a = 0.0;        ///< |delta rho| <= a.
     double b = 0.0;        ///< Euclidean norm ||delta grad rho||_2 <= b.
     double gradNorm = 0.0; ///< |grad rho_0|.
+    /// Optional C2 diagonal-block data.  All five fields default to zero,
+    /// which reproduces the R3-only API and returns c2 = 0.  For the closed-
+    /// shell C2 term, y1Density/y1Gradient are the first-order radii y1 of
+    /// (density, gradient), y2Density/y2Gradient are the second-order radii
+    /// y2, and radius is the perturbation radius s; the diagonal radius is
+    /// e = y2 + s^2 y1.
+    double y1Density = 0.0;  ///< y1 density radius.
+    double y1Gradient = 0.0; ///< y1 gradient radius.
+    double y2Density = 0.0;  ///< y2 density radius.
+    double y2Gradient = 0.0; ///< y2 gradient radius.
+    double radius = 0.0;     ///< s: diagonal radius e = y2 + s^2 y1.
 };
 
 /// The enclosure method selected in RemainderBoundOptions.
@@ -68,6 +80,17 @@ struct RemainderBound {
     std::uint8_t route = kRemainderRouteCentred; ///< 0 centred, 1 fallback, 2 refused, 3 path jet.
     std::uint8_t reason = kRemainderReasonNone;  ///< 0 none, 1 density boundary, 2 non-finite.
     int segments = 0;     ///< t-segments evaluated by the path-jet route; 0 otherwise.
+    /// Upper bound R3 <= upper for the same routes and domain as lower.
+    /// For a refused route this is the placeholder 0.0 and claims no bound.
+    double upper = 0.0;
+    /// Non-negative upper bound on the diagonal-block second-order energy
+    /// density coefficient, using absolute block norms
+    /// N11 = |f_rr|/2, N12 = |f_rs| |grad rho|, N22 = max(|f_s|,
+    /// |f_s + 2 f_ss |grad rho|^2|): c2 = N11 (2 y1r er + er^2)
+    /// + 2 N12 (y1r eh + er y1h + er eh) + N22 (2 y1h eh + eh^2), with
+    /// e = y2 + s^2 y1.  The caller multiplies by |w| and divides by s^2.
+    /// Zero when the direction's C2 fields are all zero or the route is refused.
+    double c2 = 0.0;
 };
 
 /// The interval tier version string; recorded with every bound gate.
@@ -75,14 +98,15 @@ struct RemainderBound {
 /// \ingroup excgrid-kernel
 [[nodiscard]] EXCGRID_XC_EXPORT std::string_view XcIntervalTierVersion() noexcept;
 
-/// Lower bound of the beyond-quadratic remainder of the closed-shell functional's
-/// energy density along every admissible geometric perturbation path at one point.
-/// The direction ranges are those computed at radius s_box; the bound covers
-/// s <= s_box and the coupled direction domain described by RemainderDirection.
-/// With the default method kRemainderMethodPathJet, routes kRemainderRoutePathJet
-/// and kRemainderRouteFallback return a certified bound R3 >= lower; route
-/// kRemainderRouteRefused (route 2) returns the placeholder 0.0 and no bound is
-/// claimed.  With method kRemainderMethodCentred every result is a non-certified
+/// Two-sided bounds of the beyond-quadratic remainder of the closed-shell
+/// functional's energy density along every admissible geometric perturbation
+/// path at one point.  The direction ranges are those computed at radius
+/// s_box; the bounds cover s <= s_box and the coupled direction domain
+/// described by RemainderDirection.  With the default method
+/// kRemainderMethodPathJet, routes kRemainderRoutePathJet and
+/// kRemainderRouteFallback return certified lower <= R3 <= upper and the
+/// non-negative C2 coefficient; route kRemainderRouteRefused (route 2) returns
+/// the placeholder 0.0 and no bound is claimed.  With method kRemainderMethodCentred every result is a non-certified
 /// comparison value regardless of route (including its fallback route).  The
 /// default method evaluates the path-conditioned Taylor1 top coefficient over
 /// the segmented Taylor-Lagrange weights; a path reaching rho = 0 is refused
@@ -98,7 +122,7 @@ struct RemainderBound {
 /// \param sigma |grad rho|^2 at the point.
 /// \param direction The S-metric direction ranges.
 /// \param options Enclosure options.
-/// \returns The lower bound and its route, or a named refusal.
+/// \returns The two-sided bound, C2 coefficient and route, or a named refusal.
 /// \ingroup excgrid-kernel
 [[nodiscard]] EXCGRID_XC_EXPORT Result<RemainderBound> XcRemainderLowerBound(
     std::string_view functional, double rho, double sigma,
@@ -117,5 +141,32 @@ struct RemainderBound {
     std::string_view functional, std::span<const double> rho, std::span<const double> sigma,
     std::span<const RemainderDirection> direction, const RemainderBoundOptions& options,
     std::span<RemainderBound> out) noexcept;
+
+/// Zero-width interval evaluation of a closed-shell energy-density program at
+/// one point: an enclosure of e_xc, v_xc = (de/drho, de/dsigma) and
+/// f_xc = (d2e/drho2, d2e/drho dsigma, d2e/dsigma2).  The interval width is
+/// the point evaluation-error bound of the straight-line program and its
+/// libm calls; an empty point box gives a degenerate interval only at exact
+/// zero operations.  The same shipped closed-shell LDA and PBE names as the
+/// remainder API are supported; other known registry names return
+/// kUnsupported and unknown names kUnknownFunctional.
+/// \ingroup excgrid-kernel
+struct XcEvaluationBounds {
+    numeric::Interval energyDensity; ///< Enclosure of e_xc(rho, sigma).
+    numeric::Interval vRho;          ///< Enclosure of de/drho.
+    numeric::Interval vSigma;        ///< Enclosure of de/dsigma.
+    numeric::Interval fRhoRho;       ///< Enclosure of d2e/drho2.
+    numeric::Interval fRhoSigma;     ///< Enclosure of d2e/drho dsigma.
+    numeric::Interval fSigmaSigma;   ///< Enclosure of d2e/dsigma2.
+};
+
+/// Point evaluation-error bounds by zero-width interval evaluation.
+/// \param functional The shipped closed-shell functional name.
+/// \param rho The closed-shell density at the point.
+/// \param sigma |grad rho|^2 at the point.
+/// \returns The six enclosures, or a named refusal.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBounds> XcPointEvaluationBounds(
+    std::string_view functional, double rho, double sigma) noexcept;
 
 } // namespace excgrid

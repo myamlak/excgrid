@@ -29,8 +29,35 @@ using numeric::Taylor2;
 
 [[nodiscard]] constexpr RemainderBound MakeBound(double lower, std::uint8_t route,
                                                  std::uint8_t reason = kRemainderReasonNone,
-                                                 int segments = 0) noexcept {
-    return RemainderBound{lower, route, reason, segments};
+                                                 int segments = 0, double upper = 0.0,
+                                                 double c2 = 0.0) noexcept {
+    return RemainderBound{lower, route, reason, segments, upper, c2};
+}
+
+// The radii enter the path boxes and the C2 diagonal radii as non-negative
+// bounds.  Widen every non-negative input by one ulp upward so a computed
+// boundary double encloses its real value before any interval operation.
+[[nodiscard]] RemainderDirection RoundDirectionOutward(
+    const RemainderDirection& direction) noexcept {
+    RemainderDirection out = direction;
+    const auto up = [](double value) noexcept {
+        return value > 0.0 ? numeric::detail::RoundUp(value, 1) : value;
+    };
+    out.a = up(direction.a);
+    out.b = up(direction.b);
+    out.gradNorm = up(direction.gradNorm);
+    out.y1Density = up(direction.y1Density);
+    out.y1Gradient = up(direction.y1Gradient);
+    out.y2Density = up(direction.y2Density);
+    out.y2Gradient = up(direction.y2Gradient);
+    out.radius = up(direction.radius);
+    return out;
+}
+
+[[nodiscard]] bool HasC2Data(const RemainderDirection& direction) noexcept {
+    return direction.y1Density != 0.0 || direction.y1Gradient != 0.0 ||
+           direction.y2Density != 0.0 || direction.y2Gradient != 0.0 ||
+           direction.radius != 0.0;
 }
 
 enum class ProgramKind {
@@ -144,6 +171,88 @@ template <int N>
     out.ers = point.c[Taylor2<Interval, N>::Index(1, 1)];
     out.ess = 2.0 * point.c[Taylor2<Interval, N>::Index(0, 2)];
     return out;
+}
+
+[[nodiscard]] Interval AbsUpperInterval(const Interval& value) noexcept {
+    if (!value.IsFinite())
+    {
+        return Interval(0.0, std::numeric_limits<double>::quiet_NaN());
+    }
+    const double magnitude = std::max(std::abs(value.lo), std::abs(value.hi));
+    return Interval(0.0, numeric::detail::RoundUp(magnitude, 1));
+}
+
+// The closed-shell second-order diagonal-block term C2.  The block norms use absolute values, so the returned coefficient is
+// non-negative and bounds the mismatch from both signs.
+template <ProgramKind K>
+[[nodiscard]] bool ComputeC2(double rho, double sigma,
+                             const RemainderDirection& direction, double& c2) noexcept {
+    c2 = 0.0;
+    if (!HasC2Data(direction))
+    {
+        return true;
+    }
+    using T = Taylor2<Interval, 2>;
+    const T rhoPoint = T::Variable(Interval::Point(rho), 0);
+    const T sigmaPoint = T::Variable(Interval::Point(sigma), 1);
+    const T pointTensor = Program<K>::Evaluate(rhoPoint, sigmaPoint);
+    const PointDerivatives point = ExtractPoint(pointTensor);
+    if (!point.es.IsFinite() || !point.err.IsFinite() || !point.ers.IsFinite() ||
+        !point.ess.IsFinite())
+    {
+        return false;
+    }
+    // |grad rho| is bounded by the outward-rounded direction value and by
+    // the square root enclosure of sigma; their hull encloses the point value.
+    const Interval sigmaRoot = numeric::sqrt(Interval::Point(sigma));
+    const Interval gradPoint(direction.gradNorm);
+    if (!sigmaRoot.IsFinite() || !gradPoint.IsFinite())
+    {
+        return false;
+    }
+    const Interval grad(std::min(sigmaRoot.lo, gradPoint.lo),
+                        std::max(sigmaRoot.hi, gradPoint.hi));
+    if (!(grad.hi >= 0.0))
+    {
+        return false;
+    }
+
+    const Interval n11 = AbsUpperInterval(Interval(0.5) * point.err);
+    const Interval n12 = AbsUpperInterval(point.ers) * grad;
+    const Interval fsPlus = point.es + Interval(2.0) * point.ess * (grad * grad);
+    const Interval absFs = AbsUpperInterval(point.es);
+    const Interval absFsPlus = AbsUpperInterval(fsPlus);
+    if (!n11.IsFinite() || !n12.IsFinite() || !absFs.IsFinite() || !absFsPlus.IsFinite())
+    {
+        return false;
+    }
+    const Interval n22(0.0, std::max(absFs.hi, absFsPlus.hi));
+
+    const Interval y1r(0.0, direction.y1Density);
+    const Interval y1h(0.0, direction.y1Gradient);
+    const Interval y2r(0.0, direction.y2Density);
+    const Interval y2h(0.0, direction.y2Gradient);
+    const Interval radius(0.0, direction.radius);
+    const Interval radiusSquared = radius * radius;
+    const Interval er0 = y2r + radiusSquared * y1r;
+    const Interval eh0 = y2h + radiusSquared * y1h;
+    if (!er0.IsFinite() || !eh0.IsFinite())
+    {
+        return false;
+    }
+    const Interval er(0.0, er0.hi);
+    const Interval eh(0.0, eh0.hi);
+
+    const Interval c2Interval =
+        n11 * (Interval(2.0) * y1r * er + er * er) +
+        Interval(2.0) * n12 * (y1r * eh + er * y1h + er * eh) +
+        n22 * (Interval(2.0) * y1h * eh + eh * eh);
+    if (!c2Interval.IsFinite())
+    {
+        return false;
+    }
+    c2 = std::max(0.0, c2Interval.hi);
+    return true;
 }
 
 struct BoxDerivatives {
@@ -293,6 +402,64 @@ template <ProgramKind K>
     return true;
 }
 
+template <ProgramKind K>
+[[nodiscard]] bool FallbackUpper(const PointDerivatives& point, double rho, double a, double b,
+                                 double gradNorm, int pathPieces, double& upper) noexcept {
+    const int pieces = std::max(1, pathPieces);
+    bool pathValid = true;
+    Interval pathTotal(0.0);
+    double previous = 0.0;
+    for (int p = 1; p <= pieces; ++p)
+    {
+        const double next = (p == pieces) ? 1.0 : 1.0 - std::ldexp(1.0, -p);
+        const Taylor2<Interval, 2> box = BoxTensor<K>(rho, a, b, gradNorm, next);
+        const Interval difference = SecondOrderLower(ExtractBox<K>(box), point, a, b, gradNorm,
+                                                     previous, next);
+        if (!difference.IsFinite())
+        {
+            pathValid = false;
+            break;
+        }
+        const double weight = (next - previous) - 0.5 * (next * next - previous * previous);
+        pathTotal = pathTotal + Interval(weight) * Interval(difference.hi);
+        if (!pathTotal.IsFinite())
+        {
+            pathValid = false;
+            break;
+        }
+        previous = next;
+    }
+    bool zeroValid = false;
+    double zeroUpper = 0.0;
+    const Interval rhoBox(std::max(rho - a, 0.0), rho + a);
+    const double gradLow = std::max(gradNorm - b, 0.0);
+    const double gradHigh = gradNorm + b;
+    const Interval sigmaBox(gradLow * gradLow, gradHigh * gradHigh);
+    const Interval fBox = Program<K>::Evaluate(rhoBox, sigmaBox);
+    const Interval zeroDifference = ZerothOrderLower(fBox, point, a, b, gradNorm);
+    if (fBox.IsFinite() && zeroDifference.IsFinite())
+    {
+        zeroUpper = zeroDifference.hi;
+        zeroValid = true;
+    }
+    if (pathValid && zeroValid)
+    {
+        upper = std::min(pathTotal.hi, zeroUpper);
+        return true;
+    }
+    if (pathValid)
+    {
+        upper = pathTotal.hi;
+        return true;
+    }
+    if (zeroValid)
+    {
+        upper = zeroUpper;
+        return true;
+    }
+    return false;
+}
+
 template <ProgramKind K, int N>
 [[nodiscard]] Interval PathSegmentCoefficient(double rho, double sigma, double a, double b,
                                               double gradNorm, double tLow,
@@ -360,7 +527,8 @@ template <ProgramKind K, int N>
 [[nodiscard]] bool EvaluatePathPieces(double rho, double sigma, double a, double b, double gradNorm,
                                       int initialSegments, int maxSegments,
                                       const Interval& pointLower, const Interval& boxTop,
-                                      double& lowerOut, int& segmentsUsed) noexcept {
+                                      double& lowerOut, double& upperOut,
+                                      int& segmentsUsed) noexcept {
     if (!pointLower.IsFinite())
     {
         return false;
@@ -393,6 +561,7 @@ template <ProgramKind K, int N>
         return false;
     }
     double bestLower = total.lo;
+    double bestUpper = total.hi;
     int count = start;
     while (count < maxSegments)
     {
@@ -449,10 +618,13 @@ template <ProgramKind K, int N>
         }
         pieces = next;
         ++count;
-        // The maximum of two independently valid lower bounds is valid.
+        // The maximum of valid lower bounds and the minimum of valid upper
+        // bounds are both valid; every total encloses the same remainder.
         bestLower = std::max(bestLower, nextTotal.lo);
+        bestUpper = std::min(bestUpper, nextTotal.hi);
     }
     lowerOut = std::min(bestLower, 0.0);
+    upperOut = bestUpper;
     segmentsUsed = count;
     return true;
 }
@@ -511,20 +683,24 @@ template <ProgramKind K, int N>
         const Interval qPrime(-2.0 * gradNorm * b, 2.0 * gradNorm * b + 2.0 * b * b);
         const Interval boxTop = PathCoefficient<N>(boxTensor, N, dr, qPrime, y);
         double pathLower = 0.0;
+        double pathUpper = 0.0;
         int segments = 0;
         if (EvaluatePathPieces<K, N>(rho, sigma, a, b, gradNorm, options.pathSegments,
                                      options.maxPathSegments, pointLower, boxTop, pathLower,
-                                     segments))
+                                     pathUpper, segments))
         {
             // The full-box top coefficient is an independently valid enclosure;
-            // keep the larger of the two certified lower bounds so the path jet
-            // is never looser than the legacy centred box.
+            // keep the larger of the two certified lower bounds and the smaller
+            // of the two certified upper bounds so the path jet is never looser
+            // than the legacy centred box.
             const Interval legacyInterval = pointLower + boxTop;
             if (legacyInterval.IsFinite())
             {
                 pathLower = std::max(pathLower, std::min(legacyInterval.lo, 0.0));
+                pathUpper = std::min(pathUpper, legacyInterval.hi);
             }
-            return MakeBound(pathLower, kRemainderRoutePathJet, kRemainderReasonNone, segments);
+            return MakeBound(pathLower, kRemainderRoutePathJet, kRemainderReasonNone, segments,
+                             pathUpper);
         }
     }
 
@@ -534,7 +710,13 @@ template <ProgramKind K, int N>
     if (FallbackLower<K>(point, rho, a, b, gradNorm, options.fallbackPathPieces,
                          options.fallbackLadderRungs, fallbackLower))
     {
-        return MakeBound(fallbackLower, kRemainderRouteFallback, kRemainderReasonNone, 0);
+        double fallbackUpper = 0.0;
+        if (FallbackUpper<K>(point, rho, a, b, gradNorm, options.fallbackPathPieces,
+                             fallbackUpper))
+        {
+            return MakeBound(fallbackLower, kRemainderRouteFallback, kRemainderReasonNone, 0,
+                             fallbackUpper);
+        }
     }
     return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
 }
@@ -595,7 +777,8 @@ template <ProgramKind K, int N>
 
         if (centredFinite)
         {
-            return MakeBound(std::min(lowered.lo, 0.0), kRemainderRouteCentred);
+            return MakeBound(std::min(lowered.lo, 0.0), kRemainderRouteCentred,
+                             kRemainderReasonNone, 0, lowered.hi);
         }
     }
 
@@ -603,7 +786,13 @@ template <ProgramKind K, int N>
     if (FallbackLower<K>(point, rho, a, b, gradNorm, options.fallbackPathPieces,
                          options.fallbackLadderRungs, fallbackLower))
     {
-        return MakeBound(fallbackLower, kRemainderRouteFallback);
+        double fallbackUpper = 0.0;
+        if (FallbackUpper<K>(point, rho, a, b, gradNorm, options.fallbackPathPieces,
+                             fallbackUpper))
+        {
+            return MakeBound(fallbackLower, kRemainderRouteFallback, kRemainderReasonNone, 0,
+                             fallbackUpper);
+        }
     }
 
     return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
@@ -690,7 +879,12 @@ template <ProgramKind K, int N>
     if (!(rho >= 0.0) || !(sigma >= 0.0) || !std::isfinite(rho) || !std::isfinite(sigma) ||
         !(direction.a >= 0.0) || !(direction.b >= 0.0) || !(direction.gradNorm >= 0.0) ||
         !std::isfinite(direction.a) || !std::isfinite(direction.b) ||
-        !std::isfinite(direction.gradNorm))
+        !std::isfinite(direction.gradNorm) || !(direction.y1Density >= 0.0) ||
+        !(direction.y1Gradient >= 0.0) || !(direction.y2Density >= 0.0) ||
+        !(direction.y2Gradient >= 0.0) || !(direction.radius >= 0.0) ||
+        !std::isfinite(direction.y1Density) || !std::isfinite(direction.y1Gradient) ||
+        !std::isfinite(direction.y2Density) || !std::isfinite(direction.y2Gradient) ||
+        !std::isfinite(direction.radius))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
@@ -707,23 +901,43 @@ template <ProgramKind K, int N>
         }
         return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonDensityBoundary, 0);
     }
+    const RemainderDirection rounded = RoundDirectionOutward(direction);
     const auto run = [&]<ProgramKind K>() -> Result<RemainderBound> {
         const bool pathJet = options.method == kRemainderMethodPathJet;
+        Result<RemainderBound> result = std::unexpected(ErrorCode::kInvalidArgument);
         switch (options.topOrder)
         {
         case 3:
-            return pathJet ? PathJetBoundAtOrder<K, 3>(rho, sigma, direction, options)
-                           : BoundAtOrder<K, 3>(rho, sigma, direction, options);
+            result = pathJet ? PathJetBoundAtOrder<K, 3>(rho, sigma, rounded, options)
+                             : BoundAtOrder<K, 3>(rho, sigma, rounded, options);
+            break;
         case 4:
-            return pathJet ? PathJetBoundAtOrder<K, 4>(rho, sigma, direction, options)
-                           : BoundAtOrder<K, 4>(rho, sigma, direction, options);
+            result = pathJet ? PathJetBoundAtOrder<K, 4>(rho, sigma, rounded, options)
+                             : BoundAtOrder<K, 4>(rho, sigma, rounded, options);
+            break;
         case 5:
-            return pathJet ? PathJetBoundAtOrder<K, 5>(rho, sigma, direction, options)
-                           : BoundAtOrder<K, 5>(rho, sigma, direction, options);
+            result = pathJet ? PathJetBoundAtOrder<K, 5>(rho, sigma, rounded, options)
+                             : BoundAtOrder<K, 5>(rho, sigma, rounded, options);
+            break;
         default:
-            return pathJet ? PathJetBoundAtOrder<K, 6>(rho, sigma, direction, options)
-                           : BoundAtOrder<K, 6>(rho, sigma, direction, options);
+            result = pathJet ? PathJetBoundAtOrder<K, 6>(rho, sigma, rounded, options)
+                             : BoundAtOrder<K, 6>(rho, sigma, rounded, options);
+            break;
         }
+        if (!result)
+        {
+            return result;
+        }
+        if (result->route != kRemainderRouteRefused)
+        {
+            double c2 = 0.0;
+            if (!ComputeC2<K>(rho, sigma, rounded, c2))
+            {
+                return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
+            }
+            result->c2 = c2;
+        }
+        return result;
     };
     switch (kind)
     {
@@ -746,6 +960,15 @@ template <ProgramKind K, int N>
     default:
         return run.template operator()<ProgramKind::kSpw92>();
     }
+}
+
+template <ProgramKind K>
+[[nodiscard]] XcEvaluationBounds PointEvaluationBounds(double rho, double sigma) noexcept {
+    using T = Taylor2<Interval, 2>;
+    const T rhoPoint = T::Variable(Interval::Point(rho), 0);
+    const T sigmaPoint = T::Variable(Interval::Point(sigma), 1);
+    const PointDerivatives point = ExtractPoint(Program<K>::Evaluate(rhoPoint, sigmaPoint));
+    return XcEvaluationBounds{point.e0, point.er, point.es, point.err, point.ers, point.ess};
 }
 
 } // namespace
@@ -809,6 +1032,44 @@ Result<void> XcRemainderLowerBoundBatch(std::string_view functional, std::span<c
         out[i] = *bound;
     }
     return {};
+}
+
+Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, double rho,
+                                                    double sigma) noexcept {
+    if (!(rho >= 0.0) || !(sigma >= 0.0) || !std::isfinite(rho) || !std::isfinite(sigma))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    ProgramKind kind = ProgramKind::kPbe;
+    if (!ProgramFor(functional, kind))
+    {
+        if (!KnownFunctional(functional))
+        {
+            return std::unexpected(ErrorCode::kUnknownFunctional);
+        }
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+    switch (kind)
+    {
+    case ProgramKind::kPbe:
+        return PointEvaluationBounds<ProgramKind::kPbe>(rho, sigma);
+    case ProgramKind::kPbeX:
+        return PointEvaluationBounds<ProgramKind::kPbeX>(rho, sigma);
+    case ProgramKind::kPbeC:
+        return PointEvaluationBounds<ProgramKind::kPbeC>(rho, sigma);
+    case ProgramKind::kSlater:
+        return PointEvaluationBounds<ProgramKind::kSlater>(rho, sigma);
+    case ProgramKind::kVwn5:
+        return PointEvaluationBounds<ProgramKind::kVwn5>(rho, sigma);
+    case ProgramKind::kVwn3:
+        return PointEvaluationBounds<ProgramKind::kVwn3>(rho, sigma);
+    case ProgramKind::kPw92:
+        return PointEvaluationBounds<ProgramKind::kPw92>(rho, sigma);
+    case ProgramKind::kSvwn:
+        return PointEvaluationBounds<ProgramKind::kSvwn>(rho, sigma);
+    default:
+        return PointEvaluationBounds<ProgramKind::kSpw92>(rho, sigma);
+    }
 }
 
 } // namespace excgrid
