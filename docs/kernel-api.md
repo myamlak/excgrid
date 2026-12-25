@@ -570,9 +570,104 @@ The runtime under `include/excgrid/interval/` (`Interval`, `Taylor1<T, N>` and
 `Taylor2<T, N>`) rounds every operation outward in round-to-nearest mode and
 needs no floating-point rounding-mode control. The generated straight-line
 programs are emitted by the `TierInterval` pass (`tools/regenerate.py`, sources
-`xc_defs/*_interval.ey`).  The shipped programs cover closed-shell functionals
-only: known registry names without a generated program return `kUnsupported`,
+`xc_defs/*_interval.ey`).  The shipped closed-shell programs cover the names
+above; known registry names without a generated program return `kUnsupported`,
 and unknown names return `kUnknownFunctional`.
+
+### Spin-polarised point bounds and path remainder
+
+`include/excgrid/xc_spin_remainder.hpp` adds the open-shell correlation and LDA
+API over the canonical variables `(rho_A, rho_B, gamma)` with
+`gamma = sigma_AA + 2 sigma_AB + sigma_BB`. Generated spin programs are
+`generated/spin_lda_energy.hpp` (`SlaterExchangeEnergySpin`,
+`Vwn5CorrelationEnergySpin`, `Vwn3CorrelationEnergySpin`,
+`Pw92CorrelationEnergySpin`, `SvwnEnergySpin`, `Spw92EnergySpin` and their
+explicit `*OneSpin` fully-polarised branches) and
+`generated/spin_pbe_correlation.hpp` (`PbeCorrelationEnergySpin`,
+`PbeCorrelationOneSpin`). The spin functions evaluate over `double`, `Interval`,
+`Taylor1<Interval, N>` and `Taylor2<Interval, 2>`; the emitted programs contain
+no branches, maxima or clipping. Spin fractions use positive density ratios
+(`u_A = 2/(1 + rho_B/rho_A)`, `u_B = 2 rho_B/(rho_A + rho_B)`,
+`z = (1 - rho_B/rho_A)/(1 + rho_B/rho_A)`, and
+`1 - z^4 = u_B(1+z)(1+z^2)`), the public exact
+`D_2 = 4/[9(2^{1/3}-1)]`, and the guarded interval `[1 - 2^-53, 1]` for
+`1 - Tiny`; the final PBE correlation term is written in the algebraically
+identical positive-argument form
+`log1p(1/(1+b) - 1 + r + r^2) - log(1 + r + r^2)` with `r = x/b`, so an
+interval box over `(rho_A, rho_B, gamma)` keeps the logarithm arguments
+positive.
+
+```cpp
+namespace excgrid {
+    struct SpinRemainderDirection {
+        double aAminus, aAplus, aBminus, aBplus;
+        double bA, bB, gradNormTotal;
+    };
+    struct SpinEdgeGuard {
+        int rankA = 1, rankB = 1;
+        double perturbationScale = 0.0, psiNormA = 0.0, psiNormB = 0.0;
+    };
+    struct XcSpinEvaluationBounds {
+        numeric::Interval energyDensity;
+        numeric::Interval vRhoA, vRhoB, vGamma;
+        numeric::Interval fRhoARhoA, fRhoARhoB, fRhoBRhoB;
+        numeric::Interval fRhoAGamma, fRhoBGamma, fGammaGamma;
+        std::uint8_t spinBranch; // two-spin, one-spin A/B, or both empty
+    };
+    struct XcSpinSigmaEvaluationBounds { /* linear (1, 2, 1) sigma map */ };
+    XcSpinSigmaEvaluationBounds XcSpinSigmaBounds(const XcSpinEvaluationBounds&);
+    Result<XcSpinEvaluationBounds> XcSpinPointEvaluationBounds(
+        std::string_view functional, double rhoA, double rhoB,
+        double sigmaAA, double sigmaAB, double sigmaBB,
+        const SpinEdgeGuard& guard = {});
+    Result<RemainderBound> XcSpinRemainderLowerBound(
+        std::string_view functional, double rhoA, double rhoB, double gammaGrad,
+        const SpinRemainderDirection& direction, const SpinEdgeGuard& guard = {},
+        const RemainderBoundOptions& options = {});
+    Result<void> XcSpinRemainderLowerBoundBatch(...);
+    std::string_view XcSpinRemainderReasonName(std::uint8_t reason);
+    std::string_view XcSpinEdgeRefusalName(ErrorCode error);
+}
+```
+
+The shipped spin names are `slater`, `vwn5`, `vwn3`, `pw92`, `svwn`, `spw92`
+and `pbe_c`; `pbe_x` and `pbe` are known closed-shell registry names without a
+spin interval program and return `kUnsupported` because the spin exchange is
+composed by exact spin scaling outside this correlation API.
+
+`XcSpinPointEvaluationBounds` canonicalises the spin pair (larger density first,
+with the sigma triple ordered consistently) and evaluates the energy and its
+first and second derivatives in the canonical variables with three pairwise
+`Taylor2<Interval, 2>` passes: `(rho_A, rho_B)`, `(rho_A, gamma)` and
+`(rho_B, gamma)`. Repeated enclosures are intersected; equal-spin points
+intersect the corresponding symmetric slots so the result is bit-identical
+under spin exchange. `XcSpinSigmaBounds` maps the canonical derivatives to
+`(rho_A, rho_B, sigma_AA, sigma_AB, sigma_BB)` with `v_sigma = J^T v_q` and
+`H_sigma = J^T H_q J`, weights `(1, 2, 1)` and the full factor of two on
+`sigma_AB`.
+
+A structurally empty spin channel (`rank == 0`, zero density, zero sigma entries
+in point mode and zero direction radii) routes to the explicit fully-polarised
+one-spin program; it is not the unpolarised closed-shell limit. A non-empty channel requires `rho_s > 0`, the
+strict spin-edge condition `S |psi_s| < sqrt(rho_s)` at a point, and
+`rho_s - a_s^- > 0` on a path box. A pointwise node or edge failure is a named
+refusal: point calls return `ErrorCode::kSpinEdgeA` or `kSpinEdgeB` (named by
+`XcSpinEdgeRefusalName`), while remainder calls return route `2` with reason
+`kRemainderReasonSpinEdgeA` or `kRemainderReasonSpinEdgeB` (named by
+`XcSpinRemainderReasonName` as `xc.remainder.spin-edge.A` or `.B`). A
+minority fraction of `1e-16` stays in the two-spin program when the guards pass.
+
+The spin path uses `Taylor1<Interval, N>` over
+`rho_A(t) = rho_A + t r_A`, `rho_B(t) = rho_B + t r_B` and
+`gamma(t) = gamma_0 + 2 t x + t^2 y`, with asymmetric density intervals and
+`x in [-gradNormTotal b, gradNormTotal b]`, `y in [0, b^2]`,
+`b = bA + bB`. Point terms `c_3..c_{N-1}` and the segmented top coefficient
+`c_N` use the same Taylor-Lagrange weights as the closed-shell path jet, with
+the `gamma` enclosure intersected with `[0, +infinity)` before the generated
+program reads it. A non-finite spin jet currently returns route `2` with
+reason `kRemainderReasonNonFinite`; no value-only fallback is claimed for the
+spin API. `method = kRemainderMethodCentred` remains a non-certified comparison
+baseline.
 
 ## 7. D3 dispersion
 
