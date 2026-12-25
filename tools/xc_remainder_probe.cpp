@@ -30,7 +30,8 @@
 
 namespace {
 
-int RunGridMode(int levelId) {
+int RunGridMode(int levelId, bool customParams, std::size_t radialPoints,
+                std::size_t angularPoints) {
     excgrid::Geometry geometry;
     int atomicNumber = 0;
     double x = 0.0;
@@ -45,27 +46,37 @@ int RunGridMode(int levelId) {
         std::fprintf(stderr, "grid: no atoms on stdin\n");
         return 2;
     }
-    excgrid::GridLevelDefinition definition = excgrid::kFinePrunedGridLevelDefinition;
-    if (levelId == 1)
+    excgrid::Result<excgrid::BlockGrid> built = std::unexpected(excgrid::ErrorCode::kInvalidArgument);
+    if (customParams)
     {
-        definition = excgrid::kLegacyGridLevelDefinition;
-    } else if (levelId == 2)
+        excgrid::GridParams params;
+        params.radialPoints = radialPoints;
+        params.angularPoints = angularPoints;
+        built = excgrid::BlockGrid::Create(geometry, params);
+    } else
     {
-        definition = excgrid::kFineGridLevelDefinition;
-    } else if (levelId != 3)
-    {
-        std::fprintf(stderr, "grid: unknown level %d\n", levelId);
-        return 2;
+        excgrid::GridLevelDefinition definition = excgrid::kFinePrunedGridLevelDefinition;
+        if (levelId == 1)
+        {
+            definition = excgrid::kLegacyGridLevelDefinition;
+        } else if (levelId == 2)
+        {
+            definition = excgrid::kFineGridLevelDefinition;
+        } else if (levelId != 3)
+        {
+            std::fprintf(stderr, "grid: unknown level %d\n", levelId);
+            return 2;
+        }
+        const std::array<excgrid::GridLevelDefinition, 1> definitions{definition};
+        std::vector<excgrid::AtomGridLevel> assignments;
+        assignments.reserve(geometry.atoms.size());
+        for (std::size_t i = 0; i < geometry.atoms.size(); ++i)
+        {
+            assignments.push_back({i, definition.id});
+        }
+        const excgrid::GridLevelSet levels{definitions, assignments};
+        built = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
     }
-    const std::array<excgrid::GridLevelDefinition, 1> definitions{definition};
-    std::vector<excgrid::AtomGridLevel> assignments;
-    assignments.reserve(geometry.atoms.size());
-    for (std::size_t i = 0; i < geometry.atoms.size(); ++i)
-    {
-        assignments.push_back({i, definition.id});
-    }
-    const excgrid::GridLevelSet levels{definitions, assignments};
-    auto built = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
     if (!built)
     {
         std::fprintf(stderr, "grid: build failed (%d)\n", static_cast<int>(built.error()));
@@ -133,7 +144,17 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "grid: level argument required\n");
             return 1;
         }
-        return RunGridMode(std::atoi(argv[2]));
+        if (std::string(argv[2]) == "params")
+        {
+            if (argc < 5)
+            {
+                std::fprintf(stderr, "grid params: radial and angular counts required\n");
+                return 1;
+            }
+            return RunGridMode(0, true, static_cast<std::size_t>(std::atoi(argv[3])),
+                               static_cast<std::size_t>(std::atoi(argv[4])));
+        }
+        return RunGridMode(std::atoi(argv[2]), false, 0, 0);
     }
     const std::string functional = argv[1];
     excgrid::RemainderBoundOptions options;
@@ -158,7 +179,16 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "bad point line\n");
             return 1;
         }
-        const excgrid::RemainderDirection direction{a, b, g};
+        excgrid::RemainderDirection direction{a, b, g};
+        double y1d = 0.0, y1g = 0.0, y2d = 0.0, y2g = 0.0, radius = 0.0;
+        if (stream >> y1d >> y1g >> y2d >> y2g >> radius)
+        {
+            direction.y1Density = y1d;
+            direction.y1Gradient = y1g;
+            direction.y2Density = y2d;
+            direction.y2Gradient = y2g;
+            direction.radius = radius;
+        }
         const excgrid::Result<excgrid::RemainderBound> bound =
             excgrid::XcRemainderLowerBound(functional, rho, sigma, direction, options);
         if (!bound)
@@ -166,8 +196,9 @@ int main(int argc, char** argv) {
             std::printf("error %d\n", static_cast<int>(bound.error()));
             continue;
         }
-        std::printf("%.17g %u %u %d\n", bound->lower, static_cast<unsigned>(bound->route),
-                    static_cast<unsigned>(bound->reason), bound->segments);
+        std::printf("%.17g %u %u %d %.17g %.17g\n", bound->lower,
+                    static_cast<unsigned>(bound->route), static_cast<unsigned>(bound->reason),
+                    bound->segments, bound->upper, bound->c2);
     }
     return 0;
 }
