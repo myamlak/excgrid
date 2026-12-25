@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
 
 namespace excgrid::numeric {
 
@@ -41,7 +42,7 @@ namespace detail {
 
 // Outward rounding by adjacent IEEE doubles; equivalent to std::nextafter
 // but without a library call per operation.  sqrt is assumed correctly
-// rounded and widened by 2 ulps; log, log1p, exp and real pow are widened by
+// rounded and widened by 2 ulps; log, log1p, exp, expm1 and real pow are widened by
 // 8 ulps (recorded and measured in docs/records/xc-interval-tier-0.29.0.md),
 // and atan by 8 ulps (recorded and measured in
 // docs/records/xc-interval-lda-0.30.0.md), to cover libm results within the
@@ -326,6 +327,46 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     return {detail::RoundDown(std::exp(a.lo), 8), detail::RoundUp(std::exp(a.hi), 8)};
 }
 
+[[nodiscard]] inline Interval expm1(const Interval& a) noexcept {
+    return {detail::RoundDown(std::expm1(a.lo), 8), detail::RoundUp(std::expm1(a.hi), 8)};
+}
+
+// Enclose both the compiled binary64 literal and the exact real 1 - 1e-16 for
+// interval-valued number types; scalar and double-coefficient types return the
+// compiled binary64 literal.
+template <class Num>
+[[nodiscard]] inline Num spin_guard() noexcept {
+    constexpr double compiled = 1.0 - 1e-16;
+    if constexpr (std::is_same_v<Num, double>)
+    {
+        return compiled;
+    } else if constexpr (std::is_constructible_v<Num, Interval>)
+    {
+        return Num(Interval(compiled, 1.0));
+    } else
+    {
+        return Num(compiled);
+    }
+}
+
+// Encloses both the exact real 1e-16 and its binary64 literal by one ulp on
+// either side for interval-valued number types; scalar and double-coefficient
+// types return the compiled literal.
+template <class Num>
+[[nodiscard]] inline Num spin_tiny() noexcept {
+    constexpr double compiled = 1e-16;
+    if constexpr (std::is_same_v<Num, double>)
+    {
+        return compiled;
+    } else if constexpr (std::is_constructible_v<Num, Interval>)
+    {
+        return Num(Interval(detail::RoundDown(compiled, 1), detail::RoundUp(compiled, 1)));
+    } else
+    {
+        return Num(compiled);
+    }
+}
+
 [[nodiscard]] inline Interval atan(const Interval& a) noexcept {
     return {detail::RoundDown(std::atan(a.lo), 8), detail::RoundUp(std::atan(a.hi), 8)};
 }
@@ -352,6 +393,7 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 [[nodiscard]] inline double log(double a) noexcept { return std::log(a); }
 [[nodiscard]] inline double log1p(double a) noexcept { return std::log1p(a); }
 [[nodiscard]] inline double exp(double a) noexcept { return std::exp(a); }
+[[nodiscard]] inline double expm1(double a) noexcept { return std::expm1(a); }
 [[nodiscard]] inline double atan(double a) noexcept { return std::atan(a); }
 [[nodiscard]] inline double sqrt(double a) noexcept { return std::sqrt(a); }
 [[nodiscard]] inline double abs(double a) noexcept { return std::fabs(a); }

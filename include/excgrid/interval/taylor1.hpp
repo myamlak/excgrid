@@ -455,6 +455,24 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a univariate jet with expm1(x) = exp(x) - 1.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The inner jet.
+/// \returns The Taylor polynomial of expm1(x(u)).
+/// \ingroup excgrid-kernel
+template <class T, int N>
+[[nodiscard]] inline Taylor1<T, N> expm1(const Taylor1<T, N>& x) noexcept {
+    const T e = exp(x.c[0]);
+    std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
+    derivatives[0] = expm1(x.c[0]);
+    for (int k = 1; k <= N; ++k)
+    {
+        derivatives[static_cast<std::size_t>(k)] = e;
+    }
+    return ComposeUnary(x, derivatives);
+}
+
 /// Composes a univariate jet with the arctangent function.
 /// \tparam T Coefficient type.
 /// \tparam N Polynomial degree.
