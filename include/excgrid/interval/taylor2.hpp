@@ -309,6 +309,24 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
+/// Composes a bivariate jet with expm1(x) = exp(x) - 1.
+/// \tparam T Coefficient type.
+/// \tparam N Polynomial degree.
+/// \param x The inner jet.
+/// \returns The Taylor polynomial of expm1(x(u)).
+/// \ingroup excgrid-kernel
+template <class T, int N>
+[[nodiscard]] inline Taylor2<T, N> expm1(const Taylor2<T, N>& x) noexcept {
+    const T e = exp(x.c[0]);
+    std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
+    derivatives[0] = expm1(x.c[0]);
+    for (int k = 1; k <= N; ++k)
+    {
+        derivatives[static_cast<std::size_t>(k)] = e;
+    }
+    return ComposeUnary(x, derivatives);
+}
+
 template <class T, int N>
 [[nodiscard]] inline Taylor2<T, N> atan(const Taylor2<T, N>& x) noexcept {
     const T u = x.c[0];

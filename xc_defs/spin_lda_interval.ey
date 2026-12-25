@@ -1,0 +1,28 @@
+// excgrid interval-tier source: spin-polarised LDA energy-density programs.
+// Emitted by the TierInterval pass as generated/spin_lda_energy.hpp.
+
+<?
+    Builtin'Precision'Set(20);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_interval_defs.ys");
+    Use("excgrid_interval_spin_defs.ys");
+    Use("excgrid_generate.ys");
+    Use("excgrid_interval_generate.ys");
+    Use("excgrid_interval_spin_generate.ys");
+
+    ExIntervalSpinPreamble();
+    ExIntervalSpinLdaFunction("SlaterExchangeEnergySpin", X'IntSpinSlaterExchange(rhoA, rhoB));
+    ExIntervalSpinLdaFunction("Vwn5CorrelationEnergySpin", X'IntSpinVwn5Correlation(rhoA, rhoB));
+    ExIntervalSpinLdaFunction("Vwn3CorrelationEnergySpin", X'IntSpinVwn3Correlation(rhoA, rhoB));
+    ExIntervalSpinLdaFunction("Pw92CorrelationEnergySpin", X'IntSpinPw92Correlation(rhoA, rhoB));
+    ExIntervalSpinLdaFunction("SvwnEnergySpin", X'IntSpinSvwn(rhoA, rhoB));
+    ExIntervalSpinLdaFunction("Spw92EnergySpin", X'IntSpinSpw92(rhoA, rhoB));
+    ExIntervalUnaryFunction("SlaterExchangeOneSpin", X'IntSpinSlaterExchangeOne(rho));
+    ExIntervalUnaryFunction("Vwn5CorrelationOneSpin", X'IntSpinVwn5FullyPolarized(rho));
+    ExIntervalUnaryFunction("Vwn3CorrelationOneSpin", X'IntSpinVwn3FullyPolarized(rho));
+    ExIntervalUnaryFunction("Pw92CorrelationOneSpin", X'IntSpinPw92FullyPolarized(rho));
+    ExIntervalUnaryFunction("SvwnOneSpin", X'IntSpinSvwnOne(rho));
+    ExIntervalUnaryFunction("Spw92OneSpin", X'IntSpinSpw92One(rho));
+    ExIntervalEpilogue();
+?>

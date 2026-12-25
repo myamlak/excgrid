@@ -1,0 +1,165 @@
+// Spin-polarised interval-tier correlation forms.  Loaded after
+// excgrid_interval_defs.ys; the closed-shell forms and generator are unchanged.
+// Inputs are (rhoA, rhoB, gammaGrad) with gammaGrad = |grad rhoA + grad rhoB|^2.
+// The spin fractions use r = rhoB/rhoA, uA = 2/(1+r), uB = 2 rhoB/(rhoA+rhoB)
+// and z = (1-r)/(1+r); the guarded SpinGuard(0) encloses 1 - Tiny.  uB is
+// computed directly from the positive densities, never by a 1 - zeta subtraction.
+
+X'IntSpinCx := N((3. / 4.) * (6. / Pi)^(1. / 3.));
+X'IntSpinD := N(2.^(1. / 3.) - 1.);
+X'IntSpinD2 := N(4. / (9. * (2.^(1. / 3.) - 1.)));
+X'IntSpinPhiF := N(2.^(-1. / 3.));
+X'IntSpinAc := N(-1. / (6. * Pi^2));
+
+// The positive ratio r = rhoB/rhoA keeps the interval correlation between
+// numerator and denominator: uA = 2/(1+r) and z = (1-r)/(1+r) are monotone in
+// r, while uB is still formed directly from the positive spin densities.
+X'IntSpinRatio(rhoA, rhoB) := rhoB / rhoA;
+X'IntSpinUA(rhoA, rhoB) := 2. / (1. + X'IntSpinRatio(rhoA, rhoB));
+X'IntSpinUB(rhoA, rhoB) := 2. * rhoB / (rhoA + rhoB);
+X'IntSpinZ(rhoA, rhoB) :=
+    (1. - X'IntSpinRatio(rhoA, rhoB)) / (1. + X'IntSpinRatio(rhoA, rhoB));
+
+X'IntSpinQPlus(rhoA, rhoB) :=
+    (1. - SpinGuard(0)) + SpinGuard(0) * X'IntSpinUA(rhoA, rhoB);
+X'IntSpinQMinus(rhoA, rhoB) :=
+    (1. - SpinGuard(0)) + SpinGuard(0) * X'IntSpinUB(rhoA, rhoB);
+
+X'IntSpinFz(rhoA, rhoB) :=
+    1. / (2. * X'IntSpinD) *
+    (IPowr(X'IntSpinQPlus(rhoA, rhoB), 4, 3) +
+     IPowr(X'IntSpinQMinus(rhoA, rhoB), 4, 3) - 2.);
+
+X'IntSpinPhi(rhoA, rhoB) :=
+    0.5 * (IPowr(X'IntSpinQPlus(rhoA, rhoB), 2, 3) +
+           IPowr(X'IntSpinQMinus(rhoA, rhoB), 2, 3));
+
+X'IntSpinOneMinusZ4(rhoA, rhoB) := [
+    Local(z, z2, uB);
+    z := X'IntSpinZ(rhoA, rhoB);
+    z2 := z * z;
+    uB := X'IntSpinUB(rhoA, rhoB);
+    uB * (1. + z) * (1. + z2);
+];
+
+X'IntSpinGc(A, a1, b1, b2, b3, b4, rho) := [
+    Local(y);
+    y := IPowr(rho, 1, 6) / X'IntSqrtCrs;
+    X'IntPw92Gc(A, a1, b1, b2, b3, b4, y);
+];
+
+X'IntSpinVwn(A, X0, Y0, B, C, rho) := [
+    Local(y);
+    y := IPowr(rho, 1, 6) / X'IntSqrtCrs;
+    X'IntVwnE(A, X0, Y0, B, C, y);
+];
+
+X'IntSpinSlaterExchange(rhoA, rhoB) :=
+    -X'IntSpinCx * (IPowr(rhoA, 4, 3) + IPowr(rhoB, 4, 3));
+
+X'IntSpinPw92Correlation(rhoA, rhoB) := [
+    Local(rho, z, z2, z4, oneMinusZ4, Fz, Ac, EcP, EcF);
+    rho := rhoA + rhoB;
+    z := X'IntSpinZ(rhoA, rhoB);
+    z2 := z * z;
+    z4 := z2 * z2;
+    oneMinusZ4 := X'IntSpinOneMinusZ4(rhoA, rhoB);
+    Fz := X'IntSpinFz(rhoA, rhoB);
+    Ac := X'IntSpinGc(0.016887, 0.11125, 10.357, 3.6231, 0.88026, 0.49671, rho);
+    EcP := X'IntSpinGc(0.031091, 0.2137, 7.5957, 3.5876, 1.6382, 0.49294, rho);
+    EcF := X'IntSpinGc(0.015545, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517, rho);
+    rho * (EcP - Ac * Fz * oneMinusZ4 / X'IntSpinD2 + (EcF - EcP) * Fz * z4);
+];
+
+X'IntSpinVwn5Correlation(rhoA, rhoB) := [
+    Local(rho, z, z2, z4, oneMinusZ4, Fz, Ac, EcP, EcF);
+    rho := rhoA + rhoB;
+    z := X'IntSpinZ(rhoA, rhoB);
+    z2 := z * z;
+    z4 := z2 * z2;
+    oneMinusZ4 := X'IntSpinOneMinusZ4(rhoA, rhoB);
+    Fz := X'IntSpinFz(rhoA, rhoB);
+    EcP := X'IntSpinVwn(0.0310907, -0.10498, 0.10498, 3.72744, 12.9352, rho);
+    EcF := X'IntSpinVwn(0.01554535, -0.325, 0.325, 7.06042, 18.0578, rho);
+    Ac := X'IntSpinVwn(X'IntSpinAc, -0.0047584, 0.0047584, 1.13107, 13.0045, rho);
+    rho * (EcP + Fz * ((Ac / X'IntSpinD2) * oneMinusZ4 + (EcF - EcP) * z4));
+];
+
+X'IntSpinVwn3Correlation(rhoA, rhoB) := [
+    Local(rho, Fz, EcP, EcF);
+    rho := rhoA + rhoB;
+    Fz := X'IntSpinFz(rhoA, rhoB);
+    EcP := X'IntSpinVwn(0.0310907, -0.409286, 0.409286, 13.072, 42.7198, rho);
+    EcF := X'IntSpinVwn(0.01554535, -0.743294, 0.743294, 20.1231, 101.578, rho);
+    rho * (EcP + (EcF - EcP) * Fz);
+];
+
+X'IntSpinSvwn(rhoA, rhoB) :=
+    X'IntSpinSlaterExchange(rhoA, rhoB) + X'IntSpinVwn5Correlation(rhoA, rhoB);
+
+X'IntSpinSpw92(rhoA, rhoB) :=
+    X'IntSpinSlaterExchange(rhoA, rhoB) + X'IntSpinPw92Correlation(rhoA, rhoB);
+
+// Explicit one-spin (fully polarised) branches.
+X'IntSpinSlaterExchangeOne(rho) := -X'IntSpinCx * IPowr(rho, 4, 3);
+
+X'IntSpinPw92FullyPolarized(rho) :=
+    rho * X'IntSpinGc(0.015545, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517, rho);
+
+X'IntSpinVwn5FullyPolarized(rho) :=
+    rho * X'IntSpinVwn(0.01554535, -0.325, 0.325, 7.06042, 18.0578, rho);
+
+X'IntSpinVwn3FullyPolarized(rho) :=
+    rho * X'IntSpinVwn(0.01554535, -0.743294, 0.743294, 20.1231, 101.578, rho);
+
+X'IntSpinPbeCorrelation(rhoA, rhoB, gammaGrad) := [
+    Local(rho, z, z2, z4, oneMinusZ4, Fz, Ac, EcP, EcF, eps, phi, phi3, gammaP,
+          beta, denom, t2, q, b, x, r, arg, den);
+    rho := rhoA + rhoB;
+    z := X'IntSpinZ(rhoA, rhoB);
+    z2 := z * z;
+    z4 := z2 * z2;
+    oneMinusZ4 := X'IntSpinOneMinusZ4(rhoA, rhoB);
+    Fz := X'IntSpinFz(rhoA, rhoB);
+    Ac := X'IntSpinGc(0.0168869, 0.11125, 10.357, 3.6231, 0.88026, 0.49671, rho);
+    EcP := X'IntSpinGc(0.0310907, 0.2137, 7.5957, 3.5876, 1.6382, 0.49294, rho);
+    EcF := X'IntSpinGc(0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517, rho);
+    eps := EcP - Ac * Fz * oneMinusZ4 / X'IntSpinD2 + (EcF - EcP) * Fz * z4;
+    phi := X'IntSpinPhi(rhoA, rhoB);
+    phi3 := phi * phi * phi;
+    gammaP := X'IntGamma;
+    beta := 0.06672455060314922;
+    denom := phi * X'IntKs * IPowr(rho, 7, 6) + SpinTiny(0);
+    t2 := 0.25 * gammaGrad / (denom * denom);
+    q := -eps / (gammaP * phi3);
+    b := ExpM1(q);
+    x := (beta / gammaP) * t2;
+    r := x / b;
+    arg := 1. / (1. + b) - 1. + r + r * r;
+    den := 1. + r + r * r;
+    rho * gammaP * phi3 * (Log1p(arg) - Ln(den));
+];
+
+X'IntSpinPbeCorrelationOne(rho, gammaGrad) := [
+    Local(EcF, phi, phi3, gammaP, beta, denom, t2, q, b, x, r, arg, den);
+    EcF := X'IntSpinGc(0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517, rho);
+    phi := X'IntSpinPhiF;
+    phi3 := phi * phi * phi;
+    gammaP := X'IntGamma;
+    beta := 0.06672455060314922;
+    denom := phi * X'IntKs * IPowr(rho, 7, 6) + SpinTiny(0);
+    t2 := 0.25 * gammaGrad / (denom * denom);
+    q := -EcF / (gammaP * phi3);
+    b := ExpM1(q);
+    x := (beta / gammaP) * t2;
+    r := x / b;
+    arg := 1. / (1. + b) - 1. + r + r * r;
+    den := 1. + r + r * r;
+    rho * gammaP * phi3 * (Log1p(arg) - Ln(den));
+];
+
+X'IntSpinSvwnOne(rho) :=
+    X'IntSpinSlaterExchangeOne(rho) + X'IntSpinVwn5FullyPolarized(rho);
+
+X'IntSpinSpw92One(rho) :=
+    X'IntSpinSlaterExchangeOne(rho) + X'IntSpinPw92FullyPolarized(rho);
