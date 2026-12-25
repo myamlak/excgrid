@@ -92,9 +92,10 @@ TEST(CudaDispatchTest, EveryRegisteredNameResolvesOrIsHostOnly) {
     // range-separated composite and the short-range kernel it weights (erf
     // bounds are unmeasured on the device).  The device refuses them by name
     // and never falls back to the host evaluator.
-    ASSERT_EQ(hostOnly.size(), 2u);
+    ASSERT_EQ(hostOnly.size(), 3u);
     EXPECT_EQ(hostOnly[0], "sr_becke88_w033");
     EXPECT_EQ(hostOnly[1], "cam_b3lyp");
+    EXPECT_EQ(hostOnly[2], "lc_blyp");
 }
 
 TEST(CudaDispatchTest, HostOnlyRowsHaveNoDeviceArm) {

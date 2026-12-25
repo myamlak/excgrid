@@ -258,11 +258,11 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
     }
 }
 
-const std::array<std::string_view, 35> kEveryShippedName = {
+const std::array<std::string_view, 36> kEveryShippedName = {
     "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
     "tpss_c", "tpss",
 };
 
@@ -270,9 +270,9 @@ const std::array<std::string_view, 35> kEveryShippedName = {
 // the composites whose every term is one of them (including svwn, whose two
 // LSDA terms are slater and vwn5).  Everything else publishes an empty
 // ThirdDerivativeMask and refuses by name.
-const std::array<std::string_view, 12> kEveryThirdTieredName = {
+const std::array<std::string_view, 13> kEveryThirdTieredName = {
     "slater", "vwn5", "svwn", "becke88", "sr_becke88_w033", "pbe_x", "pbe_c", "lyp", "pbe",
-    "pbe0", "b3lyp", "cam_b3lyp",
+    "pbe0", "b3lyp", "cam_b3lyp", "lc_blyp",
 };
 
 } // namespace

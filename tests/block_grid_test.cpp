@@ -136,4 +136,38 @@ TEST(BlockGridTest, SpatialCompactness) {
     EXPECT_LT(maxBlockDiameter, 0.6 * extent);
 }
 
+TEST(BlockGridTest, CreateFromBlocksKeepsCallerOrderAndRejectsMalformedBlocks) {
+    excgrid::Block first;
+    first.pointCount = 2;
+    first.points = {{{0.0, 0.0, 0.0}, {1.0, 0.5, -0.25}}};
+    first.weights = {0.25, 0.5};
+    first.atomIndex = {0, 1};
+
+    excgrid::Block second;
+    second.pointCount = 1;
+    second.points = {{{2.0, 2.0, 2.0}}};
+    second.weights = {0.75};
+    second.atomIndex = {1};
+
+    auto grid = excgrid::BlockGrid::CreateFromBlocks({first, second});
+    ASSERT_TRUE(grid.has_value());
+    EXPECT_EQ(grid->BlockCount(), 2u);
+    EXPECT_EQ(grid->TotalPointCount(), 3u);
+    ASSERT_EQ(grid->Blocks().size(), 2u);
+    EXPECT_EQ(grid->Blocks()[0].weights, first.weights);
+    EXPECT_EQ(grid->Blocks()[1].points, second.points);
+
+    auto empty = excgrid::BlockGrid::CreateFromBlocks({});
+    ASSERT_FALSE(empty.has_value());
+    EXPECT_EQ(empty.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    excgrid::Block malformed = first;
+    malformed.weights.pop_back();
+
+    auto bad = excgrid::BlockGrid::CreateFromBlocks({malformed});
+    ASSERT_FALSE(bad.has_value());
+    EXPECT_EQ(bad.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+
 } // namespace

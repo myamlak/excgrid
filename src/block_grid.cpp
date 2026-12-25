@@ -802,4 +802,46 @@ BlockGrid::BlockGrid(std::vector<Block> blocks,
                      GridBuildRecord record) :
     _blocks(std::move(blocks)), _totalPoints(totalPoints), _record(std::move(record)) {}
 
+Result<BlockGrid> BlockGrid::CreateFromBlocks(std::vector<Block> blocks) {
+    if (blocks.empty())
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    std::size_t total = 0;
+
+    for (const Block& block : blocks)
+    {
+        if (block.pointCount == 0 || block.points.size() != block.pointCount ||
+            block.weights.size() != block.pointCount || block.atomIndex.size() != block.pointCount)
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+
+        for (const std::array<double, 3>& point : block.points)
+        {
+            if (!std::isfinite(point[0]) || !std::isfinite(point[1]) || !std::isfinite(point[2]))
+            {
+                return std::unexpected(ErrorCode::kInvalidArgument);
+            }
+        }
+
+        for (const double weight : block.weights)
+        {
+            if (!std::isfinite(weight))
+            {
+                return std::unexpected(ErrorCode::kInvalidArgument);
+            }
+        }
+
+        total += block.pointCount;
+    }
+
+    GridBuildRecord record;
+    record.blockCount = blocks.size();
+    record.totalRawPoints = total;
+    record.totalRetainedPoints = total;
+    return BlockGrid(std::move(blocks), total, std::move(record));
+}
+
 } // namespace excgrid

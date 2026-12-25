@@ -255,6 +255,16 @@ public:
                                     const AngularRuleView& rule,
                                     const GridLevelSet& levels);
 
+    /// Wraps an already ordered point/weight/atom set as a grid, without
+    /// rebuilding or reordering it. This is the import side of a shared-grid
+    /// contract: the caller supplies the exact points and weights exported by
+    /// another implementation (or earlier from Export), and the engine walks
+    /// those numbers verbatim. Each block must have matching point, weight and
+    /// atom-index counts and finite entries.
+    /// \param blocks The blocks in walk order; at least one non-empty block.
+    /// \returns The grid, or kInvalidArgument for malformed or empty input.
+    static Result<BlockGrid> CreateFromBlocks(std::vector<Block> blocks);
+
     /// The number of blocks.
     /// \returns The block count.
     [[nodiscard]] std::size_t BlockCount() const noexcept {

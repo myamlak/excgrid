@@ -47,6 +47,7 @@ b3lyp 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,LypCorr
 # Host-only: a range-separated name has no device arm, and the device API
 # refuses it by name (kInvalidFunctional) rather than falling back to the host.
 cam_b3lyp host-only
+lc_blyp host-only
 pbe0 0.25 PbeExchange:0.75,PbeCorrelation:1.0
 b3pw91 0.20 SlaterExchange:0.08,Becke88Exchange:0.72,Vwn5Correlation:0.19,Pw91Correlation:0.81
 mpw1pw91 0.25 MPw91Exchange:0.75,Pw91Correlation:1.0

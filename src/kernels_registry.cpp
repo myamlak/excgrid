@@ -1781,6 +1781,25 @@ static_assert(FoldingRuleHolds(kCamB3LypTerms, kCamB3LypExactExchange),
               "functional's own omega");
 const HybridFunctional kCamB3Lyp("cam_b3lyp", kCamB3LypExactExchange, true, kCamB3LypTerms);
 
+// LC-BLYP at the conventional omega = 0.33 bohr^-1: 100% long-range HF
+// exchange K[erf(0.33 r)/r], SR-B88(0.33) exchange and full LYP correlation,
+// with no full-range B88, no short-range HF, and no VWN term.  Its exact
+// exchange split is fullRange 0, longRange 1, omega 0.33; Libxc's equivalent
+// (cam_alpha, cam_beta, cam_omega) is (1, -1, 0.33).
+constexpr ExactExchange kLcBlypExactExchange{0.0, 1.0, 0.33};
+constexpr std::array<HybridFunctional::Term, 2> kLcBlypTerms = {{
+    {TermRole::kShortRangeGgaExchange, nullptr, &SrBecke88ExchangeW033, 1.0, nullptr,
+     &SrBecke88ExchangeW033SecondDerivatives, nullptr, &SrBecke88ExchangeW033ThirdDerivatives,
+     0.33},
+    {TermRole::kCorrelation, nullptr, &LypCorrelation, 1.0, nullptr,
+     &LypCorrelationSecondDerivatives, nullptr, &LypCorrelationThirdDerivatives},
+}};
+static_assert(FoldingRuleHolds(kLcBlypTerms, kLcBlypExactExchange),
+              "lc_blyp: the folding rule is violated - the full-range DFT exchange weights must "
+              "sum to 1 - fullRange - longRange, the short-range weights to longRange, at the "
+              "functional's own omega");
+const HybridFunctional kLcBlyp("lc_blyp", kLcBlypExactExchange, true, kLcBlypTerms);
+
 constexpr std::array<HybridFunctional::Term, 2> kPbe0Terms = {{
     {TermRole::kGgaExchange, nullptr, &PbeExchange, 0.75, nullptr, &PbeExchangeSecondDerivatives,
      nullptr, &PbeExchangeThirdDerivatives},
@@ -1853,11 +1872,11 @@ const TauTierFunctional kTpssX("tpss_x", &TpssExchange, &TpssExchangeSecondDeriv
 const TauTierFunctional kTpssC("tpss_c", &TpssCorrelation, &TpssCorrelationSecondDerivatives,
                                nullptr);
 
-const std::array<const XcFunctional*, 35> kRegistry = {
+const std::array<const XcFunctional*, 36> kRegistry = {
     &kSlater, &kVwn5,    &kVwn3,  &kPw92,   &kSvwn,     &kSpw92,      &kBecke88, &kSrBecke88W033,
     &kPw91X,  &kPbeX,    &kRevPbeX, &kRpbeX, &kMPw91X, &kPbeSolX,    &kLyp,     &kPbeC,
     &kPw91c,  &kP86,     &kPbe,   &kPw91,   &kRevPbe,   &kRpbe,       &kMPw91,   &kPbeSol,
-    &kB3Lyp,  &kCamB3Lyp, &kPbe0, &kB3Pw91, &kMPw1Pw91, &kBHandHLyp,  &kB3P86,   &kTauX,
+    &kB3Lyp,  &kCamB3Lyp, &kLcBlyp, &kPbe0, &kB3Pw91, &kMPw1Pw91, &kBHandHLyp,  &kB3P86,   &kTauX,
     &kTpssX,  &kTpssC,   &kTpss,
 };
 
@@ -1865,7 +1884,7 @@ const std::array<std::string_view, kRegistry.size()> kNames = {
     "slater", "vwn5",     "vwn3",  "pw92",   "svwn",     "spw92",      "becke88",
     "sr_becke88_w033", "pw91_x", "pbe_x", "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",
     "pbe_c",  "pw91_c",   "p86",   "pbe",    "pw91",     "revpbe",     "rpbe",    "mpw91",
-    "pbesol", "b3lyp",    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91",  "bhandhlyp", "b3p86",
+    "pbesol", "b3lyp",    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91",  "bhandhlyp", "b3p86",
     "tau_x",  "tpss_x",   "tpss_c", "tpss",
 };
 

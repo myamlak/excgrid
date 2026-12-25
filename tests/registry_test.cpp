@@ -56,6 +56,37 @@ TEST(RegistryTest, RangeSeparatedNamesNeedTheConsumerSupport) {
     EXPECT_DOUBLE_EQ(b3lyp->ExactExchangeParts().omega, 0.0);
 }
 
+TEST(RegistryTest, LcBlypIsTheWeightedSumOfSrB88AndFullLyp) {
+    EXPECT_EQ(excgrid::FindFunctional("lc_blyp"), nullptr);
+    EXPECT_EQ(excgrid::ResolveFunctional("lc_blyp", {}).error(), excgrid::ErrorCode::kUnsupported);
+
+    const auto lc = excgrid::ResolveFunctional("lc_blyp", {.rangeSeparatedExchange = true});
+    ASSERT_TRUE(lc.has_value());
+    const excgrid::ExactExchange exact = (*lc)->ExactExchangeParts();
+    EXPECT_DOUBLE_EQ(exact.fullRange, 0.0);
+    EXPECT_DOUBLE_EQ(exact.longRange, 1.0);
+    EXPECT_DOUBLE_EQ(exact.omega, 0.33);
+    EXPECT_DOUBLE_EQ((*lc)->ExchangeFraction(), 0.0);
+    EXPECT_TRUE((*lc)->IsRangeSeparated());
+
+    const double rhoA = 0.3;
+    const double rhoB = 0.22;
+    const double sigmaAa = 0.4;
+    const double sigmaAb = 0.15;
+    const double sigmaBb = 0.25;
+    const excgrid::XcKernelValue value =
+        (*lc)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+    const excgrid::XcKernelValue expect =
+        excgrid::SrBecke88ExchangeW033(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
+        excgrid::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+    EXPECT_NEAR(value.exc, expect.exc, 1e-14);
+    EXPECT_NEAR(value.vrhoA, expect.vrhoA, 1e-14);
+    EXPECT_NEAR(value.vrhoB, expect.vrhoB, 1e-14);
+    EXPECT_NEAR(value.vsigmaAa, expect.vsigmaAa, 1e-14);
+    EXPECT_NEAR(value.vsigmaBb, expect.vsigmaBb, 1e-14);
+    EXPECT_NEAR(value.vsigmaAb, expect.vsigmaAb, 1e-14);
+}
+
 TEST(RegistryTest, CamB3LypIsTheWeightedSumOfItsFourKernels) {
     const auto cam = excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchange = true});
     ASSERT_TRUE(cam.has_value());
@@ -86,13 +117,13 @@ TEST(RegistryTest, ShippedSurface) {
     const std::vector<std::string_view> names(excgrid::FunctionalNames().begin(),
                                               excgrid::FunctionalNames().end());
 
-    EXPECT_EQ(names.size(), 35);
+    EXPECT_EQ(names.size(), 36);
 
     for (const char* expected :
          {"slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
           "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
           "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-          "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+          "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
           "tpss_c", "tpss"})
     {
         EXPECT_NE(std::find(names.begin(), names.end(), expected), names.end()) << expected;
