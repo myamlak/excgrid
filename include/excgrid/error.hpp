@@ -19,6 +19,8 @@ enum class ErrorCode {
     kMissingBraggSlaterRadius, ///< An atom's Z has no tabulated Bragg-Slater radius: refused,
                                ///< never a silent 1.0 A fallback.
     kUnknownFunctional, ///< The functional name is not in the registry.
+    kSpinEdgeA, ///< The open-shell spin edge was reached in channel A (xc.remainder.spin-edge.A).
+    kSpinEdgeB, ///< The open-shell spin edge was reached in channel B (xc.remainder.spin-edge.B).
 };
 
 /// The library's result type.
