@@ -258,11 +258,11 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
     }
 }
 
-const std::array<std::string_view, 41> kEveryShippedName = {
+const std::array<std::string_view, 42> kEveryShippedName = {
     "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
     "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
     "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
+    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
     "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
 };
 
@@ -270,11 +270,11 @@ const std::array<std::string_view, 41> kEveryShippedName = {
 // composite whose every term is covered (svwn and bhandhlyp included).  The
 // tau/meta-GGA family still publishes an empty ThirdDerivativeMask and refuses
 // by name.
-const std::array<std::string_view, 31> kEveryThirdTieredName = {
+const std::array<std::string_view, 32> kEveryThirdTieredName = {
     "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92", "becke88", "sr_becke88_w033",
     "pw91_x", "pbe_x", "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp", "pbe_c",
     "pw91_c", "p86", "pbe", "pw91", "revpbe", "rpbe", "mpw91", "pbesol", "b3lyp",
-    "cam_b3lyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",
+    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",
 };
 
 } // namespace

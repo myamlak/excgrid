@@ -165,6 +165,7 @@ Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
 | `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol` | GGA composite | |
 | `b3lyp`, `pbe0`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` | hybrid | see `ExactExchangeParts()` |
 | `cam_b3lyp` | range-separated hybrid | 0.35 B88 + 0.46 short-range B88 + 0.19 VWN5 + 0.81 LYP; exact exchange {0.19, 0.46, 0.33} |
+| `lc_blyp` | range-separated hybrid | short-range B88 + full LYP; exact exchange {0.0, 1.0, 0.33} (100% long-range HF) |
 | `tau_x` | meta-GGA exchange | second-order tau expansion; shape reference |
 | `tpss_x`, `tpss_c`, `tpss` | meta-GGA exchange, correlation and composite | TPSS; Libxc point-checked |
 | `r2scan_x`, `r2scan_c`, `r2scan` | meta-GGA exchange, correlation and composite | r2SCAN; Libxc point-checked |

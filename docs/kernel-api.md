@@ -146,9 +146,9 @@ the positional `XcFunctional::Evaluate` is a deprecated status-losing adapter.
   the ten kinetic-energy entries.** The served third-tier masks are the 16
   kernel entries with a third tier (`slater`, `vwn5`, `vwn3`, `pw92`, `becke88`,
   `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`,
-  `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86`) and the 15 composites whose
+  `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86`) and the 16 composites whose
   every term is one of them (`svwn`, `spw92`, `pbe`, `pw91`, `revpbe`, `rpbe`,
-  `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`,
+  `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `lc_blyp`, `b3pw91`, `mpw1pw91`,
   `bhandhlyp`, `b3p86`). The ten kinetic-energy entries (`tau_x`, `tpss_x`,
   `tpss_c`, `tpss`, `r2scan_x`, `r2scan_c`, `r2scan`, `scan_x`, `scan_c`,
   `scan`) publish an empty `ThirdDerivativeMask()` and refuse the third tier
@@ -277,12 +277,12 @@ Tau tier (meta-GGA): `tau_x`, `tpss_x`, `tpss_c`, `r2scan_x`, `r2scan_c`,
 (exchange + correlation at unit weight), and the halves remain entries of their
 own.
 GGA exchange, short-range: `sr_becke88_w033` (Becke 88 attenuated by the ITYH
-form at omega = 0.33 bohr^-1; the range-separated partner `cam_b3lyp` weights at
-0.46).
+form at omega = 0.33 bohr^-1; the range-separated composites `cam_b3lyp` and
+`lc_blyp` weight it at 0.46 and 1.00).
 Hybrids (composition + exact exchange; the HF part is the CONSUMER's Fock-side
 concern — `ExactExchangeParts()` states it): `b3lyp`, `pbe0`, `b3pw91`,
 `mpw1pw91`, `bhandhlyp`, `b3p86` are global (`longRange = omega = 0`);
-`cam_b3lyp` is range-separated and needs `ResolveFunctional` with
+`cam_b3lyp` and `lc_blyp` are range-separated and need `ResolveFunctional` with
 `ConsumerSupport::rangeSeparatedExchange`.
 
 **Third-derivative coverage is per functional, through
@@ -293,7 +293,7 @@ registered functional except the ten kinetic-energy entries:
 |---|---|
 | `slater`, `vwn5`, `vwn3`, `pw92`, `svwn`, `spw92` | 2 |
 | `becke88`, `sr_becke88_w033`, `pw91_x`, `pbe_x`, `revpbe_x`, `rpbe_x`, `mpw91_x`, `pbesol_x`, `lyp`, `pbe_c`, `pw91_c`, `p86` | 5 |
-| `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` (every term covered) | 5 |
+| `pbe`, `pw91`, `revpbe`, `rpbe`, `mpw91`, `pbesol`, `pbe0`, `b3lyp`, `cam_b3lyp`, `lc_blyp`, `b3pw91`, `mpw1pw91`, `bhandhlyp`, `b3p86` (every term covered) | 5 |
 
 The ten kinetic-energy entries (`tau_x`, `tpss_x`, `tpss_c`, `tpss`,
 `r2scan_x`, `r2scan_c`, `r2scan`, `scan_x`, `scan_c`, `scan`) publish an empty
@@ -399,12 +399,16 @@ modern majority convention; pyscf exposes the same functional as `b3lyp5`).
 | `bhandhlyp` | 0.50 becke88 + 1.00 lyp | 0.50 |
 | `b3p86` | 0.08 slater + 0.72 becke88 + 0.19 vwn5 + 0.81 p86 | 0.20 |
 | `cam_b3lyp` | 0.35 becke88 + 0.46 sr_becke88_w033 + 0.19 vwn5 + 0.81 lyp | {0.19, 0.46, 0.33} |
+| `lc_blyp` | 1.00 sr_becke88_w033 + 1.00 lyp | {0.0, 1.0, 0.33} |
 
 `cam_b3lyp` is Yanai-Tew-Handy CAM-B3LYP (Libxc id 433): exact exchange
 `0.19 K[1/r] + 0.46 K[erf(0.33 r)/r]`, which is Libxc's `(cam_alpha, cam_beta,
 cam_omega) = (0.65, -0.46, 0.33)`.  Its VWN is VWN5 (Libxc 433); Libxc's own
 B3LYP (402) uses VWN3 instead - compare `cam_b3lyp` against `camb3lyp`, not
-against a bare "B3LYP" from another program.
+against a bare "B3LYP" from another program.  `lc_blyp` is the conventional
+long-range-corrected BLYP at omega = 0.33 bohr^-1: exact exchange
+`1.00 K[erf(0.33 r)/r]`, paired with the short-range Becke 88 kernel at unit
+weight and full LYP correlation, with no full-range B88 and no VWN term.
 
 **Read the 0.08 as arithmetic, not as a typo.** The B3LYP family is published as
 `0.80 E_x^LSDA + 0.72 dE_x^B88`, where `dE_x^B88 = E_x^B88 - E_x^LSDA` is the B88
@@ -428,6 +432,10 @@ molecule type). Output contract ([`include/excgrid/grid.hpp`](../include/excgrid
 - A `BlockGrid` is a flat sequence of `Block`s; each `Block` owns `pointCount`,
   `points` (3 * pointCount, Bohr), `weights` (pointCount), and `atomIndex`
   (pointCount — the owning atom, for consumer-side bookkeeping).
+- `BlockGrid::CreateFromBlocks(blocks)` wraps an already ordered point, weight and
+  atom-index set verbatim, without rebuilding or reordering it; it refuses an
+  empty block list, a block with mismatched counts or a non-finite point or
+  weight, and records the block count and point totals in `BuildRecord()`.
 - Blocks are **spatially compact** (greedy nearest-neighbour re-batching after
   per-atom construction, ~1024 points per block) and are **trimmed**: points
   whose weighted contribution falls below the trimming threshold are dropped at
