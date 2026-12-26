@@ -13,8 +13,8 @@ namespace excgrid {
 /// One atom: the element and its position.
 /// \ingroup excgrid-geometry
 struct Atom {
-    int atomicNumber; ///< Z.
-    std::array<double, 3> position; ///< Bohr coordinates.
+    int atomicNumber; ///< Z in 1..118; invalid values are refused by the grid input gate.
+    std::array<double, 3> position; ///< Finite Bohr coordinates.
 };
 
 /// A molecular geometry: atoms in input order.

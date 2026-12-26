@@ -2,6 +2,7 @@
 
 #include "block_grid_derivatives.hpp"
 #include "grid_derivs.hpp"
+#include "grid_inputs_internal.hpp"
 #include "grid_level_internal.hpp"
 
 #include <algorithm>
@@ -205,6 +206,12 @@ struct BlockGridDerivativeProvider::State {
 Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Geometry& geometry,
                                                                         const GridParams& params,
                                                                         DerivativeOrder order) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     Result<derivs::GridBasis> basis = derivs::MakeGridBasis(params);
     if (!basis)
     {
@@ -243,6 +250,12 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
     const GridParams& params,
     const GridLevelSet& levels,
     DerivativeOrder order) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     const Result<internal::ResolvedLevels> resolved = internal::ResolveLevels(geometry, levels);
 
     if (!resolved)

@@ -1,6 +1,7 @@
 #include "excgrid/grid.hpp"
 
 #include "bragg_slater.hpp"
+#include "grid_inputs_internal.hpp"
 #include "grid_level_internal.hpp"
 
 #include <algorithm>
@@ -478,6 +479,12 @@ struct GridPoint {
 } // namespace
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& params) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     auto radial = RadialGrid::Create(params.radialPoints, params.alpha, params.radialExponent);
 
     if (!radial)
@@ -523,6 +530,12 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const AngularRuleView& rule) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     auto radial = RadialGrid::Create(params.radialPoints, params.alpha, params.radialExponent);
 
     if (!radial)
@@ -557,6 +570,12 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const GridLevelSet& levels) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     const Result<internal::ResolvedLevels> resolved =
         internal::ResolveLevels(geometry, levels);
 
@@ -723,6 +742,12 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const AngularRuleView& rule,
                                     const GridLevelSet& levels) {
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    if (!inputs)
+    {
+        return std::unexpected(inputs.error());
+    }
+
     if (rule.points.empty() || rule.points.size() != rule.weights.size())
     {
         return std::unexpected(ErrorCode::kInvalidArgument);

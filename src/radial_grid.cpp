@@ -87,7 +87,7 @@ Result<RadialGrid> RadialGrid::Create(std::size_t pointCount,
     switch (map)
     {
     case RadialMap::kMurrayHandyLaming:
-        if (exponent == 0)
+        if (!std::isfinite(alpha) || !(alpha > 0.0) || exponent == 0)
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
@@ -98,6 +98,15 @@ Result<RadialGrid> RadialGrid::Create(std::size_t pointCount,
         break;
     default:
         return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    for (std::size_t i = 0; i < pointCount; ++i)
+    {
+        if (!std::isfinite(points[i]) || !std::isfinite(weights[i]) ||
+            !(points[i] > 0.0) || !(weights[i] > 0.0))
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
     }
 
     return RadialGrid(std::move(points), std::move(weights));

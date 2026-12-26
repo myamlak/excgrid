@@ -2,6 +2,7 @@
 #include "excgrid/grid.hpp"
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <gtest/gtest.h>
 
@@ -44,6 +45,33 @@ TEST(RadialGridTest, RejectsZeroSize) {
     EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 0).has_value());
     EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 2, static_cast<excgrid::RadialMap>(7))
                      .has_value());
+}
+
+TEST(RadialGridTest, RejectsInvalidMhlScaleAndOverflow) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    for (const double alpha : {0.0, -0.5, nan, inf, -inf})
+    {
+        const auto grid = excgrid::RadialGrid::Create(10, alpha);
+        ASSERT_FALSE(grid.has_value()) << "alpha=" << alpha;
+        EXPECT_EQ(grid.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+
+    const auto overflow = excgrid::RadialGrid::Create(10, 0.5, 1000);
+    ASSERT_FALSE(overflow.has_value());
+    EXPECT_EQ(overflow.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    // M4 uses unit scale and deliberately ignores the MHL alpha argument.
+    const auto m4 = excgrid::RadialGrid::Create(10, nan, 2,
+                                                excgrid::RadialMap::kTreutlerAhlrichsM4);
+    ASSERT_TRUE(m4.has_value());
+    for (std::size_t i = 0; i < m4->Size(); ++i)
+    {
+        EXPECT_TRUE(std::isfinite(m4->Points()[i]));
+        EXPECT_TRUE(std::isfinite(m4->Weights()[i]));
+        EXPECT_GT(m4->Points()[i], 0.0);
+        EXPECT_GT(m4->Weights()[i], 0.0);
+    }
 }
 
 TEST(RadialGridTest, TreutlerAhlrichsM4ShapeAndOrder) {

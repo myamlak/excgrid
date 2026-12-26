@@ -150,8 +150,9 @@ public:
 /// \param params The parameters the caller's grid was built with.
 /// \param order The deepest order wanted; a request past it is refused by name,
 /// never answered with zeros.
-/// \returns The provider, or a named error when the grid cannot be built for
-/// \p params.
+/// \returns The provider, or kInvalidArgument for invalid geometry or common
+/// grid parameters, kMissingBraggSlaterRadius for an untabulated element, or
+/// another named error when the grid cannot be built for \p params.
 /// \ingroup excgrid-gridderivs
 [[nodiscard]] EXCGRID_GRID_EXPORT Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     const Geometry& geometry,
