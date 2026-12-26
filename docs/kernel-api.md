@@ -109,6 +109,15 @@ namespace excgrid {
   sigma slots are among them, and `ExactExchangeParts()` the exact exchange the
   consumer routes through its own Fock path: `fullRange K[1/r] + longRange
   K[erf(omega r)/r]`.  `ExchangeFraction()` is the full-range part alone.
+
+The raw point-evaluator domain requires every active input to be finite,
+non-negative spin densities and diagonal gradient invariants, and a positive
+semidefinite spin-gradient Gram matrix (`sigmaAb^2 <= sigmaAa * sigmaBb` within
+a small roundoff tolerance; `sigmaAb` may have either sign).  Tau inputs must be
+finite.  `ValidatePointDomain` and `XcFunctional::EvaluatePointChecked` classify
+domain violations as `kRefusedOutOfDomain`, distinct from capability refusals;
+the positional `XcFunctional::Evaluate` is a deprecated status-losing adapter.
+
 - **Four derivative tiers cross the contract, and `Request` names the requests**:
   `kFirstDerivatives` — the energy density and the first derivatives, in
   `PointResult`; `kSecondDerivativeContraction` — those plus
@@ -519,6 +528,16 @@ reported on. A provider built from `params` alone cannot describe a levelled
 grid and refuses a levelled block with `kRefusedUndifferentiableGrid` — never a
 wrong derivative.
 
+`GridDerivativeProvider` is neither thread-safe nor re-entrant on one instance:
+`Evaluate` and `EvaluateSparseWeights` reuse mutable per-provider scratch.
+Create one provider per worker for concurrent block evaluation; separate
+providers for the same immutable geometry and parameters may run concurrently
+with independent output buffers.  `CheckedSizeOf` returns
+`kInvalidArgument` when a dense `BlockDerivatives` element-count product
+overflows `std::size_t`; the legacy `SizeOf` keeps its unchecked compatibility
+arithmetic, and `Evaluate` refuses such an impossible request with
+`kRefusedSizeOverflow` before writing output.
+
 `GridDerivativeProvider::EvaluateSparseWeights(block, nuclearCoordinateCount,
 derivatives)` returns the same first weight derivatives as
 `Evaluate(block, {kWeights, kFirst, 3N}, ...)` in CSR-like
@@ -529,8 +548,11 @@ per entry, including the radial and angular quadrature factor.  It supports
 both partition implementations and levelled grids without materialising a
 `pointCount x 3N` dense output array, leaves the dense second-order `Evaluate`
 path unchanged, and returns the same buffer and identity refusals as `Evaluate`.
-The provider reuses internal scratch behind its const interface, so calls are
-not re-entrant or thread-safe.
+The provider reuses internal scratch behind its const interface, so calls
+are not re-entrant or thread-safe.  `AngularRuleView` is a synchronous,
+caller-owned view; `ValidateAngularRule(rule, tolerance)` is an opt-in check of
+finite unit nodes and finite weights summing to `4*pi`, allowing negative
+weights and never renormalizing the caller's data.
 
 ## 6. Interval remainder tier
 

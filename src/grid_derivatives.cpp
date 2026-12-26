@@ -10,12 +10,40 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
 namespace excgrid {
+
+namespace {
+
+[[nodiscard]] bool CheckedMultiply(std::size_t left, std::size_t right,
+                                   std::size_t& result) noexcept {
+    if (right != 0U && left > std::numeric_limits<std::size_t>::max() / right)
+    {
+        return false;
+    }
+    result = left * right;
+    return true;
+}
+
+[[nodiscard]] bool CheckedProduct(std::span<const std::size_t> factors,
+                                  std::size_t& result) noexcept {
+    result = 1U;
+    for (const std::size_t factor : factors)
+    {
+        if (!CheckedMultiply(result, factor, result))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
 
 BlockDerivativeSizes SizeOf(const DerivativeRequest& request, std::size_t pointCount) noexcept {
     const bool coordinates =
@@ -38,6 +66,42 @@ BlockDerivativeSizes SizeOf(const DerivativeRequest& request, std::size_t pointC
         if (second) {
             sizes.weightSecond = pointCount * n * n;
         }
+    }
+    return sizes;
+}
+
+Result<BlockDerivativeSizes> CheckedSizeOf(const DerivativeRequest& request,
+                                           std::size_t pointCount) noexcept {
+    const bool coordinates =
+        (static_cast<std::uint8_t>(request.parts) &
+         static_cast<std::uint8_t>(DerivativePart::kCoordinates)) != 0U;
+    const bool weights = (static_cast<std::uint8_t>(request.parts) &
+                          static_cast<std::uint8_t>(DerivativePart::kWeights)) != 0U;
+    const bool second = request.order == DerivativeOrder::kSecond;
+    const std::size_t n = request.nuclearCoordinateCount;
+
+    BlockDerivativeSizes sizes;
+    const std::array<std::size_t, 3> positionFirstFactors{pointCount, 3U, n};
+    const std::array<std::size_t, 4> positionSecondFactors{pointCount, 3U, n, n};
+    const std::array<std::size_t, 2> weightFirstFactors{pointCount, n};
+    const std::array<std::size_t, 3> weightSecondFactors{pointCount, n, n};
+
+    if (coordinates && !CheckedProduct(positionFirstFactors, sizes.positionFirst))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    if (coordinates && second &&
+        !CheckedProduct(positionSecondFactors, sizes.positionSecond))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    if (weights && !CheckedProduct(weightFirstFactors, sizes.weightFirst))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    if (weights && second && !CheckedProduct(weightSecondFactors, sizes.weightSecond))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
     return sizes;
 }
@@ -414,7 +478,12 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         return DerivativeStatus::kRefusedBufferTooSmall;
     }
 
-    const BlockDerivativeSizes needed = SizeOf(request, block.pointCount);
+    const Result<BlockDerivativeSizes> checked = CheckedSizeOf(request, block.pointCount);
+    if (!checked)
+    {
+        return DerivativeStatus::kRefusedSizeOverflow;
+    }
+    const BlockDerivativeSizes& needed = *checked;
     if ((needed.positionFirst > derivatives.positionFirst.size()) ||
         (needed.positionSecond > derivatives.positionSecond.size()) ||
         (needed.weightFirst > derivatives.weightFirst.size()) ||

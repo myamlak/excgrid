@@ -35,6 +35,7 @@ constexpr std::uint8_t kComponentCount = 32;
 // A request selector and a status value are append-only API, pinned here.
 static_assert(static_cast<std::uint8_t>(Request::kThirdDerivativeContraction) == 3);
 static_assert(static_cast<std::uint8_t>(KernelStatus::kRefusedThirdDerivativeCoverage) == 7);
+static_assert(static_cast<std::uint8_t>(KernelStatus::kRefusedOutOfDomain) == 8);
 
 class StubFunctional final : public XcFunctional {
 public:

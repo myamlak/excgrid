@@ -70,6 +70,14 @@ struct ComponentMask {
 };
 
 /// One grid point's inputs.
+///
+/// The raw point-evaluator domain is: every active input finite; rhoA and rhoB
+/// non-negative; sigmaAa and sigmaBb non-negative; the spin-gradient Gram
+/// matrix positive semidefinite, sigmaAb^2 <= sigmaAa * sigmaBb up to a
+/// documented floating-point tolerance; sigmaAb may have either sign; tau
+/// inputs finite (no extra non-negativity is imposed here).  A domain
+/// violation returns kRefusedOutOfDomain from the checked entry; it is not a
+/// missing capability.
 /// \ingroup excgrid-kernel
 struct PointInputs {
     std::array<double, kComponentCapacity> values{}; ///< Indexed by Component.
@@ -114,6 +122,7 @@ enum class KernelStatus : std::uint8_t {
     kRefusedSecondDerivativeCoverage = 6, ///< The tier exists but does not span the request.
     kRefusedThirdDerivativeCoverage = 7, ///< The third-derivative tier exists but does not
                                          ///< span the request.
+    kRefusedOutOfDomain = 8, ///< Active XC input is non-finite or outside its physical domain.
 };
 
 /// One status's name, for a refusal message.
@@ -415,7 +424,20 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// \returns The spanned components.
     [[nodiscard]] virtual ComponentMask SecondDerivativeMask() const noexcept;
 
-    /// One per-point evaluation on the first-derivative tier.
+    /// Checked one-point entry: validates required-mask coverage and the
+    /// physical input-domain contract before dispatching to EvaluatePoint.
+    /// Capability refusals from the virtual evaluator remain capability
+    /// refusals; invalid input returns kRefusedOutOfDomain.
+    /// \param inputs The point's components and mask.
+    /// \param result Filled on kOk; untouched otherwise.
+    /// \returns kOk, or a named refusal.
+    [[nodiscard]] KernelStatus EvaluatePointChecked(const PointInputs& inputs,
+                                                    PointResult& result) const;
+
+    /// Raw per-point evaluation on the first-derivative tier.  The caller must
+    /// satisfy RequiredMask() and the PointInputs physical domain contract;
+    /// implementations and tightly controlled kernels use this directly.
+    /// New code should use EvaluatePointChecked.
     /// \param inputs The point's components and mask.
     /// \param result Filled on kOk; untouched otherwise.
     /// \returns kOk, or a named refusal.
@@ -501,8 +523,8 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     [[nodiscard]] virtual KernelStatus EvaluateBatch(const BatchPointInputs& inputs,
                                                      BatchPointOutputs& outputs) const;
 
-    /// The positional adapter for consumers not yet on EvaluatePoint: a refusal
-    /// is reported as a zero-filled value with the status lost.
+    /// Legacy positional adapter: a refusal is reported as a zero-filled value
+    /// with the status lost.  New code must use EvaluatePointChecked.
     /// \param rhoA The alpha-spin density.
     /// \param rhoB The beta-spin density.
     /// \param sigmaAa grad(rhoA) . grad(rhoA).
@@ -510,9 +532,20 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// \param sigmaBb grad(rhoB) . grad(rhoB).
     /// \returns The energy density and first derivatives.
     /// \ingroup excgrid-kernel
+    [[deprecated("status-losing legacy adapter; use EvaluatePointChecked")]]
     XcKernelValue Evaluate(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
                            double sigmaBb) const noexcept;
 };
+
+/// Validates a point input against the raw point-evaluator domain.
+/// Missing required components return kRefusedUnsupportedCombination;
+/// non-finite or physically inadmissible inputs return kRefusedOutOfDomain.
+/// \param inputs The point's components and mask.
+/// \param required The components the functional reads.
+/// \returns kOk, kRefusedUnsupportedCombination or kRefusedOutOfDomain.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT KernelStatus ValidatePointDomain(
+    const PointInputs& inputs, ComponentMask required) noexcept;
 
 /// Resolves a functional that the consumer can build.  A range-separated name
 /// needs ConsumerSupport::rangeSeparatedExchange; without it the name is

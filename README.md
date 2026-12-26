@@ -3,8 +3,10 @@
 A C++23 library for density-functional integrations: molecular integration grids,
 exchange–correlation kernels, and Grimme D3/D4 dispersion.
 
-It has no dependencies beyond the standard library, and it is deliberately
-narrow. It gives you points, weights, per-point XC energy densities and
+The CPU library has no mandatory third-party runtime dependency beyond the C++
+standard library, and it is deliberately narrow: GoogleTest, Python, PySCF
+and libxc, SymPy, and the CUDA toolkit are build, test, oracle or optional
+dependencies. It gives you points, weights, per-point XC energy densities and
 dispersion energies with their derivatives — not basis sets, not density
 matrices, not a self-consistent field.
 
@@ -81,11 +83,12 @@ int main() {
         return 1;
     }
 
-    const excgrid::XcFunctional* slater = excgrid::FindFunctional("slater");
-    if (slater == nullptr) {
-        std::printf("unknown functional\n");
+    const auto resolved = excgrid::ResolveFunctional("slater", {});
+    if (!resolved) {
+        std::printf("unknown or unsupported functional\n");
         return 1;
     }
+    const excgrid::XcFunctional& slater = **resolved;
 
     // Integrating a hydrogenic 1s density, exp(-2r)/pi, on the first atom.
     // A real calculation supplies rho and sigma per point from a basis set;
@@ -98,7 +101,14 @@ int main() {
             const std::array<double, 3>& p = block.points[i];
             const double r = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
             const double rho = std::exp(-2.0 * r) / kPi;
-            const excgrid::XcKernelValue k = slater->Evaluate(0.5 * rho, 0.5 * rho, 0.0, 0.0, 0.0);
+            excgrid::PointInputs inputs;
+            inputs.Set(excgrid::Component::RhoA, 0.5 * rho);
+            inputs.Set(excgrid::Component::RhoB, 0.5 * rho);
+            excgrid::PointResult k;
+            if (slater.EvaluatePointChecked(inputs, k) != excgrid::KernelStatus::kOk) {
+                std::printf("point evaluation refused\n");
+                return 1;
+            }
             energy += block.weights[i] * k.exc;
         }
     }
@@ -176,6 +186,7 @@ build the wrong operator.  excgrid evaluates only the density-functional part.
 | [docs/kernel-api.md](docs/kernel-api.md) | The public API contract: types, units, preconditions, derivative tiers |
 | [docs/mainpage.md](docs/mainpage.md) | The published formulas the kernels implement |
 | [docs/maintainer-guide.md](docs/maintainer-guide.md) | Adding a functional; the codegen pipeline; the D4 reference data |
+| [docs/reproducibility.md](docs/reproducibility.md) | Claim-to-command map, oracle pins, fixtures and mandatory vs long gates |
 | [CITATION.bib](CITATION.bib) | BibTeX for those references |
 | API reference | Built by Doxygen; published to GitHub Pages on each release tag |
 
