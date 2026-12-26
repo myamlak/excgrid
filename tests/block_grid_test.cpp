@@ -253,4 +253,43 @@ TEST(BlockGridTest, RejectsInvalidInputsAcrossAllBuildAndProviderOverloads) {
     expectRefused(Geometry{}, valid, GridLevelSet{});
 }
 
+TEST(BlockGridTest, AllM4LevelSetIgnoresUnusedMhlParameters) {
+    using excgrid::BlockGrid;
+    using excgrid::DerivativeOrder;
+    using excgrid::ErrorCode;
+    using excgrid::Geometry;
+    using excgrid::GridLevelSet;
+    using excgrid::GridParams;
+
+    Geometry one;
+    one.atoms.push_back({1, {0.0, 0.0, 0.0}});
+
+    GridParams badMhl;
+    badMhl.radialPoints = 8;
+    badMhl.angularPoints = 14;
+    badMhl.alpha = std::numeric_limits<double>::quiet_NaN();
+    badMhl.radialExponent = 0;
+    badMhl.trimWeight = 0.0;
+    badMhl.blockTarget = 64;
+
+    const std::array<excgrid::GridLevelDefinition, 1> m4Definitions = {
+        {2, 8, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}};
+    const std::array<excgrid::AtomGridLevel, 1> assignments = {{{0, 2}}};
+    const GridLevelSet m4Levels{m4Definitions, assignments};
+    EXPECT_TRUE(BlockGrid::Create(one, badMhl, m4Levels).has_value());
+    EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(one, badMhl, m4Levels,
+                                                      DerivativeOrder::kFirst)
+                    .has_value());
+
+    const std::array<excgrid::GridLevelDefinition, 1> mhlDefinitions = {
+        {2, 8, 14, "mhl"}};
+    const GridLevelSet mhlLevels{mhlDefinitions, assignments};
+    EXPECT_EQ(BlockGrid::Create(one, badMhl, mhlLevels).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(excgrid::CreateGridDerivativeProvider(one, badMhl, mhlLevels,
+                                                    DerivativeOrder::kFirst)
+                  .error(),
+              ErrorCode::kInvalidArgument);
+}
+
 } // namespace

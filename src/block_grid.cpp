@@ -1,8 +1,8 @@
 #include "excgrid/grid.hpp"
 
 #include "bragg_slater.hpp"
-#include "grid_inputs_internal.hpp"
 #include "grid_level_internal.hpp"
+#include "grid_validation.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -479,7 +479,7 @@ struct GridPoint {
 } // namespace
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& params) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, true);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -530,7 +530,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const AngularRuleView& rule) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, true);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -570,7 +570,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const GridLevelSet& levels) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, false);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -591,15 +591,30 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(usedMap.error());
     }
 
+    const Result<void> mapInputs = internal::ValidateGridInputs(
+        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    if (!mapInputs)
+    {
+        return std::unexpected(mapInputs.error());
+    }
+
     const std::size_t catalog = resolved->catalog.size();
-    std::vector<RadialGrid> radials;
+    std::vector<bool> used(catalog, false);
+    for (const std::size_t index : resolved->perAtom)
+    {
+        used[index] = true;
+    }
+    std::vector<std::optional<RadialGrid>> radials(catalog);
     std::vector<std::vector<std::array<double, 3>>> nodes(catalog);
     std::vector<std::vector<double>> weights(catalog);
     std::vector<std::vector<AngularBasis>> levelBases(catalog);
-    radials.reserve(catalog);
 
     for (std::size_t i = 0; i < catalog; ++i)
     {
+        if (!used[i])
+        {
+            continue;
+        }
         const GridLevelDefinition& level = resolved->catalog[i];
         auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent,
                                          level.radialMap);
@@ -666,7 +681,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
             }
         }
 
-        radials.push_back(std::move(*radial));
+        radials[i].emplace(std::move(*radial));
     }
 
     std::vector<AtomQuadrature> perAtom(geometry.atoms.size());
@@ -676,7 +691,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         const std::size_t index = resolved->perAtom[a];
         const GridLevelDefinition& level = resolved->catalog[index];
         AtomQuadrature quadrature;
-        quadrature.radial = &radials[index];
+        quadrature.radial = &*radials[index];
         quadrature.level = &level;
         quadrature.atomicNumber = geometry.atoms[a].atomicNumber;
 
@@ -716,13 +731,6 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         record.atoms[a].angularPoints = level.angularPoints;
     }
 
-    std::vector<bool> used(catalog, false);
-
-    for (const std::size_t index : resolved->perAtom)
-    {
-        used[index] = true;
-    }
-
     for (std::size_t i = 0; i < catalog; ++i)
     {
         if (used[i] && !resolved->catalog[i].pruning.empty())
@@ -742,7 +750,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                                     const GridParams& params,
                                     const AngularRuleView& rule,
                                     const GridLevelSet& levels) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, false);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -766,6 +774,13 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
     if (!usedMap)
     {
         return std::unexpected(usedMap.error());
+    }
+
+    const Result<void> mapInputs = internal::ValidateGridInputs(
+        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    if (!mapInputs)
+    {
+        return std::unexpected(mapInputs.error());
     }
 
     const std::size_t catalog = resolved->catalog.size();

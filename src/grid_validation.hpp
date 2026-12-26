@@ -39,38 +39,32 @@ namespace excgrid::internal {
     return {};
 }
 
-/// Validates the GridParams fields common to every build path: finite
-/// non-negative trimWeight, positive blockTarget and a supported partition.
-/// Radial and angular counts are checked by the quadrature factories where
-/// those fields are actually consumed.
+/// Validates the geometry and shared grid parameters before any quadrature or
+/// derivative scratch is constructed.  MHL-only inputs are checked only when
+/// \p usesMhl is true; an M4-only assignment does not consume alpha,
+/// exponent or radialPoints.
+/// \param geometry The molecule.
 /// \param params The build parameters.
+/// \param usesMhl Whether any assigned radial grid uses the MHL map.
 /// \returns Success, or kInvalidArgument.
-[[nodiscard]] inline Result<void> ValidateGridParams(const GridParams& params) {
-    if (!std::isfinite(params.trimWeight) || params.trimWeight < 0.0 ||
-        params.blockTarget == 0 ||
+[[nodiscard]] inline Result<void> ValidateGridInputs(const Geometry& geometry,
+                                                     const GridParams& params,
+                                                     bool usesMhl) {
+    if (params.blockTarget == 0 || !std::isfinite(params.trimWeight) ||
+        params.trimWeight < 0.0 ||
         (params.partition != PartitionKind::kRadiusSumSsf &&
          params.partition != PartitionKind::kDistanceSsf))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    return {};
-}
-
-/// Validates the geometry and common grid parameters before any quadrature
-/// allocation or derivative scratch is built.
-/// \param geometry The molecule.
-/// \param params The build parameters.
-/// \returns Success, or kInvalidArgument.
-[[nodiscard]] inline Result<void> ValidateGridInputs(const Geometry& geometry,
-                                                     const GridParams& params) {
-    const Result<void> geometryValid = ValidateGridGeometry(geometry);
-    if (!geometryValid)
+    if (usesMhl && (params.radialPoints == 0 || params.radialExponent == 0 ||
+                    !(params.alpha > 0.0) || !std::isfinite(params.alpha)))
     {
-        return geometryValid;
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    return ValidateGridParams(params);
+    return ValidateGridGeometry(geometry);
 }
 
 } // namespace excgrid::internal

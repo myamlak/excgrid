@@ -46,10 +46,11 @@ public:
     /// \param exponent The MHL mapping exponent m; 2 is the standard choice;
     ///        unused by M4.
     /// \param map The radial map.
-    /// \returns The grid, or kInvalidArgument for a zero point count, a
-    ///          non-positive or non-finite MHL alpha, a zero MHL exponent,
-    ///          non-finite or non-positive generated nodes or weights, or an
-    ///          unknown map.  The M4 map uses unit scale and ignores alpha.
+    /// \returns The grid, or kInvalidArgument for a zero or unrepresentable
+    ///          point count, a non-positive or non-finite MHL alpha, a zero MHL
+    ///          exponent, or an unknown map, or kNumericalFailure when the MHL
+    ///          arithmetic produces non-finite or non-positive nodes or weights.
+    ///          The M4 map uses unit scale and ignores alpha and exponent.
     static Result<RadialGrid> Create(std::size_t pointCount,
                                      double alpha,
                                      std::size_t exponent = 2,

@@ -501,11 +501,14 @@ first validate the common inputs: a non-empty geometry with finite nuclear
 coordinates and atomic numbers in 1..118, a finite non-negative
 `GridParams::trimWeight`, a positive `GridParams::blockTarget` and a supported
 `GridParams::partition`.  Invalid inputs return `kInvalidArgument` before any
-quadrature is allocated.  `RadialGrid::Create` independently requires a finite
-positive MHL `alpha` and a positive exponent, and rejects any generated
-non-finite or non-positive node or weight with `kInvalidArgument`; the
-unit-scale M4 map ignores `alpha` and keeps the same finite-positive output
-check.
+quadrature is allocated.  MHL-only inputs (`alpha`, `radialExponent` and
+`radialPoints`) are checked only when at least one assigned radial grid uses
+the MHL map; unassigned catalog levels are not built, so an all-M4 assignment
+with otherwise unused MHL parameters remains valid.  `RadialGrid::Create`
+requires a finite positive MHL `alpha` and a positive exponent and returns
+`kNumericalFailure` when finite inputs nevertheless generate a non-finite or
+non-positive node or weight.  The unit-scale M4 map ignores `alpha` and
+`exponent`.
 
 `CreateGridDerivativeProvider(geometry, params, levels, order)` builds the
 derivative provider for a levelled grid, including a pruned level: each point's

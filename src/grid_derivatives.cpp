@@ -2,8 +2,8 @@
 
 #include "block_grid_derivatives.hpp"
 #include "grid_derivs.hpp"
-#include "grid_inputs_internal.hpp"
 #include "grid_level_internal.hpp"
+#include "grid_validation.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -206,7 +207,7 @@ struct BlockGridDerivativeProvider::State {
 Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Geometry& geometry,
                                                                         const GridParams& params,
                                                                         DerivativeOrder order) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, true);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -250,7 +251,7 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
     const GridParams& params,
     const GridLevelSet& levels,
     DerivativeOrder order) {
-    const Result<void> inputs = internal::ValidateGridInputs(geometry, params);
+    const Result<void> inputs = internal::ValidateGridInputs(geometry, params, false);
     if (!inputs)
     {
         return std::unexpected(inputs.error());
@@ -268,6 +269,13 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
     if (!usedMap)
     {
         return std::unexpected(usedMap.error());
+    }
+
+    const Result<void> mapInputs = internal::ValidateGridInputs(
+        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    if (!mapInputs)
+    {
+        return std::unexpected(mapInputs.error());
     }
 
     const derivs::DerivativeOrder depth = order == DerivativeOrder::kSecond
@@ -288,11 +296,21 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         std::vector<AngularRegion> pruning;
     };
 
-    std::vector<LevelBases> byLevel;
-    byLevel.reserve(resolved->catalog.size());
-
-    for (const GridLevelDefinition& level : resolved->catalog)
+    const std::size_t catalog = resolved->catalog.size();
+    std::vector<bool> used(catalog, false);
+    for (const std::size_t index : resolved->perAtom)
     {
+        used[index] = true;
+    }
+    std::vector<std::optional<LevelBases>> byLevel(catalog);
+
+    for (std::size_t i = 0; i < catalog; ++i)
+    {
+        if (!used[i])
+        {
+            continue;
+        }
+        const GridLevelDefinition& level = resolved->catalog[i];
         auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent,
                                          level.radialMap);
 
@@ -336,7 +354,7 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
             entry.bases.push_back(std::move(gridBasis));
         }
 
-        byLevel.push_back(std::move(entry));
+        byLevel[i].emplace(std::move(entry));
     }
 
     std::vector<AtomBasis> perAtom;
@@ -344,7 +362,7 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
 
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
-        const LevelBases& level = byLevel[resolved->perAtom[a]];
+        const LevelBases& level = *byLevel[resolved->perAtom[a]];
         AtomBasis atomBasis;
         atomBasis.bases = level.bases;
         atomBasis.nodes = level.nodes;
