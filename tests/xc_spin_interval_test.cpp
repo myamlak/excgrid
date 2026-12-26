@@ -234,4 +234,48 @@ TEST(XcSpinPrograms, MinorityFractionOneEminus16UsesTwoSpinProgram) {
     EXPECT_NEAR(twoSpin, oneSpin, 1e-9);
 }
 
+TEST(XcSpinPrograms, AlgebraicSpinInvariants) {
+    // 1 - z^4 = uB (1 + z)(1 + z^2) over positive spin densities.
+    const double densities[][2] = {{0.5, 0.5}, {0.6, 0.4}, {0.9, 0.1}, {1.37, 0.23}, {0.02, 0.71}};
+    for (const auto& pair : densities)
+    {
+        const double rho = pair[0] + pair[1];
+        const double uB = 2.0 * pair[1] / rho;
+        const double z = (pair[0] - pair[1]) / rho;
+        const double factored = uB * (1.0 + z) * (1.0 + z * z);
+        const double direct = 1.0 - z * z * z * z;
+        EXPECT_NEAR(factored, direct, 1e-13 * std::max(1.0, std::abs(direct)));
+    }
+    // Even spin interpolation: swapping the channels leaves every generated
+    // correlation energy density unchanged.
+    for (const std::string_view name : {"vwn5", "vwn3", "pw92"})
+    {
+        const auto eval = [name](double a, double b) {
+            if (name == "vwn5")
+            {
+                return excgrid::generated::Vwn5CorrelationEnergySpin(a, b);
+            }
+            if (name == "vwn3")
+            {
+                return excgrid::generated::Vwn3CorrelationEnergySpin(a, b);
+            }
+            return excgrid::generated::Pw92CorrelationEnergySpin(a, b);
+        };
+        const double direct = eval(0.63, 0.27);
+        const double swapped = eval(0.27, 0.63);
+        EXPECT_NEAR(direct, swapped, 1e-13 * std::max(1.0, std::abs(direct))) << name;
+    }
+    EXPECT_NEAR(
+        excgrid::generated::PbeCorrelationEnergySpin(0.63, 0.27, 0.05),
+        excgrid::generated::PbeCorrelationEnergySpin(0.27, 0.63, 0.05),
+        1e-13 * std::max(1.0,
+                         std::abs(excgrid::generated::PbeCorrelationEnergySpin(0.63, 0.27, 0.05))));
+    // Compressed PBE correlation at gamma = 0 reduces to the closed-shell
+    // PBE LDA value; the equal-spin branch is the closed-shell program.
+    const double rho = 0.9;
+    const double gammaZeroSpin =
+        excgrid::generated::PbeCorrelationEnergySpin(0.5 * rho, 0.5 * rho, 0.0);
+    const double gammaZeroClosed = excgrid::generated::PbeCorrelationEnergy(rho, 0.0);
+    EXPECT_NEAR(gammaZeroSpin, gammaZeroClosed, 1e-11 * std::max(1.0, std::abs(gammaZeroClosed)));
+}
 } // namespace

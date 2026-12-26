@@ -15,10 +15,13 @@ namespace excgrid {
 /// Per-spin direction ranges for an open-shell perturbation path.
 /// The two density ranges are asymmetric in general: r_A in [-aAminus, aAplus]
 /// and r_B in [-aBminus, aBplus].  The per-spin gradient-change balls have
-/// radii bA and bB, and gradNormTotal is |grad rho_A + grad rho_B|.  The total
-/// gradient-change radius is b = bA + bB, so the path invariants satisfy
-/// x in [-gradNormTotal b, gradNormTotal b] and y in [0, b^2].  A structurally
-/// empty spin channel must have zero density and zero direction radii.
+/// radii bA and bB.  The total gradient-change radius is b = bA + bB, so with
+/// gammaGrad = |grad rho_A + grad rho_B|^2 the path invariants satisfy
+/// x in [-sqrt(gammaGrad) b, sqrt(gammaGrad) b] and y in [0, b^2].  gammaGrad
+/// is the authoritative invariant; gradNormTotal is the redundant supplied
+/// norm and must agree with sqrt(gammaGrad) within a tight rounding tolerance
+/// (otherwise the call returns kInvalidArgument).  A structurally empty spin
+/// channel must have zero density and zero direction radii.
 /// \ingroup excgrid-kernel
 struct SpinRemainderDirection {
     double aAminus = 0.0; ///< r_A lower bound magnitude: r_A >= -aAminus.
@@ -27,15 +30,18 @@ struct SpinRemainderDirection {
     double aBplus = 0.0; ///< r_B upper bound: r_B <= aBplus.
     double bA = 0.0; ///< ||h_A||_2 <= bA.
     double bB = 0.0; ///< ||h_B||_2 <= bB.
-    double gradNormTotal = 0.0; ///< |grad rho_A + grad rho_B|.
+    double gradNormTotal = 0.0; ///< |grad rho_A + grad rho_B|; must match sqrt(gammaGrad).
 };
 
 /// Occupancy and spin-edge data for an open-shell point.
 /// A non-empty channel (rank > 0) needs rho_s > 0 and the strict spin-edge
 /// condition S |psi_s| < sqrt(rho_s), where S is perturbationScale; equality or
 /// a larger amplitude refuses the point with xc.remainder.spin-edge.A or .B.
-/// A structural empty channel (rank == 0) must have rho_s == 0 and zero path
-/// radii; it routes to the explicit fully-polarised one-spin program.
+/// On a path the same condition is checked at the minimum channel density
+/// rho_s - a_s^- over the density box, and rho_s - a_s^- > 0 is required
+/// separately.  A structural empty channel (rank == 0) must have rho_s == 0
+/// and zero path radii; it routes to the explicit fully-polarised one-spin
+/// program.
 /// \ingroup excgrid-kernel
 struct SpinEdgeGuard {
     int rankA = 1; ///< Occupied rank n_A; 0 means structurally empty.
@@ -128,11 +134,14 @@ struct XcSpinSigmaEvaluationBounds {
 XcSpinSigmaBounds(const XcSpinEvaluationBounds& canonical) noexcept;
 
 /// Point evaluation-error bounds for an open-shell functional by zero-width
-/// interval evaluation.  The supported spin programs cover the LDA names
-/// "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92" and the PBE correlation
-/// name "pbe_c".  The PBE exchange ("pbe_x") and total PBE ("pbe") names are
-/// known registry names without a spin interval program and return kUnsupported;
-/// exchange is composed separately by the exact spin-scaling identity.
+/// interval evaluation.  A non-empty spin channel requires the strict point
+/// guard S |psi_s| < sqrt(rho_s); the path API checks the same inequality at
+/// the minimum channel density rho_s - a_s^- over its path box.  The supported
+/// spin programs cover the LDA names "slater", "vwn5", "vwn3", "pw92", "svwn",
+/// "spw92" and the PBE correlation name "pbe_c".  The PBE exchange ("pbe_x")
+/// and total PBE ("pbe") names are known registry names without a spin interval
+/// program and return kUnsupported; exchange is composed separately by the
+/// exact spin-scaling identity.
 /// \param functional The shipped functional name.
 /// \param rhoA Spin-A density.
 /// \param rhoB Spin-B density.
@@ -157,12 +166,19 @@ XcSpinSigmaBounds(const XcSpinEvaluationBounds& canonical) noexcept;
 /// default path-jet method routes 3 (path jet) return a certified lower bound
 /// lower <= R3 valid over the asymmetric direction ranges and the coupled
 /// spin-gradient domain; route 2 (refused) returns placeholder 0.0 and claims
-/// no bound.  A non-empty spin channel failing S |psi| < sqrt(rho_s) or whose
-/// density box reaches zero is refused with reason 3 (A) or 4 (B); a
-/// structurally empty channel routes to the explicit fully-polarised one-spin
-/// program.  Centred method results are non-certified comparison values.
-/// Non-finite spin jets take the named non-finite refusal rather than a value
-/// fallback.  Supported functional names are those of
+/// no bound.  A non-empty spin channel failing S |psi| < sqrt(rho_s - a_s^-)
+/// at the minimum density of its box, or reaching zero density
+/// (rho_s - a_s^- <= 0), is refused with reason 3 (A) or 4 (B); a structurally
+/// empty channel routes to the explicit fully-polarised one-spin program.
+/// gammaGrad is the authoritative gradient invariant and is used for the x
+/// enclosure; direction.gradNormTotal must match sqrt(gammaGrad) within a
+/// tight rounding tolerance or the call returns kInvalidArgument.  Of the
+/// RemainderBoundOptions fields, topOrder, method, pathSegments and
+/// maxPathSegments are used; densityFloor, fallbackPathPieces and
+/// fallbackLadderRungs are validated for contract compatibility but unused by
+/// the spin route (the spin density box is guarded explicitly and a non-finite
+/// spin jet refuses rather than falling back).  Centred method results are
+/// non-certified comparison values.  Supported functional names are those of
 /// XcSpinPointEvaluationBounds.
 /// \param functional The shipped functional name.
 /// \param rhoA Spin-A density at the point.

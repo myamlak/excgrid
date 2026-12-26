@@ -246,14 +246,16 @@ TEST(XcSpinRemainderApi, ValidationBatchAndVersion) {
     const double rhoA[2] = {0.6, 0.7};
     const double rhoB[2] = {0.4, 0.3};
     const double gamma[2] = {0.5, 0.4};
-    const SpinRemainderDirection directions[2] = {direction, direction};
+    SpinRemainderDirection secondDirection = direction;
+    secondDirection.gradNormTotal = std::sqrt(0.4);
+    const SpinRemainderDirection directions[2] = {direction, secondDirection};
     const SpinEdgeGuard guards[2] = {DefaultGuard(), DefaultGuard()};
     RemainderBound out[2]{};
     const auto batch =
         XcSpinRemainderLowerBoundBatch("pbe_c", rhoA, rhoB, gamma, directions, guards, {}, out);
     ASSERT_TRUE(batch.has_value());
     const auto second =
-        XcSpinRemainderLowerBound("pbe_c", 0.7, 0.3, 0.4, direction, DefaultGuard());
+        XcSpinRemainderLowerBound("pbe_c", 0.7, 0.3, 0.4, secondDirection, DefaultGuard());
     ASSERT_TRUE(second.has_value());
     EXPECT_EQ(out[0].lower, one->lower);
     EXPECT_EQ(out[1].lower, second->lower);
@@ -387,9 +389,77 @@ TEST(XcSpinRemainderApi, SegmentsTopOrderAndZeroGammaAreFinite) {
     EXPECT_TRUE(std::isfinite(legacy->lower));
 }
 
+TEST(XcSpinRemainderApi, SpinEdgeGuardCoversMinimumPathDensity) {
+    // Base point passes (1 < sqrt(10)) but the path minimum rho_A - aAminus =
+    // 0.5 fails (1 > sqrt(0.5)).
+    const auto edgeA = XcSpinRemainderLowerBound(
+        "vwn5",
+        10.0,
+        1.0,
+        0.0,
+        SpinRemainderDirection{9.5, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0},
+        SpinEdgeGuard{1, 1, 1.0, 1.0, 0.2});
+    ASSERT_TRUE(edgeA.has_value());
+    EXPECT_EQ(edgeA->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(edgeA->reason, excgrid::kRemainderReasonSpinEdgeA);
+
+    // The B channel at its minimum density 1 - 0.8 = 0.2 fails although the
+    // base point 0.6 < sqrt(1) passes.
+    const auto edgeB = XcSpinRemainderLowerBound(
+        "vwn5",
+        10.0,
+        1.0,
+        0.0,
+        SpinRemainderDirection{0.001, 0.001, 0.8, 0.001, 0.001, 0.001, 0.0},
+        SpinEdgeGuard{1, 1, 1.0, 0.1, 0.6});
+    ASSERT_TRUE(edgeB.has_value());
+    EXPECT_EQ(edgeB->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(edgeB->reason, excgrid::kRemainderReasonSpinEdgeB);
+
+    // Swapped densities: canonicalisation moves the failing channel, but the
+    // refusal is named for the original spin A.
+    const auto swapped = XcSpinRemainderLowerBound(
+        "vwn5",
+        1.0,
+        10.0,
+        0.0,
+        SpinRemainderDirection{0.8, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0},
+        SpinEdgeGuard{1, 1, 1.0, 0.6, 0.1});
+    ASSERT_TRUE(swapped.has_value());
+    EXPECT_EQ(swapped->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(swapped->reason, excgrid::kRemainderReasonSpinEdgeA);
+
+    // One-spin active channels: A populated, then the swapped B-populated case.
+    const auto oneA =
+        XcSpinRemainderLowerBound("vwn5",
+                                  10.0,
+                                  0.0,
+                                  0.0,
+                                  SpinRemainderDirection{9.5, 0.001, 0.0, 0.0, 0.001, 0.0, 0.0},
+                                  SpinEdgeGuard{1, 0, 1.0, 1.0, 0.0});
+    ASSERT_TRUE(oneA.has_value());
+    EXPECT_EQ(oneA->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(oneA->reason, excgrid::kRemainderReasonSpinEdgeA);
+
+    const auto oneB =
+        XcSpinRemainderLowerBound("vwn5",
+                                  0.0,
+                                  10.0,
+                                  0.0,
+                                  SpinRemainderDirection{0.0, 0.0, 9.5, 0.001, 0.0, 0.001, 0.0},
+                                  SpinEdgeGuard{0, 1, 1.0, 0.0, 1.0});
+    ASSERT_TRUE(oneB.has_value());
+    EXPECT_EQ(oneB->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(oneB->reason, excgrid::kRemainderReasonSpinEdgeB);
+}
+
 TEST(XcSpinRemainderApi, InvalidInputsAndOptions) {
     SpinRemainderDirection direction{1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 0.1};
     EXPECT_EQ(XcSpinRemainderLowerBound("pbe_c", 0.6, 0.4, -0.1, direction, DefaultGuard()).error(),
+              ErrorCode::kInvalidArgument);
+    SpinRemainderDirection mismatch = direction;
+    mismatch.gradNormTotal = 0.1;
+    EXPECT_EQ(XcSpinRemainderLowerBound("pbe_c", 0.6, 0.4, 0.5, mismatch, DefaultGuard()).error(),
               ErrorCode::kInvalidArgument);
     SpinRemainderDirection bad = direction;
     bad.aAminus = -1.0;

@@ -184,10 +184,11 @@ template <ProgramKind K> struct Program {
     return Intersect(a, b, ab) && Intersect(ab, c, out);
 }
 
-[[nodiscard]] bool BelowSpinEdge(const SpinEdgeGuard& guard, double psiNorm, double rho) noexcept {
+[[nodiscard]] bool BelowSpinEdge(const SpinEdgeGuard& guard,
+                                 double psiNorm,
+                                 long double density) noexcept {
     const long double amplitude =
         static_cast<long double>(guard.perturbationScale) * static_cast<long double>(psiNorm);
-    const long double density = static_cast<long double>(rho);
     return amplitude * amplitude < density;
 }
 
@@ -589,8 +590,9 @@ struct SpinPath {
     }
     if (!emptyA)
     {
-        if (!(rhoA > 0.0) || cDirection.aAminus >= rhoA ||
-            !BelowSpinEdge(cGuard, cGuard.psiNormA, rhoA))
+        const long double minRhoA =
+            static_cast<long double>(rhoA) - static_cast<long double>(cDirection.aAminus);
+        if (!(rhoA > 0.0) || !(minRhoA > 0.0L) || !BelowSpinEdge(cGuard, cGuard.psiNormA, minRhoA))
         {
             path.branch = PathBranch::kSpinEdgeA;
             return path;
@@ -598,8 +600,9 @@ struct SpinPath {
     }
     if (!emptyB)
     {
-        if (!(rhoB > 0.0) || cDirection.aBminus >= rhoB ||
-            !BelowSpinEdge(cGuard, cGuard.psiNormB, rhoB))
+        const long double minRhoB =
+            static_cast<long double>(rhoB) - static_cast<long double>(cDirection.aBminus);
+        if (!(rhoB > 0.0) || !(minRhoB > 0.0L) || !BelowSpinEdge(cGuard, cGuard.psiNormB, minRhoB))
         {
             path.branch = PathBranch::kSpinEdgeB;
             return path;
@@ -619,7 +622,7 @@ struct SpinPath {
     path.rA = Interval(-cDirection.aAminus, cDirection.aAplus);
     path.rB = Interval(-cDirection.aBminus, cDirection.aBplus);
     const double b = cDirection.bA + cDirection.bB;
-    const double xBound = cDirection.gradNormTotal * b;
+    const double xBound = std::sqrt(gamma) * b;
     path.x = Interval(-xBound, xBound);
     path.y = Interval(0.0, b * b);
     if (!path.rA.IsFinite() || !path.rB.IsFinite() || !path.x.IsFinite() || !path.y.IsFinite())
@@ -860,16 +863,22 @@ template <ProgramKind K, int N>
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
+    const double gammaNorm = std::sqrt(gammaGrad);
+    const double normTolerance =
+        64.0 * std::numeric_limits<double>::epsilon() * std::max(1.0, gammaNorm);
+    if (std::abs(direction.gradNormTotal - gammaNorm) > normTolerance)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
     bool swapped = rhoB > rhoA;
     if (!swapped && rhoA == rhoB)
     {
         // Equal densities need an antisymmetric tie-break so a spin-swapped
         // path with the swapped direction ranges uses the same operations.
         swapped = (direction.aBminus > direction.aAminus) ||
-                  (direction.aBminus == direction.aAminus &&
-                   direction.aBplus > direction.aAplus) ||
-                  (direction.aBminus == direction.aAminus &&
-                   direction.aBplus == direction.aAplus && direction.bB > direction.bA);
+                  (direction.aBminus == direction.aAminus && direction.aBplus > direction.aAplus) ||
+                  (direction.aBminus == direction.aAminus && direction.aBplus == direction.aAplus &&
+                   direction.bB > direction.bA);
     }
     const double cRhoA = swapped ? rhoB : rhoA;
     const double cRhoB = swapped ? rhoA : rhoB;

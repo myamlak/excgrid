@@ -648,9 +648,11 @@ under spin exchange. `XcSpinSigmaBounds` maps the canonical derivatives to
 
 A structurally empty spin channel (`rank == 0`, zero density, zero sigma entries
 in point mode and zero direction radii) routes to the explicit fully-polarised
-one-spin program; it is not the unpolarised closed-shell limit. A non-empty channel requires `rho_s > 0`, the
-strict spin-edge condition `S |psi_s| < sqrt(rho_s)` at a point, and
-`rho_s - a_s^- > 0` on a path box. A pointwise node or edge failure is a named
+one-spin program; it is not the unpolarised closed-shell limit. A non-empty
+channel requires `rho_s > 0`, the strict spin-edge condition
+`S |psi_s| < sqrt(rho_s)` at a point, and on a path the same condition at the
+minimum channel density `rho_s - a_s^-` together with the separate box
+requirement `rho_s - a_s^- > 0`. A pointwise node or edge failure is a named
 refusal: point calls return `ErrorCode::kSpinEdgeA` or `kSpinEdgeB` (named by
 `XcSpinEdgeRefusalName`), while remainder calls return route `2` with reason
 `kRemainderReasonSpinEdgeA` or `kRemainderReasonSpinEdgeB` (named by
@@ -660,14 +662,20 @@ minority fraction of `1e-16` stays in the two-spin program when the guards pass.
 The spin path uses `Taylor1<Interval, N>` over
 `rho_A(t) = rho_A + t r_A`, `rho_B(t) = rho_B + t r_B` and
 `gamma(t) = gamma_0 + 2 t x + t^2 y`, with asymmetric density intervals and
-`x in [-gradNormTotal b, gradNormTotal b]`, `y in [0, b^2]`,
-`b = bA + bB`. Point terms `c_3..c_{N-1}` and the segmented top coefficient
-`c_N` use the same Taylor-Lagrange weights as the closed-shell path jet, with
-the `gamma` enclosure intersected with `[0, +infinity)` before the generated
-program reads it. A non-finite spin jet currently returns route `2` with
-reason `kRemainderReasonNonFinite`; no value-only fallback is claimed for the
-spin API. `method = kRemainderMethodCentred` remains a non-certified comparison
-baseline.
+`x in [-sqrt(gammaGrad) b, sqrt(gammaGrad) b]`, `y in [0, b^2]`,
+`b = bA + bB`. `gammaGrad` is the authoritative gradient invariant for the x
+enclosure; the redundant `direction.gradNormTotal` must match
+`sqrt(gammaGrad)` within a tight rounding tolerance or the call returns
+`kInvalidArgument`. Point terms `c_3..c_{N-1}` and the segmented top
+coefficient `c_N` use the same Taylor-Lagrange weights as the closed-shell path
+jet, with the `gamma` enclosure intersected with `[0, +infinity)` before the
+generated program reads it. A non-finite spin jet returns route `2` with
+reason `kRemainderReasonNonFinite`. Of the `RemainderBoundOptions` fields,
+`topOrder`, `method`, `pathSegments` and `maxPathSegments` are used;
+`densityFloor`, `fallbackPathPieces` and `fallbackLadderRungs` are validated for
+contract compatibility but unused by the spin route, and no value-only fallback
+is claimed. `method = kRemainderMethodCentred` remains a non-certified
+comparison baseline.
 
 ## 7. D3 dispersion
 

@@ -66,7 +66,8 @@ struct RemainderBound {
     /// kRemainderRouteFallback).
     double lower = 0.0;
     std::uint8_t route = kRemainderRouteCentred; ///< 0 centred, 1 fallback, 2 refused, 3 path jet.
-    std::uint8_t reason = kRemainderReasonNone;  ///< 0 none, 1 density boundary, 2 non-finite.
+    std::uint8_t reason = kRemainderReasonNone;  ///< 0 none, 1 density boundary, 2 non-finite;
+                                                  ///< spin codes 3/4 (spin-edge A/B) are in xc_spin_remainder.hpp.
     int segments = 0;     ///< t-segments evaluated by the path-jet route; 0 otherwise.
 };
 
