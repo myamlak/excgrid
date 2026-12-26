@@ -55,6 +55,23 @@ CellBounds TwoSmallest(const std::vector<double>& hi) noexcept {
     return out;
 }
 
+// Appends one atom's Cartesian first derivatives to the sorted sparse point
+// output, skipping an exactly zero triple so the CSR rows carry support only.
+void AppendSparseFirst(std::size_t atom,
+                       const std::array<double, 3>& values,
+                       PointWeightDerivatives& out) {
+    if (values[0] == 0.0 && values[1] == 0.0 && values[2] == 0.0)
+    {
+        return;
+    }
+
+    const auto position = std::lower_bound(out.firstAtoms.begin(), out.firstAtoms.end(), atom);
+    const std::size_t index = static_cast<std::size_t>(position - out.firstAtoms.begin());
+    out.firstAtoms.insert(position, atom);
+    out.firstValues.insert(out.firstValues.begin() + static_cast<std::ptrdiff_t>(3U * index),
+                           values.begin(), values.end());
+}
+
 } // namespace
 
 SwitchValue SsfSwitch(double mu) noexcept {
@@ -308,6 +325,31 @@ void EvaluatePointWeight(const Geometry& geometry,
     EvaluatePointWeight(geometry, basis.radial, basis.angular, id, scratch, out);
 }
 
+void EvaluatePointWeightSparse(const Geometry& geometry,
+                               const RadialGrid& radial,
+                               const AngularGrid& angular,
+                               const PointId& id,
+                               DerivativeScratch& scratch,
+                               PointWeightDerivatives& out) {
+    const DerivativeOrder savedOrder = scratch.order;
+    scratch.order = DerivativeOrder::kFirst;
+    EvaluatePartitionWeight(geometry, PointPosition(geometry, radial, angular, id), id.atom,
+                            scratch, out, true);
+    scratch.order = savedOrder;
+
+    const double quadrature = PointQuadrature(radial, angular, id);
+    out.value *= quadrature;
+
+    for (double& entry : out.firstValues)
+    {
+        entry *= quadrature;
+    }
+
+    out.first.clear();
+    out.second.clear();
+    out.dirty.clear();
+}
+
 namespace {
 
 // The distance-partition weight and its first two derivatives with respect to
@@ -320,7 +362,8 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
                                      const std::array<double, 3>& point,
                                      std::size_t owner,
                                      DerivativeScratch& scratch,
-                                     PointWeightDerivatives& out) {
+                                     PointWeightDerivatives& out,
+                                     bool sparseFirst) {
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
     const bool secondOrder = scratch.order == DerivativeOrder::kSecond;
@@ -764,15 +807,40 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
     const double weight = sumValue > 0.0 ? ownValue / sumValue : ownValue;
     out.value = weight;
     out.activeAtoms = active.size();
-    out.first.assign(3 * atomCount, 0.0);
+    out.firstAtoms.clear();
+    out.firstValues.clear();
+    const bool denseFirst = !sparseFirst || secondOrder;
+
+    if (denseFirst)
+    {
+        out.first.assign(3 * atomCount, 0.0);
+    } else
+    {
+        out.first.clear();
+    }
 
     if (sumValue > 0.0)
     {
         const double inverseSum = 1.0 / sumValue;
 
-        for (std::size_t e = 0; e < 3 * atomCount; ++e)
+        if (denseFirst)
         {
-            out.first[e] = (ownGrad[e] - weight * sumGrad[e]) * inverseSum;
+            for (std::size_t e = 0; e < 3 * atomCount; ++e)
+            {
+                out.first[e] = (ownGrad[e] - weight * sumGrad[e]) * inverseSum;
+            }
+        }
+
+        if (sparseFirst)
+        {
+            for (const std::size_t atom : active)
+            {
+                const std::array<double, 3> values = {
+                    (ownGrad[3 * atom] - weight * sumGrad[3 * atom]) * inverseSum,
+                    (ownGrad[3 * atom + 1] - weight * sumGrad[3 * atom + 1]) * inverseSum,
+                    (ownGrad[3 * atom + 2] - weight * sumGrad[3 * atom + 2]) * inverseSum};
+                AppendSparseFirst(atom, values, out);
+            }
         }
 
         if (secondOrder && !active.empty())
@@ -822,10 +890,11 @@ void EvaluatePartitionWeight(const Geometry& geometry,
                              const std::array<double, 3>& point,
                              std::size_t owner,
                              DerivativeScratch& scratch,
-                             PointWeightDerivatives& out) {
+                             PointWeightDerivatives& out,
+                             bool sparseFirst) {
     if (scratch.partition == PartitionKind::kDistanceSsf)
     {
-        EvaluatePartitionWeightDistance(geometry, point, owner, scratch, out);
+        EvaluatePartitionWeightDistance(geometry, point, owner, scratch, out, sparseFirst);
         return;
     }
 
@@ -1081,7 +1150,17 @@ void EvaluatePartitionWeight(const Geometry& geometry,
     const double weight = sumValue > 0.0 ? ownValue / sumValue : ownValue;
     out.value = weight;
     out.activeAtoms = active.size();
-    out.first.assign(3 * atomCount, 0.0);
+    out.firstAtoms.clear();
+    out.firstValues.clear();
+    const bool denseFirst = !sparseFirst;
+
+    if (denseFirst)
+    {
+        out.first.assign(3 * atomCount, 0.0);
+    } else
+    {
+        out.first.clear();
+    }
 
     // A vanishing sum means no live cell: weight zero and every derivative zero.
     std::vector<double>& gradient = scratch.gradient;
@@ -1097,12 +1176,27 @@ void EvaluatePartitionWeight(const Geometry& geometry,
         }
     }
 
-    for (const std::size_t b : active)
+    if (denseFirst)
     {
-        for (std::size_t k = 0; k < 3; ++k)
+        for (const std::size_t b : active)
         {
-            out.first[3 * b + k] =
-                -gradient[b] * u[3 * b + k] + (b == owner ? pointGradient[k] : 0.0);
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                out.first[3 * b + k] =
+                    -gradient[b] * u[3 * b + k] + (b == owner ? pointGradient[k] : 0.0);
+            }
+        }
+    } else
+    {
+        for (const std::size_t atom : active)
+        {
+            std::array<double, 3> values;
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                values[k] = -gradient[atom] * u[3 * atom + k] +
+                            (atom == owner ? pointGradient[k] : 0.0);
+            }
+            AppendSparseFirst(atom, values, out);
         }
     }
 

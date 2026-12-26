@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <vector>
 
 #include "excgrid/components.hpp"
 #include "excgrid/grid.hpp"
@@ -48,6 +49,25 @@ struct BlockDerivatives {
     std::span<double> weightSecond;
     /// One owning-atom index per point, as the block itself carries.
     std::span<const std::size_t> atomIndex;
+};
+
+/// Sparse CSR-like first derivative of the quadrature weights in one block.
+///
+/// There is one sparse row per point.  `pointOffsets` has pointCount + 1
+/// entries, and the entries for point p are [pointOffsets[p],
+/// pointOffsets[p + 1]).  Each entry names one atom and carries its three
+/// Cartesian derivatives in `values[3 * entry + axis]`, so the corresponding
+/// nuclear-coordinate index is 3 * atomIndices[entry] + axis.  The values
+/// include the radial and angular quadrature factor, exactly as
+/// BlockDerivatives::weightFirst does.  Rows contain every atom with a
+/// nonzero derivative component after the normalized-cell quotient rule and
+/// the point-owner motion are applied; atom indices are sorted ascending in
+/// each row.  Public aggregate: the fields are the API.
+/// \ingroup excgrid-gridderivs
+struct BlockSparseWeightDerivatives {
+    std::vector<std::size_t> pointOffsets; ///< pointCount + 1 row starts.
+    std::vector<std::size_t> atomIndices;  ///< Atom of each nonzero row entry.
+    std::vector<double> values;            ///< Three xyz values per entry.
 };
 
 /// How a derivative request ended.
@@ -105,6 +125,24 @@ public:
     [[nodiscard]] virtual DerivativeStatus Evaluate(const Block& block,
                                                     const DerivativeRequest& request,
                                                     const BlockDerivatives& derivatives) const = 0;
+
+    /// Fills the first derivative of every point weight in CSR-like form.
+    ///
+    /// This is the sparse counterpart of Evaluate(..., kWeights, kFirst,
+    /// ...): it returns the same values and nuclear-coordinate convention
+    /// without materialising a pointCount x 3N dense output array.  The caller
+    /// owns the output vectors.  Like Evaluate, this method is const only at
+    /// the API level; the implementation reuses internal scratch and is not
+    /// re-entrant or thread-safe.
+    /// \param block A block from the grid this provider was made for.
+    /// \param nuclearCoordinateCount Exactly 3N for the provider's geometry.
+    /// \param derivatives Receives pointOffsets, atomIndices and xyz values.
+    /// \returns kOk, or the same identity/buffer refusals as Evaluate.
+    /// \ingroup excgrid-gridderivs
+    [[nodiscard]] virtual DerivativeStatus EvaluateSparseWeights(
+        const Block& block,
+        std::size_t nuclearCoordinateCount,
+        BlockSparseWeightDerivatives& derivatives) const = 0;
 };
 
 /// Builds the provider for a geometry and a set of grid parameters.
