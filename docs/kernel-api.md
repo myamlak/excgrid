@@ -513,7 +513,13 @@ along every admissible perturbation path at one point:
 
 ```cpp
 namespace excgrid {
-    struct RemainderDirection { double a, b, gradNorm; };
+    struct RemainderDirection {
+        double a, b, gradNorm; // sigma is authoritative; gradNorm must match sqrt(sigma)
+        // optional C2 data; all zero gives c2 = 0; nonzero requires rho > 0:
+        double y1Density, y1Gradient; // y1 first-order radii
+        double y2Density, y2Gradient; // y2 second-order radii
+        double radius;                // s; diagonal radius e = y2 + s^2 y1
+    };
     struct RemainderBoundOptions {
         int topOrder = 6;
         double densityFloor = 1e-14;
@@ -528,12 +534,25 @@ namespace excgrid {
         std::uint8_t route;  // 0 centred, 1 fallback, 2 refused, 3 path jet
         std::uint8_t reason; // 0 none, 1 density boundary, 2 non-finite
         int segments;
+        double upper;        // R3 <= upper on the same certified routes
+        double c2;           // non-negative diagonal second-order coefficient
     };
     std::string_view XcIntervalTierVersion(); // "excgrid-interval-tier-2"
     Result<RemainderBound> XcRemainderLowerBound(
         std::string_view functional, double rho, double sigma,
         const RemainderDirection& direction, const RemainderBoundOptions& = {});
     Result<void> XcRemainderLowerBoundBatch(...);
+
+    struct XcEvaluationBounds {
+        numeric::Interval energyDensity; // e_xc
+        numeric::Interval vRho;          // de/drho
+        numeric::Interval vSigma;        // de/dsigma
+        numeric::Interval fRhoRho;       // d2e/drho2
+        numeric::Interval fRhoSigma;     // d2e/drho dsigma
+        numeric::Interval fSigmaSigma;   // d2e/dsigma2
+    };
+    Result<XcEvaluationBounds> XcPointEvaluationBounds(
+        std::string_view functional, double rho, double sigma);
 }
 ```
 
@@ -545,10 +564,39 @@ admissible direction domain is the geometric gradient-perturbation set:
 `|X| <= gradNorm b`, `0 <= Y <= b^2` and the Cauchy coupling
 `X^2 <= gradNorm^2 Y`. The independent box over `(D, X, Y)` is used only as a
 conservative outer enclosure inside interval arithmetic, never as an enlarged
-certified domain. With the default path-jet method, routes `3` (path jet)
-and `1` (its Case B fallback) return `lower <= 0` satisfying `R3 >= lower`
-for every admissible perturbation of radius at most `s`; route `2` (refused)
-returns the placeholder `0.0` and claims no bound. The legacy centred method
+certified domain. The base `sigma` is authoritative for `|grad rho|^2`:
+`direction.gradNorm` must satisfy
+`|gradNorm - sqrt(sigma)| <= 64 epsilon max(1, sqrt(sigma))`, or the call
+returns `kInvalidArgument`; an accepted mismatch is canonicalised to
+`sqrt(sigma)` before outward widening. With the default path-jet method,
+routes `3` (path jet)
+and `1` (its Case B fallback) return `lower <= 0` and `upper` satisfying
+`lower <= R3 <= upper` for every admissible perturbation of radius at most `s`;
+route `2` (refused) returns the placeholder `0.0` for both and claims no bound.
+The non-negative input radii `a`, `b`, the canonicalised `gradNorm` and the C2
+radii are widened by one ulp upward before any interval operation, and all
+interval arithmetic and libm calls are outward-rounded.  Nonzero C2 data
+require `rho > 0`: at
+`rho = 0` the legacy all-zero direction shortcut (`a = b = 0`, no C2 data)
+returns zero remainder and `c2 = 0`, while a nonzero direction is refused with
+route `2` and reason `1` and a C2 request returns `kInvalidArgument`.  All
+supplied C2 radii (`y1*`, `y2*`, `radius`) and `a`, `b` must describe the same
+physical perturbation scale; the API cannot infer that provenance.  `c2`
+bounds the diagonal-block
+second-order energy density coefficient with absolute block norms
+`N11 = |f_rr|/2`, `N12 = |f_rs| |grad rho|`,
+`N22 = max(|f_s|, |f_s + 2 f_ss |grad rho|^2|)`:
+`c2 = N11 (2 y1r er + er^2) + 2 N12 (y1r eh + er y1h + er eh)
++ N22 (2 y1h eh + eh^2)` with `e = y2 + s^2 y1`.  The caller multiplies
+`lower/upper/c2` by the point weight (using `|w| max(-lower, upper)` and
+`|w| c2` when negative weights are present) and divides the sum by `s^2`.
+`XcPointEvaluationBounds` requires `rho > 0` and `sigma >= 0` (zero density
+returns `kInvalidArgument`).  It evaluates the same generated program over a
+zero-width input point box and returns outward-rounded enclosures of the energy
+density, its first derivatives and its second derivatives; each result interval
+has a small nonzero width that bounds the pointwise evaluation error, and a
+non-finite point evaluation returns `kInvalidArgument`. The legacy centred
+method
 (`method = 0`) returns non-certified comparison values regardless of route,
 including its fallback route. The default path-jet route evaluates the scalar path
 `h(t) = F(rho + t D, sigma + 2 t X + t^2 Y)` with a univariate

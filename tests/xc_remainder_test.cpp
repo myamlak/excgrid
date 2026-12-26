@@ -18,6 +18,8 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
+#include <random>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +32,7 @@ using excgrid::RemainderBound;
 using excgrid::RemainderBoundOptions;
 using excgrid::RemainderDirection;
 using excgrid::XcIntervalTierVersion;
+using excgrid::XcPointEvaluationBounds;
 using excgrid::XcRemainderLowerBound;
 using excgrid::XcRemainderLowerBoundBatch;
 using excgrid::numeric::Interval;
@@ -107,6 +110,240 @@ double ExactR3(double rho, double sigma, double dr, double x, double y,
                  (PathSecondDerivative(rho, sigma, dr, x, y, t, energy) - h0);
     }
     return total;
+}
+
+// Independent second-order bivariate automatic-differentiation reference for
+// the analytical PBE components and Slater exchange, evaluated in long double.
+// This is deliberately separate from the generated straight-line programs so
+// the point-evaluation and C2 tests compare against an independent oracle.
+struct RefJet2 {
+    long double f = 0.0L;
+    long double fr = 0.0L;
+    long double fs = 0.0L;
+    long double frr = 0.0L;
+    long double frs = 0.0L;
+    long double fss = 0.0L;
+    static RefJet2 Constant(long double value) {
+        return RefJet2{value, 0.0L, 0.0L, 0.0L, 0.0L, 0.0L};
+    }
+    static RefJet2 Rho(long double value) {
+        return RefJet2{value, 1.0L, 0.0L, 0.0L, 0.0L, 0.0L};
+    }
+    static RefJet2 Sigma(long double value) {
+        return RefJet2{value, 0.0L, 1.0L, 0.0L, 0.0L, 0.0L};
+    }
+};
+
+inline RefJet2 operator+(const RefJet2& a, const RefJet2& b) {
+    return {a.f + b.f, a.fr + b.fr, a.fs + b.fs,
+            a.frr + b.frr, a.frs + b.frs, a.fss + b.fss};
+}
+
+inline RefJet2 operator-(const RefJet2& a, const RefJet2& b) {
+    return {a.f - b.f, a.fr - b.fr, a.fs - b.fs,
+            a.frr - b.frr, a.frs - b.frs, a.fss - b.fss};
+}
+
+inline RefJet2 operator-(const RefJet2& a) {
+    return {-a.f, -a.fr, -a.fs, -a.frr, -a.frs, -a.fss};
+}
+
+inline RefJet2 operator*(const RefJet2& a, const RefJet2& b) {
+    return {
+        a.f * b.f,
+        a.fr * b.f + a.f * b.fr,
+        a.fs * b.f + a.f * b.fs,
+        a.frr * b.f + 2.0L * a.fr * b.fr + a.f * b.frr,
+        a.frs * b.f + a.fr * b.fs + a.fs * b.fr + a.f * b.frs,
+        a.fss * b.f + 2.0L * a.fs * b.fs + a.f * b.fss};
+}
+
+inline RefJet2 operator+(const RefJet2& a, long double b) {
+    return a + RefJet2::Constant(b);
+}
+inline RefJet2 operator+(long double a, const RefJet2& b) {
+    return RefJet2::Constant(a) + b;
+}
+inline RefJet2 operator-(const RefJet2& a, long double b) {
+    return a - RefJet2::Constant(b);
+}
+inline RefJet2 operator-(long double a, const RefJet2& b) {
+    return RefJet2::Constant(a) - b;
+}
+inline RefJet2 operator*(const RefJet2& a, long double b) {
+    return {a.f * b, a.fr * b, a.fs * b, a.frr * b, a.frs * b, a.fss * b};
+}
+inline RefJet2 operator*(long double a, const RefJet2& b) {
+    return b * a;
+}
+
+inline RefJet2 RefReciprocal(const RefJet2& a) {
+    const long double inv = 1.0L / a.f;
+    const long double inv2 = inv * inv;
+    const long double inv3 = inv2 * inv;
+    return {inv,
+            -inv2 * a.fr,
+            -inv2 * a.fs,
+            2.0L * inv3 * a.fr * a.fr - inv2 * a.frr,
+            2.0L * inv3 * a.fr * a.fs - inv2 * a.frs,
+            2.0L * inv3 * a.fs * a.fs - inv2 * a.fss};
+}
+
+inline RefJet2 operator/(const RefJet2& a, const RefJet2& b) {
+    return a * RefReciprocal(b);
+}
+inline RefJet2 operator/(const RefJet2& a, long double b) {
+    return a * RefJet2::Constant(1.0L / b);
+}
+inline RefJet2 operator/(long double a, const RefJet2& b) {
+    return RefJet2::Constant(a) * RefReciprocal(b);
+}
+
+inline RefJet2 RefUnary(const RefJet2& a, long double value, long double first,
+                        long double second) {
+    return {value,
+            first * a.fr,
+            first * a.fs,
+            second * a.fr * a.fr + first * a.frr,
+            second * a.fr * a.fs + first * a.frs,
+            second * a.fs * a.fs + first * a.fss};
+}
+
+inline RefJet2 RefPow(const RefJet2& a, long double p) {
+    const long double value = std::pow(a.f, p);
+    const long double first = p * std::pow(a.f, p - 1.0L);
+    const long double second = p * (p - 1.0L) * std::pow(a.f, p - 2.0L);
+    return RefUnary(a, value, first, second);
+}
+
+inline RefJet2 RefLog1p(const RefJet2& a) {
+    const long double onePlus = 1.0L + a.f;
+    return RefUnary(a, std::log1p(a.f), 1.0L / onePlus, -1.0L / (onePlus * onePlus));
+}
+
+inline RefJet2 RefExp(const RefJet2& a) {
+    const long double value = std::exp(a.f);
+    return RefUnary(a, value, value, value);
+}
+
+inline RefJet2 ReferencePbeExchange(const RefJet2& rho, const RefJet2& sigma) {
+    const long double pi = std::acos(-1.0L);
+    const long double kappa = 0.804L;
+    const long double mu = 0.2195149727645171L;
+    const RefJet2 kf = RefPow(3.0L * pi * pi * rho, 1.0L / 3.0L);
+    const RefJet2 s2 = sigma / (4.0L * kf * kf * rho * rho);
+    const RefJet2 exUnif = -(3.0L / (4.0L * pi)) * kf;
+    const RefJet2 fx = (1.0L + kappa) - kappa / (1.0L + (mu / kappa) * s2);
+    return rho * exUnif * fx;
+}
+
+inline RefJet2 ReferencePbeCorrelation(const RefJet2& rho, const RefJet2& sigma) {
+    const long double pi = std::acos(-1.0L);
+    const long double beta = 0.06672455060314922L;
+    const long double gamma = (1.0L - std::log(2.0L)) / (pi * pi);
+    const long double pa = 0.0310907L;
+    const long double a1 = 0.21370L;
+    const long double b1 = 7.5957L;
+    const long double b2 = 3.5876L;
+    const long double b3 = 1.6382L;
+    const long double b4 = 0.49294L;
+    const RefJet2 kf = RefPow(3.0L * pi * pi * rho, 1.0L / 3.0L);
+    const RefJet2 rs = RefPow(3.0L / (4.0L * pi * rho), 1.0L / 3.0L);
+    const RefJet2 ks2 = 4.0L * kf / pi;
+    const RefJet2 t2 = sigma / (4.0L * ks2 * rho * rho);
+    const RefJet2 srs = RefPow(rs, 0.5L);
+    const RefJet2 den = 2.0L * pa * (b1 * srs + b2 * rs + b3 * rs * srs + b4 * rs * rs);
+    const RefJet2 ec = -2.0L * pa * (1.0L + a1 * rs) * RefLog1p(1.0L / den);
+    const RefJet2 aa = (beta / gamma) / (RefExp(-ec / gamma) - 1.0L);
+    const RefJet2 at2 = aa * t2;
+    const RefJet2 hh = gamma * RefLog1p((beta / gamma) * t2 * (1.0L + at2) /
+                                        (1.0L + at2 + at2 * at2));
+    return rho * (ec + hh);
+}
+
+inline std::array<long double, 6> SlotsOf(const RefJet2& jet) {
+    return {jet.f, jet.fr, jet.fs, jet.frr, jet.frs, jet.fss};
+}
+
+inline bool IndependentPointSlots(std::string_view name, long double rho, long double sigma,
+                                  std::array<long double, 6>& out) {
+    if (name == "slater")
+    {
+        const long double pi = std::acos(-1.0L);
+        const long double cx = -0.75L * std::cbrt(3.0L / pi);
+        out = {cx * std::pow(rho, 4.0L / 3.0L),
+               (4.0L / 3.0L) * cx * std::pow(rho, 1.0L / 3.0L),
+               0.0L,
+               (4.0L / 9.0L) * cx * std::pow(rho, -2.0L / 3.0L),
+               0.0L,
+               0.0L};
+        return true;
+    }
+    const RefJet2 r = RefJet2::Rho(rho);
+    const RefJet2 s = RefJet2::Sigma(sigma);
+    if (name == "pbe_x")
+    {
+        out = SlotsOf(ReferencePbeExchange(r, s));
+        return true;
+    }
+    if (name == "pbe_c")
+    {
+        out = SlotsOf(ReferencePbeCorrelation(r, s));
+        return true;
+    }
+    if (name == "pbe")
+    {
+        out = SlotsOf(ReferencePbeExchange(r, s) + ReferencePbeCorrelation(r, s));
+        return true;
+    }
+    return false;
+}
+
+std::array<double, 6> GeneratedPointSlots(std::string_view name, double rho, double sigma) {
+    using T = Taylor2<double, 2>;
+    const T r = T::Variable(rho, 0);
+    const T s = T::Variable(sigma, 1);
+    const auto extract = [](const T& point) {
+        return std::array<double, 6>{point.c[0],
+                                     point.c[T::Index(1, 0)],
+                                     point.c[T::Index(0, 1)],
+                                     2.0 * point.c[T::Index(2, 0)],
+                                     point.c[T::Index(1, 1)],
+                                     2.0 * point.c[T::Index(0, 2)]};
+    };
+    if (name == "pbe")
+    {
+        return extract(excgrid::generated::PbeEnergy(r, s));
+    }
+    if (name == "pbe_x")
+    {
+        return extract(excgrid::generated::PbeExchangeEnergy(r, s));
+    }
+    if (name == "pbe_c")
+    {
+        return extract(excgrid::generated::PbeCorrelationEnergy(r, s));
+    }
+    if (name == "slater")
+    {
+        return extract(excgrid::generated::SlaterExchangeEnergy(r));
+    }
+    if (name == "vwn5")
+    {
+        return extract(excgrid::generated::Vwn5CorrelationEnergy(r));
+    }
+    if (name == "vwn3")
+    {
+        return extract(excgrid::generated::Vwn3CorrelationEnergy(r));
+    }
+    if (name == "pw92")
+    {
+        return extract(excgrid::generated::Pw92CorrelationEnergy(r));
+    }
+    if (name == "svwn")
+    {
+        return extract(excgrid::generated::SvwnEnergy(r));
+    }
+    return extract(excgrid::generated::Spw92Energy(r));
 }
 
 TEST(IntervalRounding, MatchesNextafterBitForBit) {
@@ -358,7 +595,8 @@ TEST(XcRemainderApi, VersionAndPointZero) {
     EXPECT_EQ(movingDensity->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(movingDensity->reason, excgrid::kRemainderReasonDensityBoundary);
     EXPECT_LE(movingDensity->lower, 0.0);
-    const auto movingGradient = XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, 0.8});
+    const auto movingGradient =
+        XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, std::sqrt(0.7)});
     ASSERT_TRUE(movingGradient.has_value());
     EXPECT_EQ(movingGradient->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(movingGradient->reason, excgrid::kRemainderReasonDensityBoundary);
@@ -369,14 +607,16 @@ TEST(XcRemainderApi, SupportsClosedShellLdaNames) {
     for (const std::string_view name :
          {"slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
     {
-        const auto bound = XcRemainderLowerBound(name, 0.31, 0.7, {0.02, 0.05, 0.8});
+        const auto bound =
+            XcRemainderLowerBound(name, 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
         ASSERT_TRUE(bound.has_value()) << name;
         EXPECT_LE(bound->lower, 0.0) << name;
         EXPECT_TRUE(std::isfinite(bound->lower)) << name;
         EXPECT_NE(bound->route, excgrid::kRemainderRouteRefused) << name;
     }
     const auto noGradient = XcRemainderLowerBound("svwn", 0.31, 0.0, {0.02, 0.0, 0.0});
-    const auto withGradient = XcRemainderLowerBound("svwn", 0.31, 0.7, {0.02, 0.05, 0.8});
+    const auto withGradient =
+        XcRemainderLowerBound("svwn", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_TRUE(noGradient.has_value());
     ASSERT_TRUE(withGradient.has_value());
     EXPECT_EQ(noGradient->lower, withGradient->lower);
@@ -388,19 +628,22 @@ TEST(XcRemainderApi, SupportsClosedShellLdaNames) {
 }
 
 TEST(XcRemainderApi, RefusesUnknownAndUnsupportedFunctionals) {
-    const auto unknown = XcRemainderLowerBound("not_a_functional", 0.31, 0.7, {0.02, 0.05, 0.8});
+    const auto unknown =
+        XcRemainderLowerBound("not_a_functional", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_FALSE(unknown.has_value());
     EXPECT_EQ(unknown.error(), ErrorCode::kUnknownFunctional);
-    const auto unsupported = XcRemainderLowerBound("b3lyp", 0.31, 0.7, {0.02, 0.05, 0.8});
+    const auto unsupported =
+        XcRemainderLowerBound("b3lyp", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_FALSE(unsupported.has_value());
     EXPECT_EQ(unsupported.error(), ErrorCode::kUnsupported);
-    const auto meta = XcRemainderLowerBound("tpss", 0.31, 0.7, {0.02, 0.05, 0.8});
+    const auto meta =
+        XcRemainderLowerBound("tpss", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_FALSE(meta.has_value());
     EXPECT_EQ(meta.error(), ErrorCode::kUnsupported);
 }
 
 TEST(XcRemainderApi, RejectsInvalidInputsAndOptions) {
-    const RemainderDirection good{0.02, 0.05, 0.8};
+    const RemainderDirection good{0.02, 0.05, std::sqrt(0.7)};
     EXPECT_EQ(XcRemainderLowerBound("pbe", -1.0, 0.7, good).error(),
               ErrorCode::kInvalidArgument);
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, -0.1, good).error(),
@@ -409,7 +652,8 @@ TEST(XcRemainderApi, RejectsInvalidInputsAndOptions) {
               ErrorCode::kInvalidArgument);
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, {0.02, 0.05, -0.8}).error(),
               ErrorCode::kInvalidArgument);
-    const RemainderDirection infDirection{std::numeric_limits<double>::infinity(), 0.05, 0.8};
+    const RemainderDirection infDirection{std::numeric_limits<double>::infinity(), 0.05,
+                                          std::sqrt(0.7)};
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, infDirection).error(),
               ErrorCode::kInvalidArgument);
     for (const RemainderBoundOptions bad : {RemainderBoundOptions{2, 1e-14, 8, 8},
@@ -431,13 +675,72 @@ TEST(XcRemainderApi, RejectsInvalidInputsAndOptions) {
     }
 }
 
+TEST(XcRemainderApi, ReconcilesSigmaAndGradientNorm) {
+    const double rho = 0.31;
+    const double sigma = 0.7;
+    const double norm = std::sqrt(sigma);
+    const RemainderBoundOptions options{
+        6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4};
+    const RemainderDirection tooSmall{0.02, 0.05, 0.5 * norm};
+    const RemainderDirection tooLarge{0.02, 0.05, 2.0 * norm};
+
+    const auto badSmall = XcRemainderLowerBound("pbe", rho, sigma, tooSmall, options);
+    ASSERT_FALSE(badSmall.has_value());
+    EXPECT_EQ(badSmall.error(), ErrorCode::kInvalidArgument);
+    const auto badLarge = XcRemainderLowerBound("pbe", rho, sigma, tooLarge, options);
+    ASSERT_FALSE(badLarge.has_value());
+    EXPECT_EQ(badLarge.error(), ErrorCode::kInvalidArgument);
+
+    const std::array<double, 2> rhos{rho, rho};
+    const std::array<double, 2> sigmas{sigma, sigma};
+    const std::array<RemainderDirection, 2> smallBatch{
+        tooSmall, RemainderDirection{0.02, 0.05, norm}};
+    const std::array<RemainderDirection, 2> largeBatch{
+        RemainderDirection{0.02, 0.05, norm}, tooLarge};
+    std::array<RemainderBound, 2> out{};
+    const auto batchSmall =
+        XcRemainderLowerBoundBatch("pbe", rhos, sigmas, smallBatch, options, out);
+    ASSERT_FALSE(batchSmall.has_value());
+    EXPECT_EQ(batchSmall.error(), ErrorCode::kInvalidArgument);
+    const auto batchLarge =
+        XcRemainderLowerBoundBatch("pbe", rhos, sigmas, largeBatch, options, out);
+    ASSERT_FALSE(batchLarge.has_value());
+    EXPECT_EQ(batchLarge.error(), ErrorCode::kInvalidArgument);
+
+    const auto canonical = XcRemainderLowerBound(
+        "pbe", rho, sigma, RemainderDirection{0.02, 0.05, norm}, options);
+    ASSERT_TRUE(canonical.has_value());
+    const std::array<double, 2> nearNorm{
+        std::nextafter(norm, std::numeric_limits<double>::infinity()),
+        std::nextafter(norm, 0.0)};
+    for (const double candidate : nearNorm)
+    {
+        const auto accepted = XcRemainderLowerBound(
+            "pbe", rho, sigma, RemainderDirection{0.02, 0.05, candidate}, options);
+        ASSERT_TRUE(accepted.has_value()) << candidate;
+        EXPECT_DOUBLE_EQ(accepted->lower, canonical->lower);
+        EXPECT_DOUBLE_EQ(accepted->upper, canonical->upper);
+        EXPECT_DOUBLE_EQ(accepted->c2, canonical->c2);
+        EXPECT_EQ(accepted->route, canonical->route);
+        EXPECT_EQ(accepted->reason, canonical->reason);
+        EXPECT_EQ(accepted->segments, canonical->segments);
+    }
+
+    const auto zeroSigma =
+        XcRemainderLowerBound("pbe", rho, 0.0, RemainderDirection{0.02, 0.05, 0.0});
+    ASSERT_TRUE(zeroSigma.has_value());
+    EXPECT_NE(zeroSigma->route, excgrid::kRemainderRouteRefused);
+    EXPECT_TRUE(std::isfinite(zeroSigma->lower));
+    EXPECT_TRUE(std::isfinite(zeroSigma->upper));
+}
+
 TEST(XcRemainderApi, BatchMatchesSingleAndChecksShapes) {
     const std::array<double, 3> rho{0.31, 1e-4, 2.5};
     const std::array<double, 3> sigma{0.7, 1e-8, 0.2};
     const std::array<RemainderDirection, 3> dirs{
-        RemainderDirection{0.02, 0.05, 0.8},
+        RemainderDirection{0.02, 0.05, std::sqrt(0.7)},
         RemainderDirection{1e-5, 1e-5, 1e-4},
-        RemainderDirection{0.03, 0.02, 0.4}};
+        RemainderDirection{0.03, 0.02, std::sqrt(0.2)}};
     std::array<RemainderBound, 3> out{};
     ASSERT_TRUE(XcRemainderLowerBoundBatch("pbe", rho, sigma, dirs, {}, out).has_value());
     for (std::size_t i = 0; i < rho.size(); ++i)
@@ -454,7 +757,7 @@ TEST(XcRemainderApi, BatchMatchesSingleAndChecksShapes) {
 }
 
 TEST(XcRemainderBounds, TopOrderNestingAndFiniteAtExtremePoints) {
-    const RemainderDirection direction{0.02, 0.05, 0.8};
+    const RemainderDirection direction{0.02, 0.05, std::sqrt(0.7)};
     std::array<double, 4> lowers{};
     int index = 0;
     for (int order : {3, 4, 5, 6})
@@ -1027,7 +1330,7 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     EXPECT_EQ(crossing->reason, excgrid::kRemainderReasonDensityBoundary);
 
     // The legacy centred method remains selectable as a comparison baseline.
-    const RemainderDirection direction{0.02, 0.05, 0.8};
+    const RemainderDirection direction{0.02, 0.05, std::sqrt(0.7)};
     const auto pathJet = XcRemainderLowerBound(
         "pbe", 0.31, 0.7, direction,
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
@@ -1126,7 +1429,9 @@ TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
     EXPECT_EQ(fallback->reason, excgrid::kRemainderReasonNone);
     EXPECT_EQ(fallback->segments, 0);
     EXPECT_TRUE(std::isfinite(fallback->lower));
+    EXPECT_TRUE(std::isfinite(fallback->upper));
     EXPECT_LE(fallback->lower, 0.0);
+    EXPECT_LE(fallback->lower, fallback->upper);
 
     // Regression for the non-finite path-coefficient handling: the path
     // coefficient overflows at this tiny-density box while the legacy box
@@ -1139,7 +1444,9 @@ TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
     EXPECT_EQ(recovered->reason, excgrid::kRemainderReasonNone);
     EXPECT_EQ(recovered->segments, 0);
     EXPECT_TRUE(std::isfinite(recovered->lower));
+    EXPECT_TRUE(std::isfinite(recovered->upper));
     EXPECT_LE(recovered->lower, 0.0);
+    EXPECT_LE(recovered->lower, recovered->upper);
 
     // An underflowed-density point where both the path jet and the fallback
     // are non-finite must take the named non-finite refusal, not path jet.
@@ -1211,6 +1518,278 @@ TEST(XcRemainderPathJet, LdaBoundaryPointsRefuseDefaultAndLegacyCertifies) {
         EXPECT_TRUE(std::isfinite(legacyBound->lower));
         EXPECT_LE(legacyBound->lower, 0.0);
     }
+}
+
+
+TEST(XcRemainderTwoSided, RandomPathRemaindersLieInsideEnclosure) {
+    std::mt19937_64 rng(0x5eed1234ULL);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> logRho;
+    for (int i = 0; i < 180; ++i)
+    {
+        logRho.push_back(std::pow(10.0, -6.0 + 6.0 * unit(rng)));
+    }
+    std::size_t inside = 0;
+    for (const double rho : logRho)
+    {
+        const double g = std::pow(10.0, -2.0 + 2.5 * unit(rng));
+        const double sigma = g * g;
+        const double a = std::min(rho * (0.02 + 0.18 * unit(rng)), rho * 0.5);
+        const double b = g * (0.01 + 0.09 * unit(rng));
+        const auto bound = XcRemainderLowerBound(
+            "pbe", rho, sigma, RemainderDirection{a, b, g},
+            RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
+        ASSERT_TRUE(bound.has_value());
+        if (bound->route == excgrid::kRemainderRouteRefused)
+        {
+            continue;
+        }
+        EXPECT_LE(bound->lower, bound->upper);
+        const double f0 = std::abs(DoubleEnergy(rho, sigma));
+        const double scale = std::max({1.0, f0, std::abs(bound->lower), std::abs(bound->upper)});
+        for (const std::array<double, 3>& direction : std::array<std::array<double, 3>, 4>{
+                 std::array<double, 3>{a, g * b, b * b},
+                 std::array<double, 3>{-a, -g * b, b * b},
+                 std::array<double, 3>{0.0, 0.0, b * b},
+                 std::array<double, 3>{0.5 * a, 0.5 * g * b, 0.25 * b * b}})
+        {
+            if (rho + direction[0] <= 0.0)
+            {
+                continue;
+            }
+            const double r3 = ExactR3(rho, sigma, direction[0], direction[1], direction[2]);
+            EXPECT_LE(bound->lower - 1e-9 * scale, r3)
+                << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
+            EXPECT_GE(bound->upper + 1e-9 * scale, r3)
+                << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b
+                << " upper=" << bound->upper << " r3=" << r3;
+            ++inside;
+        }
+    }
+    EXPECT_GT(inside, 600u);
+}
+
+TEST(XcRemainderTwoSided, OutwardRoundedRadiusRefusesTheDensityBoundary) {
+    // The largest double below rho is widened by one ulp to rho itself, so the
+    // path reaches zero density at this radius and must be refused as a
+    // boundary case.  Without outward rounding, a < rho would stay eligible.
+    const double rho = 1.0;
+    const double a = std::nextafter(rho, 0.0);
+    ASSERT_LT(a, rho);
+    const auto bound = XcRemainderLowerBound(
+        "pbe", rho, 0.4, RemainderDirection{a, 1e-3, std::sqrt(0.4)});
+    ASSERT_TRUE(bound.has_value());
+    EXPECT_EQ(bound->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(bound->reason, excgrid::kRemainderReasonDensityBoundary);
+    EXPECT_DOUBLE_EQ(bound->lower, 0.0);
+    EXPECT_DOUBLE_EQ(bound->upper, 0.0);
+    EXPECT_DOUBLE_EQ(bound->c2, 0.0);
+}
+
+TEST(XcRemainderTwoSided, ZeroDensityRejectsC2AndKeepsLegacyShortcut) {
+    const auto legacy = XcRemainderLowerBound("slater", 0.0, 0.0, {0.0, 0.0, 0.0});
+    ASSERT_TRUE(legacy.has_value());
+    EXPECT_EQ(legacy->route, excgrid::kRemainderRoutePathJet);
+    EXPECT_EQ(legacy->reason, excgrid::kRemainderReasonNone);
+    EXPECT_EQ(legacy->segments, 0);
+    EXPECT_DOUBLE_EQ(legacy->lower, 0.0);
+    EXPECT_DOUBLE_EQ(legacy->upper, 0.0);
+    EXPECT_DOUBLE_EQ(legacy->c2, 0.0);
+
+    const auto centred = XcRemainderLowerBound(
+        "slater", 0.0, 0.0, {0.0, 0.0, 0.0},
+        RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
+    ASSERT_TRUE(centred.has_value());
+    EXPECT_EQ(centred->route, excgrid::kRemainderRouteCentred);
+    EXPECT_DOUBLE_EQ(centred->lower, 0.0);
+    EXPECT_DOUBLE_EQ(centred->upper, 0.0);
+    EXPECT_DOUBLE_EQ(centred->c2, 0.0);
+
+    const auto moving = XcRemainderLowerBound("slater", 0.0, 0.0, {1e-3, 0.0, 0.0});
+    ASSERT_TRUE(moving.has_value());
+    EXPECT_EQ(moving->route, excgrid::kRemainderRouteRefused);
+    EXPECT_EQ(moving->reason, excgrid::kRemainderReasonDensityBoundary);
+    EXPECT_DOUBLE_EQ(moving->lower, 0.0);
+    EXPECT_DOUBLE_EQ(moving->upper, 0.0);
+    EXPECT_DOUBLE_EQ(moving->c2, 0.0);
+
+    RemainderDirection y1Density;
+    y1Density.y1Density = 1e-3;
+    RemainderDirection y1Gradient;
+    y1Gradient.y1Gradient = 2e-3;
+    RemainderDirection y2Density;
+    y2Density.y2Density = 2e-5;
+    RemainderDirection y2Gradient;
+    y2Gradient.y2Gradient = 4e-5;
+    RemainderDirection radius;
+    radius.radius = 1e-2;
+    const std::array<RemainderDirection, 5> c2Requests{
+        y1Density, y1Gradient, y2Density, y2Gradient, radius};
+    for (const RemainderDirection& direction : c2Requests)
+    {
+        const auto bound = XcRemainderLowerBound("slater", 0.0, 0.0, direction);
+        ASSERT_FALSE(bound.has_value());
+        EXPECT_EQ(bound.error(), ErrorCode::kInvalidArgument);
+    }
+
+    RemainderDirection gradientC2{0.0, 0.0, std::sqrt(0.7)};
+    gradientC2.y2Density = 2e-5;
+    const auto atGradient = XcRemainderLowerBound("pbe", 0.0, 0.7, gradientC2);
+    ASSERT_FALSE(atGradient.has_value());
+    EXPECT_EQ(atGradient.error(), ErrorCode::kInvalidArgument);
+
+    const std::array<double, 2> rhos{0.0, 0.0};
+    const std::array<double, 2> sigmas{0.0, 0.0};
+    const std::array<RemainderDirection, 2> directions{
+        RemainderDirection{0.0, 0.0, 0.0}, y2Density};
+    std::array<RemainderBound, 2> out{};
+    const auto batch =
+        XcRemainderLowerBoundBatch("slater", rhos, sigmas, directions, {}, out);
+    ASSERT_FALSE(batch.has_value());
+    EXPECT_EQ(batch.error(), ErrorCode::kInvalidArgument);
+}
+
+TEST(XcRemainderTwoSided, C2TermMatchesLdaClosedForm) {
+    const double rho = 0.7;
+    const double sigma = 0.0;
+    RemainderDirection plain{1e-3, 0.0, 0.0};
+    const auto withoutC2 = XcRemainderLowerBound("slater", rho, sigma, plain);
+    ASSERT_TRUE(withoutC2.has_value());
+    EXPECT_DOUBLE_EQ(withoutC2->c2, 0.0);
+
+    RemainderDirection withC2 = plain;
+    withC2.y1Density = 1e-3;
+    withC2.y2Density = 2e-5;
+    withC2.radius = 0.05;
+    const auto bound = XcRemainderLowerBound("slater", rho, sigma, withC2);
+    ASSERT_TRUE(bound.has_value());
+    ASSERT_NE(bound->route, excgrid::kRemainderRouteRefused);
+    EXPECT_GT(bound->c2, 0.0);
+
+    // Slater energy density Cx rho^(4/3), Cx = -(3/4)(3/pi)^(1/3):
+    // f_rr = (4/9) Cx rho^(-2/3), N11 = |f_rr|/2; gradient-block terms vanish.
+    const double cx = -0.75 * std::cbrt(3.0 / std::numbers::pi);
+    const double n11 = (2.0 / 9.0) * std::abs(cx) * std::pow(rho, -2.0 / 3.0);
+    const double e = withC2.y2Density + withC2.radius * withC2.radius * withC2.y1Density;
+    const double expected = n11 * (2.0 * withC2.y1Density * e + e * e);
+    EXPECT_NEAR(bound->c2, expected, 1e-12 * expected + 1e-300);
+    EXPECT_EQ(withoutC2->route, excgrid::kRemainderRoutePathJet);
+    EXPECT_DOUBLE_EQ(withoutC2->c2, 0.0);
+    EXPECT_GT(bound->c2, 0.0);
+}
+
+TEST(XcRemainderTwoSided, PbeC2MatchesIndependentBlockNormReference) {
+    const double rho = 0.31;
+    const double sigma = 0.7;
+    const double g = std::sqrt(sigma);
+    RemainderDirection direction{0.02, 0.05, g};
+    direction.y1Density = 1e-3;
+    direction.y1Gradient = 2e-3;
+    direction.y2Density = 3e-5;
+    direction.y2Gradient = 4e-5;
+    direction.radius = 1e-2;
+    const auto bound = XcRemainderLowerBound("pbe", rho, sigma, direction);
+    ASSERT_TRUE(bound.has_value());
+    EXPECT_TRUE(std::isfinite(bound->c2));
+    EXPECT_GT(bound->c2, 0.0);
+
+    std::array<long double, 6> ref{};
+    ASSERT_TRUE(IndependentPointSlots("pbe", rho, sigma, ref));
+    const long double grad = std::sqrt(static_cast<long double>(sigma));
+    const long double n11 = std::abs(ref[3]) / 2.0L;
+    const long double n12 = std::abs(ref[4]) * grad;
+    const long double n22 = std::max(
+        std::abs(ref[2]),
+        std::abs(ref[2] + 2.0L * ref[5] * static_cast<long double>(sigma)));
+    const long double y1r = direction.y1Density;
+    const long double y1h = direction.y1Gradient;
+    const long double y2r = direction.y2Density;
+    const long double y2h = direction.y2Gradient;
+    const long double s = direction.radius;
+    const long double er = y2r + s * s * y1r;
+    const long double eh = y2h + s * s * y1h;
+    const long double term11 = n11 * (2.0L * y1r * er + er * er);
+    const long double term12 = 2.0L * n12 * (y1r * eh + er * y1h + er * eh);
+    const long double term22 = n22 * (2.0L * y1h * eh + eh * eh);
+    const long double expected = term11 + term12 + term22;
+    EXPECT_GT(n11, 0.0L);
+    EXPECT_GT(n12, 0.0L);
+    EXPECT_GT(n22, 0.0L);
+    EXPECT_GT(term11, 0.0L);
+    EXPECT_GT(term12, 0.0L);
+    EXPECT_GT(term22, 0.0L);
+    EXPECT_GE(static_cast<long double>(bound->c2), expected * (1.0L - 1e-12L));
+    EXPECT_NEAR(bound->c2, static_cast<double>(expected),
+                1e-10 * static_cast<double>(expected) + 1e-300);
+}
+
+TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
+    const double rho = 0.37;
+    const double sigma = 0.52;
+    for (const std::string_view name :
+         {"pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
+    {
+        const auto bounds = XcPointEvaluationBounds(name, rho, sigma);
+        ASSERT_TRUE(bounds.has_value()) << name;
+        const std::array<Interval, 6> intervals{
+            bounds->energyDensity, bounds->vRho, bounds->vSigma,
+            bounds->fRhoRho, bounds->fRhoSigma, bounds->fSigmaSigma};
+        const std::array<double, 6> generated = GeneratedPointSlots(name, rho, sigma);
+        std::array<long double, 6> reference{};
+        const bool independent =
+            IndependentPointSlots(name, static_cast<long double>(rho),
+                                  static_cast<long double>(sigma), reference);
+        for (std::size_t slot = 0; slot < intervals.size(); ++slot)
+        {
+            const Interval& interval = intervals[slot];
+            EXPECT_TRUE(interval.IsFinite()) << name << " slot " << slot;
+            EXPECT_LE(interval.lo, interval.hi) << name << " slot " << slot;
+            const double generatedScale = std::max(1.0, std::abs(generated[slot]));
+            const double generatedTol = 1e-12 * generatedScale;
+            EXPECT_LE(interval.lo, generated[slot] + generatedTol)
+                << name << " slot " << slot;
+            EXPECT_GE(interval.hi, generated[slot] - generatedTol)
+                << name << " slot " << slot;
+            EXPECT_LE(interval.hi - interval.lo, 1e-10 * generatedScale)
+                << name << " slot " << slot;
+            if (independent)
+            {
+                const long double expected = reference[slot];
+                const long double scale = std::max(1.0L, std::abs(expected));
+                const long double tol = 1e-12L * scale;
+                EXPECT_LE(static_cast<long double>(interval.lo), expected + tol)
+                    << name << " slot " << slot;
+                EXPECT_GE(static_cast<long double>(interval.hi), expected - tol)
+                    << name << " slot " << slot;
+                const long double mid =
+                    0.5L * (static_cast<long double>(interval.lo) +
+                            static_cast<long double>(interval.hi));
+                EXPECT_LE(std::abs(mid - expected), 1e-10L * scale)
+                    << name << " slot " << slot;
+            }
+        }
+    }
+
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, sigma).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, 0.0).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, sigma).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, 0.0).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 1e-300, 0.0).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 1e200, 0.0).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("b3lyp", rho, sigma).error(),
+              ErrorCode::kUnsupported);
+    EXPECT_EQ(XcPointEvaluationBounds("nope", rho, sigma).error(),
+              ErrorCode::kUnknownFunctional);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", -1.0, sigma).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(),
+              ErrorCode::kInvalidArgument);
 }
 
 } // namespace
