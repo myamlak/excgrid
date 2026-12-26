@@ -1184,10 +1184,14 @@ void ExpandSparseRow(const BlockSparseWeightDerivatives& sparse,
         {
             EXPECT_LT(sparse.atomIndices[entry - 1], atom);
         }
+        bool nonzero = false;
         for (std::size_t axis = 0; axis < 3; ++axis)
         {
-            expanded[3U * atom + axis] = sparse.values[3U * entry + axis];
+            const double value = sparse.values[3U * entry + axis];
+            expanded[3U * atom + axis] = value;
+            nonzero = nonzero || value != 0.0;
         }
+        EXPECT_TRUE(nonzero) << "zero triple at entry=" << entry << " point=" << point;
     }
 }
 
@@ -1378,6 +1382,29 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
               DerivativeStatus::kRefusedUndifferentiableGrid);
     EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
 
+    Block badOwner = block;
+    ASSERT_FALSE(badOwner.atomIndex.empty());
+    badOwner.atomIndex.front() = geometry.atoms.size();
+    out = markerOutput();
+    EXPECT_EQ((*provider)->EvaluateSparseWeights(badOwner, width, out),
+              DerivativeStatus::kRefusedUndifferentiableGrid);
+    EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+
+    Block shortPoints = block;
+    ++shortPoints.pointCount;
+    out = markerOutput();
+    EXPECT_EQ((*provider)->EvaluateSparseWeights(shortPoints, width, out),
+              DerivativeStatus::kRefusedBufferTooSmall);
+    EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+
+    Block shortWeights = block;
+    ASSERT_FALSE(shortWeights.weights.empty());
+    shortWeights.weights.pop_back();
+    out = markerOutput();
+    EXPECT_EQ((*provider)->EvaluateSparseWeights(shortWeights, width, out),
+              DerivativeStatus::kRefusedBufferTooSmall);
+    EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+
     const excgrid::Result<BlockGrid> loose = BlockGrid::Create(geometry, BlockParams());
     ASSERT_TRUE(loose.has_value());
     const excgrid::Result<BlockGridDerivativeProvider> trimmed =
@@ -1404,6 +1431,179 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
         ++refused;
     }
     EXPECT_GT(refused, 0u);
+}
+
+[[nodiscard]] std::optional<std::vector<double>> SparseInterfaceGradient(
+    const Geometry& geometry,
+    const GridDerivativeProvider& provider,
+    const BlockGrid& grid) {
+    const std::size_t width = 3U * geometry.atoms.size();
+    std::vector<double> gradient(width, 0.0);
+    BlockSparseWeightDerivatives sparse;
+
+    for (const Block& block : grid.Blocks())
+    {
+        if (provider.EvaluateSparseWeights(block, width, sparse) != DerivativeStatus::kOk)
+        {
+            return std::nullopt;
+        }
+        if (sparse.pointOffsets.size() != block.pointCount + 1U ||
+            sparse.pointOffsets.back() != sparse.atomIndices.size() ||
+            sparse.values.size() != 3U * sparse.atomIndices.size())
+        {
+            return std::nullopt;
+        }
+        for (std::size_t index = 0; index < block.pointCount; ++index)
+        {
+            const double value = Field(block.points[index]);
+            const std::array<double, 3> fieldGradient = FieldGradient(block.points[index]);
+            const std::size_t owner = block.atomIndex[index];
+            if (owner >= geometry.atoms.size())
+            {
+                return std::nullopt;
+            }
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                gradient[3U * owner + k] += block.weights[index] * fieldGradient[k];
+            }
+            for (std::size_t entry = sparse.pointOffsets[index];
+                 entry < sparse.pointOffsets[index + 1]; ++entry)
+            {
+                const std::size_t atom = sparse.atomIndices[entry];
+                if (atom >= geometry.atoms.size())
+                {
+                    return std::nullopt;
+                }
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                {
+                    gradient[3U * atom + axis] +=
+                        value * sparse.values[3U * entry + axis];
+                }
+            }
+        }
+    }
+    return gradient;
+}
+
+void ExpectSparseGradientMatchesFiniteDifferences(const Geometry& geometry,
+                                                  const GridParams& params,
+                                                  const excgrid::GridLevelSet* levels = nullptr) {
+    const std::size_t width = 3U * geometry.atoms.size();
+    const auto grid = levels == nullptr ? BlockGrid::Create(geometry, params)
+                                        : BlockGrid::Create(geometry, params, *levels);
+    ASSERT_TRUE(grid.has_value());
+    const auto provider =
+        levels == nullptr
+            ? excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst)
+            : excgrid::CreateGridDerivativeProvider(geometry, params, *levels,
+                                                    DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    const std::optional<std::vector<double>> analytic =
+        SparseInterfaceGradient(geometry, **provider, *grid);
+    ASSERT_TRUE(analytic.has_value());
+    EXPECT_EQ(analytic->size(), width);
+    EXPECT_GT(Magnitude(*analytic), 1e-3);
+
+    const double terms = QuadratureMagnitude(*grid);
+    ASSERT_GT(terms, 1e-3);
+    const double resolution = 300.0 * std::numeric_limits<double>::epsilon() * terms / kStep;
+
+    for (std::size_t atom = 0; atom < geometry.atoms.size(); ++atom)
+    {
+        for (std::size_t component = 0; component < 3; ++component)
+        {
+            const auto sample = [&](double amount) {
+                const Geometry moved = Displaced(geometry, atom, component, amount);
+                const auto built = levels == nullptr ? BlockGrid::Create(moved, params)
+                                                     : BlockGrid::Create(moved, params, *levels);
+                EXPECT_TRUE(built.has_value());
+                return built.has_value() ? QuadratureTotal(*built) : 0.0;
+            };
+            const double coarse = (sample(kStep) - sample(-kStep)) / (2.0 * kStep);
+            const double fine = (sample(0.5 * kStep) - sample(-0.5 * kStep)) / kStep;
+            const double extrapolated = (4.0 * coarse - fine) / 3.0;
+            const std::size_t coordinate = 3U * atom + component;
+            const double error = std::abs((*analytic)[coordinate] - extrapolated);
+            EXPECT_LE(error, resolution)
+                << "coordinate " << coordinate << ": sparse analytic "
+                << (*analytic)[coordinate] << ", finite difference " << extrapolated;
+        }
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparseGradientMatchesFiniteDifferencesBothPartitions) {
+    for (const excgrid::PartitionKind partition :
+         {excgrid::PartitionKind::kRadiusSumSsf, excgrid::PartitionKind::kDistanceSsf})
+    {
+        GridParams params = BlockParams();
+        params.trimWeight = 0.0;
+        params.partition = partition;
+        ExpectSparseGradientMatchesFiniteDifferences(Triatomic(), params);
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparsePrunedGradientMatchesFiniteDifferences) {
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {kSmallPrunedLevel};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 3}, {1, 3}, {2, 3}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+    for (const excgrid::PartitionKind partition :
+         {excgrid::PartitionKind::kRadiusSumSsf, excgrid::PartitionKind::kDistanceSsf})
+    {
+        GridParams params = BlockParams();
+        params.trimWeight = 0.0;
+        params.partition = partition;
+        ExpectSparseGradientMatchesFiniteDifferences(ThreeRows(), params, &levels);
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparseOutputStorageScalesWithSupportForLargeN) {
+    Geometry geometry;
+    constexpr std::size_t kAtoms = 32;
+    for (std::size_t index = 0; index < kAtoms; ++index)
+    {
+        const double jitter = 0.013 * static_cast<double>(index % 7U) - 0.05;
+        geometry.atoms.push_back(
+            {1, {2.4 * static_cast<double>(index), jitter, -0.5 * jitter}});
+    }
+    GridParams params;
+    params.radialPoints = 4;
+    params.angularPoints = 6;
+    params.alpha = 0.05;
+    params.trimWeight = 0.0;
+    params.blockTarget = 128;
+    const std::size_t width = 3U * geometry.atoms.size();
+    const auto grid = BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(grid.has_value());
+    const auto provider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+
+    std::size_t denseBytes = 0;
+    std::size_t sparseBytes = 0;
+    std::size_t entries = 0;
+    std::size_t points = 0;
+    BlockSparseWeightDerivatives sparse;
+    for (const Block& block : grid->Blocks())
+    {
+        ASSERT_EQ((*provider)->EvaluateSparseWeights(block, width, sparse), DerivativeStatus::kOk);
+        ASSERT_EQ(sparse.pointOffsets.size(), block.pointCount + 1U);
+        ASSERT_EQ(sparse.pointOffsets.back(), sparse.atomIndices.size());
+        ASSERT_EQ(sparse.values.size(), 3U * sparse.atomIndices.size());
+        denseBytes += block.pointCount * width * sizeof(double);
+        sparseBytes += sparse.pointOffsets.size() * sizeof(std::size_t) +
+                       sparse.atomIndices.size() * sizeof(std::size_t) +
+                       sparse.values.size() * sizeof(double);
+        entries += sparse.atomIndices.size();
+        points += block.pointCount;
+    }
+    EXPECT_GT(points, 0u);
+    EXPECT_GT(entries, 0u);
+    EXPECT_LT(sparseBytes, denseBytes);
+    RecordProperty("points", std::to_string(points));
+    RecordProperty("sparse_entries", std::to_string(entries));
+    RecordProperty("dense_weight_bytes", std::to_string(denseBytes));
+    RecordProperty("sparse_weight_bytes", std::to_string(sparseBytes));
 }
 
 } // namespace

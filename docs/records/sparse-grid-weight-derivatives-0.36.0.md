@@ -24,7 +24,9 @@ consumers that contract per-point adjoints without materialising a dense
 - `src/grid_derivatives.cpp` implements
   `BlockGridDerivativeProvider::EvaluateSparseWeights` for grids built from
   params and from per-atom level sets, with the same buffer and identity
-  refusals as `Evaluate`.
+  refusals as `Evaluate`.  The caller owns the `BlockSparseWeightDerivatives`
+  vectors; a provider reuses internal scratch behind its const interface and
+  must not be shared concurrently.
 
 **Binary ABI note.**  `GridDerivativeProvider` is an exported virtual
 interface; adding the pure virtual `EvaluateSparseWeights` changes its vtable
@@ -34,21 +36,44 @@ are unchanged.
 
 ## Evidence
 
-`tests/grid_derivatives_test.cpp` (46 tests in the grid derivative suites
+`tests/grid_derivatives_test.cpp` (49 tests in the grid derivative suites
 passing locally):
 
 - `SparseWeightsMatchDenseForBothPartitions` compares sparse and dense weight
   derivatives point by point on H2, asymmetric OH and jittered O/H/H
   geometries with `trimWeight = 0`, for both `kRadiusSumSsf` and
-  `kDistanceSsf`, and checks the rigid-translation row sum per point and axis.
+  `kDistanceSsf`, checks atom-index sorting, no zero sparse triples, the
+  rigid-translation row sum per point and axis, and the exact zero pattern
+  after expansion.
 - `SparseWeightsMatchDenseForLevelSets` runs the same comparison on a
   two-level per-atom grid.
 - `SparseWeightsLeaveSecondOrderDensePathIntact` creates a
   `DerivativeOrder::kSecond` provider, verifies the dense second derivative is
   populated and symmetric, and compares the sparse first derivative with the
   dense first derivative.
-- `SparseWeightsUseTheSameRefusals` checks wrong-frame buffer refusal, moved
-  grid refusal and trimmed-point refusal leave the caller output untouched.
+- `SparseWeightsUseTheSameRefusals` checks wrong-frame buffer, moved grid,
+  out-of-range owner, short point/weight and trimmed-point refusals leave the
+  caller output untouched.
+- `SparseGradientMatchesFiniteDifferencesBothPartitions` and
+  `SparsePrunedGradientMatchesFiniteDifferences` reconstruct the quadrature
+  gradient from sparse rows and compare it with Richardson-extrapolated finite
+  differences on both partitions, including a small pruned level.
+- `SparseOutputStorageScalesWithSupportForLargeN` evaluates a 32-atom chain
+  and checks the sparse output storage is smaller than the dense `3N` storage.
+- `tests/package-consumer/grid.cpp` calls `EvaluateSparseWeights` through the
+  installed public headers.
+
+Peak-memory comparison on a 256-atom hydrogen chain (6144 points, width 768,
+`4 x 6` quadrature, `tools/grid_sparse_memory_probe.cpp`):
+
+| mode | dense values | sparse entries | peak RSS |
+|---|---:|---:|---:|
+| dense `Evaluate` | 4,718,592 | - | 41,800 kB |
+| sparse `EvaluateSparseWeights` | 4,718,592 (not allocated) | 1,020 | 5,100 kB |
+
+Commands: `/usr/bin/time -v ./grid_sparse_memory_probe dense 256 4 6` and
+`/usr/bin/time -v ./grid_sparse_memory_probe sparse 256 4 6`; checksums
+agree.  The CI sanitizer job covers the new sparse path under ASan/UBSan.
 
 ## What remains
 

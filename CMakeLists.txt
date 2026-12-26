@@ -452,6 +452,10 @@ if (EXCGRID_TOP_LEVEL)
     target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
     target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
 
+    add_executable(excgrid-grid-sparse-memory tools/grid_sparse_memory_probe.cpp)
+    target_link_libraries(excgrid-grid-sparse-memory PRIVATE excgrid)
+    target_compile_features(excgrid-grid-sparse-memory PRIVATE cxx_std_23)
+
     add_executable(excgrid-xc-remainder-probe tools/xc_remainder_probe.cpp)
     target_link_libraries(excgrid-xc-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-remainder-probe PRIVATE cxx_std_23)
