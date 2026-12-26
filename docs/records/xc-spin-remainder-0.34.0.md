@@ -54,17 +54,23 @@ interval outputs are unchanged and still regenerate identically.
 - `XcSpinRemainderLowerBound` and its batch form: a `Taylor1<Interval, N>`
   path over `rho_A(t) = rho_A + t r_A`, `rho_B(t) = rho_B + t r_B`,
   `gamma(t) = gamma_0 + 2 t x + t^2 y`, asymmetric density intervals, and
-  Taylor-Lagrange weights.  Point terms `c_3..c_{N-1}` and segmented `c_N` are
+  Taylor-Lagrange weights, with `x in [-sqrt(gammaGrad) b, sqrt(gammaGrad) b]`;
+  `gammaGrad` is authoritative and `direction.gradNormTotal` is rejected as
+  `kInvalidArgument` when it disagrees with `sqrt(gammaGrad)` beyond a tight
+  rounding tolerance.  Point terms `c_3..c_{N-1}` and segmented `c_N` are
   evaluated with the interval `gamma` enclosure intersected with `[0, inf)`.
 - `SpinEdgeGuard` / `SpinRemainderDirection`: structural empty spin
   (`rank == 0`, zero density and zero radii) routes to the explicit
   fully-polarised one-spin program; a non-empty channel requires
-  `rho_s > 0`, `S |psi_s| < sqrt(rho_s)` and `rho_s - a_s^- > 0`.  Edge
-  failures are named `xc.remainder.spin-edge.A` / `.B` through
-  `ErrorCode::kSpinEdgeA/B` (`XcSpinEdgeRefusalName`) or
-  `RemainderBound` reason `3`/`4` (`XcSpinRemainderReasonName`).  A non-finite
-  spin jet returns refused route `2` with reason `2`; no value-only fallback
-  is claimed for the spin API.
+  `rho_s > 0`, the path-minimum guard `S |psi_s| < sqrt(rho_s - a_s^-)` and
+  the separate density-box requirement `rho_s - a_s^- > 0` (the point API
+  checks `S |psi_s| < sqrt(rho_s)` at the point).  Edge failures are named
+  `xc.remainder.spin-edge.A` / `.B` through `ErrorCode::kSpinEdgeA/B`
+  (`XcSpinEdgeRefusalName`) or `RemainderBound` reason `3`/`4`
+  (`XcSpinRemainderReasonName`).  A non-finite spin jet returns refused route
+  `2` with reason `2`; no value-only fallback is claimed for the spin API.
+  `RemainderBoundOptions::densityFloor`, `fallbackPathPieces` and
+  `fallbackLadderRungs` are validated but unused on the spin route.
 
 Supported spin names are `slater`, `vwn5`, `vwn3`, `pw92`, `svwn`, `spw92` and
 `pbe_c`.  `pbe_x` and `pbe` return `kUnsupported`: the spin exchange is
@@ -105,6 +111,18 @@ It also checks 1/2/4/8 segment validity, spin swap, empty-spin and edge
 refusals, deliberately broken controls (rounded `D_2`, `1 - zeta` loss, omitted
 `phi` from `t^2`, omitted `phi^3`, half spin fractions, omitted `2 y f_gamma`),
 and an optional PySCF/Libxc numeric oracle.
+
+Protocol invariants: `F_z(0)=0` and `phi(0)=1` follow from the generated
+spin forms and are exercised through the closed-shell reduction test; evenness
+of the spin energies, the factored identity
+`1 - z^4 = u_B(1+z)(1+z^2)` and the `gammaGrad = 0` closed-shell PBE reduction
+are asserted directly in `AlgebraicSpinInvariants`; `f''_z(0)` is the public
+exact `D_2 = 4/[9(2^{1/3}-1)]`, emitted as `1.70992093416136561755` rather than
+the rounded `1.709921`; the compressed PBE expression reduces to
+`rho * epsilon_c^{PBE,LDA}` at `gammaGrad = 0` by the generated identity
+`r = x/b = 0` giving `log1p(1/(1+b)-1) - log(1) = -log(1+b) = -q`.  The
+minimum-density spin-edge guard and the `gradNormTotal` reconciliation are
+covered by dedicated point/remainder tests and verifier refusal rows.
 
 The final verification run used 256 geometric-path samples for each of
 `pbe_c`, `vwn5`, `vwn3`, `pw92`, `slater`, `svwn` and `spw92`, with zero bound

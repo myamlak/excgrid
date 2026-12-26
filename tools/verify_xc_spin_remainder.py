@@ -486,6 +486,17 @@ def check_remainder_refusals(probe):
              1, 1, 1e2, 0.0, 1.0),  # guard edge B
         line(0.6, 0.4, 0.5, 0.6, 0.1, 1e-3, 1e-3, 1e-3, 1e-3, math.sqrt(0.5)),  # box edge A
         line(0.6, 0.4, 0.5, 1e-3, 1e-3, 0.4, 0.1, 1e-3, 1e-3, math.sqrt(0.5)),  # box edge B
+        # Base point passes the guard, but the path minimum rho_s - a_s^- fails.
+        line(10.0, 1.0, 0.0, 9.5, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0,
+             1, 1, 1.0, 1.0, 0.2),  # minimum edge A
+        line(10.0, 1.0, 0.0, 0.001, 0.001, 0.8, 0.001, 0.001, 0.001, 0.0,
+             1, 1, 1.0, 0.1, 0.6),  # minimum edge B
+        line(1.0, 10.0, 0.0, 0.8, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0,
+             1, 1, 1.0, 0.6, 0.1),  # swapped minimum edge A
+        line(10.0, 0.0, 0.0, 9.5, 0.001, 0.0, 0.0, 0.001, 0.0, 0.0,
+             1, 0, 1.0, 1.0, 0.0),  # one-spin A minimum edge
+        line(0.0, 10.0, 0.0, 0.0, 0.0, 9.5, 0.001, 0.0, 0.001, 0.0,
+             0, 1, 1.0, 0.0, 1.0),  # one-spin B minimum edge
     ]
     rows = parse_remainder(run_probe(probe, ["pbe_c"], lines))
     if rows[0][0] == "ERROR" or rows[0][1] != 3 or rows[0][2] != 0:
@@ -497,11 +508,31 @@ def check_remainder_refusals(probe):
     expected = [(2, 3, "xc.remainder.spin-edge.A"),
                 (2, 4, "xc.remainder.spin-edge.B"),
                 (2, 3, "xc.remainder.spin-edge.A"),
+                (2, 4, "xc.remainder.spin-edge.B"),
+                (2, 3, "xc.remainder.spin-edge.A"),
+                (2, 4, "xc.remainder.spin-edge.B"),
+                (2, 3, "xc.remainder.spin-edge.A"),
+                (2, 3, "xc.remainder.spin-edge.A"),
                 (2, 4, "xc.remainder.spin-edge.B")]
     for row, exp in zip(rows[2:], expected):
         if row[0] == "ERROR" or (row[1], row[2], row[4]) != exp:
             print("remainder edge refusal wrong", row, exp)
             failures += 1
+    # The reported vwn5 example and the inconsistent gradient norm pair.
+    vwn_rows = parse_remainder(run_probe(
+        probe, ["vwn5"],
+        [line(10.0, 1.0, 0.0, 9.5, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0,
+              1, 1, 1.0, 1.0, 0.2)]))
+    if vwn_rows[0][0] == "ERROR" or (vwn_rows[0][1], vwn_rows[0][2], vwn_rows[0][4]) != (
+            2, 3, "xc.remainder.spin-edge.A"):
+        print("vwn5 minimum-edge refusal wrong", vwn_rows[0])
+        failures += 1
+    bad_norm = parse_remainder(run_probe(
+        probe, ["pbe_c"],
+        [line(0.6, 0.4, 0.5, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 0.1)]))
+    if bad_norm[0][0] != "ERROR" or bad_norm[0][1] != 0:
+        print("inconsistent gradNormTotal not rejected", bad_norm[0])
+        failures += 1
     print(f"remainder refusals: failures={failures}")
     return failures == 0
 
