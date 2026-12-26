@@ -505,6 +505,19 @@ reported on. A provider built from `params` alone cannot describe a levelled
 grid and refuses a levelled block with `kRefusedUndifferentiableGrid` — never a
 wrong derivative.
 
+`GridDerivativeProvider::EvaluateSparseWeights(block, nuclearCoordinateCount,
+derivatives)` returns the same first weight derivatives as
+`Evaluate(block, {kWeights, kFirst, 3N}, ...)` in CSR-like
+`BlockSparseWeightDerivatives` rows: `pointOffsets` has `pointCount + 1`
+entries, `atomIndices` names every atom with a nonzero derivative component
+sorted ascending within each row, and `values` carries three xyz derivatives
+per entry, including the radial and angular quadrature factor.  It supports
+both partition implementations and levelled grids without materialising a
+`pointCount x 3N` dense output array, leaves the dense second-order `Evaluate`
+path unchanged, and returns the same buffer and identity refusals as `Evaluate`.
+The provider reuses internal scratch behind its const interface, so calls are
+not re-entrant or thread-safe.
+
 ## 6. Interval remainder tier
 
 `include/excgrid/xc_remainder.hpp` is an additive, closed-shell API that

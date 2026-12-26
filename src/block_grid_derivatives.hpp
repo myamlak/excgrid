@@ -58,6 +58,15 @@ public:
                                             const DerivativeRequest& request,
                                             const BlockDerivatives& derivatives) const override;
 
+    /// Fills the sparse first derivatives of one block's point weights.
+    /// \param block A block of the grid this provider was built for.
+    /// \param nuclearCoordinateCount Must be 3N.
+    /// \param derivatives Receives the CSR-like sparse rows.
+    [[nodiscard]] DerivativeStatus EvaluateSparseWeights(
+        const Block& block,
+        std::size_t nuclearCoordinateCount,
+        BlockSparseWeightDerivatives& derivatives) const override;
+
 private:
     /// The geometry, the quadratures and the work arrays.
     struct State;

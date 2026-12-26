@@ -114,7 +114,8 @@ struct PointWeightDerivatives {
     /// The atoms with a non-zero row: the owner plus every live cell's members.
     std::size_t activeAtoms = 0;
 
-    /// 3N entries: d(value)/dR, zero outside an active row.
+    /// 3N entries: d(value)/dR, zero outside an active row.  Empty when the
+    /// sparse evaluator was used.
     std::vector<double> first;
 
     /// (3N)^2 entries, row-major, when the order is kSecond: d2(value)/dR dR;
@@ -123,6 +124,12 @@ struct PointWeightDerivatives {
 
     /// The active atoms whose blocks the previous point left set in \c second.
     std::vector<std::size_t> dirty;
+
+    /// Sparse first-order entries: atoms sorted ascending and three xyz values
+    /// per atom, including the quadrature factor when produced by the point
+    /// evaluator.  Empty unless the sparse evaluator was used.
+    std::vector<std::size_t> firstAtoms;
+    std::vector<double> firstValues;
 };
 
 /// The quadrature half of a grid: radial and angular nodes, built once per pass.
@@ -203,6 +210,17 @@ void EvaluatePointWeight(const Geometry& geometry,
                          DerivativeScratch& scratch,
                          PointWeightDerivatives& out);
 
+/// Evaluates one point's grid weight and sparse first derivatives with the
+/// quadrature factor folded in.  No 3N dense point output is materialised.
+/// \param scratch The work arrays, sized for \p geometry.
+/// \param out Receives value, activeAtoms and firstAtoms/firstValues.
+void EvaluatePointWeightSparse(const Geometry& geometry,
+                               const RadialGrid& radial,
+                               const AngularGrid& angular,
+                               const PointId& id,
+                               DerivativeScratch& scratch,
+                               PointWeightDerivatives& out);
+
 /// Evaluates the partition weight of one atom's cell at a point, and its first
 /// two derivatives with respect to the 3N nuclear coordinates.  The point moves
 /// with \p owner, so the derivatives are the totals at the top of this header,
@@ -211,10 +229,13 @@ void EvaluatePointWeight(const Geometry& geometry,
 /// \param scratch The work arrays, sized for \p geometry.
 /// \param out Receives the weight and, in \c first and \c second, its 3N and
 /// (3N)^2 derivatives; \c out.dirty records the blocks left set.
+/// \param sparseFirst When true, writes firstAtoms/firstValues instead of the
+/// dense \c first array.
 void EvaluatePartitionWeight(const Geometry& geometry,
                              const std::array<double, 3>& point,
                              std::size_t owner,
                              DerivativeScratch& scratch,
-                             PointWeightDerivatives& out);
+                             PointWeightDerivatives& out,
+                             bool sparseFirst = false);
 
 } // namespace excgrid::derivs

@@ -25,6 +25,7 @@ using excgrid::Block;
 using excgrid::BlockDerivativeSizes;
 using excgrid::BlockDerivatives;
 using excgrid::BlockGrid;
+using excgrid::BlockSparseWeightDerivatives;
 using excgrid::BlockGridDerivativeProvider;
 using excgrid::DerivativeOrder;
 using excgrid::DerivativePart;
@@ -1152,3 +1153,257 @@ TEST(GridDerivativeProviderTest, AParamsProviderRefusesAPrunedGrid) {
     EXPECT_GT(grid->BlockCount(), 0u);
     EXPECT_EQ(refusals, grid->BlockCount());
 }
+
+namespace {
+
+[[nodiscard]] Geometry HydrogenMolecule() {
+    Geometry geometry;
+    geometry.atoms.push_back({1, {0.0, 0.0, -0.7}});
+    geometry.atoms.push_back({1, {0.0, 0.0, 0.7}});
+    return geometry;
+}
+
+[[nodiscard]] Geometry HydroxylMolecule() {
+    Geometry geometry;
+    geometry.atoms.push_back({8, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.12, -0.18, 1.73}});
+    return geometry;
+}
+
+void ExpandSparseRow(const BlockSparseWeightDerivatives& sparse,
+                     std::size_t point,
+                     std::size_t atomCount,
+                     std::vector<double>& expanded) {
+    expanded.assign(3U * atomCount, 0.0);
+    for (std::size_t entry = sparse.pointOffsets[point];
+         entry < sparse.pointOffsets[point + 1]; ++entry)
+    {
+        const std::size_t atom = sparse.atomIndices[entry];
+        ASSERT_LT(atom, atomCount);
+        if (entry > sparse.pointOffsets[point])
+        {
+            EXPECT_LT(sparse.atomIndices[entry - 1], atom);
+        }
+        for (std::size_t axis = 0; axis < 3; ++axis)
+        {
+            expanded[3U * atom + axis] = sparse.values[3U * entry + axis];
+        }
+    }
+}
+
+void ExpectSparseMatchesDense(const Geometry& geometry,
+                              const GridParams& params,
+                              const excgrid::GridLevelSet* levels = nullptr) {
+    const auto grid = levels == nullptr ? BlockGrid::Create(geometry, params)
+                                        : BlockGrid::Create(geometry, params, *levels);
+    ASSERT_TRUE(grid.has_value());
+    auto made = levels == nullptr
+                    ? excgrid::CreateGridDerivativeProvider(geometry, params,
+                                                            DerivativeOrder::kFirst)
+                    : excgrid::CreateGridDerivativeProvider(geometry, params, *levels,
+                                                            DerivativeOrder::kFirst);
+    ASSERT_TRUE(made.has_value());
+    const std::size_t width = 3U * geometry.atoms.size();
+    DerivativeRequest request;
+    request.parts = DerivativePart::kWeights;
+    request.order = DerivativeOrder::kFirst;
+    request.nuclearCoordinateCount = width;
+
+    for (const Block& block : grid->Blocks())
+    {
+        std::vector<double> dense(block.pointCount * width, 0.0);
+        BlockDerivatives denseView;
+        denseView.weightFirst = dense;
+        denseView.atomIndex = block.atomIndex;
+        ASSERT_EQ((*made)->Evaluate(block, request, denseView), DerivativeStatus::kOk);
+
+        BlockSparseWeightDerivatives sparse;
+        ASSERT_EQ((*made)->EvaluateSparseWeights(block, width, sparse), DerivativeStatus::kOk);
+        ASSERT_EQ(sparse.pointOffsets.size(), block.pointCount + 1);
+        ASSERT_EQ(sparse.atomIndices.size() * 3U, sparse.values.size());
+        ASSERT_EQ(sparse.pointOffsets.back(), sparse.atomIndices.size());
+        ASSERT_EQ(sparse.pointOffsets.front(), 0U);
+
+        for (std::size_t p = 0; p < block.pointCount; ++p)
+        {
+            ASSERT_LE(sparse.pointOffsets[p], sparse.pointOffsets[p + 1]);
+            std::vector<double> expanded;
+            ExpandSparseRow(sparse, p, geometry.atoms.size(), expanded);
+            for (std::size_t q = 0; q < width; ++q)
+            {
+                EXPECT_NEAR(expanded[q], dense[p * width + q],
+                            2e-14 * (1.0 + std::abs(dense[p * width + q])))
+                    << "point=" << p << " coordinate=" << q;
+            }
+
+            std::array<double, 3> sum{};
+            double rowMagnitude = 0.0;
+            for (std::size_t entry = sparse.pointOffsets[p];
+                 entry < sparse.pointOffsets[p + 1]; ++entry)
+            {
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                {
+                    sum[axis] += sparse.values[3U * entry + axis];
+                    rowMagnitude = std::max(rowMagnitude,
+                                            std::abs(sparse.values[3U * entry + axis]));
+                }
+            }
+            for (const double value : sum)
+            {
+                EXPECT_NEAR(value, 0.0, 5e-13 * (1.0 + rowMagnitude))
+                    << "translation sum point=" << p;
+            }
+        }
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparseWeightsMatchDenseForBothPartitions) {
+    const std::array<Geometry, 3> geometries{HydrogenMolecule(), HydroxylMolecule(),
+                                             Triatomic()};
+    for (const Geometry& geometry : geometries)
+    {
+        for (const excgrid::PartitionKind partition :
+             {excgrid::PartitionKind::kRadiusSumSsf,
+              excgrid::PartitionKind::kDistanceSsf})
+        {
+            GridParams params = BlockParams();
+            params.trimWeight = 0.0;
+            params.partition = partition;
+            ExpectSparseMatchesDense(geometry, params);
+        }
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparseWeightsMatchDenseForLevelSets) {
+    const Geometry geometry = Triatomic();
+    GridParams params = BlockParams();
+    params.trimWeight = 0.0;
+    const excgrid::GridLevelDefinition light{2, 20, 14, "light"};
+    const excgrid::GridLevelDefinition medium{3, 24, 26, "medium"};
+    const std::array<excgrid::GridLevelDefinition, 2> definitions{light, medium};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 3}, {2, 2}}};
+    const excgrid::GridLevelSet levels{definitions, assignments};
+    for (const excgrid::PartitionKind partition :
+         {excgrid::PartitionKind::kRadiusSumSsf, excgrid::PartitionKind::kDistanceSsf})
+    {
+        params.partition = partition;
+        ExpectSparseMatchesDense(geometry, params, &levels);
+    }
+}
+
+TEST(GridDerivativeProviderTest, SparseWeightsLeaveSecondOrderDensePathIntact) {
+    const Geometry geometry = Triatomic();
+    const GridParams params = BlockParams();
+    const std::size_t width = 3U * geometry.atoms.size();
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<std::unique_ptr<GridDerivativeProvider>> provider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kSecond);
+    ASSERT_TRUE(provider.has_value());
+
+    DerivativeRequest request;
+    request.parts = DerivativePart::kWeights;
+    request.order = DerivativeOrder::kSecond;
+    request.nuclearCoordinateCount = width;
+
+    bool hasNonzeroSecond = false;
+    for (const Block& block : grid->Blocks())
+    {
+        Buffers buffers = MakeBuffers(block, request);
+        ASSERT_EQ((*provider)->Evaluate(block, request, buffers.View(block)),
+                  DerivativeStatus::kOk);
+        ASSERT_EQ(buffers.weightSecond.size(), block.pointCount * width * width);
+
+        BlockSparseWeightDerivatives sparse;
+        ASSERT_EQ((*provider)->EvaluateSparseWeights(block, width, sparse), DerivativeStatus::kOk);
+        ASSERT_EQ(sparse.pointOffsets.size(), block.pointCount + 1);
+        ASSERT_EQ(sparse.pointOffsets.back(), sparse.atomIndices.size());
+        ASSERT_EQ(sparse.atomIndices.size() * 3U, sparse.values.size());
+
+        for (std::size_t p = 0; p < block.pointCount; ++p)
+        {
+            std::vector<double> expanded;
+            ExpandSparseRow(sparse, p, geometry.atoms.size(), expanded);
+            for (std::size_t q = 0; q < width; ++q)
+            {
+                const double denseValue = buffers.weightFirst[p * width + q];
+                EXPECT_NEAR(expanded[q], denseValue,
+                            2e-14 * (1.0 + std::abs(denseValue)))
+                    << "point=" << p << " coordinate=" << q;
+            }
+            const double* second = buffers.weightSecond.data() + p * width * width;
+            for (std::size_t row = 0; row < width; ++row)
+            {
+                for (std::size_t column = 0; column < width; ++column)
+                {
+                    const double value = second[row * width + column];
+                    EXPECT_DOUBLE_EQ(value, second[column * width + row])
+                        << "point=" << p << " row=" << row << " column=" << column;
+                    hasNonzeroSecond = hasNonzeroSecond || value != 0.0;
+                }
+            }
+        }
+    }
+    EXPECT_TRUE(hasNonzeroSecond);
+}
+
+TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
+    const Geometry geometry = Triatomic();
+    const GridParams params = BlockParams();
+    const std::size_t width = 3U * geometry.atoms.size();
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(grid.has_value());
+    const excgrid::Result<std::unique_ptr<GridDerivativeProvider>> provider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(provider.has_value());
+    const Block& block = grid->Blocks().front();
+
+    auto markerOutput = []() {
+        BlockSparseWeightDerivatives out;
+        out.pointOffsets = {123U};
+        out.atomIndices = {7U};
+        out.values = {1.0, 2.0, 3.0};
+        return out;
+    };
+    BlockSparseWeightDerivatives out = markerOutput();
+    EXPECT_EQ((*provider)->EvaluateSparseWeights(block, width - 1U, out),
+              DerivativeStatus::kRefusedBufferTooSmall);
+    EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+
+    Block moved = block;
+    ASSERT_FALSE(moved.points.empty());
+    moved.points.front()[0] += kWideStep;
+    out = markerOutput();
+    EXPECT_EQ((*provider)->EvaluateSparseWeights(moved, width, out),
+              DerivativeStatus::kRefusedUndifferentiableGrid);
+    EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+
+    const excgrid::Result<BlockGrid> loose = BlockGrid::Create(geometry, BlockParams());
+    ASSERT_TRUE(loose.has_value());
+    const excgrid::Result<BlockGridDerivativeProvider> trimmed =
+        BlockGridDerivativeProvider::Create(geometry, TrimmedParams(), DerivativeOrder::kFirst);
+    ASSERT_TRUE(trimmed.has_value());
+    const double threshold = TrimmedParams().trimWeight;
+    std::size_t refused = 0;
+    for (const Block& candidate : loose->Blocks())
+    {
+        bool hasBelowThreshold = false;
+        for (std::size_t p = 0; p < candidate.pointCount; ++p)
+        {
+            hasBelowThreshold = hasBelowThreshold ||
+                                std::abs(candidate.weights[p]) < threshold;
+        }
+        if (!hasBelowThreshold)
+        {
+            continue;
+        }
+        out = markerOutput();
+        EXPECT_EQ(trimmed->EvaluateSparseWeights(candidate, width, out),
+                  DerivativeStatus::kRefusedUndifferentiableGrid);
+        EXPECT_EQ(out.pointOffsets, markerOutput().pointOffsets);
+        ++refused;
+    }
+    EXPECT_GT(refused, 0u);
+}
+
+} // namespace

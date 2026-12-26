@@ -464,6 +464,77 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
     return DerivativeStatus::kOk;
 }
 
+DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
+    const Block& block,
+    std::size_t nuclearCoordinateCount,
+    BlockSparseWeightDerivatives& derivatives) const {
+    State& state = *_state;
+    const std::size_t atomCount = state.geometry.atoms.size();
+    const std::size_t width = 3U * atomCount;
+
+    if (nuclearCoordinateCount != width)
+    {
+        return DerivativeStatus::kRefusedBufferTooSmall;
+    }
+
+    if ((block.points.size() < block.pointCount) ||
+        (block.weights.size() < block.pointCount) ||
+        (block.atomIndex.size() < block.pointCount))
+    {
+        return DerivativeStatus::kRefusedBufferTooSmall;
+    }
+
+    // Every identity and weight must agree before the caller's output is replaced.
+    state.identity.resize(block.pointCount);
+    for (std::size_t index = 0; index < block.pointCount; ++index)
+    {
+        const std::size_t owner = block.atomIndex[index];
+        if ((owner >= atomCount) ||
+            !RecoverIdentity(state.geometry, state.basis[owner], block, index,
+                             state.identity[index]))
+        {
+            return DerivativeStatus::kRefusedUndifferentiableGrid;
+        }
+    }
+
+    BlockSparseWeightDerivatives out;
+    out.pointOffsets.resize(block.pointCount + 1, 0);
+
+    for (std::size_t index = 0; index < block.pointCount; ++index)
+    {
+        const std::size_t owner = block.atomIndex[index];
+        const AtomBasis& atomBasis = state.basis[owner];
+        const std::size_t basisIndex = atomBasis.Select(
+            atomBasis.bases.front().radial.Points()[state.identity[index].radial]);
+        const derivs::GridBasis& basis = atomBasis.bases[basisIndex];
+        derivs::EvaluatePointWeightSparse(state.geometry, basis.radial, basis.angular,
+                                          state.identity[index], state.scratch, state.weight);
+        const double carried = block.weights[index];
+
+        if (std::abs(state.weight.value - carried) >
+            kWeightTolerance * std::max(std::abs(state.weight.value), std::abs(carried)))
+        {
+            return DerivativeStatus::kRefusedUndifferentiableGrid;
+        }
+
+        if (std::abs(state.weight.value) < state.trimWeight)
+        {
+            return DerivativeStatus::kRefusedUndifferentiableGrid;
+        }
+
+        out.atomIndices.insert(out.atomIndices.end(),
+                               state.weight.firstAtoms.begin(),
+                               state.weight.firstAtoms.end());
+        out.values.insert(out.values.end(),
+                          state.weight.firstValues.begin(),
+                          state.weight.firstValues.end());
+        out.pointOffsets[index + 1] = out.atomIndices.size();
+    }
+
+    derivatives = std::move(out);
+    return DerivativeStatus::kOk;
+}
+
 Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     const Geometry& geometry,
     const GridParams& params,
