@@ -888,8 +888,19 @@ template <ProgramKind K, int N>
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
+    const double sigmaNorm = std::sqrt(sigma);
+    const double normTolerance =
+        64.0 * std::numeric_limits<double>::epsilon() * std::max(1.0, sigmaNorm);
+    if (std::abs(direction.gradNorm - sigmaNorm) > normTolerance)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
     if (rho == 0.0)
     {
+        if (HasC2Data(direction))
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
         // At zero density only the trivial constant path leaves R3 == 0; any
         // non-zero direction can leave rho = 0 and is refused explicitly.
         if (direction.a == 0.0 && direction.b == 0.0)
@@ -901,7 +912,11 @@ template <ProgramKind K, int N>
         }
         return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonDensityBoundary, 0);
     }
-    const RemainderDirection rounded = RoundDirectionOutward(direction);
+    // sigma is the scalar invariant used by the functional.  Canonicalise the
+    // redundant norm to sqrt(sigma), then widen it with the other radii.
+    RemainderDirection consistent = direction;
+    consistent.gradNorm = sigmaNorm;
+    const RemainderDirection rounded = RoundDirectionOutward(consistent);
     const auto run = [&]<ProgramKind K>() -> Result<RemainderBound> {
         const bool pathJet = options.method == kRemainderMethodPathJet;
         Result<RemainderBound> result = std::unexpected(ErrorCode::kInvalidArgument);
@@ -963,12 +978,21 @@ template <ProgramKind K, int N>
 }
 
 template <ProgramKind K>
-[[nodiscard]] XcEvaluationBounds PointEvaluationBounds(double rho, double sigma) noexcept {
+[[nodiscard]] Result<XcEvaluationBounds> PointEvaluationBounds(double rho,
+                                                              double sigma) noexcept {
     using T = Taylor2<Interval, 2>;
     const T rhoPoint = T::Variable(Interval::Point(rho), 0);
     const T sigmaPoint = T::Variable(Interval::Point(sigma), 1);
     const PointDerivatives point = ExtractPoint(Program<K>::Evaluate(rhoPoint, sigmaPoint));
-    return XcEvaluationBounds{point.e0, point.er, point.es, point.err, point.ers, point.ess};
+    const XcEvaluationBounds out{
+        point.e0, point.er, point.es, point.err, point.ers, point.ess};
+    if (!out.energyDensity.IsFinite() || !out.vRho.IsFinite() ||
+        !out.vSigma.IsFinite() || !out.fRhoRho.IsFinite() ||
+        !out.fRhoSigma.IsFinite() || !out.fSigmaSigma.IsFinite())
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    return out;
 }
 
 } // namespace
@@ -1036,7 +1060,7 @@ Result<void> XcRemainderLowerBoundBatch(std::string_view functional, std::span<c
 
 Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, double rho,
                                                     double sigma) noexcept {
-    if (!(rho >= 0.0) || !(sigma >= 0.0) || !std::isfinite(rho) || !std::isfinite(sigma))
+    if (!(rho > 0.0) || !(sigma >= 0.0) || !std::isfinite(rho) || !std::isfinite(sigma))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }

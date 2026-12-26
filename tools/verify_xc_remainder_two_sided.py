@@ -5,17 +5,26 @@ Runs the interval-tier remainder probe (tools/xc_remainder_probe.cpp):
 
 * random points and directions: the exact PBE remainder R3 = h(1) - h(0) -
   h'(0) - h''(0)/2 is evaluated in high precision with mpmath and must lie
-  inside [lower, upper] for every accepted point;
-* water on the 75 x 230 and 75 x 266 unpruned grids (which carry negative
-  Lebedev weights): the legacy one-sided sum is compared with the signed
+  inside [lower, upper] for every accepted point, with zero refusals;
+* a deterministic high-precision fallback-route upper-bound check on fixed
+  low-density points whose path jet is non-finite;
+* water on the 75 x 230 and 75 x 266 unpruned PySCF grids (which carry
+  negative Lebedev weights): the probe fails closed on any API error or
+  refused route, and the legacy one-sided sum is compared with the signed
   two-sided sum and the |w| max(-lower, upper) bound;
-* C2 inputs on a PBE and a Slater point must give a positive c2, while zero
-  C2 inputs give c2 = 0 and the record-check control must refuse.
+* C2 inputs on a PBE and a Slater point: the PBE value is checked against an
+  independent high-precision block-norm reference with all three blocks
+  contributing, Slater is checked positive, and zero C2 inputs give c2 = 0.
+
+The water fixture defaults to the PySCF grid path (--water-grid pyscf), which
+is the provenance stated in the 0.35.0 record.
 
 Usage:
     python tools/verify_xc_remainder_two_sided.py --probe build/excgrid-xc-remainder-probe
                                                 [--samples 10000] [--jobs 4]
+                                                [--water-grid pyscf]
                                                 [--skip-water] [--skip-random]
+                                                [--skip-c2] [--skip-fallback]
 """
 
 import argparse
@@ -140,6 +149,30 @@ def slater_jet(rho):
     return -(3 / 4) * (3 / pi) ** (mp.mpf(1) / 3) * rho.power(mp.mpf(4) / 3)
 
 
+def pbe_partials(rho, sigma):
+    """Independent high-precision PBE partials f_rho, f_sigma and Hessian."""
+    rho_v = mp.mpf(rho)
+    sigma_v = mp.mpf(sigma)
+
+    def directional(rho_d, sigma_d):
+        return pbe_jet(Jet2(rho_v, rho_d, 0), Jet2(sigma_v, sigma_d, 0))
+
+    along_rho = directional(mp.mpf(1), mp.mpf(0))
+    along_sigma = directional(mp.mpf(0), mp.mpf(1))
+    along_mixed = directional(mp.mpf(1), mp.mpf(1))
+    f_rr = along_rho.dd
+    f_ss = along_sigma.dd
+    f_rs = (along_mixed.dd - f_rr - f_ss) / 2
+    return {
+        "f": along_rho.v,
+        "f_rho": along_rho.d,
+        "f_sigma": along_sigma.d,
+        "f_rho_rho": f_rr,
+        "f_rho_sigma": f_rs,
+        "f_sigma_sigma": f_ss,
+    }
+
+
 def exact_remainder(functional, rho, sigma, dr, x, y):
     """High-precision R3 = h(1) - h(0) - h'(0) - h''(0)/2."""
     rho_j = Jet2(rho, dr, 0)
@@ -260,7 +293,65 @@ def random_gate(probe, functional, samples, jobs, seed=20261223):
     }
 
 
-def build_water_fixture(probe, angular, grid_mode="excgride"):
+def fallback_gate(probe):
+    """Deterministic high-precision check of the fallback-route upper bound."""
+    mp.mp.dps = 60
+    cases = [
+        {
+            "name": "diffuse_path_overflow",
+            "rho": 1e-14, "sigma": 1e-30, "a": 0.9e-14, "b": 0.001, "g": 1e-15,
+            "dr": -0.45e-14, "x": 0.0, "y": 0.0,
+        },
+        {
+            "name": "recovered_path_overflow",
+            "rho": 1e-14, "sigma": 1e-20, "a": 1e-15, "b": 1e-10, "g": 1e-10,
+            "dr": 0.5e-15, "x": 0.5e-20, "y": 0.5e-20,
+        },
+    ]
+    rows = [(c["rho"], c["sigma"], c["a"], c["b"], c["g"]) for c in cases]
+    bounds = run_probe(probe, "pbe", rows)
+    results = []
+    failures = []
+    for case, bound in zip(cases, bounds):
+        if "error" in bound:
+            failures.append({"name": case["name"], "error": bound["error"]})
+            continue
+        lo = mp.mpf(bound["lower"])
+        hi = mp.mpf(bound["upper"])
+        if bound["route"] != 1:
+            failures.append({"name": case["name"], "route": bound["route"],
+                             "expected_route": 1})
+            continue
+        if not (mp.isfinite(lo) and mp.isfinite(hi) and lo <= hi):
+            failures.append({"name": case["name"], "lower": bound["lower"],
+                             "upper": bound["upper"], "non_finite_or_inverted": True})
+            continue
+        r3 = exact_remainder("pbe", case["rho"], case["sigma"],
+                             case["dr"], case["x"], case["y"])
+        tol = mp.mpf("1e-30") * max(mp.mpf(1), abs(r3), abs(lo), abs(hi))
+        inside = (lo - tol <= r3 <= hi + tol)
+        result = {
+            "name": case["name"],
+            "route": bound["route"],
+            "lower": bound["lower"],
+            "upper": bound["upper"],
+            "r3": mp.nstr(r3, 25),
+            "lower_slack": float(r3 - lo),
+            "upper_slack": float(hi - r3),
+            "inside": bool(inside),
+        }
+        results.append(result)
+        if not inside:
+            failures.append(result)
+    return {
+        "checked": len(cases),
+        "passed": bool(len(results) == len(cases) and not failures),
+        "results": results,
+        "failures": failures,
+    }
+
+
+def build_water_fixture(probe, angular, grid_mode="pyscf"):
     import numpy as np
     from pyscf import gto, scf, dft
 
@@ -313,27 +404,32 @@ def build_water_fixture(probe, angular, grid_mode="excgride"):
     return weights, rho, g0, sigma, a, b
 
 
-def water_gate(probe, angular, jobs, grid_mode="excgride"):
+def water_gate(probe, angular, jobs, grid_mode="pyscf"):
     weights, rho, g0, sigma, a, b = build_water_fixture(probe, angular, grid_mode)
     rows = [(float(r), float(s), float(aa), float(bb), float(g))
             for r, s, aa, bb, g in zip(rho, sigma, a, b, g0)]
     bounds = run_probe(probe, "pbe", rows, jobs=jobs)
-    lower = [b_["lower"] if "error" not in b_ else 0.0 for b_ in bounds]
-    upper = [b_["upper"] if "error" not in b_ else 0.0 for b_ in bounds]
-    route = [b_["route"] if "error" not in b_ else 2 for b_ in bounds]
+    if len(bounds) != len(rows):
+        raise RuntimeError("water probe did not return one result per grid point")
+    if any("error" in row for row in bounds):
+        raise RuntimeError("water probe returned an API error")
+    if any(row["route"] == 2 for row in bounds):
+        raise RuntimeError("water grid contains uncertified/refused remainder points")
+    if any(not (math.isfinite(row["lower"]) and math.isfinite(row["upper"]))
+           for row in bounds):
+        raise RuntimeError("water probe returned non-finite bounds")
+    lower = [row["lower"] for row in bounds]
+    upper = [row["upper"] for row in bounds]
+    route = [row["route"] for row in bounds]
     import numpy as np
 
     w = np.asarray(weights)
     lo = np.asarray(lower)
     hi = np.asarray(upper)
     rt = np.asarray(route)
-    nonzero = w != 0.0
     positive = w > 0.0
     negative = w < 0.0
-    if np.any(rt == 2):
-        refused = int((rt == 2).sum())
-    else:
-        refused = 0
+    refused = int((rt == 2).sum())
     old_one_sided = float(np.sum(w[positive] * np.maximum(0.0, -lo[positive])) / S_BOX ** 2)
     new_signed_lower = float(np.sum(np.where(positive, w * lo, w * hi)) / S_BOX ** 2)
     new_signed_upper = float(np.sum(np.where(positive, w * hi, w * lo)) / S_BOX ** 2)
@@ -353,6 +449,7 @@ def water_gate(probe, angular, jobs, grid_mode="excgride"):
 
 
 def c2_gate(probe):
+    mp.mp.dps = 60
     rows = [
         (0.7, 0.0, 1e-3, 0.0, 0.0, 1e-3, 0.0, 2e-5, 0.0, 0.05),
         (0.7, 0.0, 1e-3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -361,12 +458,50 @@ def c2_gate(probe):
     ]
     out = run_probe(probe, "slater", rows[:2])
     pbe = run_probe(probe, "pbe", rows[2:])
+    for row in out + pbe:
+        if "error" in row:
+            raise RuntimeError(f"C2 probe returned an API error: {row}")
+
+    rho = mp.mpf(rows[2][0])
+    sigma = mp.mpf(rows[2][1])
+    partials = pbe_partials(rho, sigma)
+    grad = mp.sqrt(sigma)
+    n11 = abs(partials["f_rho_rho"]) / 2
+    n12 = abs(partials["f_rho_sigma"]) * grad
+    n22 = max(abs(partials["f_sigma"]),
+              abs(partials["f_sigma"] + 2 * partials["f_sigma_sigma"] * sigma))
+    y1r, y1h, y2r, y2h, radius = [mp.mpf(v) for v in rows[2][5:10]]
+    er = y2r + radius * radius * y1r
+    eh = y2h + radius * radius * y1h
+    term11 = n11 * (2 * y1r * er + er * er)
+    term12 = 2 * n12 * (y1r * eh + er * y1h + er * eh)
+    term22 = n22 * (2 * y1h * eh + eh * eh)
+    expected = term11 + term12 + term22
+    reported = mp.mpf(pbe[0].get("c2", 0.0))
+    rel_error = abs(reported - expected) / max(abs(expected), mp.mpf("1e-300"))
+    blocks_positive = all(n > 0 for n in (n11, n12, n22)) and all(
+        t > 0 for t in (term11, term12, term22))
+    covers = reported >= expected * (1 - mp.mpf("1e-12"))
+    close = rel_error <= mp.mpf("1e-10")
     return {
         "slater_with_c2": out[0],
         "slater_zero_c2": out[1],
-        "zero_c2_refused_by_check": bool(out[1].get("c2", 0.0) == 0.0),
+        "zero_c2_is_zero": bool(out[1].get("c2", 0.0) == 0.0),
         "pbe_with_c2": pbe[0],
         "pbe_c2_positive": bool(pbe[0].get("c2", 0.0) > 0.0),
+        "pbe_reference": {
+            "n11": mp.nstr(n11, 20),
+            "n12": mp.nstr(n12, 20),
+            "n22": mp.nstr(n22, 20),
+            "term11": mp.nstr(term11, 20),
+            "term12": mp.nstr(term12, 20),
+            "term22": mp.nstr(term22, 20),
+            "c2": mp.nstr(expected, 25),
+            "relative_error": float(rel_error),
+        },
+        "pbe_blocks_positive": bool(blocks_positive),
+        "pbe_c2_covers_reference": bool(covers),
+        "pbe_c2_close": bool(close),
     }
 
 
@@ -377,9 +512,10 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--seed", type=int, default=20261223)
     parser.add_argument("--skip-water", action="store_true")
-    parser.add_argument("--water-grid", choices=("excgride", "pyscf"), default="excgride")
+    parser.add_argument("--water-grid", choices=("excgride", "pyscf"), default="pyscf")
     parser.add_argument("--skip-random", action="store_true")
     parser.add_argument("--skip-c2", action="store_true")
+    parser.add_argument("--skip-fallback", action="store_true")
     parser.add_argument("--out", default="")
     args = parser.parse_args()
     report = {}
@@ -387,6 +523,8 @@ def main():
         report["random_pbe"] = random_gate(args.probe, "pbe", args.samples, args.jobs, args.seed)
         report["random_slater"] = random_gate(args.probe, "slater", max(1000, args.samples // 5),
                                               args.jobs, args.seed + 1)
+    if not args.skip_fallback:
+        report["fallback"] = fallback_gate(args.probe)
     if not args.skip_water:
         report["water_230"] = water_gate(args.probe, 230, args.jobs, args.water_grid)
         report["water_266"] = water_gate(args.probe, 266, args.jobs, args.water_grid)
@@ -395,13 +533,24 @@ def main():
     text = json.dumps(report, indent=2)
     print(text)
     if args.out:
-        Path(args.out).write_text(text + "\n")
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
     ok = True
     for key in ("random_pbe", "random_slater"):
-        if key in report and (report[key]["failures"] or report[key]["checked"] != report[key]["requested"]):
+        if key in report and (report[key]["failures"]
+                              or report[key]["checked"] != report[key]["requested"]
+                              or report[key]["refused"] != 0):
             ok = False
+    for key in ("water_230", "water_266"):
+        if key in report and report[key]["refused"] != 0:
+            ok = False
+    if "fallback" in report and (report["fallback"]["failures"]
+                                 or report["fallback"]["passed"] is not True):
+        ok = False
     if "c2" in report:
-        if not report["c2"]["pbe_c2_positive"] or not report["c2"]["zero_c2_refused_by_check"]:
+        c2 = report["c2"]
+        if not (c2["pbe_c2_positive"] and c2["zero_c2_is_zero"]
+                and c2["pbe_blocks_positive"] and c2["pbe_c2_covers_reference"]
+                and c2["pbe_c2_close"]):
             ok = False
     raise SystemExit(0 if ok else 1)
 

@@ -2,8 +2,10 @@
 //
 // Point mode:
 //   xc-remainder-probe <functional> [topOrder densityFloor pieces rungs method segments maxSegments]
-// reads "rho sigma a b gradNorm" lines on stdin and prints
-// "<lower> <route> <reason> <segments>" per line (method 0 centred, 1 path jet).
+// reads "rho sigma a b gradNorm [y1Density y1Gradient y2Density y2Gradient radius]"
+// lines on stdin and prints
+// "<lower> <route> <reason> <segments> <upper> <c2>" per line.
+// (method 0 centred, 1 path jet)
 //
 // Grid mode:
 //   xc-remainder-probe grid <level>
