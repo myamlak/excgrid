@@ -58,5 +58,7 @@ Local targeted runs (Linux GCC 15.2, C++23, strict warnings):
 - `GridLevelTest` / `GridDeriv*`: 40/40.
 - `KernelTest` domain control and `ContractTest`: 15/15; host batch domain
   test passes.
-- CUDA source changes are compile/device-link validated by the CI `cuda-build`
-  job only; no GPU runtime execution is claimed.
+- CUDA source changes were compile-checked locally with nvcc 13.3 (target
+  sm_75, relocatable device compilation) and the host wrapper with g++; the CI
+  `cuda-build` job performs compile/device-link validation only.  No GPU runtime
+  execution is claimed.

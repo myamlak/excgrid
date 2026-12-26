@@ -21,7 +21,7 @@ constexpr int kInputs = 7;
 constexpr int kOutputs = 8;
 constexpr int kSecondEntries = 28;
 
-constexpr std::uint32_t MaskBit(Component component) noexcept {
+EXCGRID_HD constexpr std::uint32_t MaskBit(Component component) noexcept {
     return 1U << static_cast<std::uint32_t>(component);
 }
 
