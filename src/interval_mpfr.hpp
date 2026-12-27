@@ -75,39 +75,75 @@ struct CertifiedInterval {
     return CertifiedInterval(nan, nan);
 }
 
+[[nodiscard]] inline bool HasNaN(const CertifiedInterval& value) noexcept {
+    return std::isnan(value.lo) || std::isnan(value.hi);
+}
+
 [[nodiscard]] inline CertifiedInterval operator+(const CertifiedInterval& a,
                                                  const CertifiedInterval& b) noexcept {
+    if (HasNaN(a) || HasNaN(b))
+    {
+        return NaNInterval();
+    }
     return FromInterval(AsInterval(a) + AsInterval(b));
 }
 
 [[nodiscard]] inline CertifiedInterval operator-(const CertifiedInterval& a,
                                                  const CertifiedInterval& b) noexcept {
+    if (HasNaN(a) || HasNaN(b))
+    {
+        return NaNInterval();
+    }
     return FromInterval(AsInterval(a) - AsInterval(b));
 }
 
 [[nodiscard]] inline CertifiedInterval operator-(const CertifiedInterval& a) noexcept {
+    if (HasNaN(a))
+    {
+        return NaNInterval();
+    }
     return CertifiedInterval(-a.hi, -a.lo);
 }
 
 [[nodiscard]] inline CertifiedInterval operator*(const CertifiedInterval& a,
                                                  const CertifiedInterval& b) noexcept {
+    if (HasNaN(a) || HasNaN(b))
+    {
+        return NaNInterval();
+    }
     return FromInterval(AsInterval(a) * AsInterval(b));
 }
 
 [[nodiscard]] inline CertifiedInterval Reciprocal(const CertifiedInterval& a) noexcept {
+    if (HasNaN(a))
+    {
+        return NaNInterval();
+    }
     return FromInterval(Reciprocal(AsInterval(a)));
 }
 
 [[nodiscard]] inline CertifiedInterval operator/(const CertifiedInterval& a,
                                                  const CertifiedInterval& b) noexcept {
+    if (HasNaN(a) || HasNaN(b))
+    {
+        return NaNInterval();
+    }
     return FromInterval(AsInterval(a) / AsInterval(b));
 }
 
 [[nodiscard]] inline CertifiedInterval Square(const CertifiedInterval& a) noexcept {
+    if (HasNaN(a))
+    {
+        return NaNInterval();
+    }
     return FromInterval(Square(AsInterval(a)));
 }
 
 [[nodiscard]] inline CertifiedInterval PowInt(const CertifiedInterval& a, int exponent) noexcept {
+    if (HasNaN(a))
+    {
+        return NaNInterval();
+    }
     if (exponent == 0)
     {
         return CertifiedInterval(1.0, 1.0);

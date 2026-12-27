@@ -65,9 +65,9 @@ and gradient-invariant boxes rather than only at a zero-width point.
   (`kMathBackendUnavailable`) when MPFR is not compiled.
 - Local targeted run on Linux GCC 15.2.0 (C++23, `NDEBUG`, `-O0`,
   `-ffp-contract=off`):
-  - without MPFR: `tests/xc_remainder_test.cpp` passes 37/37 tests;
+  - without MPFR: `tests/xc_remainder_test.cpp` passes 38/38 tests;
   - with MPFR 4.2.2 (`EXCGRID_WITH_MPFR=ON`): `tests/xc_remainder_test.cpp`
-    passes 37/37 tests; `tests/xc_spin_interval_test.cpp` passes 12/12 and
+    passes 38/38 tests; `tests/xc_spin_interval_test.cpp` passes 12/12 and
     `tests/xc_spin_remainder_test.cpp` passes 13/13;
   - `python tools/check_freshness.py` reports 39 inputs current and
     `python tools/gen_cuda_dispatch.py --check` matches its table;

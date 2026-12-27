@@ -2041,6 +2041,31 @@ TEST(XcEvaluationBounds, BoxProvenanceAndDirectedBackend) {
     EXPECT_EQ(unknownDirected.error(), ErrorCode::kUnknownFunctional);
 }
 
+TEST(XcEvaluationBounds, LowDensityTailsAreRefusedNotClamped) {
+    const std::array<std::string_view, 9> names = {
+        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    const std::array<XcTranscendentalBackend, 2> backends = {
+        XcTranscendentalBackend::kPlatformLibm, XcTranscendentalBackend::kDirectedMpfr};
+    for (const XcTranscendentalBackend backend : backends)
+    {
+        if (!XcTranscendentalBackendAvailable(backend))
+        {
+            continue;
+        }
+        for (const std::string_view name : names)
+        {
+            const auto tiny = XcEvaluationBoundsBox(
+                name, Interval(1e-300, 1e-299), Interval(0.0, 0.0), backend);
+            ASSERT_FALSE(tiny.has_value()) << name;
+            EXPECT_EQ(tiny.error(), ErrorCode::kInvalidArgument) << name;
+        }
+        const auto resolved = XcEvaluationBoundsBox(
+            "slater", Interval(1e-20, 1e-19), Interval(0.0, 0.0), backend);
+        ASSERT_TRUE(resolved.has_value());
+        EXPECT_TRUE(resolved->energyDensity.IsFinite());
+    }
+}
+
 TEST(XcEvaluationBounds, DirectedBackendRandomBoxesContainSamples) {
     if (!XcTranscendentalBackendAvailable(XcTranscendentalBackend::kDirectedMpfr))
     {
