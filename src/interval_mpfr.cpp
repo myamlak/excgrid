@@ -14,7 +14,7 @@ namespace excgrid::numeric::directed_mpfr {
 
 namespace {
 
-constexpr mpfr_prec_t kPrecision = 128;
+constexpr mpfr_prec_t kPrecision = 53;
 
 class MpfrValue {
 public:

@@ -29,7 +29,7 @@ and gradient-invariant boxes rather than only at a zero-width point.
     platform contract, not a universal theorem, and remains the backend of
     `XcPointEvaluationBounds`.
   - `kDirectedMpfr` evaluates every transcendental operation with MPFR
-    directed rounding at 128-bit precision and converts each endpoint to
+    directed rounding at 53-bit precision and converts each endpoint to
     binary64 in the matching outward direction.  A
     `CertifiedInterval` coefficient type (`src/interval_mpfr.hpp`) reuses the
     existing generated interval programs and `Taylor2` derivative machinery
