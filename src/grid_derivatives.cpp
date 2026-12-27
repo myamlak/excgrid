@@ -3,6 +3,7 @@
 #include "block_grid_derivatives.hpp"
 #include "grid_derivs.hpp"
 #include "grid_level_internal.hpp"
+#include "grid_symmetry.hpp"
 #include "grid_validation.hpp"
 
 #include <algorithm>
@@ -20,7 +21,8 @@ namespace excgrid {
 
 namespace {
 
-[[nodiscard]] bool CheckedMultiply(std::size_t left, std::size_t right,
+[[nodiscard]] bool CheckedMultiply(std::size_t left,
+                                   std::size_t right,
                                    std::size_t& result) noexcept {
     if (right != 0U && left > std::numeric_limits<std::size_t>::max() / right)
     {
@@ -46,24 +48,27 @@ namespace {
 } // namespace
 
 BlockDerivativeSizes SizeOf(const DerivativeRequest& request, std::size_t pointCount) noexcept {
-    const bool coordinates =
-        (static_cast<std::uint8_t>(request.parts) &
-         static_cast<std::uint8_t>(DerivativePart::kCoordinates)) != 0U;
+    const bool coordinates = (static_cast<std::uint8_t>(request.parts) &
+                              static_cast<std::uint8_t>(DerivativePart::kCoordinates)) != 0U;
     const bool weights = (static_cast<std::uint8_t>(request.parts) &
                           static_cast<std::uint8_t>(DerivativePart::kWeights)) != 0U;
     const bool second = request.order == DerivativeOrder::kSecond;
     const std::size_t n = request.nuclearCoordinateCount;
 
     BlockDerivativeSizes sizes;
-    if (coordinates) {
+    if (coordinates)
+    {
         sizes.positionFirst = pointCount * 3U * n;
-        if (second) {
+        if (second)
+        {
             sizes.positionSecond = pointCount * 3U * n * n;
         }
     }
-    if (weights) {
+    if (weights)
+    {
         sizes.weightFirst = pointCount * n;
-        if (second) {
+        if (second)
+        {
             sizes.weightSecond = pointCount * n * n;
         }
     }
@@ -72,9 +77,8 @@ BlockDerivativeSizes SizeOf(const DerivativeRequest& request, std::size_t pointC
 
 Result<BlockDerivativeSizes> CheckedSizeOf(const DerivativeRequest& request,
                                            std::size_t pointCount) noexcept {
-    const bool coordinates =
-        (static_cast<std::uint8_t>(request.parts) &
-         static_cast<std::uint8_t>(DerivativePart::kCoordinates)) != 0U;
+    const bool coordinates = (static_cast<std::uint8_t>(request.parts) &
+                              static_cast<std::uint8_t>(DerivativePart::kCoordinates)) != 0U;
     const bool weights = (static_cast<std::uint8_t>(request.parts) &
                           static_cast<std::uint8_t>(DerivativePart::kWeights)) != 0U;
     const bool second = request.order == DerivativeOrder::kSecond;
@@ -90,8 +94,7 @@ Result<BlockDerivativeSizes> CheckedSizeOf(const DerivativeRequest& request,
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
-    if (coordinates && second &&
-        !CheckedProduct(positionSecondFactors, sizes.positionSecond))
+    if (coordinates && second && !CheckedProduct(positionSecondFactors, sizes.positionSecond))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
@@ -121,6 +124,11 @@ constexpr double kIdentityTolerance = 1e-12;
 /// How far this pass's weight may sit from the one the block carries before the
 /// block is called a different grid's.
 constexpr double kWeightTolerance = 1e-10;
+
+/// The number of points for which a point of the block stands.
+[[nodiscard]] double Multiplicity(const Block& block, std::size_t index) noexcept {
+    return block.multiplicity.empty() ? 1.0 : static_cast<double>(block.multiplicity[index]);
+}
 
 /// One atom's angular basis set: a single basis for an unpruned level, or one
 /// per distinct angular size of a pruning schedule (ascending by size).
@@ -167,6 +175,36 @@ struct AtomBasis {
     return flat;
 }
 
+/// Turns the angular rules as the grid of a symmetric molecule has them.
+[[nodiscard]] Result<void> OrientBases(const Geometry& geometry,
+                                       const GridParams& params,
+                                       std::vector<AtomBasis>& perAtom) {
+    const Result<std::vector<internal::AtomSymmetry>> symmetry =
+        internal::ResolveSymmetry(geometry, params.symmetry, true);
+
+    if (!symmetry)
+    {
+        return std::unexpected(symmetry.error());
+    }
+
+    for (std::size_t a = 0; a < perAtom.size(); ++a)
+    {
+        if (!(*symmetry)[a].oriented)
+        {
+            continue;
+        }
+
+        for (std::size_t i = 0; i < perAtom[a].bases.size(); ++i)
+        {
+            AngularGrid& angular = perAtom[a].bases[i].angular;
+            angular = angular.Rotated((*symmetry)[a].orientation);
+            perAtom[a].nodes[i] = FlatNodes(angular);
+        }
+    }
+
+    return {};
+}
+
 /// Recovers the product-grid identity of a block point from its position; the
 /// identity is accepted only when rebuilding the position reproduces the point.
 /// \param atomBasis The owner atom's angular bases and pruning schedule.
@@ -195,12 +233,10 @@ struct AtomBasis {
     if (above == radii.begin())
     {
         radial = 0;
-    }
-    else if (above == radii.end())
+    } else if (above == radii.end())
     {
         radial = radii.size() - 1;
-    }
-    else
+    } else
     {
         const std::size_t high = static_cast<std::size_t>(above - radii.begin());
         radial = (distance - radii[high - 1] <= radii[high] - distance) ? high - 1 : high;
@@ -233,7 +269,8 @@ struct AtomBasis {
     for (std::size_t node = 0; node < basis.angular.Size(); ++node)
     {
         const double* direction = nodes.data() + (3U * node);
-        const double alignment = (dx * direction[0] + dy * direction[1] + dz * direction[2]) * inverse;
+        const double alignment =
+            (dx * direction[0] + dy * direction[1] + dz * direction[2]) * inverse;
         if (alignment > best)
         {
             best = alignment;
@@ -248,14 +285,13 @@ struct AtomBasis {
 
 /// The geometry, the quadratures, the trim threshold and the work arrays.
 struct BlockGridDerivativeProvider::State {
-    State(Geometry molecule, std::vector<AtomBasis> perAtomBasis, double threshold,
-          derivs::DerivativeOrder depth, derivs::DerivativeScratch work) :
-        geometry(std::move(molecule)),
-        basis(std::move(perAtomBasis)),
-        trimWeight(threshold),
-        order(depth),
-        scratch(std::move(work)) {
-    }
+    State(Geometry molecule,
+          std::vector<AtomBasis> perAtomBasis,
+          double threshold,
+          derivs::DerivativeOrder depth,
+          derivs::DerivativeScratch work) :
+        geometry(std::move(molecule)), basis(std::move(perAtomBasis)), trimWeight(threshold),
+        order(depth), scratch(std::move(work)) {}
 
     Geometry geometry; ///< The molecule, as the grid was built for it.
     std::vector<AtomBasis> basis; ///< One atom's angular bases each.
@@ -306,15 +342,19 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Ge
         perAtom.push_back(std::move(atomBasis));
     }
 
+    if (const Result<void> oriented = OrientBases(geometry, params, perAtom); !oriented)
+    {
+        return std::unexpected(oriented.error());
+    }
+
     return BlockGridDerivativeProvider(std::make_unique<State>(
         geometry, std::move(perAtom), params.trimWeight, depth, std::move(*scratch)));
 }
 
-Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
-    const Geometry& geometry,
-    const GridParams& params,
-    const GridLevelSet& levels,
-    DerivativeOrder order) {
+Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(const Geometry& geometry,
+                                                                        const GridParams& params,
+                                                                        const GridLevelSet& levels,
+                                                                        DerivativeOrder order) {
     const Result<void> inputs = internal::ValidateGridInputs(geometry, params, false);
     if (!inputs)
     {
@@ -335,8 +375,8 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         return std::unexpected(usedMap.error());
     }
 
-    const Result<void> mapInputs = internal::ValidateGridInputs(
-        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    const Result<void> mapInputs =
+        internal::ValidateGridInputs(geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
     if (!mapInputs)
     {
         return std::unexpected(mapInputs.error());
@@ -375,8 +415,8 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
             continue;
         }
         const GridLevelDefinition& level = resolved->catalog[i];
-        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent,
-                                         level.radialMap);
+        auto radial = RadialGrid::Create(
+            level.radialPoints, params.alpha, params.radialExponent, level.radialMap);
 
         if (!radial)
         {
@@ -391,8 +431,7 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         if (level.pruning.empty())
         {
             sizes.push_back(level.angularPoints);
-        }
-        else
+        } else
         {
             for (const AngularRegion& region : level.pruning)
             {
@@ -436,17 +475,21 @@ Result<BlockGridDerivativeProvider> BlockGridDerivativeProvider::Create(
         perAtom.push_back(std::move(atomBasis));
     }
 
+    if (const Result<void> oriented = OrientBases(geometry, params, perAtom); !oriented)
+    {
+        return std::unexpected(oriented.error());
+    }
+
     return BlockGridDerivativeProvider(std::make_unique<State>(
         geometry, std::move(perAtom), params.trimWeight, depth, std::move(*scratch)));
 }
 
 BlockGridDerivativeProvider::BlockGridDerivativeProvider(std::unique_ptr<State> state) noexcept :
-    _state(std::move(state)) {
-}
+    _state(std::move(state)) {}
 
 BlockGridDerivativeProvider::~BlockGridDerivativeProvider() = default;
-BlockGridDerivativeProvider::BlockGridDerivativeProvider(BlockGridDerivativeProvider&& other) noexcept =
-    default;
+BlockGridDerivativeProvider::BlockGridDerivativeProvider(
+    BlockGridDerivativeProvider&& other) noexcept = default;
 BlockGridDerivativeProvider& BlockGridDerivativeProvider::operator=(
     BlockGridDerivativeProvider&& other) noexcept = default;
 
@@ -488,7 +531,8 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         (needed.positionSecond > derivatives.positionSecond.size()) ||
         (needed.weightFirst > derivatives.weightFirst.size()) ||
         (needed.weightSecond > derivatives.weightSecond.size()) ||
-        (block.points.size() < block.pointCount) || (block.atomIndex.size() < block.pointCount))
+        (block.points.size() < block.pointCount) || (block.atomIndex.size() < block.pointCount) ||
+        (!block.multiplicity.empty() && block.multiplicity.size() < block.pointCount))
     {
         return DerivativeStatus::kRefusedBufferTooSmall;
     }
@@ -500,8 +544,8 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         for (std::size_t index = 0; index < block.pointCount; ++index)
         {
             const std::size_t owner = block.atomIndex[index];
-            if (!RecoverIdentity(state.geometry, state.basis[owner], block, index,
-                                 state.identity[index]))
+            if (!RecoverIdentity(
+                    state.geometry, state.basis[owner], block, index, state.identity[index]))
             {
                 return DerivativeStatus::kRefusedUndifferentiableGrid;
             }
@@ -515,15 +559,17 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
         if (coordinates)
         {
             // A rigid translate of its owner: the identity block, and a zero second derivative.
-            derivs::EvaluatePointCoordinates(owner, atomCount, derivs::DerivativeOrder::kFirst,
-                                             state.coordinates);
-            std::copy(state.coordinates.first.begin(), state.coordinates.first.end(),
+            derivs::EvaluatePointCoordinates(
+                owner, atomCount, derivs::DerivativeOrder::kFirst, state.coordinates);
+            std::copy(state.coordinates.first.begin(),
+                      state.coordinates.first.end(),
                       derivatives.positionFirst.data() + index * 3U * width);
 
             if (second)
             {
                 std::fill_n(derivatives.positionSecond.data() + index * 3U * width * width,
-                            3U * width * width, 0.0);
+                            3U * width * width,
+                            0.0);
             }
         }
 
@@ -533,9 +579,14 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
             const std::size_t basisIndex = atomBasis.Select(
                 atomBasis.bases.front().radial.Points()[state.identity[index].radial]);
             const derivs::GridBasis& basis = atomBasis.bases[basisIndex];
-            derivs::EvaluatePointWeight(state.geometry, basis.radial, basis.angular,
-                                        state.identity[index], state.scratch, state.weight);
-            const double carried = block.weights[index];
+            derivs::EvaluatePointWeight(state.geometry,
+                                        basis.radial,
+                                        basis.angular,
+                                        state.identity[index],
+                                        state.scratch,
+                                        state.weight);
+            const double multiplicity = Multiplicity(block, index);
+            const double carried = block.weights[index] / multiplicity;
 
             // The position check cannot see a partial move of another atom; the weight can.
             if (std::abs(state.weight.value - carried) >
@@ -550,13 +601,18 @@ DerivativeStatus BlockGridDerivativeProvider::Evaluate(const Block& block,
                 return DerivativeStatus::kRefusedUndifferentiableGrid;
             }
 
-            std::copy(state.weight.first.begin(), state.weight.first.end(),
-                      derivatives.weightFirst.data() + index * width);
+            const auto scaled = [multiplicity](double value) { return multiplicity * value; };
+            std::transform(state.weight.first.begin(),
+                           state.weight.first.end(),
+                           derivatives.weightFirst.data() + index * width,
+                           scaled);
 
             if (second)
             {
-                std::copy(state.weight.second.begin(), state.weight.second.end(),
-                          derivatives.weightSecond.data() + index * width * width);
+                std::transform(state.weight.second.begin(),
+                               state.weight.second.end(),
+                               derivatives.weightSecond.data() + index * width * width,
+                               scaled);
             }
         }
     }
@@ -577,9 +633,9 @@ DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
         return DerivativeStatus::kRefusedBufferTooSmall;
     }
 
-    if ((block.points.size() < block.pointCount) ||
-        (block.weights.size() < block.pointCount) ||
-        (block.atomIndex.size() < block.pointCount))
+    if ((block.points.size() < block.pointCount) || (block.weights.size() < block.pointCount) ||
+        (block.atomIndex.size() < block.pointCount) ||
+        (!block.multiplicity.empty() && block.multiplicity.size() < block.pointCount))
     {
         return DerivativeStatus::kRefusedBufferTooSmall;
     }
@@ -590,8 +646,8 @@ DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
     {
         const std::size_t owner = block.atomIndex[index];
         if ((owner >= atomCount) ||
-            !RecoverIdentity(state.geometry, state.basis[owner], block, index,
-                             state.identity[index]))
+            !RecoverIdentity(
+                state.geometry, state.basis[owner], block, index, state.identity[index]))
         {
             return DerivativeStatus::kRefusedUndifferentiableGrid;
         }
@@ -604,12 +660,17 @@ DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
     {
         const std::size_t owner = block.atomIndex[index];
         const AtomBasis& atomBasis = state.basis[owner];
-        const std::size_t basisIndex = atomBasis.Select(
-            atomBasis.bases.front().radial.Points()[state.identity[index].radial]);
+        const std::size_t basisIndex =
+            atomBasis.Select(atomBasis.bases.front().radial.Points()[state.identity[index].radial]);
         const derivs::GridBasis& basis = atomBasis.bases[basisIndex];
-        derivs::EvaluatePointWeightSparse(state.geometry, basis.radial, basis.angular,
-                                          state.identity[index], state.scratch, state.weight);
-        const double carried = block.weights[index];
+        derivs::EvaluatePointWeightSparse(state.geometry,
+                                          basis.radial,
+                                          basis.angular,
+                                          state.identity[index],
+                                          state.scratch,
+                                          state.weight);
+        const double multiplicity = Multiplicity(block, index);
+        const double carried = block.weights[index] / multiplicity;
 
         if (std::abs(state.weight.value - carried) >
             kWeightTolerance * std::max(std::abs(state.weight.value), std::abs(carried)))
@@ -622,12 +683,12 @@ DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
             return DerivativeStatus::kRefusedUndifferentiableGrid;
         }
 
-        out.atomIndices.insert(out.atomIndices.end(),
-                               state.weight.firstAtoms.begin(),
-                               state.weight.firstAtoms.end());
-        out.values.insert(out.values.end(),
-                          state.weight.firstValues.begin(),
-                          state.weight.firstValues.end());
+        out.atomIndices.insert(
+            out.atomIndices.end(), state.weight.firstAtoms.begin(), state.weight.firstAtoms.end());
+        std::transform(state.weight.firstValues.begin(),
+                       state.weight.firstValues.end(),
+                       std::back_inserter(out.values),
+                       [multiplicity](double value) { return multiplicity * value; });
         out.pointOffsets[index + 1] = out.atomIndices.size();
     }
 
@@ -636,9 +697,7 @@ DerivativeStatus BlockGridDerivativeProvider::EvaluateSparseWeights(
 }
 
 Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
-    const Geometry& geometry,
-    const GridParams& params,
-    DerivativeOrder order) {
+    const Geometry& geometry, const GridParams& params, DerivativeOrder order) {
     Result<BlockGridDerivativeProvider> provider =
         BlockGridDerivativeProvider::Create(geometry, params, order);
     if (!provider)

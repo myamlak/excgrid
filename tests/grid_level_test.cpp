@@ -4,13 +4,13 @@
 
 #include "excgrid/grid.hpp"
 
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <gtest/gtest.h>
 #include <limits>
+#include <numbers>
 #include <span>
 
 namespace {
@@ -63,10 +63,9 @@ TEST(GridLevelTest, AnExplicitLegacyAssignmentAgrees) {
     const auto legacy = excgrid::BlockGrid::Create(geometry);
     ASSERT_TRUE(legacy.has_value());
 
-    const std::array<excgrid::AtomGridLevel, 3> assignments = {
-        {{0, excgrid::kLegacyGridLevel},
-         {1, excgrid::kLegacyGridLevel},
-         {2, excgrid::kLegacyGridLevel}}};
+    const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, excgrid::kLegacyGridLevel},
+                                                                {1, excgrid::kLegacyGridLevel},
+                                                                {2, excgrid::kLegacyGridLevel}}};
     const excgrid::GridLevelSet levels{kNoDefinitions, assignments};
     const auto levelled = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
     ASSERT_TRUE(levelled.has_value());
@@ -108,14 +107,16 @@ TEST(GridLevelTest, AMalformedAssignmentIsRefused) {
     // A duplicate atom index.
     const std::array<excgrid::AtomGridLevel, 3> duplicate = {{{0, 1}, {0, 1}, {2, 1}}};
     const excgrid::GridLevelSet duplicateSet{kNoDefinitions, duplicate};
-    const auto duplicateGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, duplicateSet);
+    const auto duplicateGrid =
+        excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, duplicateSet);
     ASSERT_FALSE(duplicateGrid.has_value());
     EXPECT_EQ(duplicateGrid.error(), excgrid::ErrorCode::kInvalidArgument);
 
     // An out-of-range atom index.
     const std::array<excgrid::AtomGridLevel, 3> outside = {{{0, 1}, {1, 1}, {9, 1}}};
     const excgrid::GridLevelSet outsideSet{kNoDefinitions, outside};
-    const auto outsideGrid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, outsideSet);
+    const auto outsideGrid =
+        excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, outsideSet);
     ASSERT_FALSE(outsideGrid.has_value());
     EXPECT_EQ(outsideGrid.error(), excgrid::ErrorCode::kInvalidArgument);
 }
@@ -151,34 +152,32 @@ TEST(GridLevelTest, AMixedLevelHonoursEachAtom) {
     EXPECT_LE(atom0, 75u * 50u);
 }
 
-
 TEST(GridLevelTest, TheBuildRecordCarriesThePartitionAndRadialMap) {
     const excgrid::Geometry geometry = Water();
 
     const auto legacy = excgrid::BlockGrid::Create(geometry);
     ASSERT_TRUE(legacy.has_value());
-    EXPECT_EQ(legacy->BuildRecord().partition, excgrid::PartitionKind::kRadiusSumSsf);
+    EXPECT_EQ(legacy->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
     EXPECT_EQ(legacy->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
 
     excgrid::GridParams params;
-    params.partition = excgrid::PartitionKind::kDistanceSsf;
-    const auto distance = excgrid::BlockGrid::Create(geometry, params);
-    ASSERT_TRUE(distance.has_value());
-    EXPECT_EQ(distance->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
-    EXPECT_EQ(distance->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
+    params.partition = excgrid::PartitionKind::kRadiusSumSsf;
+    const auto radiusSum = excgrid::BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(radiusSum.has_value());
+    EXPECT_EQ(radiusSum->BuildRecord().partition, excgrid::PartitionKind::kRadiusSumSsf);
+    EXPECT_EQ(radiusSum->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
 
-    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
-        {excgrid::GridLevelDefinition{2, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{excgrid::GridLevelDefinition{
+        2, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
     const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
     const excgrid::GridLevelSet levels{definitions, assignments};
     const auto mapped = excgrid::BlockGrid::Create(geometry, params, levels);
     ASSERT_TRUE(mapped.has_value());
-    EXPECT_EQ(mapped->BuildRecord().partition, excgrid::PartitionKind::kDistanceSsf);
+    EXPECT_EQ(mapped->BuildRecord().partition, excgrid::PartitionKind::kRadiusSumSsf);
     EXPECT_EQ(mapped->BuildRecord().radialMap, excgrid::RadialMap::kTreutlerAhlrichsM4);
 
     // Every retained point of atom 0 lies on one of the M4 radial shells.
-    auto radial = excgrid::RadialGrid::Create(30, 0.5, 2,
-                                              excgrid::RadialMap::kTreutlerAhlrichsM4);
+    auto radial = excgrid::RadialGrid::Create(30, 0.5, 2, excgrid::RadialMap::kTreutlerAhlrichsM4);
     ASSERT_TRUE(radial.has_value());
     std::size_t atom0Points = 0;
 
@@ -215,7 +214,8 @@ TEST(GridLevelTest, MixedRadialMapsAreRefused) {
     const excgrid::Geometry geometry = Water();
     const std::array<excgrid::GridLevelDefinition, 2> definitions = {
         {excgrid::GridLevelDefinition{2, 30, 14, "mhl", {}, excgrid::RadialMap::kMurrayHandyLaming},
-         excgrid::GridLevelDefinition{3, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+         excgrid::GridLevelDefinition{
+             3, 30, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
     const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 3}, {2, 2}}};
     const excgrid::GridLevelSet levels{definitions, assignments};
 
@@ -319,10 +319,9 @@ TEST(GridLevelTest, TheCustomRuleIsRecorded) {
 }
 
 TEST(GridLevelTest, AnUntabulatedElementIsRefused) {
-    // Z = 47 has no Bragg-Slater radius in the table; the build must refuse
-    // rather than fall back to an invented 1.0 A radius.
+    // The table of Bragg-Slater radii ends at Z = 94.
     excgrid::Geometry geometry;
-    geometry.atoms.push_back({47, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({95, {0.0, 0.0, 0.0}});
     geometry.atoms.push_back({1, {0.0, 0.0, 3.0}});
 
     const auto legacy = excgrid::BlockGrid::Create(geometry);
@@ -336,6 +335,26 @@ TEST(GridLevelTest, AnUntabulatedElementIsRefused) {
     const auto levelled = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
     ASSERT_FALSE(levelled.has_value());
     EXPECT_EQ(levelled.error(), excgrid::ErrorCode::kMissingBraggSlaterRadius);
+}
+
+TEST(GridLevelTest, AHeavyElementHasAGrid) {
+    // Four electrons in an exponential density around silver, checked by the integral.
+    excgrid::Geometry geometry;
+    geometry.atoms.push_back({47, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({1, {0.0, 0.0, 3.0}});
+    const auto grid = excgrid::BlockGrid::Create(geometry);
+    ASSERT_TRUE(grid.has_value());
+
+    double sum = 0.0;
+    for (const excgrid::Block& block : grid->Blocks())
+    {
+        for (std::size_t i = 0; i < block.points.size(); ++i)
+        {
+            const double r = std::hypot(block.points[i][0], block.points[i][1], block.points[i][2]);
+            sum += block.weights[i] * 4.0 / std::numbers::pi * std::exp(-2.0 * r);
+        }
+    }
+    EXPECT_NEAR(sum, 4.0, 1e-5);
 }
 
 TEST(GridLevelTest, TheCustomRuleOverloadChecksTheRuleSizeExplicitly) {
@@ -358,7 +377,8 @@ TEST(GridLevelTest, TheCustomRuleOverloadChecksTheRuleSizeExplicitly) {
     const std::array<excgrid::GridLevelDefinition, 1> matching = {{{2, 75, 50, "rule"}}};
     const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
     const excgrid::GridLevelSet matchingSet{matching, assignments};
-    const auto built = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, matchingSet);
+    const auto built =
+        excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, rule, matchingSet);
     ASSERT_TRUE(built.has_value());
     EXPECT_GT(built->TotalPointCount(), 0u);
 
@@ -400,8 +420,7 @@ TEST(GridLevelTest, TheBuildRecordCarriesThePruningSchedule) {
     const excgrid::GridBuildRecord& record = grid->BuildRecord();
     ASSERT_EQ(record.levelSchedules.size(), 1u);
     EXPECT_EQ(record.levelSchedules[0].level, 3u);
-    ASSERT_EQ(record.levelSchedules[0].regions.size(),
-              excgrid::kFinePrunedAngularSchedule.size());
+    ASSERT_EQ(record.levelSchedules[0].regions.size(), excgrid::kFinePrunedAngularSchedule.size());
 
     for (std::size_t i = 0; i < excgrid::kFinePrunedAngularSchedule.size(); ++i)
     {

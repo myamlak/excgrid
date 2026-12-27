@@ -17,15 +17,17 @@ using GridLevelId = std::uint16_t;
 /// The radial map a grid level uses to place its radial points.
 /// \ingroup excgrid-grid
 enum class RadialMap : std::uint8_t {
-    kMurrayHandyLaming = 0,  ///< The Murray-Handy-Laming map, r = alpha (q/(1-q))^m.
+    kMurrayHandyLaming = 0, ///< The Murray-Handy-Laming map, r = alpha (q/(1-q))^m.
     kTreutlerAhlrichsM4 = 1, ///< The Treutler-Ahlrichs M4 map, unit scale.
 };
 
 /// The atom partition used to combine the atomic sub-grids.
 /// \ingroup excgrid-grid
 enum class PartitionKind : std::uint8_t {
-    kRadiusSumSsf = 0, ///< The pre-0.35 radius-sum denominator, kept for old records.
-    kDistanceSsf = 1,  ///< The internuclear distance denominator with Treutler adjustment.
+    kRadiusSumSsf =
+        0, ///< Cell boundaries from sums of atomic radii; the default before 0.40, less accurate.
+    kDistanceSsf = 1, ///< Cell boundaries from the distances between nuclei, adjusted for size
+                      ///< (Treutler); the default.
 };
 
 /// The legacy level: 75 radial points by 302 Lebedev angular points — the
@@ -50,19 +52,22 @@ inline constexpr std::uint8_t kPruningRowHeavier = 2;
 /// region's bound of the same row group) get \c angularPoints nodes.
 /// \ingroup excgrid-grid
 struct AngularRegion {
-    double upperRadiusRatio = 0.0; ///< Upper bound of r / R_BS(Z); +infinity on a row's last region.
+    double upperRadiusRatio =
+        0.0; ///< Upper bound of r / R_BS(Z); +infinity on a row's last region.
     std::size_t angularPoints = 0; ///< A shipped Lebedev size.
-    std::uint8_t rowGroup = kPruningRowHydrogenHelium; ///< The SG-1 row group (Z <= 2, <= 10, heavier).
+    std::uint8_t rowGroup =
+        kPruningRowHydrogenHelium; ///< The SG-1 row group (Z <= 2, <= 10, heavier).
 };
 
 /// One level's definition: its identity and the actual point counts, recorded
 /// together so a later catalog edit cannot make an old run record ambiguous.
 /// \ingroup excgrid-grid
 struct GridLevelDefinition {
-    GridLevelId id = 0;        ///< The stable identifier.
-    std::size_t radialPoints = 0;  ///< Radial points per atom.
-    std::size_t angularPoints = 0; ///< Maximum angular points (a Lebedev size, or the custom rule's).
-    std::string_view name = {};    ///< Diagnostic only.
+    GridLevelId id = 0; ///< The stable identifier.
+    std::size_t radialPoints = 0; ///< Radial points per atom.
+    std::size_t angularPoints =
+        0; ///< Maximum angular points (a Lebedev size, or the custom rule's).
+    std::string_view name = {}; ///< Diagnostic only.
     /// Shell-wise angular schedule: empty means unpruned (every shell uses
     /// angularPoints).  Non-empty must give each of the three row groups a
     /// strictly increasing sequence of regions ending at +infinity, use shipped
@@ -76,8 +81,8 @@ struct GridLevelDefinition {
 /// One atom's level assignment.
 /// \ingroup excgrid-grid
 struct AtomGridLevel {
-    std::size_t atomIndex = 0;             ///< The atom's index.
-    GridLevelId level = kLegacyGridLevel;  ///< Its level.
+    std::size_t atomIndex = 0; ///< The atom's index.
+    GridLevelId level = kLegacyGridLevel; ///< Its level.
 };
 
 /// A resolved level set: the definitions and the per-atom assignments.  An
@@ -87,7 +92,7 @@ struct AtomGridLevel {
 /// \ingroup excgrid-grid
 struct GridLevelSet {
     std::span<const GridLevelDefinition> definitions; ///< The catalog, unique ids.
-    std::span<const AtomGridLevel> assignments;       ///< Per atom; empty means legacy.
+    std::span<const AtomGridLevel> assignments; ///< Per atom; empty means legacy.
 };
 
 /// The legacy level's definition, the one the library supplies without the
@@ -95,28 +100,15 @@ struct GridLevelSet {
 /// \ingroup excgrid-grid
 inline constexpr GridLevelDefinition kLegacyGridLevelDefinition{1, 75, 302, "legacy"};
 
-/// The fine level: 90 radial points by 434 Lebedev angular points (the largest
-/// shipped angular rule, exact to degree 35).  Frozen by the accuracy contract
-/// of `tests/grid_budget_test.cpp` on the pre-registered integrand suite over
-/// six fixtures: this pair's worst-case smooth-function error does not exceed
-/// the legacy level's on any fixture, while every 350-angular pair and the
-/// 75-radial pair regress on benzene; the record
-/// `docs/records/grid-levels-0.17.0.md` carries the measured matrix.
+/// The fine level: 90 radial and 434 angular points.  In tests/grid_budget_test.cpp its
+/// error is smaller than that of the default level for all six molecules.
 /// \ingroup excgrid-grid
 inline constexpr GridLevelDefinition kFineGridLevelDefinition{2, 90, 434, "fine"};
 
-/// The fine-pruned level: 90 radial points with the SG-1/NWChem-style
-/// shell-wise schedule in units of the atom's Bragg-Slater radius.  Five
-/// regions per row group.  The counts are a measured schedule rescaled to the
-/// shipped Lebedev set: hydrogen-helium and lithium-neon use
-/// 110, 194, 434, 434, 434, and heavier elements use 86, 302, 302, 434, 434.
-/// The literal NWChem rescaling (50, 86, 350, 434, 350) fails the version-2
-/// contract against fine on water and benzene and on the palladium narrow
-/// probe; the shipped counts are the schedule found that meets strict
-/// non-regression on every fixture, keeps 434 in the valence region, and
-/// reaches the pre-registered >= 30% benzene point reduction (43.0%).  Frozen
-/// by `tests/grid_budget_test.cpp`; the record
-/// `docs/records/grid-pruning-0.28.0.md` carries the measurement.
+/// The fine-pruned level: 90 radial points, and fewer angular points near the nucleus,
+/// by distance in units of the Bragg-Slater radius: 110, 194, 434, 434, 434 up to neon
+/// and 86, 302, 302, 434, 434 for heavier atoms.  Benzene has 43 % fewer points than
+/// with the fine level, and in tests/grid_budget_test.cpp no error is larger.
 /// \ingroup excgrid-grid
 inline constexpr GridLevelId kFinePrunedGridLevel = 3;
 

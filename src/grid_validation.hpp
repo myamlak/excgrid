@@ -4,14 +4,15 @@
 
 #include "excgrid/error.hpp"
 #include "excgrid/grid.hpp"
+#include "geometry_validation.hpp"
 
 #include <cmath>
 
 namespace excgrid::internal {
 
 /// Validates the geometry fields the grid build consumes: a non-empty atom
-/// list, atomic numbers in the periodic-table range 1..118, and finite nuclear
-/// coordinates.
+/// list, atomic numbers in the periodic-table range 1..118, and positions whose
+/// distances are finite and not zero.
 /// \param geometry The molecule.
 /// \returns Success, or kInvalidArgument.
 [[nodiscard]] inline Result<void> ValidateGridGeometry(const Geometry& geometry) {
@@ -26,17 +27,9 @@ namespace excgrid::internal {
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
-
-        for (const double coordinate : atom.position)
-        {
-            if (!std::isfinite(coordinate))
-            {
-                return std::unexpected(ErrorCode::kInvalidArgument);
-            }
-        }
     }
 
-    return {};
+    return ValidatePositions(geometry);
 }
 
 /// Validates the geometry and shared grid parameters before any quadrature or
@@ -50,8 +43,7 @@ namespace excgrid::internal {
 [[nodiscard]] inline Result<void> ValidateGridInputs(const Geometry& geometry,
                                                      const GridParams& params,
                                                      bool usesMhl) {
-    if (params.blockTarget == 0 || !std::isfinite(params.trimWeight) ||
-        params.trimWeight < 0.0 ||
+    if (params.blockTarget == 0 || !std::isfinite(params.trimWeight) || params.trimWeight < 0.0 ||
         (params.partition != PartitionKind::kRadiusSumSsf &&
          params.partition != PartitionKind::kDistanceSsf))
     {

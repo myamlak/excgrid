@@ -74,6 +74,7 @@ endfunction()
 excgrid_component(grid
     src/angular_grid.cpp
     src/block_grid.cpp
+    src/grid_symmetry.cpp
     src/grid_derivatives.cpp
     src/grid_derivs.cpp
     src/radial_grid.cpp)
@@ -540,6 +541,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/d4_x_t0_test.cpp
         tests/grid_budget_test.cpp
         tests/grid_derivatives_test.cpp
+        tests/grid_symmetry_test.cpp
         tests/grid_level_test.cpp
         tests/grid_derivs_test.cpp
         tests/kernel_test.cpp

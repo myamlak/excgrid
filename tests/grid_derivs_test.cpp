@@ -1,6 +1,5 @@
 
 #include "../src/grid_derivs.hpp"
-
 #include "excgrid/geometry.hpp"
 #include "excgrid/grid.hpp"
 
@@ -214,11 +213,15 @@ struct DifferenceSamples {
     double scale = 0.0; ///< The magnitude the difference's round-off rides on.
 };
 
-// Truncation is three quarters of the two steps' gap; a few times that is not the difference's error.
+// Truncation is three quarters of the two steps' gap; a few times that is not the difference's
+// error.
 constexpr double kGapMultiple = 8.0;
 
 // eps * scale / (2h), times 64 for the distance's conditioning; measured, not fitted.
 constexpr double kRoundOffUlp = 64.0;
+
+// The gap uses half the step, where round-off over h^2 is four times as large.
+constexpr double kSecondRoundOffUlp = 4.0 * kRoundOffUlp;
 
 // Six digits: what a central difference at h = 1e-5 with a well-scaled value resolves.
 constexpr double kResolution = 1e-6;
@@ -231,14 +234,14 @@ void ExpectMatchesDifference(double analytic,
     const double fine = (samples.aheadHalf - samples.behindHalf) / (2.0 * kHalfStep);
     const double gap = std::abs(coarse - fine);
     const double error = std::abs(analytic - coarse);
-    const double tolerance = kGapMultiple * gap +
-                             kRoundOffUlp * std::numeric_limits<double>::epsilon() *
-                                 std::abs(samples.scale) / kStep +
-                             kResolution * std::abs(coarse);
+    const double tolerance =
+        kGapMultiple * gap +
+        kRoundOffUlp * std::numeric_limits<double>::epsilon() * std::abs(samples.scale) / kStep +
+        kResolution * std::abs(coarse);
 
-    EXPECT_LE(error, tolerance)
-        << label << ": analytic " << analytic << ", difference " << coarse << " (at " << kHalfStep
-        << ": " << fine << "), value " << samples.reference << ", tolerance " << tolerance;
+    EXPECT_LE(error, tolerance) << label << ": analytic " << analytic << ", difference " << coarse
+                                << " (at " << kHalfStep << ": " << fine << "), value "
+                                << samples.reference << ", tolerance " << tolerance;
 }
 
 // (f(+h) - 2 f(0) + f(-h)) / h^2; truncation via the gap, round-off via scale, resolution.
@@ -249,12 +252,12 @@ void ExpectMatchesDifference(double analytic,
 /// Separate so a wrong analytic derivative is held to the same bound and its miss reported.
 [[nodiscard]] double SecondDifferenceTolerance(const DifferenceSamples& samples, double step) {
     const double coarse = SecondDifference(samples, step);
-    const double fine = (samples.aheadHalf - 2.0 * samples.reference + samples.behindHalf) /
-                        (step * step * 0.25);
+    const double fine =
+        (samples.aheadHalf - 2.0 * samples.reference + samples.behindHalf) / (step * step * 0.25);
     const double gap = std::abs(coarse - fine);
 
     return kGapMultiple * gap +
-           kRoundOffUlp * std::numeric_limits<double>::epsilon() * std::abs(samples.scale) /
+           kSecondRoundOffUlp * std::numeric_limits<double>::epsilon() * std::abs(samples.scale) /
                (step * step) +
            kResolution * std::abs(coarse);
 }
@@ -264,14 +267,14 @@ void ExpectMatchesSecondDifference(double analytic,
                                    const DifferenceSamples& samples,
                                    const std::string& label) {
     const double coarse = SecondDifference(samples, step);
-    const double fine = (samples.aheadHalf - 2.0 * samples.reference + samples.behindHalf) /
-                        (step * step * 0.25);
+    const double fine =
+        (samples.aheadHalf - 2.0 * samples.reference + samples.behindHalf) / (step * step * 0.25);
     const double error = std::abs(analytic - coarse);
     const double tolerance = SecondDifferenceTolerance(samples, step);
 
-    EXPECT_LE(error, tolerance)
-        << label << ": analytic " << analytic << ", difference " << coarse << " (at half the step: "
-        << fine << "), value " << samples.reference << ", tolerance " << tolerance;
+    EXPECT_LE(error, tolerance) << label << ": analytic " << analytic << ", difference " << coarse
+                                << " (at half the step: " << fine << "), value "
+                                << samples.reference << ", tolerance " << tolerance;
 }
 
 // Four corners (+h,+h), (+h,-h), (-h,+h), (-h,-h) at both steps.
@@ -295,7 +298,7 @@ struct CrossSamples {
     const double gap = std::abs(coarse - fine);
 
     return kGapMultiple * gap +
-           kRoundOffUlp * std::numeric_limits<double>::epsilon() * std::abs(samples.scale) /
+           kSecondRoundOffUlp * std::numeric_limits<double>::epsilon() * std::abs(samples.scale) /
                (step * step) +
            kResolution * std::abs(coarse);
 }
@@ -311,9 +314,9 @@ void ExpectMatchesCrossDifference(double analytic,
     const double error = std::abs(analytic - coarse);
     const double tolerance = CrossDifferenceTolerance(samples, step);
 
-    EXPECT_LE(error, tolerance)
-        << label << ": analytic " << analytic << ", difference " << coarse << " (at half the step: "
-        << fine << "), value " << samples.reference << ", tolerance " << tolerance;
+    EXPECT_LE(error, tolerance) << label << ": analytic " << analytic << ", difference " << coarse
+                                << " (at half the step: " << fine << "), value "
+                                << samples.reference << ", tolerance " << tolerance;
 }
 
 // One atom: the partition is 1 everywhere, so the weight is exactly 1 and derivatives exactly 0.
@@ -455,7 +458,6 @@ TEST(GridDerivPairTest, ScratchFootprintMatchesItsFormula) {
     }
 }
 
-
 std::size_t FlatCount(const excgrid::Geometry& geometry, const GridBasis& basis) {
     return geometry.atoms.size() * basis.radial.Size() * basis.angular.Size();
 }
@@ -472,7 +474,8 @@ PointId FromFlat(const GridBasis& basis, std::size_t flat) {
     return {flat / (basis.angular.Size() * basis.radial.Size()), radial, angular};
 }
 
-// Recovered from the point's position: the matching radial point and the angular node it lies along.
+// Recovered from the point's position: the matching radial point and the angular node it lies
+// along.
 PointId Identify(const excgrid::Geometry& geometry,
                  const GridBasis& basis,
                  const excgrid::Block& block,
@@ -499,9 +502,7 @@ PointId Identify(const excgrid::Geometry& geometry,
             bestGap = gap;
             radial = r;
         } else if (gap < secondGap)
-        {
-            secondGap = gap;
-        }
+        { secondGap = gap; }
     }
 
     std::size_t angular = 0;
@@ -519,9 +520,7 @@ PointId Identify(const excgrid::Geometry& geometry,
             bestAlignment = alignment;
             angular = t;
         } else if (alignment > secondAlignment)
-        {
-            secondAlignment = alignment;
-        }
+        { secondAlignment = alignment; }
     }
 
     const PointId id{atom, radial, angular};
@@ -641,7 +640,8 @@ excgrid::Geometry Triatomic() {
     return geometry;
 }
 
-// Trim off: every identity survives at every displaced geometry. The small radial scale keeps the outer quadrature factor near 1e4.
+// Trim off: every identity survives at every displaced geometry. The small radial scale keeps the
+// outer quadrature factor near 1e4.
 excgrid::GridParams BlockParams() {
     excgrid::GridParams params;
     params.radialPoints = 24;
@@ -652,7 +652,6 @@ excgrid::GridParams BlockParams() {
 
     return params;
 }
-
 
 // The point translates rigidly with its owner: the derivative is the owner's identity block.
 TEST(GridDerivPointTest, OneAtomOnePointCoordinateMatchesCentralDifference) {
@@ -692,8 +691,8 @@ TEST(GridDerivPointTest, OneAtomOnePointCoordinateMatchesCentralDifference) {
     }
 }
 
-
-// With one atom the weight is the quadrature factor, constant in the geometry: every derivative is zero.
+// With one atom the weight is the quadrature factor, constant in the geometry: every derivative is
+// zero.
 TEST(GridDerivPointTest, OneAtomOnePointWeightMatchesCentralDifference) {
     excgrid::Geometry geometry;
     geometry.atoms.push_back({1, {0.4, -0.3, 0.2}});
@@ -801,7 +800,6 @@ TEST(GridDerivPointTest, TwoAtomOnePointWeightMatchesCentralDifference) {
     EXPECT_GT(largest, 1e-6); // a fixture whose derivatives are all zero proves nothing
 }
 
-
 // Every point against the displaced build's weight, then the weight sum and first moment.
 TEST(GridDerivBlockTest, PointsAndTotalsMatchTheDisplacedBuild) {
     const excgrid::Geometry geometry = Triatomic();
@@ -878,9 +876,8 @@ TEST(GridDerivBlockTest, PointsAndTotalsMatchTheDisplacedBuild) {
         for (std::size_t component = 0; component < 3; ++component)
         {
             const std::size_t index = 3 * atom + component;
-            const std::string where =
-                ", displaced along atom " + std::to_string(atom) + " component " +
-                std::to_string(component);
+            const std::string where = ", displaced along atom " + std::to_string(atom) +
+                                      " component " + std::to_string(component);
             const DisplacedGrid ahead =
                 BuildDisplaced(geometry, params, *basis, atom, component, kStep);
             const DisplacedGrid behind =
@@ -896,8 +893,10 @@ TEST(GridDerivBlockTest, PointsAndTotalsMatchTheDisplacedBuild) {
 
             for (std::size_t flat = 0; flat < base.present.size(); ++flat)
             {
-                ASSERT_EQ(ahead.table.present[flat], 1) << "point " << flat << " is missing" << where;
-                ASSERT_EQ(behind.table.present[flat], 1) << "point " << flat << " is missing" << where;
+                ASSERT_EQ(ahead.table.present[flat], 1)
+                    << "point " << flat << " is missing" << where;
+                ASSERT_EQ(behind.table.present[flat], 1)
+                    << "point " << flat << " is missing" << where;
                 ASSERT_EQ(aheadHalf.table.present[flat], 1)
                     << "point " << flat << " is missing" << where;
                 ASSERT_EQ(behindHalf.table.present[flat], 1)
@@ -942,9 +941,9 @@ TEST(GridDerivBlockTest, PointsAndTotalsMatchTheDisplacedBuild) {
                 samples.scale = baseTotals[row];
                 const double analytic =
                     (row == 0) ? totalFirst[index] : momentFirst[3 * index + row - 1];
-                const std::string label =
-                    (row == 0) ? std::string("the weight sum")
-                               : "the first moment, row " + std::to_string(row - 1);
+                const std::string label = (row == 0)
+                                              ? std::string("the weight sum")
+                                              : "the first moment, row " + std::to_string(row - 1);
 
                 ExpectMatchesDifference(analytic, samples, label + where);
                 largestTotal = std::max(largestTotal, std::abs(analytic));
@@ -973,7 +972,6 @@ TEST(GridDerivBlockTest, FixtureCarriesAFullBlock) {
     EXPECT_GT(grid->TotalPointCount(), 100u);
 }
 
-
 // A rigid translate: the coordinate's second derivative is identically zero.
 TEST(GridDerivSecondTest, CoordinateSecondDerivativeIsExactlyZero) {
     PointCoordinateDerivatives analytic;
@@ -1001,11 +999,11 @@ TEST(GridDerivSecondTest, CoordinateSecondDerivativeIsExactlyZero) {
 }
 
 // Diagonal entries against a second difference, mixed against a four-corner cross; both fixtures.
-void CheckOnePointHessian(const std::string& label,
-                          const excgrid::Geometry& geometry,
-                          const GridBasis& basis,
-                          excgrid::PartitionKind partition =
-                              excgrid::PartitionKind::kRadiusSumSsf) {
+void CheckOnePointHessian(
+    const std::string& label,
+    const excgrid::Geometry& geometry,
+    const GridBasis& basis,
+    excgrid::PartitionKind partition = excgrid::PartitionKind::kRadiusSumSsf) {
     const std::size_t atomCount = geometry.atoms.size();
     const std::size_t width = 3 * atomCount;
     auto scratchValue = MakeDerivativeScratch(geometry, DerivativeOrder::kSecond, partition);
@@ -1035,7 +1033,8 @@ void CheckOnePointHessian(const std::string& label,
 
                 ASSERT_EQ(out.second.size(), width * width);
 
-                // Audit first: only active rows and columns are non-zero, and the matrix is symmetric bit for bit.
+                // Audit first: only active rows and columns are non-zero, and the matrix is
+                // symmetric bit for bit.
                 std::vector<char> live(atomCount, 0);
 
                 for (const std::size_t a : out.dirty)
@@ -1102,10 +1101,14 @@ void CheckOnePointHessian(const std::string& label,
                     for (std::size_t l = k + 1; l < width; ++l)
                     {
                         CrossSamples samples;
-                        samples.corner[0] = weightAt(Displaced(geometry, k, l, kSecondStep, kSecondStep));
-                        samples.corner[1] = weightAt(Displaced(geometry, k, l, kSecondStep, -kSecondStep));
-                        samples.corner[2] = weightAt(Displaced(geometry, k, l, -kSecondStep, kSecondStep));
-                        samples.corner[3] = weightAt(Displaced(geometry, k, l, -kSecondStep, -kSecondStep));
+                        samples.corner[0] =
+                            weightAt(Displaced(geometry, k, l, kSecondStep, kSecondStep));
+                        samples.corner[1] =
+                            weightAt(Displaced(geometry, k, l, kSecondStep, -kSecondStep));
+                        samples.corner[2] =
+                            weightAt(Displaced(geometry, k, l, -kSecondStep, kSecondStep));
+                        samples.corner[3] =
+                            weightAt(Displaced(geometry, k, l, -kSecondStep, -kSecondStep));
                         samples.cornerHalf[0] =
                             weightAt(Displaced(geometry, k, l, kSecondHalfStep, kSecondHalfStep));
                         samples.cornerHalf[1] =
@@ -1136,7 +1139,8 @@ void CheckOnePointHessian(const std::string& label,
 
     EXPECT_GT(points, 10u);
     EXPECT_GT(pairs, 10u * width);
-    EXPECT_GT(largestDiagonal, 1e-6); // a fixture whose second derivatives are all zero proves nothing
+    EXPECT_GT(largestDiagonal,
+              1e-6); // a fixture whose second derivatives are all zero proves nothing
     EXPECT_GT(largestMixed, 1e-6);
     EXPECT_EQ(asymmetric, 0u);
     EXPECT_EQ(outside, 0u);
@@ -1214,7 +1218,8 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
 
                 for (std::size_t row = 0; row < 3; ++row)
                 {
-                    // d2(M_row)/dR_k dR_l = sum_i [ d2w_i x_row + dw_i/dR_k dx_row/dR_l + dw_i/dR_l dx_row/dR_k ].
+                    // d2(M_row)/dR_k dR_l = sum_i [ d2w_i x_row + dw_i/dR_k dx_row/dR_l + dw_i/dR_l
+                    // dx_row/dR_k ].
                     double term = second * position[row];
 
                     if (k / 3 == id.atom && k % 3 == row)
@@ -1259,7 +1264,8 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
 
             for (std::size_t flat = 0; flat < base.present.size(); ++flat)
             {
-                ASSERT_EQ(ahead.table.present[flat], 1) << "point " << flat << " is missing" << where;
+                ASSERT_EQ(ahead.table.present[flat], 1)
+                    << "point " << flat << " is missing" << where;
                 ASSERT_EQ(behind.table.present[flat], 1)
                     << "point " << flat << " is missing" << where;
                 ASSERT_EQ(aheadHalf.table.present[flat], 1)
@@ -1289,7 +1295,8 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
                 largestDiagonal = std::max(largestDiagonal, std::abs(analytic));
             }
 
-            const std::array<double, 4> aheadTotals = GridTotals(ahead.table, ahead.geometry, *basis);
+            const std::array<double, 4> aheadTotals =
+                GridTotals(ahead.table, ahead.geometry, *basis);
             const std::array<double, 4> behindTotals =
                 GridTotals(behind.table, behind.geometry, *basis);
             const std::array<double, 4> aheadHalfTotals =
@@ -1306,9 +1313,9 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
                 samples.behindHalf = behindHalfTotals[row];
                 samples.reference = baseTotals[row];
                 samples.scale = baseTotals[row];
-                const double analytic =
-                    (row == 0) ? totalSecond[index * width + index]
-                               : momentSecond[3 * (index * width + index) + row - 1];
+                const double analytic = (row == 0)
+                                            ? totalSecond[index * width + index]
+                                            : momentSecond[3 * (index * width + index) + row - 1];
                 const std::string label =
                     (row == 0) ? std::string("the weight sum, second derivative")
                                : "the second derivative of moment row " + std::to_string(row - 1);
@@ -1409,12 +1416,12 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
 
                 samples.reference = baseTotals[row];
                 samples.scale = baseTotals[row];
-                const double analytic = (row == 0)
-                                            ? totalSecond[k * width + l]
-                                            : momentSecond[3 * (k * width + l) + row - 1];
+                const double analytic = (row == 0) ? totalSecond[k * width + l]
+                                                   : momentSecond[3 * (k * width + l) + row - 1];
                 const std::string label =
-                    (row == 0) ? std::string("the weight sum, mixed second derivative")
-                               : "the mixed second derivative of moment row " + std::to_string(row - 1);
+                    (row == 0)
+                        ? std::string("the weight sum, mixed second derivative")
+                        : "the mixed second derivative of moment row " + std::to_string(row - 1);
 
                 ExpectMatchesCrossDifference(analytic, kSecondStep, samples, label + where);
                 largestMixedTotal = std::max(largestMixedTotal, std::abs(analytic));
@@ -1433,7 +1440,6 @@ TEST(GridDerivSecondTest, BlockSecondDerivativesMatchTheDisplacedBuild) {
     EXPECT_EQ(asymmetric, 0u);
 }
 
-
 /// The smooth field the acceptance integrates: a Gaussian of variance `width`,
 /// f = exp(-|x|^2 / width), grad f = -2 x f / width, d2f = (4 x x^T / width^2 - 2 I / width) f.
 struct TestField {
@@ -1446,9 +1452,8 @@ struct TestField {
     [[nodiscard]] std::array<double, 3> Gradient(const std::array<double, 3>& x) const {
         const double value = Value(x);
 
-        return {-2.0 * x[0] * value / width,
-                -2.0 * x[1] * value / width,
-                -2.0 * x[2] * value / width};
+        return {
+            -2.0 * x[0] * value / width, -2.0 * x[1] * value / width, -2.0 * x[2] * value / width};
     }
 
     [[nodiscard]] std::array<double, 9> Curvature(const std::array<double, 3>& x) const {
@@ -1472,7 +1477,8 @@ struct TestField {
     }
 };
 
-/// The energy of a fresh build, independent of the derivative pass; a failed build counts and contributes zero.
+/// The energy of a fresh build, independent of the derivative pass; a failed build counts and
+/// contributes zero.
 double EnergyOfBuild(const excgrid::Geometry& geometry,
                      const excgrid::GridParams& params,
                      const TestField& field,
@@ -1523,7 +1529,8 @@ double EnergyAt(const excgrid::Geometry& geometry,
     return EnergyOfBuild(moved, params, field, failed);
 }
 
-// E(R) = sum_g w_g(R) f(x_g(R)); d2E/dR_b dR_c = sum_g d2w_g f_g + [owner==c] sum_g dw_g/dR_b (grad f)_m + [owner==b] sum_g dw_g/dR_c (grad f)_l + [b==c] sum_{owner b} w_g d2f_lm.
+// E(R) = sum_g w_g(R) f(x_g(R)); d2E/dR_b dR_c = sum_g d2w_g f_g + [owner==c] sum_g dw_g/dR_b (grad
+// f)_m + [owner==b] sum_g dw_g/dR_c (grad f)_l + [b==c] sum_{owner b} w_g d2f_lm.
 TEST(GridDerivSecondTest, GridMotionTermMatchesEnergiesAtDisplacedGeometries) {
     const excgrid::Geometry geometry = Triatomic();
     const excgrid::GridParams params = BlockParams();
@@ -1607,15 +1614,15 @@ TEST(GridDerivSecondTest, GridMotionTermMatchesEnergiesAtDisplacedGeometries) {
         DifferenceSamples samples;
         samples.ahead = EnergyAt(geometry, params, field, k / 3, k % 3, kSecondStep, failed);
         samples.behind = EnergyAt(geometry, params, field, k / 3, k % 3, -kSecondStep, failed);
-        samples.aheadHalf = EnergyAt(geometry, params, field, k / 3, k % 3, kSecondHalfStep, failed);
+        samples.aheadHalf =
+            EnergyAt(geometry, params, field, k / 3, k % 3, kSecondHalfStep, failed);
         samples.behindHalf =
             EnergyAt(geometry, params, field, k / 3, k % 3, -kSecondHalfStep, failed);
         samples.reference = reference;
         samples.scale = analyticScale;
 
         const double analyticEntry = withSecond[k * width + k];
-        const std::string label =
-            "the grid-motion term of nuclear coordinate " + std::to_string(k);
+        const std::string label = "the grid-motion term of nuclear coordinate " + std::to_string(k);
 
         ExpectMatchesSecondDifference(analyticEntry, kSecondStep, samples, label);
 
@@ -1623,8 +1630,8 @@ TEST(GridDerivSecondTest, GridMotionTermMatchesEnergiesAtDisplacedGeometries) {
         const double tolerance = SecondDifferenceTolerance(samples, kSecondStep);
         const double gap = std::abs(withoutSecond[k * width + k] - difference);
 
-        moved += (std::abs(analyticEntry - withoutSecond[k * width + k]) > 100.0 * tolerance) ? 1u
-                                                                                              : 0u;
+        moved +=
+            (std::abs(analyticEntry - withoutSecond[k * width + k]) > 100.0 * tolerance) ? 1u : 0u;
         missed += (gap > tolerance) ? 1u : 0u;
         largest = std::max(largest, std::abs(analyticEntry));
         worstMiss = std::max(worstMiss, gap / tolerance);
@@ -1688,7 +1695,6 @@ TEST(GridDerivSecondTest, GridMotionTermMatchesEnergiesAtDisplacedGeometries) {
         << " times its tolerance, so the agreement above would have been obtained without it";
 }
 
-
 /// The whole-grid fixture with the production trim switched on.
 excgrid::GridParams TrimmedParams() {
     excgrid::GridParams params = BlockParams();
@@ -1715,8 +1721,8 @@ excgrid::GridParams TrimmedParams() {
 }
 
 [[nodiscard]] std::string FirstIdentityDifference(const GridBasis& basis,
-                                                 const GridTable& base,
-                                                 const GridTable& moved) {
+                                                  const GridTable& base,
+                                                  const GridTable& moved) {
     for (std::size_t flat = 0; flat < base.present.size(); ++flat)
     {
         if (base.present[flat] != moved.present[flat])
@@ -1732,7 +1738,8 @@ excgrid::GridParams TrimmedParams() {
     return "none";
 }
 
-// The identity set must be the same at every displaced geometry; a point crossing the trim threshold would make the sum's derivative uncomputable.
+// The identity set must be the same at every displaced geometry; a point crossing the trim
+// threshold would make the sum's derivative uncomputable.
 TEST(GridDerivSecondTest, TrimmedGridKeepsItsIdentitySetAtTheDerivativeSteps) {
     const excgrid::Geometry geometry = Triatomic();
     const excgrid::GridParams params = TrimmedParams();
@@ -1765,8 +1772,7 @@ TEST(GridDerivSecondTest, TrimmedGridKeepsItsIdentitySetAtTheDerivativeSteps) {
             EXPECT_EQ(out.value, 0.0) << "a dropped point carries a non-zero weight";
             largestDropped = std::max(largestDropped, std::abs(out.value));
             ++dropped;
-        }
-        else
+        } else
         {
             smallestKept = std::min(smallestKept, std::abs(out.value));
         }
@@ -1810,7 +1816,9 @@ TEST(GridDerivSecondTest, TrimmedGridKeepsItsIdentitySetAtTheDerivativeSteps) {
 // The switch is reachable at 1e-2: a point the base grid drops carries 3.1e-6 there.
 TEST(GridDerivSecondTest, TheTrimCanDropAPointFarAboveItsThreshold) {
     const excgrid::Geometry geometry = Triatomic();
-    const excgrid::GridParams params = TrimmedParams();
+    excgrid::GridParams params = TrimmedParams();
+    params.partition =
+        excgrid::PartitionKind::kRadiusSumSsf; // Its steep step makes the case common.
     constexpr double kCoarseStep = 1e-2;
     auto basis = MakeGridBasis(params);
     ASSERT_TRUE(basis.has_value());
@@ -1854,8 +1862,7 @@ TEST(GridDerivSecondTest, TheTrimCanDropAPointFarAboveItsThreshold) {
                     if (base.present[flat] != 0 && moved.table.present[flat] == 0)
                     {
                         ++vanished;
-                        EvaluatePointWeight(
-                            geometry, *basis, FromFlat(*basis, flat), scratch, out);
+                        EvaluatePointWeight(geometry, *basis, FromFlat(*basis, flat), scratch, out);
                         lightestVanished = std::min(lightestVanished, std::abs(out.value));
                     }
                 }
@@ -1874,7 +1881,8 @@ TEST(GridDerivSecondTest, TheTrimCanDropAPointFarAboveItsThreshold) {
         << lightestVanished / params.trimWeight << " times the threshold";
 }
 
-/// Four identical atoms at alternate cube corners: every distance tied, so ordering has no natural answer.
+/// Four identical atoms at alternate cube corners: every distance tied, so ordering has no natural
+/// answer.
 excgrid::Geometry SymmetricCluster() {
     excgrid::Geometry geometry;
     geometry.atoms.push_back({1, {1.0, 1.0, 1.0}});
@@ -1931,7 +1939,8 @@ TEST(GridDerivSecondTest, ASymmetricFixtureKeepsItsAtomOrderUnderADisplacement) 
                 EXPECT_EQ(changed, 1u)
                     << "the displacement moved " << changed << " coordinates, not one";
 
-                // And the built grid keeps the same points at the difference steps: no point switches in or out.
+                // And the built grid keeps the same points at the difference steps: no point
+                // switches in or out.
                 if (std::abs(amount) <= kSecondStep)
                 {
                     const DisplacedGrid built =
@@ -1951,12 +1960,10 @@ TEST(GridDerivSecondTest, ASymmetricFixtureKeepsItsAtomOrderUnderADisplacement) 
     EXPECT_EQ(displaced, 6u * 3u * geometry.atoms.size());
 }
 
-
 TEST(GridDerivPairTest, DistancePartitionOneAtomWeightIsOneWithZeroDerivative) {
     const excgrid::Geometry geometry = SingleAtom();
-    auto scratchValue =
-        MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
-                              excgrid::PartitionKind::kDistanceSsf);
+    auto scratchValue = MakeDerivativeScratch(
+        geometry, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
@@ -1979,9 +1986,8 @@ TEST(GridDerivPairTest, DistancePartitionOneAtomWeightIsOneWithZeroDerivative) {
 TEST(GridDerivPairTest, DistancePartitionWeightDerivativeMatchesCentralDifference) {
     for (const excgrid::Geometry& geometry : {HydrogenPair(), JitteredPair()})
     {
-        auto scratchValue =
-            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
-                                  excgrid::PartitionKind::kDistanceSsf);
+        auto scratchValue = MakeDerivativeScratch(
+            geometry, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
         ASSERT_TRUE(scratchValue.has_value());
         DerivativeScratch& scratch = *scratchValue;
         PointWeightDerivatives out;
@@ -1995,8 +2001,8 @@ TEST(GridDerivPairTest, DistancePartitionWeightDerivativeMatchesCentralDifferenc
     // The hetero pair's point offsets are relative to its own internuclear
     // separation, so it uses the live cases from the radius-sum test.
     const excgrid::Geometry hetero = CarbonOxygen();
-    auto scratchValue = MakeDerivativeScratch(hetero, DerivativeOrder::kFirst,
-                                              excgrid::PartitionKind::kDistanceSsf);
+    auto scratchValue = MakeDerivativeScratch(
+        hetero, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
@@ -2016,9 +2022,8 @@ TEST(GridDerivPairTest, DistancePartitionHeteroatomPointSeesDistanceTerms) {
     // internuclear distance as well as the two point distances; the direct
     // difference includes all three and has non-zero analytic entries.
     const excgrid::Geometry geometry = CarbonOxygen();
-    auto scratchValue =
-        MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
-                              excgrid::PartitionKind::kDistanceSsf);
+    auto scratchValue = MakeDerivativeScratch(
+        geometry, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives out;
@@ -2038,9 +2043,8 @@ TEST(GridDerivPairTest, DistancePartitionHeteroatomPointSeesDistanceTerms) {
 TEST(GridDerivPairTest, DistancePartitionDerivativeSumsToZeroOverAtoms) {
     for (const excgrid::Geometry& geometry : {HydrogenPair(), CarbonOxygen()})
     {
-        auto scratchValue =
-            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
-                                  excgrid::PartitionKind::kDistanceSsf);
+        auto scratchValue = MakeDerivativeScratch(
+            geometry, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
         ASSERT_TRUE(scratchValue.has_value());
         DerivativeScratch& scratch = *scratchValue;
         PointWeightDerivatives out;
@@ -2065,28 +2069,33 @@ TEST(GridDerivPairTest, DistancePartitionDerivativeSumsToZeroOverAtoms) {
     }
 }
 
-TEST(GridDerivSecondTest, DistancePartitionTwoAtomOnePointSecondDerivativeMatchesCentralDifference) {
+TEST(GridDerivSecondTest,
+     DistancePartitionTwoAtomOnePointSecondDerivativeMatchesCentralDifference) {
     excgrid::GridParams params;
     params.radialPoints = 8;
     params.angularPoints = 6;
     auto basis = MakeGridBasis(params);
     ASSERT_TRUE(basis.has_value());
 
-    CheckOnePointHessian("the distance-partition collinear pair", HydrogenPair(), *basis,
+    CheckOnePointHessian("the distance-partition collinear pair",
+                         HydrogenPair(),
+                         *basis,
                          excgrid::PartitionKind::kDistanceSsf);
-    CheckOnePointHessian("the distance-partition heteroatom pair", CarbonOxygen(), *basis,
+    CheckOnePointHessian("the distance-partition heteroatom pair",
+                         CarbonOxygen(),
+                         *basis,
                          excgrid::PartitionKind::kDistanceSsf);
-    CheckOnePointHessian("the distance-partition jittered pair", JitteredPair(), *basis,
+    CheckOnePointHessian("the distance-partition jittered pair",
+                         JitteredPair(),
+                         *basis,
                          excgrid::PartitionKind::kDistanceSsf);
 }
-
 
 TEST(GridDerivPairTest, DistancePartitionWeightsSumToOne) {
     for (const excgrid::Geometry& geometry : {HydrogenPair(), CarbonOxygen()})
     {
-        auto scratchValue =
-            MakeDerivativeScratch(geometry, DerivativeOrder::kFirst,
-                                  excgrid::PartitionKind::kDistanceSsf);
+        auto scratchValue = MakeDerivativeScratch(
+            geometry, DerivativeOrder::kFirst, excgrid::PartitionKind::kDistanceSsf);
         ASSERT_TRUE(scratchValue.has_value());
         DerivativeScratch& scratch = *scratchValue;
         PointWeightDerivatives out;

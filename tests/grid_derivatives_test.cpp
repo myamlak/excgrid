@@ -1,7 +1,6 @@
 
 #include "../src/block_grid_derivatives.hpp"
 #include "../src/grid_derivs.hpp"
-
 #include "excgrid/geometry.hpp"
 #include "excgrid/grid.hpp"
 #include "excgrid/grid_derivatives.hpp"
@@ -24,11 +23,11 @@
 namespace {
 
 using excgrid::Block;
-using excgrid::BlockDerivativeSizes;
 using excgrid::BlockDerivatives;
+using excgrid::BlockDerivativeSizes;
 using excgrid::BlockGrid;
-using excgrid::BlockSparseWeightDerivatives;
 using excgrid::BlockGridDerivativeProvider;
+using excgrid::BlockSparseWeightDerivatives;
 using excgrid::DerivativeOrder;
 using excgrid::DerivativePart;
 using excgrid::DerivativeRequest;
@@ -123,8 +122,9 @@ struct Buffers {
 
     [[nodiscard]] bool AllHold(double sentinel) const {
         const auto holds = [sentinel](const std::vector<double>& values) {
-            return std::all_of(values.begin(), values.end(),
-                               [sentinel](double entry) { return entry == sentinel; });
+            return std::all_of(values.begin(), values.end(), [sentinel](double entry) {
+                return entry == sentinel;
+            });
         };
 
         return holds(positionFirst) && holds(weightFirst) && holds(positionSecond) &&
@@ -170,9 +170,7 @@ struct Buffers {
             bestGap = gap;
             radial = r;
         } else if (gap < secondGap)
-        {
-            secondGap = gap;
-        }
+        { secondGap = gap; }
     }
 
     const double inverse = 1.0 / distance;
@@ -189,9 +187,7 @@ struct Buffers {
             bestAlignment = alignment;
             angular = t;
         } else if (alignment > secondAlignment)
-        {
-            secondAlignment = alignment;
-        }
+        { secondAlignment = alignment; }
     }
 
     EXPECT_LT(bestGap, 1e-12) << "radial point " << radial << " of point " << index;
@@ -287,9 +283,7 @@ constexpr std::array<double, 3> kFieldCenter = {0.7, -0.3, 0.4};
 
 // d(sum w f)/dR = sum (dw/dR f + w grad f . dx/dR).
 [[nodiscard]] std::optional<std::vector<double>> InterfaceGradient(
-    const Geometry& geometry,
-    const GridDerivativeProvider& provider,
-    const BlockGrid& grid) {
+    const Geometry& geometry, const GridDerivativeProvider& provider, const BlockGrid& grid) {
     const std::size_t width = 3U * geometry.atoms.size();
     const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
 
@@ -362,7 +356,8 @@ TEST(GridDerivativeProviderTest, FirstOrderAgreesWithTheDirectComputation) {
             const PointId id = Identify(geometry, *basis, block, index);
             EvaluatePointWeight(geometry, *basis, id, scratch, reference);
 
-            // A point rigidly translates with its owner: the coordinate derivative is the owner's identity block.
+            // A point rigidly translates with its owner: the coordinate derivative is the owner's
+            // identity block.
             const std::size_t owner = block.atomIndex[index];
             const double* position = buffers.positionFirst.data() + index * 3U * width;
             for (std::size_t row = 0; row < 3; ++row)
@@ -382,8 +377,10 @@ TEST(GridDerivativeProviderTest, FirstOrderAgreesWithTheDirectComputation) {
                     << "coordinate " << column << " of point " << index;
             }
 
-            // Same expression in a different translation unit: equal to a rounding, not bit for bit.
-            EXPECT_NEAR(reference.value, block.weights[index],
+            // Same expression in a different translation unit: equal to a rounding, not bit for
+            // bit.
+            EXPECT_NEAR(reference.value,
+                        block.weights[index],
                         1e-12 * (1.0 + std::abs(block.weights[index])))
                 << "point " << index;
             ++visited;
@@ -409,8 +406,8 @@ TEST(GridDerivativeProviderTest, DistancePartitionAgreesWithTheDirectComputation
     ASSERT_TRUE(provider.has_value());
 
     const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kSecond);
-    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kSecond,
-                                              params.partition);
+    auto scratchValue = MakeDerivativeScratch(
+        geometry, excgrid::derivs::DerivativeOrder::kSecond, params.partition);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives reference;
@@ -440,7 +437,8 @@ TEST(GridDerivativeProviderTest, DistancePartitionAgreesWithTheDirectComputation
                     << "point " << index << " entry " << entry;
             }
 
-            EXPECT_NEAR(reference.value, block.weights[index],
+            EXPECT_NEAR(reference.value,
+                        block.weights[index],
                         1e-12 * (1.0 + std::abs(block.weights[index])))
                 << "point " << index;
             ++visited;
@@ -513,7 +511,8 @@ TEST(GridDerivativeProviderTest, ConsumerAssemblesTheTotalDerivative) {
     ASSERT_TRUE(provider.has_value());
 
     const GridDerivativeProvider& interface = *provider;
-    const std::optional<std::vector<double>> analytic = InterfaceGradient(geometry, interface, *grid);
+    const std::optional<std::vector<double>> analytic =
+        InterfaceGradient(geometry, interface, *grid);
     ASSERT_TRUE(analytic.has_value());
 
     // A non-zero gradient, or the difference would compare well against anything.
@@ -600,7 +599,8 @@ TEST(GridDerivativeProviderTest, TrimmedRebatchedBlocksKeepTheirPoints) {
         bool ascending = true;
         for (std::size_t index = 0; index < block.pointCount; ++index)
         {
-            const std::size_t position = FlatIndex(*basis, Identify(geometry, *basis, block, index));
+            const std::size_t position =
+                FlatIndex(*basis, Identify(geometry, *basis, block, index));
 
             EXPECT_EQ(seen[position], 0) << "product-grid point " << position << " appears twice";
             seen[position] = 1;
@@ -676,8 +676,10 @@ TEST(GridDerivativeProviderTest, MovedGridIsRefusedByName) {
             for (const double amount : {kStep, -kStep, kWideStep, -kWideStep})
             {
                 const excgrid::Result<BlockGridDerivativeProvider> provider =
-                    BlockGridDerivativeProvider::Create(Displaced(geometry, atom, component, amount),
-                                                        params, DerivativeOrder::kFirst);
+                    BlockGridDerivativeProvider::Create(
+                        Displaced(geometry, atom, component, amount),
+                        params,
+                        DerivativeOrder::kFirst);
                 ASSERT_TRUE(provider.has_value());
                 ++sweeps;
 
@@ -693,7 +695,8 @@ TEST(GridDerivativeProviderTest, MovedGridIsRefusedByName) {
                         ++refusedHere;
                     } else
                     {
-                        // Points far from the moved atom are on both grids unchanged; the moved atom's sub-grid is always somewhere.
+                        // Points far from the moved atom are on both grids unchanged; the moved
+                        // atom's sub-grid is always somewhere.
                         EXPECT_EQ(status, DerivativeStatus::kOk);
                     }
                 }
@@ -814,7 +817,7 @@ TEST(GridDerivativeProviderTest, AConsumerBuildsOneThroughThePublicHeader) {
 // the grid build itself does: no silent 1.0 A fallback on either path.
 TEST(GridDerivativeProviderTest, AnUntabulatedElementIsRefused) {
     Geometry geometry;
-    geometry.atoms.push_back({47, {0.0, 0.0, 0.0}});
+    geometry.atoms.push_back({95, {0.0, 0.0, 0.0}});
     geometry.atoms.push_back({1, {0.0, 0.0, 3.0}});
 
     const excgrid::Result<BlockGridDerivativeProvider> provider =
@@ -867,7 +870,8 @@ TEST(GridDerivativeProviderTest, ProviderWithLevelsAgreesWithTheDirectComputatio
     for (const Block& block : grid->Blocks())
     {
         Buffers buffers = MakeBuffers(block, request);
-        ASSERT_EQ((*provider)->Evaluate(block, request, buffers.View(block)), DerivativeStatus::kOk);
+        ASSERT_EQ((*provider)->Evaluate(block, request, buffers.View(block)),
+                  DerivativeStatus::kOk);
 
         for (std::size_t index = 0; index < block.pointCount; ++index)
         {
@@ -895,7 +899,8 @@ TEST(GridDerivativeProviderTest, ProviderWithLevelsAgreesWithTheDirectComputatio
                     << "coordinate " << column << " of point " << index;
             }
 
-            EXPECT_NEAR(reference.value, block.weights[index],
+            EXPECT_NEAR(reference.value,
+                        block.weights[index],
                         1e-12 * (1.0 + std::abs(block.weights[index])))
                 << "point " << index;
             ++visited;
@@ -911,9 +916,8 @@ TEST(GridDerivativeProviderTest, ProviderWithM4LevelAgreesWithTheDirectComputati
     params.partition = excgrid::PartitionKind::kDistanceSsf;
     const std::size_t width = 3U * geometry.atoms.size();
 
-    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
-        {excgrid::GridLevelDefinition{2, 20, 14, "m4", {},
-                                      excgrid::RadialMap::kTreutlerAhlrichsM4}}};
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{excgrid::GridLevelDefinition{
+        2, 20, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}}};
     const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 2}, {1, 2}, {2, 2}}};
     const excgrid::GridLevelSet levels{definitions, assignments};
 
@@ -923,16 +927,16 @@ TEST(GridDerivativeProviderTest, ProviderWithM4LevelAgreesWithTheDirectComputati
         BlockGridDerivativeProvider::Create(geometry, params, levels, DerivativeOrder::kFirst);
     ASSERT_TRUE(provider.has_value());
 
-    auto radial = excgrid::RadialGrid::Create(20, params.alpha, params.radialExponent,
-                                              excgrid::RadialMap::kTreutlerAhlrichsM4);
+    auto radial = excgrid::RadialGrid::Create(
+        20, params.alpha, params.radialExponent, excgrid::RadialMap::kTreutlerAhlrichsM4);
     auto angular = excgrid::AngularGrid::Create(14);
     ASSERT_TRUE(radial.has_value());
     ASSERT_TRUE(angular.has_value());
     const GridBasis basis{*radial, *angular};
 
     const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
-    auto scratchValue = MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst,
-                                              params.partition);
+    auto scratchValue =
+        MakeDerivativeScratch(geometry, excgrid::derivs::DerivativeOrder::kFirst, params.partition);
     ASSERT_TRUE(scratchValue.has_value());
     DerivativeScratch& scratch = *scratchValue;
     PointWeightDerivatives reference;
@@ -955,7 +959,8 @@ TEST(GridDerivativeProviderTest, ProviderWithM4LevelAgreesWithTheDirectComputati
                     << "coordinate " << column << " of point " << index;
             }
 
-            EXPECT_NEAR(reference.value, block.weights[index],
+            EXPECT_NEAR(reference.value,
+                        block.weights[index],
                         1e-12 * (1.0 + std::abs(block.weights[index])))
                 << "point " << index;
             ++visited;
@@ -1016,8 +1021,8 @@ constexpr std::array<excgrid::AngularRegion, 9> kSmallPrunedSchedule = {{
     {std::numeric_limits<double>::infinity(), 26, excgrid::kPruningRowHeavier},
 }};
 
-constexpr excgrid::GridLevelDefinition kSmallPrunedLevel{3, 20, 26, "small-pruned",
-                                                         kSmallPrunedSchedule};
+constexpr excgrid::GridLevelDefinition kSmallPrunedLevel{
+    3, 20, 26, "small-pruned", kSmallPrunedSchedule};
 
 // One atom from each SG-1 row group.
 [[nodiscard]] Geometry ThreeRows() {
@@ -1103,8 +1108,8 @@ void ExpectPrunedGradientMatchesFiniteDifferences(const Geometry& geometry,
 // the derivative of the pruned quadrature.
 TEST(GridDerivativeProviderTest, ProviderWithShippedPrunedLevelMatchesFiniteDifferences) {
     GradientCheck check;
-    ExpectPrunedGradientMatchesFiniteDifferences(Triatomic(), BlockParams(),
-                                                 excgrid::kFinePrunedGridLevelDefinition, check);
+    ExpectPrunedGradientMatchesFiniteDifferences(
+        Triatomic(), BlockParams(), excgrid::kFinePrunedGridLevelDefinition, check);
     RecordProperty("worst_error", Scientific(check.worst));
     RecordProperty("resolution", Scientific(check.resolution));
     RecordProperty("gradient_magnitude", Scientific(check.magnitude));
@@ -1114,8 +1119,8 @@ TEST(GridDerivativeProviderTest, ProviderWithShippedPrunedLevelMatchesFiniteDiff
 // The same check on a small pruned schedule with an atom from each row group.
 TEST(GridDerivativeProviderTest, ProviderWithPrunedLevelCoversAllThreeRows) {
     GradientCheck check;
-    ExpectPrunedGradientMatchesFiniteDifferences(ThreeRows(), BlockParams(), kSmallPrunedLevel,
-                                                 check);
+    ExpectPrunedGradientMatchesFiniteDifferences(
+        ThreeRows(), BlockParams(), kSmallPrunedLevel, check);
     RecordProperty("worst_error", Scientific(check.worst));
     RecordProperty("resolution", Scientific(check.resolution));
     RecordProperty("gradient_magnitude", Scientific(check.magnitude));
@@ -1130,8 +1135,7 @@ TEST(GridDerivativeProviderTest, AParamsProviderRefusesAPrunedGrid) {
     const std::array<excgrid::AtomGridLevel, 3> assignments = {{{0, 3}, {1, 3}, {2, 3}}};
     const excgrid::GridLevelSet levels{definitions, assignments};
 
-    const excgrid::Result<BlockGrid> grid =
-        BlockGrid::Create(geometry, GridParams{}, levels);
+    const excgrid::Result<BlockGrid> grid = BlockGrid::Create(geometry, GridParams{}, levels);
     ASSERT_TRUE(grid.has_value());
     const excgrid::Result<BlockGridDerivativeProvider> provider =
         BlockGridDerivativeProvider::Create(geometry, GridParams{}, DerivativeOrder::kFirst);
@@ -1177,8 +1181,8 @@ void ExpandSparseRow(const BlockSparseWeightDerivatives& sparse,
                      std::size_t atomCount,
                      std::vector<double>& expanded) {
     expanded.assign(3U * atomCount, 0.0);
-    for (std::size_t entry = sparse.pointOffsets[point];
-         entry < sparse.pointOffsets[point + 1]; ++entry)
+    for (std::size_t entry = sparse.pointOffsets[point]; entry < sparse.pointOffsets[point + 1];
+         ++entry)
     {
         const std::size_t atom = sparse.atomIndices[entry];
         ASSERT_LT(atom, atomCount);
@@ -1203,11 +1207,11 @@ void ExpectSparseMatchesDense(const Geometry& geometry,
     const auto grid = levels == nullptr ? BlockGrid::Create(geometry, params)
                                         : BlockGrid::Create(geometry, params, *levels);
     ASSERT_TRUE(grid.has_value());
-    auto made = levels == nullptr
-                    ? excgrid::CreateGridDerivativeProvider(geometry, params,
-                                                            DerivativeOrder::kFirst)
-                    : excgrid::CreateGridDerivativeProvider(geometry, params, *levels,
-                                                            DerivativeOrder::kFirst);
+    auto made =
+        levels == nullptr
+            ? excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst)
+            : excgrid::CreateGridDerivativeProvider(
+                  geometry, params, *levels, DerivativeOrder::kFirst);
     ASSERT_TRUE(made.has_value());
     const std::size_t width = 3U * geometry.atoms.size();
     DerivativeRequest request;
@@ -1237,21 +1241,22 @@ void ExpectSparseMatchesDense(const Geometry& geometry,
             ExpandSparseRow(sparse, p, geometry.atoms.size(), expanded);
             for (std::size_t q = 0; q < width; ++q)
             {
-                EXPECT_NEAR(expanded[q], dense[p * width + q],
+                EXPECT_NEAR(expanded[q],
+                            dense[p * width + q],
                             2e-14 * (1.0 + std::abs(dense[p * width + q])))
                     << "point=" << p << " coordinate=" << q;
             }
 
             std::array<double, 3> sum{};
             double rowMagnitude = 0.0;
-            for (std::size_t entry = sparse.pointOffsets[p];
-                 entry < sparse.pointOffsets[p + 1]; ++entry)
+            for (std::size_t entry = sparse.pointOffsets[p]; entry < sparse.pointOffsets[p + 1];
+                 ++entry)
             {
                 for (std::size_t axis = 0; axis < 3; ++axis)
                 {
                     sum[axis] += sparse.values[3U * entry + axis];
-                    rowMagnitude = std::max(rowMagnitude,
-                                            std::abs(sparse.values[3U * entry + axis]));
+                    rowMagnitude =
+                        std::max(rowMagnitude, std::abs(sparse.values[3U * entry + axis]));
                 }
             }
             for (const double value : sum)
@@ -1264,13 +1269,11 @@ void ExpectSparseMatchesDense(const Geometry& geometry,
 }
 
 TEST(GridDerivativeProviderTest, SparseWeightsMatchDenseForBothPartitions) {
-    const std::array<Geometry, 3> geometries{HydrogenMolecule(), HydroxylMolecule(),
-                                             Triatomic()};
+    const std::array<Geometry, 3> geometries{HydrogenMolecule(), HydroxylMolecule(), Triatomic()};
     for (const Geometry& geometry : geometries)
     {
         for (const excgrid::PartitionKind partition :
-             {excgrid::PartitionKind::kRadiusSumSsf,
-              excgrid::PartitionKind::kDistanceSsf})
+             {excgrid::PartitionKind::kRadiusSumSsf, excgrid::PartitionKind::kDistanceSsf})
         {
             GridParams params = BlockParams();
             params.trimWeight = 0.0;
@@ -1333,8 +1336,7 @@ TEST(GridDerivativeProviderTest, SparseWeightsLeaveSecondOrderDensePathIntact) {
             for (std::size_t q = 0; q < width; ++q)
             {
                 const double denseValue = buffers.weightFirst[p * width + q];
-                EXPECT_NEAR(expanded[q], denseValue,
-                            2e-14 * (1.0 + std::abs(denseValue)))
+                EXPECT_NEAR(expanded[q], denseValue, 2e-14 * (1.0 + std::abs(denseValue)))
                     << "point=" << p << " coordinate=" << q;
             }
             const double* second = buffers.weightSecond.data() + p * width * width;
@@ -1419,8 +1421,7 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
         bool hasBelowThreshold = false;
         for (std::size_t p = 0; p < candidate.pointCount; ++p)
         {
-            hasBelowThreshold = hasBelowThreshold ||
-                                std::abs(candidate.weights[p]) < threshold;
+            hasBelowThreshold = hasBelowThreshold || std::abs(candidate.weights[p]) < threshold;
         }
         if (!hasBelowThreshold)
         {
@@ -1436,9 +1437,7 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
 }
 
 [[nodiscard]] std::optional<std::vector<double>> SparseInterfaceGradient(
-    const Geometry& geometry,
-    const GridDerivativeProvider& provider,
-    const BlockGrid& grid) {
+    const Geometry& geometry, const GridDerivativeProvider& provider, const BlockGrid& grid) {
     const std::size_t width = 3U * geometry.atoms.size();
     std::vector<double> gradient(width, 0.0);
     BlockSparseWeightDerivatives sparse;
@@ -1469,7 +1468,8 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
                 gradient[3U * owner + k] += block.weights[index] * fieldGradient[k];
             }
             for (std::size_t entry = sparse.pointOffsets[index];
-                 entry < sparse.pointOffsets[index + 1]; ++entry)
+                 entry < sparse.pointOffsets[index + 1];
+                 ++entry)
             {
                 const std::size_t atom = sparse.atomIndices[entry];
                 if (atom >= geometry.atoms.size())
@@ -1478,8 +1478,7 @@ TEST(GridDerivativeProviderTest, SparseWeightsUseTheSameRefusals) {
                 }
                 for (std::size_t axis = 0; axis < 3; ++axis)
                 {
-                    gradient[3U * atom + axis] +=
-                        value * sparse.values[3U * entry + axis];
+                    gradient[3U * atom + axis] += value * sparse.values[3U * entry + axis];
                 }
             }
         }
@@ -1497,8 +1496,8 @@ void ExpectSparseGradientMatchesFiniteDifferences(const Geometry& geometry,
     const auto provider =
         levels == nullptr
             ? excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst)
-            : excgrid::CreateGridDerivativeProvider(geometry, params, *levels,
-                                                    DerivativeOrder::kFirst);
+            : excgrid::CreateGridDerivativeProvider(
+                  geometry, params, *levels, DerivativeOrder::kFirst);
     ASSERT_TRUE(provider.has_value());
 
     const std::optional<std::vector<double>> analytic =
@@ -1528,8 +1527,8 @@ void ExpectSparseGradientMatchesFiniteDifferences(const Geometry& geometry,
             const std::size_t coordinate = 3U * atom + component;
             const double error = std::abs((*analytic)[coordinate] - extrapolated);
             EXPECT_LE(error, resolution)
-                << "coordinate " << coordinate << ": sparse analytic "
-                << (*analytic)[coordinate] << ", finite difference " << extrapolated;
+                << "coordinate " << coordinate << ": sparse analytic " << (*analytic)[coordinate]
+                << ", finite difference " << extrapolated;
         }
     }
 }
@@ -1565,8 +1564,7 @@ TEST(GridDerivativeProviderTest, IndependentProvidersRunConcurrently) {
     params.trimWeight = 0.0;
     const auto grid = BlockGrid::Create(geometry, params);
     ASSERT_TRUE(grid.has_value());
-    const DerivativeRequest request =
-        MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
+    const DerivativeRequest request = MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
     const Block& block = grid->Blocks().front();
 
     const auto run = [&](GridDerivativeProvider& provider) {
@@ -1587,10 +1585,8 @@ TEST(GridDerivativeProviderTest, IndependentProvidersRunConcurrently) {
         excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
     ASSERT_TRUE(firstProvider.has_value());
     ASSERT_TRUE(secondProvider.has_value());
-    auto first =
-        std::async(std::launch::async, [&]() { return run(**firstProvider); });
-    auto second =
-        std::async(std::launch::async, [&]() { return run(**secondProvider); });
+    auto first = std::async(std::launch::async, [&]() { return run(**firstProvider); });
+    auto second = std::async(std::launch::async, [&]() { return run(**secondProvider); });
     const auto firstResult = first.get();
     const auto secondResult = second.get();
     EXPECT_EQ(firstResult.first, DerivativeStatus::kOk);
@@ -1637,8 +1633,7 @@ TEST(GridDerivativeProviderTest, SparseOutputStorageScalesWithSupportForLargeN) 
     for (std::size_t index = 0; index < kAtoms; ++index)
     {
         const double jitter = 0.013 * static_cast<double>(index % 7U) - 0.05;
-        geometry.atoms.push_back(
-            {1, {2.4 * static_cast<double>(index), jitter, -0.5 * jitter}});
+        geometry.atoms.push_back({1, {2.4 * static_cast<double>(index), jitter, -0.5 * jitter}});
     }
     GridParams params;
     params.radialPoints = 4;

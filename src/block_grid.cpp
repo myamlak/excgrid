@@ -1,7 +1,7 @@
-#include "excgrid/grid.hpp"
-
 #include "bragg_slater.hpp"
+#include "excgrid/grid.hpp"
 #include "grid_level_internal.hpp"
+#include "grid_symmetry.hpp"
 #include "grid_validation.hpp"
 
 #include <algorithm>
@@ -19,6 +19,7 @@ namespace {
 
 constexpr double kSwitchWindow = 0.64; // SSF: |mu| <= a window.
 constexpr std::size_t kCandidateCap = 512; // Nearest-neighbour search cap per step.
+constexpr std::size_t kPairTableAtoms = 1024; // Largest molecule with stored pairs (16 MiB).
 
 // The SSF switching function (Stratmann, Scuseria, Frisch, Chem. Phys. Lett. 257
 // (1996) 213): 0 for mu >= a, 1 for mu <= -a, else 0.5 (1 - z(t)), t = mu / a,
@@ -41,12 +42,19 @@ double Switch(double mu) {
     return 0.5 * (1.0 - z);
 }
 
+// What the distance partition needs of one ordered atom pair.
+struct PartitionPair {
+    double distance = 0.0; // R_ab.
+    double shift = 0.0; // k_ab, the size adjustment of the cell boundary.
+};
+
 // The per-build work arrays of the partition pass.
 struct PartitionScratch {
     PartitionKind kind = PartitionKind::kRadiusSumSsf; // The active partition.
     std::vector<double> radius; // Bragg-Slater radius, one per atom.
     std::vector<double> sqrtRadius; // sqrt(radius), distance partition only.
     std::vector<double> nearestNeighbourDistance; // R_nn, distance partition only.
+    std::vector<PartitionPair> pairs; // N x N, distance partition; empty above kPairTableAtoms.
     std::vector<double> distance; // |point - atom|, per point.
     std::vector<double> lo; // distance - 0.64 radius, per point.
     std::vector<double> hi; // distance + 0.64 radius, per point.
@@ -57,6 +65,21 @@ struct PartitionScratch {
     double localityF = 0.0; // distance path: (1 + m) / (1 - m).
     double shellBoundFactor = 0.0; // distance path: 1 + f^2.
 };
+
+PartitionPair MakePartitionPair(const Geometry& geometry,
+                                const PartitionScratch& scratch,
+                                std::size_t a,
+                                std::size_t b) {
+    const std::array<double, 3>& ca = geometry.atoms[a].position;
+    const std::array<double, 3>& cb = geometry.atoms[b].position;
+    const double dx = ca[0] - cb[0];
+    const double dy = ca[1] - cb[1];
+    const double dz = ca[2] - cb[2];
+    const double denominator = 4.0 * scratch.sqrtRadius[a] * scratch.sqrtRadius[b];
+
+    return {std::sqrt(dx * dx + dy * dy + dz * dz),
+            std::clamp((scratch.radius[b] - scratch.radius[a]) / denominator, -0.5, 0.5)};
+}
 
 Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, PartitionKind kind) {
     if (kind != PartitionKind::kRadiusSumSsf && kind != PartitionKind::kDistanceSsf)
@@ -89,8 +112,7 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
         }
 
         scratch.windowMargin *= 4.0;
-    }
-    else
+    } else
     {
         scratch.sqrtRadius.resize(atomCount);
 
@@ -106,21 +128,29 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
         // o(k) increases with k, so this covers both directed thresholds of
         // every pair: o_cd <= m and z_cd = o_dc <= m.
         double maxAbsK = 0.0;
+        scratch.nearestNeighbourDistance.assign(atomCount, std::numeric_limits<double>::infinity());
+
+        if (atomCount <= kPairTableAtoms)
+        {
+            scratch.pairs.resize(atomCount * atomCount);
+        }
 
         for (std::size_t a = 0; a < atomCount; ++a)
         {
             for (std::size_t b = a + 1; b < atomCount; ++b)
             {
-                const double denominator = 4.0 * scratch.sqrtRadius[a] * scratch.sqrtRadius[b];
-                double k = 0.0;
+                const PartitionPair pair = MakePartitionPair(geometry, scratch, a, b);
+                maxAbsK = std::max(maxAbsK, std::abs(pair.shift));
+                scratch.nearestNeighbourDistance[a] =
+                    std::min(scratch.nearestNeighbourDistance[a], pair.distance);
+                scratch.nearestNeighbourDistance[b] =
+                    std::min(scratch.nearestNeighbourDistance[b], pair.distance);
 
-                if (denominator > 0.0)
+                if (!scratch.pairs.empty())
                 {
-                    k = (scratch.radius[b] - scratch.radius[a]) / denominator;
+                    scratch.pairs[a * atomCount + b] = pair;
+                    scratch.pairs[b * atomCount + a] = {pair.distance, -pair.shift};
                 }
-
-                k = std::clamp(k, -0.5, 0.5);
-                maxAbsK = std::max(maxAbsK, std::abs(k));
             }
         }
 
@@ -129,24 +159,6 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
         scratch.localityM = 2.0 * sum / (1.0 + std::sqrt(discriminant));
         scratch.localityF = (1.0 + scratch.localityM) / (1.0 - scratch.localityM);
         scratch.shellBoundFactor = 1.0 + scratch.localityF * scratch.localityF;
-
-        scratch.nearestNeighbourDistance.assign(atomCount,
-                                                std::numeric_limits<double>::infinity());
-
-        for (std::size_t a = 0; a < atomCount; ++a)
-        {
-            for (std::size_t b = a + 1; b < atomCount; ++b)
-            {
-                const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
-                const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
-                const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
-                const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-                scratch.nearestNeighbourDistance[a] =
-                    std::min(scratch.nearestNeighbourDistance[a], distance);
-                scratch.nearestNeighbourDistance[b] =
-                    std::min(scratch.nearestNeighbourDistance[b], distance);
-            }
-        }
     }
 
     scratch.distance.resize(atomCount);
@@ -208,10 +220,7 @@ double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
     }
 
     const std::span<const std::size_t> window = scratch.window;
-    const std::vector<double>& radius = scratch.radius;
-    const std::vector<double>& sqrtRadius = scratch.sqrtRadius;
     std::vector<double>& distance = scratch.distance;
-    std::vector<double>& raw = scratch.raw;
 
     double nearest = std::numeric_limits<double>::infinity();
     std::size_t nearestAtom = 0;
@@ -224,7 +233,6 @@ double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
         const double dz = point[2] - center[2];
         const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
         distance[a] = r;
-        raw[a] = 0.0;
 
         if (r < nearest)
         {
@@ -244,48 +252,39 @@ double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
     }
 
     const double f = scratch.localityF;
-    double total = 0.0;
 
-    for (const std::size_t a : window)
-    {
+    // The switch of cell a against atom b.
+    const auto directedSwitch = [&](std::size_t a, std::size_t b) {
+        const PartitionPair pair = scratch.pairs.empty()
+                                       ? MakePartitionPair(geometry, scratch, a, b)
+                                       : scratch.pairs[a * atomCount + b];
+        const double mu = (distance[a] - distance[b]) / pair.distance;
+        return Switch(mu + pair.shift * (1.0 - mu * mu));
+    };
+
+    // The un-normalized weight of cell a.
+    const auto cellWeight = [&](std::size_t a) {
         const double ra = distance[a];
 
-        // A cell with r_a >= f r_nearest has a zero factor against the nearest atom.
-        if (ra >= f * nearest)
+        // A cell with r_a >= f r_nearest has a zero factor against the nearest
+        // atom. The nearest atom also ends most of the other cells, so it is
+        // tried before the product over the whole window.
+        if (ra >= f * nearest || (a != nearestAtom && directedSwitch(a, nearestAtom) == 0.0))
         {
-            continue;
+            return 0.0;
         }
 
         double weight = 1.0;
 
         for (const std::size_t b : window)
         {
-            if (b == a)
-            {
-                continue;
-            }
-
-            const double rb = distance[b];
-
             // r_b >= f r_a: the directed switch is exactly one, a constant factor.
-            if (rb >= f * ra)
+            if (b == a || distance[b] >= f * ra)
             {
                 continue;
             }
 
-            const std::array<double, 3>& ca = geometry.atoms[a].position;
-            const std::array<double, 3>& cb = geometry.atoms[b].position;
-            const double dx = ca[0] - cb[0];
-            const double dy = ca[1] - cb[1];
-            const double dz = ca[2] - cb[2];
-            const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
-            const double mu = pairDistance > 0.0 ? (ra - rb) / pairDistance : 0.0;
-            const double denominator = 4.0 * sqrtRadius[a] * sqrtRadius[b];
-            const double k = denominator > 0.0
-                                  ? std::clamp((radius[b] - radius[a]) / denominator, -0.5, 0.5)
-                                  : 0.0;
-            const double nu = mu + k * (1.0 - mu * mu);
-            weight *= Switch(nu);
+            weight *= directedSwitch(a, b);
 
             if (weight == 0.0)
             {
@@ -293,16 +292,24 @@ double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
             }
         }
 
-        raw[a] = weight;
-        total += weight;
-    }
+        return weight;
+    };
 
-    if (total > 0.0)
+    const double ownerWeight = cellWeight(owner);
+
+    if (ownerWeight == 0.0)
     {
-        return raw[owner] / total;
+        return 0.0;
     }
 
-    return raw[owner];
+    double total = 0.0;
+
+    for (const std::size_t a : window)
+    {
+        total += a == owner ? ownerWeight : cellWeight(a);
+    }
+
+    return ownerWeight / total;
 }
 
 // Becke fuzzy-cell partition weight (Becke, J. Chem. Phys. 88 (1988) 2547),
@@ -474,8 +481,52 @@ struct GridPoint {
     std::array<double, 3> position;
     double weight;
     std::size_t atom;
+    std::size_t multiplicity = 1;
     bool assigned = false;
 };
+
+// Gives the points to the partition function of the caller and drops those that the trim
+// drops.
+Result<void> ApplyPartitionFunction(const Geometry& geometry,
+                                    const GridParams& params,
+                                    std::vector<GridPoint>& points) {
+    std::vector<std::array<double, 3>> positions;
+    std::vector<std::size_t> owners;
+    std::vector<double> weights;
+    positions.reserve(points.size());
+    owners.reserve(points.size());
+    weights.reserve(points.size());
+
+    for (const GridPoint& point : points)
+    {
+        positions.push_back(point.position);
+        owners.push_back(point.atom);
+        weights.push_back(point.weight);
+    }
+
+    const Result<void> applied =
+        params.partitionFunction(geometry, params.partition, positions, owners, weights);
+
+    if (!applied)
+    {
+        return applied;
+    }
+
+    std::size_t kept = 0;
+
+    for (std::size_t i = 0; i < points.size(); ++i)
+    {
+        if (std::abs(weights[i]) >= params.trimWeight)
+        {
+            points[kept] = points[i];
+            points[kept].weight = weights[i] * static_cast<double>(points[i].multiplicity);
+            ++kept;
+        }
+    }
+
+    points.resize(kept);
+    return {};
+}
 
 } // namespace
 
@@ -593,8 +644,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    const std::vector<AtomQuadrature> perAtom(
-        geometry.atoms.size(), AtomQuadrature{&*radial, rule.points, rule.weights});
+    const std::vector<AtomQuadrature> perAtom(geometry.atoms.size(),
+                                              AtomQuadrature{&*radial, rule.points, rule.weights});
 
     GridBuildRecord record;
     record.atoms.resize(geometry.atoms.size());
@@ -621,8 +672,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(inputs.error());
     }
 
-    const Result<internal::ResolvedLevels> resolved =
-        internal::ResolveLevels(geometry, levels);
+    const Result<internal::ResolvedLevels> resolved = internal::ResolveLevels(geometry, levels);
 
     if (!resolved)
     {
@@ -636,8 +686,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(usedMap.error());
     }
 
-    const Result<void> mapInputs = internal::ValidateGridInputs(
-        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    const Result<void> mapInputs =
+        internal::ValidateGridInputs(geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
     if (!mapInputs)
     {
         return std::unexpected(mapInputs.error());
@@ -661,8 +711,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
             continue;
         }
         const GridLevelDefinition& level = resolved->catalog[i];
-        auto radial = RadialGrid::Create(level.radialPoints, params.alpha, params.radialExponent,
-                                         level.radialMap);
+        auto radial = RadialGrid::Create(
+            level.radialPoints, params.alpha, params.radialExponent, level.radialMap);
 
         if (!radial)
         {
@@ -686,8 +736,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
                 nodes[i][t] = angular->Point(t);
                 weights[i][t] = angular->Weight(t);
             }
-        }
-        else
+        } else
         {
             std::vector<std::size_t> sizes;
 
@@ -744,8 +793,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         {
             quadrature.nodes = nodes[index];
             quadrature.nodeWeights = weights[index];
-        }
-        else
+        } else
         {
             const std::optional<double> radius =
                 internal::BraggSlaterRadius(geometry.atoms[a].atomicNumber);
@@ -806,8 +854,7 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    const Result<internal::ResolvedLevels> resolved =
-        internal::ResolveLevels(geometry, levels);
+    const Result<internal::ResolvedLevels> resolved = internal::ResolveLevels(geometry, levels);
 
     if (!resolved)
     {
@@ -821,8 +868,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
         return std::unexpected(usedMap.error());
     }
 
-    const Result<void> mapInputs = internal::ValidateGridInputs(
-        geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
+    const Result<void> mapInputs =
+        internal::ValidateGridInputs(geometry, params, *usedMap == RadialMap::kMurrayHandyLaming);
     if (!mapInputs)
     {
         return std::unexpected(mapInputs.error());
@@ -855,7 +902,8 @@ Result<BlockGrid> BlockGrid::Create(const Geometry& geometry,
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
 
-        auto radial = RadialGrid::Create(resolved->catalog[i].radialPoints, params.alpha,
+        auto radial = RadialGrid::Create(resolved->catalog[i].radialPoints,
+                                         params.alpha,
                                          params.radialExponent,
                                          resolved->catalog[i].radialMap);
 
@@ -913,6 +961,26 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
     PartitionScratch& scratch = *partition;
     record.atoms.resize(geometry.atoms.size());
 
+    // A rule supplied by the caller is used as it is and never turned.
+    const Result<std::vector<internal::AtomSymmetry>> symmetry =
+        internal::ResolveSymmetry(geometry, params.symmetry, !record.usedCustomAngularRule);
+
+    if (!symmetry)
+    {
+        return std::unexpected(symmetry.error());
+    }
+
+    // The unique nodes of one angular rule, turned to the orientation of an atom.
+    struct ReducedRule {
+        const std::array<double, 3>* source = nullptr;
+        std::vector<internal::UniqueNode> unique;
+        std::vector<std::array<double, 3>> nodes;
+    };
+
+    const bool reduced = !params.symmetry.operations.empty();
+    const bool ownPartition = static_cast<bool>(params.partitionFunction);
+    record.symmetryOperations = std::max<std::size_t>(params.symmetry.operations.size(), 1);
+
     for (std::size_t a = 0; a < geometry.atoms.size(); ++a)
     {
         const AtomQuadrature& quadrature = perAtom[a];
@@ -922,6 +990,21 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         const bool pruned = quadrature.level != nullptr && !quadrature.level->pruning.empty();
         auto& histogram = record.atoms[a].shellHistogram;
         std::size_t rawProduct = 0;
+        const internal::AtomSymmetry& atomSymmetry = (*symmetry)[a];
+        std::vector<ReducedRule> rules;
+        record.atoms[a].equivalentAtoms = atomSymmetry.equivalentAtoms;
+
+        if (atomSymmetry.equivalentAtoms == 0)
+        {
+            // Equivalent atoms with different levels do not make a symmetric grid.
+            if (quadrature.level != perAtom[atomSymmetry.representative].level)
+            {
+                return std::unexpected(ErrorCode::kInvalidArgument);
+            }
+
+            record.atoms[a].rawProductPoints = 0;
+            continue;
+        }
 
         for (std::size_t r = 0; r < quadrature.radial->Size(); ++r)
         {
@@ -934,7 +1017,9 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
             if (pruned)
             {
                 const std::size_t count =
-                    internal::ShellAngularPoints(*quadrature.level, quadrature.atomicNumber, radius,
+                    internal::ShellAngularPoints(*quadrature.level,
+                                                 quadrature.atomicNumber,
+                                                 radius,
                                                  quadrature.braggSlaterRadius);
                 bool found = false;
 
@@ -955,7 +1040,53 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                 }
             }
 
-            rawProduct += shellNodes.size();
+            const ReducedRule* rule = nullptr;
+
+            if (reduced)
+            {
+                auto known = std::find_if(rules.begin(), rules.end(), [&](const ReducedRule& r) {
+                    return r.source == shellNodes.data();
+                });
+
+                if (known == rules.end())
+                {
+                    ReducedRule made;
+                    made.source = shellNodes.data();
+                    made.unique = internal::UniqueNodes(
+                        shellNodes, shellWeights, atomSymmetry.siteOperations);
+
+                    if (atomSymmetry.oriented)
+                    {
+                        const auto angular = AngularGrid::Create(shellNodes.size());
+
+                        if (!angular)
+                        {
+                            return std::unexpected(angular.error());
+                        }
+
+                        const AngularGrid turned = angular->Rotated(atomSymmetry.orientation);
+                        made.nodes.resize(turned.Size());
+
+                        for (std::size_t t = 0; t < turned.Size(); ++t)
+                        {
+                            made.nodes[t] = turned.Point(t);
+                        }
+                    }
+
+                    rules.push_back(std::move(made));
+                    known = rules.end() - 1;
+                }
+
+                rule = &*known;
+
+                if (atomSymmetry.oriented)
+                {
+                    shellNodes = rule->nodes;
+                }
+            }
+
+            const std::size_t shellCount = reduced ? rule->unique.size() : shellNodes.size();
+            rawProduct += shellCount;
             bool seen = false;
 
             for (std::pair<std::size_t, std::size_t>& entry : histogram)
@@ -975,29 +1106,57 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
 
             BuildShellWindow(geometry, a, radius, scratch, scratch.window);
 
-            for (std::size_t t = 0; t < shellNodes.size(); ++t)
+            for (std::size_t k = 0; k < shellCount; ++k)
             {
+                const std::size_t t = reduced ? rule->unique[k].index : k;
+                const std::size_t multiplicity =
+                    reduced ? rule->unique[k].multiplicity * atomSymmetry.equivalentAtoms : 1;
                 const std::array<double, 3>& node = shellNodes[t];
                 const std::array<double, 3> position = {center[0] + radius * node[0],
                                                         center[1] + radius * node[1],
                                                         center[2] + radius * node[2]};
-                const double weight = (radialWeight * shellWeights[t]) *
-                                      OwnerPartitionWeight(position, geometry, scratch, a);
+                const double nodeWeight = radialWeight * shellWeights[t];
+
+                if (ownPartition)
+                {
+                    kept.push_back({position, nodeWeight, a, multiplicity});
+                    continue;
+                }
+
+                const double weight =
+                    nodeWeight * OwnerPartitionWeight(position, geometry, scratch, a);
 
                 if (std::abs(weight) >= params.trimWeight)
                 {
-                    kept.push_back({position, weight, a, false});
+                    kept.push_back(
+                        {position, weight * static_cast<double>(multiplicity), a, multiplicity});
                     record.atoms[a].retainedPoints += 1;
                 }
             }
         }
 
-        std::sort(histogram.begin(), histogram.end(),
+        std::sort(histogram.begin(),
+                  histogram.end(),
                   [](const std::pair<std::size_t, std::size_t>& left,
                      const std::pair<std::size_t, std::size_t>& right) {
                       return left.first < right.first;
                   });
         record.atoms[a].rawProductPoints = rawProduct;
+    }
+
+    if (ownPartition)
+    {
+        const Result<void> applied = ApplyPartitionFunction(geometry, params, kept);
+
+        if (!applied)
+        {
+            return std::unexpected(applied.error());
+        }
+
+        for (const GridPoint& point : kept)
+        {
+            record.atoms[point.atom].retainedPoints += 1;
+        }
     }
 
     std::vector<Block> blocks;
@@ -1032,6 +1191,11 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         block.points.push_back(kept[seed].position);
         block.weights.push_back(kept[seed].weight);
         block.atomIndex.push_back(kept[seed].atom);
+
+        if (reduced)
+        {
+            block.multiplicity.push_back(kept[seed].multiplicity);
+        }
 
         while (block.points.size() < params.blockTarget && remaining > 0)
         {
@@ -1081,10 +1245,20 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
             block.points.push_back(chosen.position);
             block.weights.push_back(chosen.weight);
             block.atomIndex.push_back(chosen.atom);
+
+            if (reduced)
+            {
+                block.multiplicity.push_back(chosen.multiplicity);
+            }
         }
 
         block.pointCount = block.points.size();
         blocks.push_back(std::move(block));
+    }
+
+    if (blocks.empty())
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
     record.blockCount = blocks.size();
@@ -1103,9 +1277,7 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
     return BlockGrid(std::move(blocks), count, std::move(record));
 }
 
-BlockGrid::BlockGrid(std::vector<Block> blocks,
-                     std::size_t totalPoints,
-                     GridBuildRecord record) :
+BlockGrid::BlockGrid(std::vector<Block> blocks, std::size_t totalPoints, GridBuildRecord record) :
     _blocks(std::move(blocks)), _totalPoints(totalPoints), _record(std::move(record)) {}
 
 Result<BlockGrid> BlockGrid::CreateFromBlocks(std::vector<Block> blocks) {
@@ -1119,7 +1291,10 @@ Result<BlockGrid> BlockGrid::CreateFromBlocks(std::vector<Block> blocks) {
     for (const Block& block : blocks)
     {
         if (block.pointCount == 0 || block.points.size() != block.pointCount ||
-            block.weights.size() != block.pointCount || block.atomIndex.size() != block.pointCount)
+            block.weights.size() != block.pointCount ||
+            block.atomIndex.size() != block.pointCount ||
+            (!block.multiplicity.empty() && block.multiplicity.size() != block.pointCount) ||
+            std::count(block.multiplicity.begin(), block.multiplicity.end(), 0u) != 0)
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
@@ -1144,6 +1319,7 @@ Result<BlockGrid> BlockGrid::CreateFromBlocks(std::vector<Block> blocks) {
     }
 
     GridBuildRecord record;
+    record.imported = true;
     record.blockCount = blocks.size();
     record.totalRawPoints = total;
     record.totalRetainedPoints = total;
