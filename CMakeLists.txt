@@ -331,15 +331,17 @@ function(excgrid_set_fp_contract_off target)
     # value contains them, with a warning in every consumer configure.  The
     # mechanism behind the state is the option beside it and the build record.
     if(MSVC)
-        target_compile_options(${target} PRIVATE /fp:precise)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/fp:precise>)
         target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        target_compile_options(${target} PRIVATE -ffp-contract=off)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
         target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     endif()
 endfunction()
 
+excgrid_set_fp_contract_off(excgrid-grid)
 excgrid_set_fp_contract_off(excgrid-xc)
+excgrid_set_fp_contract_off(excgrid-xc-device)
 excgrid_set_fp_contract_off(excgrid-dispersion)
 
 add_library(excgrid INTERFACE)
@@ -403,28 +405,33 @@ if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-kernel-probe tools/kernel_probe.cpp)
     target_link_libraries(excgrid-kernel-probe PRIVATE excgrid)
     target_compile_features(excgrid-kernel-probe PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-kernel-probe)
 
     add_executable(excgrid-grid-budget tools/grid_budget_probe.cpp)
     target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
     target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-grid-budget)
 
     add_executable(excgrid-xc-remainder-probe tools/xc_remainder_probe.cpp)
     target_link_libraries(excgrid-xc-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-remainder-probe PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-xc-remainder-probe)
 
     add_executable(excgrid-xc-spin-remainder-probe tools/xc_spin_remainder_probe.cpp)
     target_link_libraries(excgrid-xc-spin-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-spin-remainder-probe PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-xc-spin-remainder-probe)
 
     add_executable(excgrid-dispersion-counts tools/dispersion_operation_counts.cpp)
     target_link_libraries(excgrid-dispersion-counts PRIVATE excgrid)
     target_compile_features(excgrid-dispersion-counts PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-dispersion-counts)
 
     # The D4 convention-variant energies driver behind the 0.26.1 record.
     add_executable(excgrid-d4-variant-energies tools/d4_variant_energies.cpp)
     target_link_libraries(excgrid-d4-variant-energies PRIVATE excgrid)
     target_compile_features(excgrid-d4-variant-energies PRIVATE cxx_std_23)
-    excgrid_set_fp_contract_off(excgrid-dispersion-counts)
+    excgrid_set_fp_contract_off(excgrid-d4-variant-energies)
 
 endif()
 
@@ -443,6 +450,7 @@ if (EXCGRID_BUILD_MEASURE)
         add_executable(excgrid-device-speed measure/device_speed.cpp)
         target_include_directories(excgrid-device-speed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
         target_link_libraries(excgrid-device-speed PRIVATE excgrid excgrid-xc-device CUDA::cudart)
+        excgrid_set_fp_contract_off(excgrid-device-speed)
     endif()
 endif()
 
