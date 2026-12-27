@@ -18,14 +18,24 @@ constexpr mpfr_prec_t kPrecision = 128;
 
 class MpfrValue {
 public:
-    MpfrValue() noexcept { mpfr_init2(value_, kPrecision); }
-    ~MpfrValue() noexcept { mpfr_clear(value_); }
+    MpfrValue() noexcept {
+        mpfr_init2(value_, kPrecision);
+    }
+
+    ~MpfrValue() noexcept {
+        mpfr_clear(value_);
+    }
 
     MpfrValue(const MpfrValue&) = delete;
     MpfrValue& operator=(const MpfrValue&) = delete;
 
-    [[nodiscard]] mpfr_ptr Get() noexcept { return value_; }
-    [[nodiscard]] mpfr_srcptr Get() const noexcept { return value_; }
+    [[nodiscard]] mpfr_ptr Get() noexcept {
+        return value_;
+    }
+
+    [[nodiscard]] mpfr_srcptr Get() const noexcept {
+        return value_;
+    }
 
 private:
     mpfr_t value_{};
@@ -54,7 +64,8 @@ template <class Function>
     mpfr_set_d(highInput.Get(), upper, MPFR_RNDN);
     function(lowOutput.Get(), lowInput.Get(), MPFR_RNDD);
     function(highOutput.Get(), highInput.Get(), MPFR_RNDU);
-    return Interval(mpfr_get_d(lowOutput.Get(), MPFR_RNDD), mpfr_get_d(highOutput.Get(), MPFR_RNDU));
+    return Interval(mpfr_get_d(lowOutput.Get(), MPFR_RNDD),
+                    mpfr_get_d(highOutput.Get(), MPFR_RNDU));
 }
 
 [[nodiscard]] Interval PowerCorner(double base, double exponent) noexcept {
@@ -79,12 +90,15 @@ template <class Function>
     mpfr_set_d(exponentValue.Get(), exponent, MPFR_RNDN);
     mpfr_pow(lowOutput.Get(), baseValue.Get(), exponentValue.Get(), MPFR_RNDD);
     mpfr_pow(highOutput.Get(), baseValue.Get(), exponentValue.Get(), MPFR_RNDU);
-    return Interval(mpfr_get_d(lowOutput.Get(), MPFR_RNDD), mpfr_get_d(highOutput.Get(), MPFR_RNDU));
+    return Interval(mpfr_get_d(lowOutput.Get(), MPFR_RNDD),
+                    mpfr_get_d(highOutput.Get(), MPFR_RNDU));
 }
 
 } // namespace
 
-bool Available() noexcept { return true; }
+bool Available() noexcept {
+    return true;
+}
 
 std::string_view Version() noexcept {
     static const std::string version = [] {
@@ -93,7 +107,9 @@ std::string_view Version() noexcept {
     return version;
 }
 
-Interval Exp(double lower, double upper) noexcept { return MapMonotone(lower, upper, mpfr_exp); }
+Interval Exp(double lower, double upper) noexcept {
+    return MapMonotone(lower, upper, mpfr_exp);
+}
 
 Interval Log(double lower, double upper) noexcept {
     if (!(lower > 0.0))

@@ -25,7 +25,9 @@ namespace directed_mpfr {
 [[nodiscard]] Interval Expm1(double lower, double upper) noexcept;
 [[nodiscard]] Interval Atan(double lower, double upper) noexcept;
 [[nodiscard]] Interval Sqrt(double lower, double upper) noexcept;
-[[nodiscard]] Interval Pow(double baseLow, double baseHigh, double exponentLow,
+[[nodiscard]] Interval Pow(double baseLow,
+                           double baseHigh,
+                           double exponentLow,
                            double exponentHigh) noexcept;
 
 } // namespace directed_mpfr
@@ -38,7 +40,9 @@ struct CertifiedInterval {
     double hi = 0.0;
 
     constexpr CertifiedInterval() noexcept = default;
+
     constexpr CertifiedInterval(double value) noexcept : lo(value), hi(value) {}
+
     constexpr CertifiedInterval(double lower, double upper) noexcept : lo(lower), hi(upper) {}
 
     [[nodiscard]] static constexpr CertifiedInterval Point(double value) noexcept {
@@ -49,7 +53,10 @@ struct CertifiedInterval {
         return std::isfinite(lo) && std::isfinite(hi);
     }
 
-    [[nodiscard]] constexpr double Mid() const noexcept { return 0.5 * (lo + hi); }
+    [[nodiscard]] constexpr double Mid() const noexcept {
+        return 0.5 * (lo + hi);
+    }
+
     [[nodiscard]] constexpr double Magnitude() const noexcept {
         return std::max(std::abs(lo), std::abs(hi));
     }
@@ -115,9 +122,9 @@ struct CertifiedInterval {
             const double magnitude = std::max(-a.lo, a.hi);
             if (!(magnitude > 0.0) || !std::isfinite(magnitude))
             {
-                return CertifiedInterval(
-                    magnitude > 0.0 ? 0.0 : std::numeric_limits<double>::infinity(),
-                    std::numeric_limits<double>::infinity());
+                return CertifiedInterval(magnitude > 0.0 ? 0.0
+                                                         : std::numeric_limits<double>::infinity(),
+                                         std::numeric_limits<double>::infinity());
             }
             const CertifiedInterval upperPower =
                 PowInt(CertifiedInterval(magnitude, magnitude), positive);
@@ -181,7 +188,8 @@ struct CertifiedInterval {
     return EncloseRealPowerCertified(a, exponent, exponent);
 }
 
-[[nodiscard]] inline CertifiedInterval powr(const CertifiedInterval& value, int numerator,
+[[nodiscard]] inline CertifiedInterval powr(const CertifiedInterval& value,
+                                            int numerator,
                                             int denominator) noexcept {
     if (denominator == 0)
     {
@@ -254,14 +262,15 @@ struct CertifiedInterval {
 
 /// Traits of the directed MPFR CertifiedInterval coefficient type.
 /// \ingroup excgrid-kernel
-template <>
-struct Taylor2IntervalTraits<CertifiedInterval> {
+template <> struct Taylor2IntervalTraits<CertifiedInterval> {
     static constexpr bool kIsInterval = true; ///< Interval-valued coefficient type.
+
     /// \param value Argument interval.
     /// \returns Whether value has a strictly positive lower endpoint.
     [[nodiscard]] static inline bool IsPositive(const CertifiedInterval& value) noexcept {
         return value.lo > 0.0;
     }
+
     /// Enclose x^t over the base and exponent rectangle with MPFR directed rounding.
     /// \param base Base interval.
     /// \param exponentLow Lower exponent endpoint.
