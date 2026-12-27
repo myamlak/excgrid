@@ -194,4 +194,26 @@ struct XcEvaluationBounds {
 [[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBounds> XcPointEvaluationBounds(
     std::string_view functional, double rho, double sigma) noexcept;
 
+/// Box-form name for XcEvaluationBounds: the same six enclosures, evaluated
+/// over a nonzero-width input box rather than at a point.
+/// \ingroup excgrid-kernel
+using XcEvaluationBoxBounds = XcEvaluationBounds;
+
+/// Box evaluation bounds over an input box in (rho, sigma).
+/// Both intervals must be finite and ordered, with rho.lo > 0 and
+/// sigma.lo >= 0; a box reaching or crossing zero density, a negative sigma
+/// or a non-finite result returns kInvalidArgument.  The six returned
+/// intervals enclose the energy density, its first derivatives and its second
+/// derivatives throughout every point of the input box, using the same
+/// outward-rounded interval programs and shipped closed-shell names as
+/// XcPointEvaluationBounds; other known registry names return kUnsupported
+/// and unknown names kUnknownFunctional.
+/// \param functional The shipped closed-shell functional name.
+/// \param rho The closed-shell density interval (strictly positive).
+/// \param sigma The |grad rho|^2 interval (non-negative).
+/// \returns The six finite box enclosures, or a named refusal.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
+    std::string_view functional, numeric::Interval rho, numeric::Interval sigma) noexcept;
+
 } // namespace excgrid

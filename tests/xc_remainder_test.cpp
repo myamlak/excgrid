@@ -31,6 +31,7 @@ using excgrid::ErrorCode;
 using excgrid::RemainderBound;
 using excgrid::RemainderBoundOptions;
 using excgrid::RemainderDirection;
+using excgrid::XcEvaluationBoundsBox;
 using excgrid::XcIntervalTierVersion;
 using excgrid::XcPointEvaluationBounds;
 using excgrid::XcRemainderLowerBound;
@@ -1790,6 +1791,141 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
               ErrorCode::kInvalidArgument);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(),
               ErrorCode::kInvalidArgument);
+}
+
+TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
+    const std::array<std::string_view, 9> names = {
+        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    const Interval rhoBox(0.3695, 0.3705);
+    const Interval sigmaBox(0.519, 0.521);
+    const Interval smallRhoBox(0.3699, 0.3701);
+    const Interval smallSigmaBox(0.5199, 0.5201);
+    const auto slotsOf = [](const auto& bounds) {
+        return std::array<Interval, 6>{bounds.energyDensity, bounds.vRho, bounds.vSigma,
+                                       bounds.fRhoRho, bounds.fRhoSigma,
+                                       bounds.fSigmaSigma};
+    };
+
+    for (const std::string_view name : names)
+    {
+        const auto box = XcEvaluationBoundsBox(name, rhoBox, sigmaBox);
+        ASSERT_TRUE(box.has_value()) << name;
+        const auto boxSlots = slotsOf(*box);
+        for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+        {
+            EXPECT_TRUE(boxSlots[slot].IsFinite()) << name << " slot " << slot;
+            EXPECT_LE(boxSlots[slot].lo, boxSlots[slot].hi) << name << " slot " << slot;
+        }
+
+        const auto point = XcPointEvaluationBounds(name, 0.37, 0.52);
+        ASSERT_TRUE(point.has_value()) << name;
+        const auto pointSlots = slotsOf(*point);
+        const auto pointBox =
+            XcEvaluationBoundsBox(name, Interval::Point(0.37), Interval::Point(0.52));
+        ASSERT_TRUE(pointBox.has_value()) << name;
+        const auto pointBoxSlots = slotsOf(*pointBox);
+        for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+        {
+            EXPECT_EQ(pointBoxSlots[slot].lo, pointSlots[slot].lo)
+                << name << " slot " << slot;
+            EXPECT_EQ(pointBoxSlots[slot].hi, pointSlots[slot].hi)
+                << name << " slot " << slot;
+        }
+
+        // Every point evaluation in the box is enclosed slot by slot.
+        for (const double rho : {0.3695, 0.37, 0.3705})
+        {
+            for (const double sigma : {0.519, 0.52, 0.521})
+            {
+                const auto sample = XcPointEvaluationBounds(name, rho, sigma);
+                ASSERT_TRUE(sample.has_value()) << name << " at " << rho << "," << sigma;
+                const auto sampleSlots = slotsOf(*sample);
+                for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+                {
+                    EXPECT_LE(boxSlots[slot].lo, sampleSlots[slot].lo)
+                        << name << " slot " << slot;
+                    EXPECT_GE(boxSlots[slot].hi, sampleSlots[slot].hi)
+                        << name << " slot " << slot;
+                }
+            }
+        }
+
+        // An independent long-double value at the box midpoint is enclosed.
+        std::array<long double, 6> reference{};
+        if (IndependentPointSlots(name, 0.37L, 0.52L, reference))
+        {
+            for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+            {
+                const long double scale = std::max(1.0L, std::abs(reference[slot]));
+                const long double tol = 1e-12L * scale;
+                EXPECT_LE(static_cast<long double>(boxSlots[slot].lo), reference[slot] + tol)
+                    << name << " slot " << slot;
+                EXPECT_GE(static_cast<long double>(boxSlots[slot].hi), reference[slot] - tol)
+                    << name << " slot " << slot;
+            }
+        }
+
+        // Nested boxes remain nested slot by slot.
+        const auto smallBox = XcEvaluationBoundsBox(name, smallRhoBox, smallSigmaBox);
+        ASSERT_TRUE(smallBox.has_value()) << name;
+        const auto smallSlots = slotsOf(*smallBox);
+        for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+        {
+            EXPECT_GE(smallSlots[slot].lo, boxSlots[slot].lo)
+                << name << " slot " << slot;
+            EXPECT_LE(smallSlots[slot].hi, boxSlots[slot].hi)
+                << name << " slot " << slot;
+        }
+    }
+
+    // An fp32-style midpoint-radius box around a cast value is enclosed.
+    const float rhoF = 0.37f;
+    const float sigmaF = 0.52f;
+    const double rhoMid = static_cast<double>(rhoF);
+    const double sigmaMid = static_cast<double>(sigmaF);
+    const double rhoRadius = std::max(std::abs(rhoMid) * std::ldexp(1.0, -24),
+                                      static_cast<double>(std::numeric_limits<float>::denorm_min()));
+    const double sigmaRadius = std::max(std::abs(sigmaMid) * std::ldexp(1.0, -24),
+                                        static_cast<double>(std::numeric_limits<float>::denorm_min()));
+    const auto fp32Box = XcEvaluationBoundsBox(
+        "pbe", Interval(rhoMid - rhoRadius, rhoMid + rhoRadius),
+        Interval(sigmaMid - sigmaRadius, sigmaMid + sigmaRadius));
+    ASSERT_TRUE(fp32Box.has_value());
+    const auto fp32Slots = slotsOf(*fp32Box);
+    const auto midpoint = XcPointEvaluationBounds("pbe", rhoMid, sigmaMid);
+    ASSERT_TRUE(midpoint.has_value());
+    const auto midpointSlots = slotsOf(*midpoint);
+    for (std::size_t slot = 0; slot < fp32Slots.size(); ++slot)
+    {
+        EXPECT_LE(fp32Slots[slot].lo, midpointSlots[slot].lo) << "slot " << slot;
+        EXPECT_GE(fp32Slots[slot].hi, midpointSlots[slot].hi) << "slot " << slot;
+    }
+}
+
+TEST(XcEvaluationBounds, BoxRejectsMalformedDomainsAndNames) {
+    const Interval rho(0.37, 0.38);
+    const Interval sigma(0.5, 0.52);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+
+    const auto expectInvalid = [](std::string_view name, Interval r, Interval s) {
+        EXPECT_EQ(XcEvaluationBoundsBox(name, r, s).error(), ErrorCode::kInvalidArgument);
+    };
+    expectInvalid("pbe", Interval(0.38, 0.37), sigma);
+    expectInvalid("pbe", rho, Interval(0.52, 0.5));
+    expectInvalid("pbe", Interval(0.0, 0.1), sigma);
+    expectInvalid("pbe", Interval(-0.1, 0.1), sigma);
+    expectInvalid("pbe", rho, Interval(-0.1, 0.1));
+    expectInvalid("pbe", Interval(nan, 0.4), sigma);
+    expectInvalid("pbe", Interval(0.3, inf), sigma);
+    expectInvalid("pbe", rho, Interval(-inf, 0.5));
+    expectInvalid("pbe", Interval(nan, nan), Interval(nan, nan));
+    expectInvalid("pbe", Interval(1e200, 1e201), Interval(0.0, 0.0));
+
+    EXPECT_TRUE(XcEvaluationBoundsBox("slater", rho, Interval(0.0, 0.0)).has_value());
+    EXPECT_EQ(XcEvaluationBoundsBox("b3lyp", rho, sigma).error(), ErrorCode::kUnsupported);
+    EXPECT_EQ(XcEvaluationBoundsBox("nope", rho, sigma).error(),
+              ErrorCode::kUnknownFunctional);
 }
 
 } // namespace

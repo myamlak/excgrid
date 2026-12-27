@@ -610,6 +610,9 @@ namespace excgrid {
     };
     Result<XcEvaluationBounds> XcPointEvaluationBounds(
         std::string_view functional, double rho, double sigma);
+    using XcEvaluationBoxBounds = XcEvaluationBounds;
+    Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
+        std::string_view functional, numeric::Interval rho, numeric::Interval sigma);
 }
 ```
 
@@ -652,7 +655,17 @@ returns `kInvalidArgument`).  It evaluates the same generated program over a
 zero-width input point box and returns outward-rounded enclosures of the energy
 density, its first derivatives and its second derivatives; each result interval
 has a small nonzero width that bounds the pointwise evaluation error, and a
-non-finite point evaluation returns `kInvalidArgument`. The legacy centred
+non-finite point evaluation returns `kInvalidArgument`.  `XcEvaluationBoundsBox`
+applies the same six-slot enclosure to a nonzero-width input box: `rho` and
+`sigma` must be finite ordered intervals with `rho.lo > 0` and `sigma.lo >= 0`;
+each returned interval encloses the corresponding energy or derivative over
+every point of the box using the same generated programs and supported names,
+and a zero-width box gives the same result as `XcPointEvaluationBounds`.  A
+reversed, domain-crossing or non-finite input or result returns
+`kInvalidArgument`; unknown and unsupported names return `kUnknownFunctional`
+and `kUnsupported`.  The box evaluator bounds the functional only; certified
+AO/density input boxes and overlap/transform enclosures remain the consumer's
+responsibility. The legacy centred
 method
 (`method = 0`) returns non-certified comparison values regardless of route,
 including its fallback route. The default path-jet route evaluates the scalar path

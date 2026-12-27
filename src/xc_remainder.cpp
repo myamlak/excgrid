@@ -978,11 +978,11 @@ template <ProgramKind K, int N>
 }
 
 template <ProgramKind K>
-[[nodiscard]] Result<XcEvaluationBounds> PointEvaluationBounds(double rho,
-                                                              double sigma) noexcept {
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsOnBox(const Interval& rho,
+                                                              const Interval& sigma) noexcept {
     using T = Taylor2<Interval, 2>;
-    const T rhoPoint = T::Variable(Interval::Point(rho), 0);
-    const T sigmaPoint = T::Variable(Interval::Point(sigma), 1);
+    const T rhoPoint = T::Variable(rho, 0);
+    const T sigmaPoint = T::Variable(sigma, 1);
     const PointDerivatives point = ExtractPoint(Program<K>::Evaluate(rhoPoint, sigmaPoint));
     const XcEvaluationBounds out{
         point.e0, point.er, point.es, point.err, point.ers, point.ess};
@@ -993,6 +993,31 @@ template <ProgramKind K>
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
     return out;
+}
+
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatch(
+    ProgramKind kind, const Interval& rho, const Interval& sigma) noexcept {
+    switch (kind)
+    {
+    case ProgramKind::kPbe:
+        return EvaluationBoundsOnBox<ProgramKind::kPbe>(rho, sigma);
+    case ProgramKind::kPbeX:
+        return EvaluationBoundsOnBox<ProgramKind::kPbeX>(rho, sigma);
+    case ProgramKind::kPbeC:
+        return EvaluationBoundsOnBox<ProgramKind::kPbeC>(rho, sigma);
+    case ProgramKind::kSlater:
+        return EvaluationBoundsOnBox<ProgramKind::kSlater>(rho, sigma);
+    case ProgramKind::kVwn5:
+        return EvaluationBoundsOnBox<ProgramKind::kVwn5>(rho, sigma);
+    case ProgramKind::kVwn3:
+        return EvaluationBoundsOnBox<ProgramKind::kVwn3>(rho, sigma);
+    case ProgramKind::kPw92:
+        return EvaluationBoundsOnBox<ProgramKind::kPw92>(rho, sigma);
+    case ProgramKind::kSvwn:
+        return EvaluationBoundsOnBox<ProgramKind::kSvwn>(rho, sigma);
+    default:
+        return EvaluationBoundsOnBox<ProgramKind::kSpw92>(rho, sigma);
+    }
 }
 
 } // namespace
@@ -1073,27 +1098,27 @@ Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, 
         }
         return std::unexpected(ErrorCode::kUnsupported);
     }
-    switch (kind)
+    return EvaluationBoundsDispatch(kind, Interval::Point(rho), Interval::Point(sigma));
+}
+
+Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(std::string_view functional,
+                                                    numeric::Interval rho,
+                                                    numeric::Interval sigma) noexcept {
+    if (!rho.IsFinite() || !sigma.IsFinite() || !(rho.lo <= rho.hi) ||
+        !(sigma.lo <= sigma.hi) || !(rho.lo > 0.0) || !(sigma.lo >= 0.0))
     {
-    case ProgramKind::kPbe:
-        return PointEvaluationBounds<ProgramKind::kPbe>(rho, sigma);
-    case ProgramKind::kPbeX:
-        return PointEvaluationBounds<ProgramKind::kPbeX>(rho, sigma);
-    case ProgramKind::kPbeC:
-        return PointEvaluationBounds<ProgramKind::kPbeC>(rho, sigma);
-    case ProgramKind::kSlater:
-        return PointEvaluationBounds<ProgramKind::kSlater>(rho, sigma);
-    case ProgramKind::kVwn5:
-        return PointEvaluationBounds<ProgramKind::kVwn5>(rho, sigma);
-    case ProgramKind::kVwn3:
-        return PointEvaluationBounds<ProgramKind::kVwn3>(rho, sigma);
-    case ProgramKind::kPw92:
-        return PointEvaluationBounds<ProgramKind::kPw92>(rho, sigma);
-    case ProgramKind::kSvwn:
-        return PointEvaluationBounds<ProgramKind::kSvwn>(rho, sigma);
-    default:
-        return PointEvaluationBounds<ProgramKind::kSpw92>(rho, sigma);
+        return std::unexpected(ErrorCode::kInvalidArgument);
     }
+    ProgramKind kind = ProgramKind::kPbe;
+    if (!ProgramFor(functional, kind))
+    {
+        if (!KnownFunctional(functional))
+        {
+            return std::unexpected(ErrorCode::kUnknownFunctional);
+        }
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+    return EvaluationBoundsDispatch(kind, rho, sigma);
 }
 
 } // namespace excgrid
