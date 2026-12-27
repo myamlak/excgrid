@@ -19,6 +19,7 @@ enum class ErrorCode {
     kMissingBraggSlaterRadius, ///< An atom's Z has no tabulated Bragg-Slater radius: refused,
                                ///< never a silent 1.0 A fallback.
     kUnknownFunctional, ///< The functional name is not in the registry.
+    kNumericalFailure, ///< A generated numerical object is non-finite or outside its positive domain.
 };
 
 /// The library's result type.

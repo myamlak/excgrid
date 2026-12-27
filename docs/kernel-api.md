@@ -496,6 +496,20 @@ custom rule on a used pruned level (pruning is Lebedev-only), and
 table — there is no silent 1.0 A fallback, and the derivative provider refuses
 the same geometries.
 
+All grid `Create` overloads and both `CreateGridDerivativeProvider` factories
+first validate the common inputs: a non-empty geometry with finite nuclear
+coordinates and atomic numbers in 1..118, a finite non-negative
+`GridParams::trimWeight`, a positive `GridParams::blockTarget` and a supported
+`GridParams::partition`.  Invalid inputs return `kInvalidArgument` before any
+quadrature is allocated.  MHL-only inputs (`alpha`, `radialExponent` and
+`radialPoints`) are checked only when at least one assigned radial grid uses
+the MHL map; unassigned catalog levels are not built, so an all-M4 assignment
+with otherwise unused MHL parameters remains valid.  `RadialGrid::Create`
+requires a finite positive MHL `alpha` and a positive exponent and returns
+`kNumericalFailure` when finite inputs nevertheless generate a non-finite or
+non-positive node or weight.  The unit-scale M4 map ignores `alpha` and
+`exponent`.
+
 `CreateGridDerivativeProvider(geometry, params, levels, order)` builds the
 derivative provider for a levelled grid, including a pruned level: each point's
 radial index comes from its distance, the shell's angular size from `r/R_BS(Z)`

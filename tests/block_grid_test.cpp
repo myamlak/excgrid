@@ -1,8 +1,12 @@
 
 #include "excgrid/grid.hpp"
+#include "excgrid/grid_derivatives.hpp"
 
+#include <array>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <limits>
+#include <vector>
 
 namespace {
 
@@ -134,6 +138,158 @@ TEST(BlockGridTest, SpatialCompactness) {
 
     EXPECT_GT(grid->TotalPointCount(), 0);
     EXPECT_LT(maxBlockDiameter, 0.6 * extent);
+}
+
+TEST(BlockGridTest, RejectsInvalidInputsAcrossAllBuildAndProviderOverloads) {
+    using excgrid::BlockGrid;
+    using excgrid::DerivativeOrder;
+    using excgrid::ErrorCode;
+    using excgrid::Geometry;
+    using excgrid::GridLevelSet;
+    using excgrid::GridParams;
+
+    Geometry one;
+    one.atoms.push_back({1, {0.0, 0.0, 0.0}});
+    Geometry linear;
+    linear.atoms.push_back({1, {0.0, 0.0, -0.7}});
+    linear.atoms.push_back({1, {0.0, 0.0, 0.7}});
+
+    GridParams valid;
+    valid.radialPoints = 8;
+    valid.angularPoints = 14;
+    valid.alpha = 0.5;
+    valid.trimWeight = 0.0;
+    valid.blockTarget = 64;
+
+    const auto angular = excgrid::AngularGrid::Create(14);
+    ASSERT_TRUE(angular.has_value());
+    std::vector<std::array<double, 3>> rulePoints(angular->Size());
+    std::vector<double> ruleWeights(angular->Size());
+    for (std::size_t i = 0; i < angular->Size(); ++i)
+    {
+        rulePoints[i] = angular->Point(i);
+        ruleWeights[i] = angular->Weight(i);
+    }
+    const excgrid::AngularRuleView rule{rulePoints, ruleWeights};
+
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
+        {2, 8, 14, "small"}};
+    const std::array<excgrid::AtomGridLevel, 1> oneAssignments = {{{0, 2}}};
+    const GridLevelSet oneLevels{definitions, oneAssignments};
+    const std::array<excgrid::AtomGridLevel, 2> linearAssignments = {{{0, 2}, {1, 2}}};
+    const GridLevelSet linearLevels{definitions, linearAssignments};
+
+    const auto expectValid = [&](const Geometry& geometry, const GridLevelSet& levels) {
+        EXPECT_TRUE(BlockGrid::Create(geometry, valid).has_value());
+        EXPECT_TRUE(BlockGrid::Create(geometry, valid, rule).has_value());
+        EXPECT_TRUE(BlockGrid::Create(geometry, valid, levels).has_value());
+        EXPECT_TRUE(BlockGrid::Create(geometry, valid, rule, levels).has_value());
+        EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(geometry, valid,
+                                                          DerivativeOrder::kFirst)
+                        .has_value());
+        EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(geometry, valid, levels,
+                                                          DerivativeOrder::kFirst)
+                        .has_value());
+    };
+    expectValid(one, oneLevels);
+    expectValid(linear, linearLevels);
+
+    const auto expectRefused = [&](const Geometry& geometry, const GridParams& params,
+                                   const GridLevelSet& levels) {
+        EXPECT_EQ(BlockGrid::Create(geometry, params).error(), ErrorCode::kInvalidArgument);
+        EXPECT_EQ(BlockGrid::Create(geometry, params, rule).error(),
+                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(BlockGrid::Create(geometry, params, levels).error(),
+                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(BlockGrid::Create(geometry, params, rule, levels).error(),
+                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst)
+                      .error(),
+                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(excgrid::CreateGridDerivativeProvider(geometry, params, levels,
+                                                        DerivativeOrder::kFirst)
+                      .error(),
+                  ErrorCode::kInvalidArgument);
+    };
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    for (const double trim : {nan, inf, -inf, -1.0})
+    {
+        GridParams bad = valid;
+        bad.trimWeight = trim;
+        expectRefused(one, bad, oneLevels);
+    }
+    {
+        GridParams bad = valid;
+        bad.blockTarget = 0;
+        expectRefused(one, bad, oneLevels);
+    }
+    {
+        GridParams bad = valid;
+        bad.partition = static_cast<excgrid::PartitionKind>(7);
+        expectRefused(one, bad, oneLevels);
+    }
+    {
+        GridParams bad = valid;
+        bad.alpha = 0.0;
+        expectRefused(one, bad, oneLevels);
+    }
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+        for (const double coordinate : {nan, inf, -inf})
+        {
+            Geometry bad = one;
+            bad.atoms[0].position[axis] = coordinate;
+            expectRefused(bad, valid, oneLevels);
+        }
+    }
+    for (const int atomicNumber : {0, -1, 119})
+    {
+        Geometry bad = one;
+        bad.atoms[0].atomicNumber = atomicNumber;
+        expectRefused(bad, valid, oneLevels);
+    }
+    expectRefused(Geometry{}, valid, GridLevelSet{});
+}
+
+TEST(BlockGridTest, AllM4LevelSetIgnoresUnusedMhlParameters) {
+    using excgrid::BlockGrid;
+    using excgrid::DerivativeOrder;
+    using excgrid::ErrorCode;
+    using excgrid::Geometry;
+    using excgrid::GridLevelSet;
+    using excgrid::GridParams;
+
+    Geometry one;
+    one.atoms.push_back({1, {0.0, 0.0, 0.0}});
+
+    GridParams badMhl;
+    badMhl.radialPoints = 8;
+    badMhl.angularPoints = 14;
+    badMhl.alpha = std::numeric_limits<double>::quiet_NaN();
+    badMhl.radialExponent = 0;
+    badMhl.trimWeight = 0.0;
+    badMhl.blockTarget = 64;
+
+    const std::array<excgrid::GridLevelDefinition, 1> m4Definitions = {
+        {2, 8, 14, "m4", {}, excgrid::RadialMap::kTreutlerAhlrichsM4}};
+    const std::array<excgrid::AtomGridLevel, 1> assignments = {{{0, 2}}};
+    const GridLevelSet m4Levels{m4Definitions, assignments};
+    EXPECT_TRUE(BlockGrid::Create(one, badMhl, m4Levels).has_value());
+    EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(one, badMhl, m4Levels,
+                                                      DerivativeOrder::kFirst)
+                    .has_value());
+
+    const std::array<excgrid::GridLevelDefinition, 1> mhlDefinitions = {
+        {2, 8, 14, "mhl"}};
+    const GridLevelSet mhlLevels{mhlDefinitions, assignments};
+    EXPECT_EQ(BlockGrid::Create(one, badMhl, mhlLevels).error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(excgrid::CreateGridDerivativeProvider(one, badMhl, mhlLevels,
+                                                    DerivativeOrder::kFirst)
+                  .error(),
+              ErrorCode::kInvalidArgument);
 }
 
 } // namespace

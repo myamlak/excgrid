@@ -46,8 +46,11 @@ public:
     /// \param exponent The MHL mapping exponent m; 2 is the standard choice;
     ///        unused by M4.
     /// \param map The radial map.
-    /// \returns The grid, or kInvalidArgument for a zero point count, a zero
-    ///          MHL exponent, or an unknown map.
+    /// \returns The grid, or kInvalidArgument for a zero or unrepresentable
+    ///          point count, a non-positive or non-finite MHL alpha, a zero MHL
+    ///          exponent, or an unknown map, or kNumericalFailure when the MHL
+    ///          arithmetic produces non-finite or non-positive nodes or weights.
+    ///          The M4 map uses unit scale and ignores alpha and exponent.
     static Result<RadialGrid> Create(std::size_t pointCount,
                                      double alpha,
                                      std::size_t exponent = 2,
@@ -141,8 +144,8 @@ struct GridParams {
     std::size_t angularPoints = 302; ///< A Lebedev size (AngularGrid::kAvailableSizes).
     double alpha = 0.5; ///< Radial mapping scale, Bohr.
     std::size_t radialExponent = 2; ///< The MHL mapping exponent m.
-    double trimWeight = 1e-15; ///< Points with |weight| below this are dropped.
-    std::size_t blockTarget = 1024; ///< Spatial re-batching target (points per block).
+    double trimWeight = 1e-15; ///< Non-negative finite threshold; points with |weight| below this are dropped.
+    std::size_t blockTarget = 1024; ///< Positive spatial re-batching target (points per block).
     PartitionKind partition = PartitionKind::kRadiusSumSsf; ///< The atom partition.
 };
 
@@ -203,13 +206,21 @@ struct GridBuildRecord {
 /// Becke-weighted, trimmed and re-batched into compact blocks.
 ///
 /// The integral of f over R^3:  sum over blocks, points: weight_i f(point_i).
+///
+/// Every Create overload validates the common inputs before allocating a
+/// quadrature: a non-empty geometry with finite coordinates and atomic numbers
+/// in 1..118, a finite non-negative GridParams::trimWeight, a positive
+/// GridParams::blockTarget and a supported GridParams::partition.  Invalid
+/// inputs return kInvalidArgument; a valid element outside the Bragg-Slater
+/// table returns kMissingBraggSlaterRadius.
 /// \ingroup excgrid-grid
 class EXCGRID_GRID_EXPORT BlockGrid {
 public:
     /// Builds the grid for the geometry.
     /// \param geometry The molecule whose atoms center the sub-grids.
     /// \param params The build parameters.
-    /// \returns The grid, or an Error from the underlying quadratures.
+    /// \returns The grid, or a named Error from input validation or the
+    ///          underlying quadratures.
     static Result<BlockGrid> Create(const Geometry& geometry, const GridParams& params = {});
 
     /// Builds the grid from a caller-supplied angular rule.

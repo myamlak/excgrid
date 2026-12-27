@@ -1,6 +1,7 @@
 #include "excgrid/grid.hpp"
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -74,7 +75,7 @@ Result<RadialGrid> RadialGrid::Create(std::size_t pointCount,
                                       double alpha,
                                       std::size_t exponent,
                                       RadialMap map) {
-    if (pointCount == 0)
+    if (pointCount == 0 || pointCount == std::numeric_limits<std::size_t>::max())
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
@@ -87,11 +88,23 @@ Result<RadialGrid> RadialGrid::Create(std::size_t pointCount,
     switch (map)
     {
     case RadialMap::kMurrayHandyLaming:
-        if (exponent == 0)
+        if (exponent == 0 || !(alpha > 0.0) || !std::isfinite(alpha))
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
         BuildMurrayHandyLaming(pointCount, alpha, exponent, points, weights);
+        if (points.size() != pointCount || weights.size() != pointCount)
+        {
+            return std::unexpected(ErrorCode::kNumericalFailure);
+        }
+        for (std::size_t i = 0; i < pointCount; ++i)
+        {
+            if (!std::isfinite(points[i]) || !std::isfinite(weights[i]) ||
+                !(points[i] > 0.0) || !(weights[i] > 0.0))
+            {
+                return std::unexpected(ErrorCode::kNumericalFailure);
+            }
+        }
         break;
     case RadialMap::kTreutlerAhlrichsM4:
         BuildTreutlerAhlrichsM4(pointCount, points, weights);

@@ -2,6 +2,7 @@
 #include "excgrid/grid.hpp"
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <gtest/gtest.h>
 
@@ -44,6 +45,67 @@ TEST(RadialGridTest, RejectsZeroSize) {
     EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 0).has_value());
     EXPECT_FALSE(excgrid::RadialGrid::Create(10, 0.5, 2, static_cast<excgrid::RadialMap>(7))
                      .has_value());
+}
+
+TEST(RadialGridTest, MhlRejectsInvalidScaleAndExponent) {
+    using excgrid::ErrorCode;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    for (const double alpha : {0.0, -0.5, nan, inf, -inf})
+    {
+        const auto grid = excgrid::RadialGrid::Create(24, alpha, 2,
+                                                      excgrid::RadialMap::kMurrayHandyLaming);
+        ASSERT_FALSE(grid.has_value()) << "alpha=" << alpha;
+        EXPECT_EQ(grid.error(), ErrorCode::kInvalidArgument);
+    }
+
+    const auto zeroExponent = excgrid::RadialGrid::Create(24, 0.5, 0,
+                                                          excgrid::RadialMap::kMurrayHandyLaming);
+    ASSERT_FALSE(zeroExponent.has_value());
+    EXPECT_EQ(zeroExponent.error(), ErrorCode::kInvalidArgument);
+
+    const auto hugePointCount = excgrid::RadialGrid::Create(
+        std::numeric_limits<std::size_t>::max(), 0.5, 2,
+        excgrid::RadialMap::kMurrayHandyLaming);
+    ASSERT_FALSE(hugePointCount.has_value());
+    EXPECT_EQ(hugePointCount.error(), ErrorCode::kInvalidArgument);
+}
+
+TEST(RadialGridTest, MhlRejectsOverflowAndUnderflowProducedByFiniteInputs) {
+    using excgrid::ErrorCode;
+    const double huge = std::numeric_limits<double>::max();
+
+    const auto hugeScale = excgrid::RadialGrid::Create(
+        24, huge, 2, excgrid::RadialMap::kMurrayHandyLaming);
+    ASSERT_FALSE(hugeScale.has_value());
+    EXPECT_EQ(hugeScale.error(), ErrorCode::kNumericalFailure);
+
+    const auto hugeExponent = excgrid::RadialGrid::Create(
+        24, 0.5, std::numeric_limits<std::size_t>::max(),
+        excgrid::RadialMap::kMurrayHandyLaming);
+    ASSERT_FALSE(hugeExponent.has_value());
+    EXPECT_EQ(hugeExponent.error(), ErrorCode::kNumericalFailure);
+
+    const auto tinyScale = excgrid::RadialGrid::Create(
+        24, std::numeric_limits<double>::denorm_min(), 2,
+        excgrid::RadialMap::kMurrayHandyLaming);
+    ASSERT_FALSE(tinyScale.has_value());
+    EXPECT_EQ(tinyScale.error(), ErrorCode::kNumericalFailure);
+}
+
+TEST(RadialGridTest, M4DoesNotConsumeMhlScaleOrExponent) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto m4 = excgrid::RadialGrid::Create(24, nan, 0,
+                                                excgrid::RadialMap::kTreutlerAhlrichsM4);
+    ASSERT_TRUE(m4.has_value());
+    ASSERT_EQ(m4->Size(), 24u);
+    for (std::size_t i = 0; i < m4->Size(); ++i)
+    {
+        EXPECT_TRUE(std::isfinite(m4->Points()[i]));
+        EXPECT_TRUE(std::isfinite(m4->Weights()[i]));
+        EXPECT_GT(m4->Points()[i], 0.0);
+        EXPECT_GT(m4->Weights()[i], 0.0);
+    }
 }
 
 TEST(RadialGridTest, TreutlerAhlrichsM4ShapeAndOrder) {
