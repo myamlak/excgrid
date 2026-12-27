@@ -1,8 +1,11 @@
-# Spin-polarised interval-tier correlation and remainder (0.34.0)
+# Spin-polarised interval-tier correlation and remainder (0.39.0)
 
 The interval tier gains spin-polarised LDA and PBE correlation programs, spin
-point evaluation bounds, and a spin-resolved path-remainder API.  The
-closed-shell programs and their fixtures are unchanged.
+point evaluation bounds, and a spin-resolved path-remainder API on top of the
+0.35.0 closed-shell two-sided remainder, C2 and point-evaluation additions, the
+0.36.0 sparse grid weight-derivative additions, the 0.37.0 grid/XC
+public-contract hardening and the 0.38.0 LC-BLYP and fixed-grid additions.  The
+closed-shell programs and their fixtures are unchanged relative to 0.38.0.
 
 ## Algebra and generated programs
 
@@ -59,6 +62,9 @@ interval outputs are unchanged and still regenerate identically.
   `kInvalidArgument` when it disagrees with `sqrt(gammaGrad)` beyond a tight
   rounding tolerance.  Point terms `c_3..c_{N-1}` and segmented `c_N` are
   evaluated with the interval `gamma` enclosure intersected with `[0, inf)`.
+  The returned `RemainderBound` populates `lower`, `route`, `reason` and
+  `segments`; the closed-shell `upper` and `c2` fields remain at their `0.0`
+  placeholders and claim no upper or C2 bound for the spin API.
 - `SpinEdgeGuard` / `SpinRemainderDirection`: structural empty spin
   (`rank == 0`, zero density and zero radii) routes to the explicit
   fully-polarised one-spin program; a non-empty channel requires
