@@ -1,34 +1,11 @@
 #!/usr/bin/env python3
-"""Isolated Exc/Vxc point checks: excgrid kernels vs Libxc (via pyscf).
+"""Compares the functionals with Libxc, which pyscf contains.
 
-Samples (rhoA, rhoB, sigma) points, evaluates each shipped kernel through the
-kernel-probe binary and the same functional through pyscf's own Libxc wrapper
-(pyscf.dft.libxc.eval_xc), and compares.  Libxc is an oracle only: never linked
-into the library and never vendored.  pyscf publishes no Windows wheels, so only
-the linux CI leg runs this.
+The program excgrid-kernel-probe evaluates the functionals at a set of points. pw91_c is
+known to differ, because Libxc uses another published form of one coefficient; it is
+reported and not counted as an agreement.
 
-libxc's layout is (spin+1, nvar, ngrids) - the grid axis LAST, nvar 1 for an
-LDA and 4 for a GGA (density plus three gradient components).  eval_xc's exc is
-the energy per particle, so it is scaled by rhoA + rhoB to the kernels' energy
-density.
-
-A kernel whose deviation is a different published parametrization, identified to
-the term, is listed in VARIANT_ORACLES: reported and counted, never a pass.  The
-correlation kernels return NaN in the vsigma slots at a bit-exactly zero sigma
-total; that NaN is allowed only where NAN_TOTAL says so, and is counted.
-
-Run from the tree root, with relative paths, so the command works from any
-checkout location:
-
-    wsl -e python3 tools/verify_pyscf.py \
-        --probe build/Release/excgrid-kernel-probe.exe
-
-A Ninja build puts the same probe at `build/excgrid-kernel-probe`, the default
-when `--probe` is omitted.
-
-A red is the finding: never widen a tolerance to make this green.
-
-Usage: python tools/verify_pyscf.py [--probe path/to/excgrid-kernel-probe]
+Usage: python3 tools/verify_pyscf.py [--probe build/excgrid-kernel-probe]
 """
 
 import argparse
@@ -59,13 +36,13 @@ FUNCTIONALS = [
     ("mpw91_x", "gga_x_mpw91", set()),
     ("pbesol_x", "gga_x_pbe_sol", set()),
     ("lyp", "gga_c_lyp", set()),
-    ("pbe_c", "gga_c_pbe", {NAN_TOTAL}),
-    ("pw91_c", "gga_c_pw91", {NAN_TOTAL}),
-    ("p86", "gga_c_p86", {NAN_TOTAL}),
+    ("pbe_c", "gga_c_pbe", set()),
+    ("pw91_c", "gga_c_pw91", set()),
+    ("p86", "gga_c_p86", set()),
     ("b3lyp", "b3lyp5", set()),
     ("sr_becke88_w033", "gga_x_ityh", set()),
     ("cam_b3lyp", "camb3lyp", set()),
-    ("pbe0", "pbe0", {NAN_TOTAL}),
+    ("pbe0", "pbe0", set()),
     ("bhandhlyp", "bhandhlyp", set()),
 ]
 
@@ -76,8 +53,12 @@ LIBXC_OMEGA = {"sr_becke88_w033": 0.33}
 # prints the tau derivatives after them; those are zero for every LDA/GGA kernel here.
 SLOTS = ("exc", "vrhoA", "vrhoB", "vsigmaAa", "vsigmaAb", "vsigmaBb")
 
-TOLERANCE_EXC = 2e-6  # Relative on exc (|exc| can be tiny at low rho).
-TOLERANCE_V = 2e-7   # Relative on vrho/vsigma.
+# Relative errors allowed for the energy and for the first derivatives.
+TOLERANCE_EXC = 1e-11
+TOLERANCE_V = 1e-11
+
+# Libxc has the second derivative of the spin interpolation in lda_c_pw with 7 digits.
+TOLERANCES = {"pw92": 1e-8}
 
 # Different published parametrizations: compared and printed, never a pass; an entry needs both sides published and the term identified.
 VARIANT_ORACLES = {
@@ -221,7 +202,7 @@ def compare(name, libxc_name, rules, probe, points, stats, variant=False):
             if err > fstats[slot]:
                 fstats[slot] = err
 
-            tol = TOLERANCE_EXC if slot == "exc" else TOLERANCE_V
+            tol = TOLERANCES.get(name, TOLERANCE_EXC if slot == "exc" else TOLERANCE_V)
             if err > tol:
                 if variant:
                     # A named variant: reported, counted, and never a pass.
@@ -273,7 +254,7 @@ def main():
           f"= {len(FUNCTIONALS) * len(points)} point evaluations")
     for slot in SLOTS:
         entry = stats[slot]
-        tol = TOLERANCE_EXC if slot == "exc" else TOLERANCE_V
+        tol = TOLERANCES.get(name, TOLERANCE_EXC if slot == "exc" else TOLERANCE_V)
         print(f"  {slot:9s} {entry['compared']:5d} compared, "
               f"{entry['skipped']:4d} skipped (zero-gradient NaN), "
               f"worst {entry['worst']:.2e} vs tolerance {tol:.0e}"

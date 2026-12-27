@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Generate the high-precision oracle for the short-range B88 kernel (omega = 0.33).
 
-The oracle evaluates the ITYH short-range Becke 88 exchange of the kernel source
-(xc_defs/sr_becke88_exchange_w033.ey, xc_defs/excgrid_defs.ys) in 50-digit
-mpmath: the closed-form attenuation for a < 1 and the exact t = 1/(2a) series
-for a >= 1, both with the source's Tiny guard.  The points are the fixture-like
-densities plus a dense range-ratio sweep across the branch switch a = 1
-(a in [0.3, 100]).  The C++ test compares the generated kernel to it at the
-tier-1 contract bar.
+The oracle evaluates the short-range Becke 88 exchange of Iikura, Tsuneda, Yanai and
+Hirao in 50-digit mpmath from the closed form of the attenuation function.  The points
+are a few molecular densities and a dense sweep of the range ratio a in [0.3, 100].
 
 Run where mpmath is installed (the linux/WSL side):
     python3 tools/gen_sr_b88_switch_oracle.py
@@ -23,13 +19,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HEADER = ROOT / "tests" / "data" / "generated" / "sr_b88_switch_oracle.hpp"
 JSON_PATH = ROOT / "tests" / "data" / "sr_b88_switch_oracle.json"
 
-TINY = 1e-16
 BETA = 0.0042
 OMEGA = 0.33
-
-SERIES_COEFFS = [1 / 9, -1 / 60, 1 / 420, -1 / 3240, 1 / 27720, -1 / 262080,
-                 1 / 2721600, -1 / 30844800, 1 / 379209600, -1 / 5029516800,
-                 1 / 71610739200, -1 / 1089728640000]
 
 
 def make_functions(mp):
@@ -38,30 +29,20 @@ def make_functions(mp):
         return c + 2 * BETA * x * x / (1 + 6 * BETA * x * mp.asinh(x))
 
     def a_of(rho, sigma):
-        x = mp.sqrt(sigma) / (rho + TINY) ** (mp.mpf(4) / 3)
-        return OMEGA / (2 * mp.sqrt(9 * mp.pi / k_of(x)) * (rho + TINY) ** (mp.mpf(1) / 3))
+        x = mp.sqrt(sigma) / (rho) ** (mp.mpf(4) / 3)
+        return OMEGA / (2 * mp.sqrt(9 * mp.pi / k_of(x)) * (rho) ** (mp.mpf(1) / 3))
 
-    def f_closed(a):
+    def f_of(a):
         u = 1 / (2 * a)
         return (1 - mp.mpf(8) / 3 * a *
                 (mp.sqrt(mp.pi) * mp.erf(u) + (2 * a - 4 * a**3) * mp.exp(-1 / (4 * a * a))
                  - 3 * a + 4 * a**3))
 
-    def f_series(a):
-        t = 1 / (2 * a)
-        s = mp.mpf(0)
-        for k, c in enumerate(SERIES_COEFFS, start=1):
-            s += mp.mpf(c) * t ** (2 * k)
-        return s
-
-    def f_of(a):
-        return f_closed(a) if a < 1 else f_series(a)
-
     def channel(rho, sigma):
-        x = mp.sqrt(sigma) / (rho + TINY) ** (mp.mpf(4) / 3)
+        x = mp.sqrt(sigma) / (rho) ** (mp.mpf(4) / 3)
         g = (-mp.mpf(3) / 2 * (3 / (4 * mp.pi)) ** (mp.mpf(1) / 3)
              - BETA * x * x / (1 + 6 * BETA * x * mp.asinh(x)))
-        a = OMEGA / (2 * mp.sqrt(9 * mp.pi / k_of(x)) * (rho + TINY) ** (mp.mpf(1) / 3))
+        a = OMEGA / (2 * mp.sqrt(9 * mp.pi / k_of(x)) * (rho) ** (mp.mpf(1) / 3))
         return rho ** (mp.mpf(4) / 3) * g * f_of(a)
 
     return channel, a_of
@@ -101,13 +82,13 @@ def sweep_points(mp, channel, a_of):
         c = 3 * (3 / (4 * mp.pi)) ** (mp.mpf(1) / 3)
         k_val = c + 2 * BETA * x * x / (1 + 6 * BETA * x * mp.asinh(x))
         rho = (OMEGA / (2 * target_a) * mp.sqrt(k_val / (9 * mp.pi))) ** 3
-        sigma = mp.mpf(u) * (rho + TINY) ** (mp.mpf(8) / 3)
+        sigma = mp.mpf(u) * (rho) ** (mp.mpf(8) / 3)
         # Pair with a second channel at a neighbouring target.
         other_a, other_u = spec[(index + 7) % len(spec)]
         x2 = mp.sqrt(mp.mpf(other_u))
         k2 = c + 2 * BETA * x2 * x2 / (1 + 6 * BETA * x2 * mp.asinh(x2))
         rho2 = (OMEGA / (2 * other_a) * mp.sqrt(k2 / (9 * mp.pi))) ** 3
-        sigma2 = mp.mpf(other_u) * (rho2 + TINY) ** (mp.mpf(8) / 3)
+        sigma2 = mp.mpf(other_u) * (rho2) ** (mp.mpf(8) / 3)
         cross = mp.sqrt(sigma * sigma2) * mp.mpf("0.05")
         rows.append((float(rho), float(rho2), float(sigma), float(cross), float(sigma2)))
     return rows

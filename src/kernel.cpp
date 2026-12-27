@@ -1,5 +1,6 @@
 #include "excgrid/kernel.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -10,6 +11,15 @@ namespace {
 
 constexpr double kGramRelativeTolerance = 64.0 * std::numeric_limits<double>::epsilon();
 
+// Each sigma is a sum of three products, and each product may lose up to half the
+// smallest subnormal number to underflow, whatever its size.
+constexpr double kUnderflowAllowance = 8.0 * std::numeric_limits<double>::denorm_min();
+
+// The largest |sigmaAb| that the two other invariants allow.
+double GramLimit(double sigmaAa, double sigmaBb) noexcept {
+    return std::sqrt(sigmaAa + kUnderflowAllowance) * std::sqrt(sigmaBb + kUnderflowAllowance);
+}
+
 constexpr std::uint32_t KnownComponentMask() noexcept {
     return static_cast<std::uint32_t>((std::uint64_t{1} << kComponentCapacity) - 1U);
 }
@@ -17,25 +27,26 @@ constexpr std::uint32_t KnownComponentMask() noexcept {
 } // namespace
 
 std::string_view DescribeStatus(KernelStatus status) noexcept {
-    switch (status) {
-        case KernelStatus::kOk:
-            return "ok";
-        case KernelStatus::kRefusedUnsupportedCapability:
-            return "refused: this build does not implement the functional or the requested tier";
-        case KernelStatus::kRefusedMissingProvider:
-            return "refused: this capability needs a provider that is not present";
-        case KernelStatus::kRefusedExhaustedCapacity:
-            return "refused: the request needs more components than the capacity allows";
-        case KernelStatus::kRefusedVersionMismatch:
-            return "refused: the caller's schema version does not match this build's";
-        case KernelStatus::kRefusedUnsupportedCombination:
-            return "refused: this combination is not one this library answers";
-        case KernelStatus::kRefusedSecondDerivativeCoverage:
-            return "refused: the second-derivative tier does not span the components requested";
-        case KernelStatus::kRefusedThirdDerivativeCoverage:
-            return "refused: the third-derivative tier does not span the components requested";
-        case KernelStatus::kRefusedOutOfDomain:
-            return "refused: XC inputs are non-finite or outside the physical input domain";
+    switch (status)
+    {
+    case KernelStatus::kOk:
+        return "ok";
+    case KernelStatus::kRefusedUnsupportedCapability:
+        return "refused: this build does not implement the functional or the requested tier";
+    case KernelStatus::kRefusedMissingProvider:
+        return "refused: this capability needs a provider that is not present";
+    case KernelStatus::kRefusedExhaustedCapacity:
+        return "refused: the request needs more components than the capacity allows";
+    case KernelStatus::kRefusedVersionMismatch:
+        return "refused: the caller's schema version does not match this build's";
+    case KernelStatus::kRefusedUnsupportedCombination:
+        return "refused: this combination is not one this library answers";
+    case KernelStatus::kRefusedSecondDerivativeCoverage:
+        return "refused: the second-derivative tier does not span the components requested";
+    case KernelStatus::kRefusedThirdDerivativeCoverage:
+        return "refused: the third-derivative tier does not span the components requested";
+    case KernelStatus::kRefusedOutOfDomain:
+        return "refused: XC inputs are non-finite or outside the physical input domain";
     }
     return "refused: unrecognised status";
 }
@@ -77,19 +88,66 @@ KernelStatus ValidatePointDomain(const PointInputs& inputs, ComponentMask requir
         {
             return KernelStatus::kRefusedOutOfDomain;
         }
-        const double rootAa = std::sqrt(aa);
-        const double rootBb = std::sqrt(bb);
-        const double scale = rootAa * rootBb;
-        const double normalized =
-            (scale == 0.0)
-                ? (ab == 0.0 ? 0.0 : std::numeric_limits<double>::infinity())
-                : std::abs(ab) / scale;
-        if (!std::isfinite(normalized) || normalized > 1.0 + kGramRelativeTolerance)
+        if (std::abs(ab) > GramLimit(aa, bb) * (1.0 + kGramRelativeTolerance))
         {
             return KernelStatus::kRefusedOutOfDomain;
         }
     }
 
+    return KernelStatus::kOk;
+}
+
+KernelStatus RoundPointIntoDomain(PointInputs& inputs, double densityTolerance) noexcept {
+    struct Spin {
+        Component rho;
+        Component sigma;
+        Component tau;
+    };
+
+    constexpr Spin spins[] = {{Component::RhoA, Component::SigmaAa, Component::TauA},
+                              {Component::RhoB, Component::SigmaBb, Component::TauB}};
+    constexpr double crossTolerance = 1e-10;
+
+    PointInputs rounded = inputs;
+    const auto value = [&rounded](Component id) -> double& { return rounded.values[IndexOf(id)]; };
+    bool empty = false;
+
+    for (const Spin& spin : spins)
+    {
+        const double rho = value(spin.rho);
+
+        if (!(rho >= -densityTolerance) || !(value(spin.sigma) >= 0.0) ||
+            !(value(spin.tau) >= -densityTolerance))
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+
+        if (rho <= 0.0)
+        {
+            value(spin.rho) = 0.0;
+            value(spin.sigma) = 0.0;
+            value(spin.tau) = 0.0;
+            empty = true;
+        }
+
+        value(spin.tau) = std::max(value(spin.tau), 0.0);
+    }
+
+    double& cross = value(Component::SigmaAb);
+    const double limit = GramLimit(value(Component::SigmaAa), value(Component::SigmaBb));
+
+    if (empty)
+    {
+        cross = 0.0;
+    } else if (!(std::abs(cross) <= limit * (1.0 + crossTolerance)))
+    {
+        return KernelStatus::kRefusedOutOfDomain;
+    } else
+    {
+        cross = std::clamp(cross, -limit, limit);
+    }
+
+    inputs = rounded;
     return KernelStatus::kOk;
 }
 
@@ -103,9 +161,12 @@ KernelStatus XcFunctional::EvaluatePointChecked(const PointInputs& inputs,
     return EvaluatePoint(inputs, result);
 }
 
-SchemaVersion ContractVersion() noexcept { return kSchemaVersion; }
+SchemaVersion ContractVersion() noexcept {
+    return kSchemaVersion;
+}
 
-void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
+void FoldIntoResult(const XcKernelValue& value,
+                    const ComponentMask& mask,
                     PointResult& result) noexcept {
     result.version = kSchemaVersion;
     result.mask = mask;
@@ -123,13 +184,16 @@ void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
         {Component::Rho, 0.0},
     }};
 
-    for (const auto& [id, number] : named) {
+    for (const auto& [id, number] : named)
+    {
         const std::size_t index = IndexOf(id);
         result.first[index] = mask.Test(id) ? number : 0.0;
     }
 }
 
-ComponentMask XcFunctional::SecondDerivativeMask() const noexcept { return {}; }
+ComponentMask XcFunctional::SecondDerivativeMask() const noexcept {
+    return {};
+}
 
 ExactExchange XcFunctional::ExactExchangeParts() const noexcept {
     return {ExchangeFraction(), 0.0, 0.0};
@@ -142,7 +206,8 @@ KernelStatus XcFunctional::EvaluatePointWithSecondDerivatives(const PointInputs&
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
-KernelStatus XcFunctional::EvaluatePointMaterialising(const PointInputs&, PointResult&,
+KernelStatus XcFunctional::EvaluatePointMaterialising(const PointInputs&,
+                                                      PointResult&,
                                                       PointSecondDerivativeMatrix&) const {
     return KernelStatus::kRefusedUnsupportedCapability;
 }
@@ -154,11 +219,12 @@ KernelStatus XcFunctional::EvaluatePointWithThirdDerivatives(const PointInputs&,
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
-ComponentMask XcFunctional::ThirdDerivativeMask() const noexcept { return {}; }
+ComponentMask XcFunctional::ThirdDerivativeMask() const noexcept {
+    return {};
+}
 
-KernelStatus XcFunctional::EvaluatePointMaterialisingThirdDerivatives(const PointInputs&,
-                                                                      PointResult&,
-                                                                      PointThirdDerivativeTensor&) const {
+KernelStatus XcFunctional::EvaluatePointMaterialisingThirdDerivatives(
+    const PointInputs&, PointResult&, PointThirdDerivativeTensor&) const {
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
@@ -166,8 +232,8 @@ KernelStatus XcFunctional::EvaluateBatch(const BatchPointInputs&, BatchPointOutp
     return KernelStatus::kRefusedUnsupportedCapability;
 }
 
-XcKernelValue XcFunctional::Evaluate(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
-                                     double sigmaBb) const noexcept {
+XcKernelValue XcFunctional::Evaluate(
+    double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb) const noexcept {
     PointInputs inputs;
     inputs.Set(Component::RhoA, rhoA);
     inputs.Set(Component::RhoB, rhoB);
@@ -176,7 +242,8 @@ XcKernelValue XcFunctional::Evaluate(double rhoA, double rhoB, double sigmaAa, d
     inputs.Set(Component::SigmaBb, sigmaBb);
 
     PointResult result;
-    if (EvaluatePoint(inputs, result) != KernelStatus::kOk) {
+    if (EvaluatePoint(inputs, result) != KernelStatus::kOk)
+    {
         return {};
     }
 

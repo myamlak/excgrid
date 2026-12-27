@@ -32,10 +32,10 @@ namespace excgrid::numeric {
 /// \tparam T Coefficient type (for example Interval or double).
 /// \tparam N Maximum polynomial degree.
 /// \ingroup excgrid-kernel
-template <class T, int N>
-struct Taylor1 {
+template <class T, int N> struct Taylor1 {
     static_assert(N >= 0, "Taylor order must be non-negative");
-    static constexpr std::size_t kSize = static_cast<std::size_t>(N + 1); ///< Number of stored coefficients.
+    static constexpr std::size_t kSize =
+        static_cast<std::size_t>(N + 1); ///< Number of stored coefficients.
     std::array<T, kSize> c{}; ///< Coefficients c[k] of the monomials u^k.
 
     /// Constructs the zero polynomial.
@@ -45,8 +45,7 @@ struct Taylor1 {
     /// \tparam U A type convertible to T.
     /// \param value The constant coefficient.
     template <class U>
-        requires std::convertible_to<U, T> &&
-                 (!std::same_as<std::remove_cvref_t<U>, Taylor1>)
+        requires std::convertible_to<U, T> && (!std::same_as<std::remove_cvref_t<U>, Taylor1>)
     Taylor1(const U& value) noexcept : c{} {
         c[0] = T(value);
     }
@@ -153,7 +152,8 @@ template <class T, int N>
 /// \ingroup excgrid-kernel
 template <class T, int N>
 [[nodiscard]] inline Taylor1<T, N> MultiplyRestricted(const Taylor1<T, N>& a,
-                                                      const Taylor1<T, N>& b, int minDegreeA,
+                                                      const Taylor1<T, N>& b,
+                                                      int minDegreeA,
                                                       int minDegreeB) noexcept {
     using Jet = Taylor1<T, N>;
     Jet out;
@@ -319,7 +319,7 @@ template <class T, int N>
         power = MultiplyRestricted(power, d, minPowerDegree, 1);
         minPowerDegree = k;
         factorial *= static_cast<double>(k);
-        const T factor = derivatives[static_cast<std::size_t>(k)] * T(1.0 / factorial);
+        const T factor = derivatives[static_cast<std::size_t>(k)] * (T(1.0) / T(factorial));
         for (int degree = k; degree <= N; ++degree)
         {
             const auto index = static_cast<std::size_t>(degree);
@@ -370,8 +370,8 @@ template <class T, int N>
         T acc = a.c[static_cast<std::size_t>(degree)];
         for (int ia = 1; ia <= degree; ++ia)
         {
-            acc = acc - b.c[static_cast<std::size_t>(ia)] *
-                            out.c[static_cast<std::size_t>(degree - ia)];
+            acc = acc -
+                  b.c[static_cast<std::size_t>(ia)] * out.c[static_cast<std::size_t>(degree - ia)];
         }
         out.c[static_cast<std::size_t>(degree)] = acc * inv;
     }
@@ -396,8 +396,7 @@ template <class T, int N>
 /// \param x Positive-base jet.
 /// \returns The Taylor polynomial of log(x(u)).
 /// \ingroup excgrid-kernel
-template <class T, int N>
-[[nodiscard]] inline Taylor1<T, N> log(const Taylor1<T, N>& x) noexcept {
+template <class T, int N> [[nodiscard]] inline Taylor1<T, N> log(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
     const T inv = PowValue(u, -1.0);
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
@@ -444,8 +443,7 @@ template <class T, int N>
 /// \param x The inner jet.
 /// \returns The Taylor polynomial of exp(x(u)).
 /// \ingroup excgrid-kernel
-template <class T, int N>
-[[nodiscard]] inline Taylor1<T, N> exp(const Taylor1<T, N>& x) noexcept {
+template <class T, int N> [[nodiscard]] inline Taylor1<T, N> exp(const Taylor1<T, N>& x) noexcept {
     const T e = exp(x.c[0]);
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
     for (int k = 0; k <= N; ++k)
@@ -479,8 +477,7 @@ template <class T, int N>
 /// \param x The inner jet.
 /// \returns The Taylor polynomial of atan(x(u)).
 /// \ingroup excgrid-kernel
-template <class T, int N>
-[[nodiscard]] inline Taylor1<T, N> atan(const Taylor1<T, N>& x) noexcept {
+template <class T, int N> [[nodiscard]] inline Taylor1<T, N> atan(const Taylor1<T, N>& x) noexcept {
     const T u = x.c[0];
     const T inv = T(1.0) / (T(1.0) + u * u);
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
@@ -491,8 +488,8 @@ template <class T, int N>
     }
     for (int k = 2; k <= N; ++k)
     {
-        const T first = T(2.0 * static_cast<double>(k - 1)) * u *
-                        derivatives[static_cast<std::size_t>(k - 1)];
+        const T first =
+            T(2.0 * static_cast<double>(k - 1)) * u * derivatives[static_cast<std::size_t>(k - 1)];
         const T second = T(static_cast<double>((k - 1) * (k - 2))) *
                          derivatives[static_cast<std::size_t>(k - 2)];
         derivatives[static_cast<std::size_t>(k)] = T(-1.0) * (first + second) * inv;
@@ -513,35 +510,14 @@ template <class T, int N>
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
     derivatives[0] = PowValue(u, exponent);
     double coefficient = 1.0;
-    bool positiveBase = false;
-    if constexpr (std::same_as<T, Interval>)
+    // Each power is taken directly: u^e * (1 / u)^k would be far too wide on an
+    // interval that nears zero.
+    for (int k = 1; k <= N; ++k)
     {
-        positiveBase = u.lo > 0.0;
-    } else
-    {
-        positiveBase = u > 0.0;
-    }
-    if (positiveBase)
-    {
-        const T inv = PowValue(u, -1.0);
-        T power = derivatives[0] * inv;
-        for (int k = 1; k <= N; ++k)
-        {
-            coefficient *= exponent - static_cast<double>(k - 1);
-            derivatives[static_cast<std::size_t>(k)] =
-                coefficient == 0.0 ? T(0.0) : T(coefficient) * power;
-            power = power * inv;
-        }
-    } else
-    {
-        for (int k = 1; k <= N; ++k)
-        {
-            coefficient *= exponent - static_cast<double>(k - 1);
-            derivatives[static_cast<std::size_t>(k)] =
-                coefficient == 0.0 ? T(0.0)
-                                   : T(coefficient) *
-                                         PowValue(u, exponent - static_cast<double>(k));
-        }
+        coefficient *= exponent - static_cast<double>(k - 1);
+        derivatives[static_cast<std::size_t>(k)] =
+            coefficient == 0.0 ? T(0.0)
+                               : T(coefficient) * PowValue(u, exponent - static_cast<double>(k));
     }
     return ComposeUnary(x, derivatives);
 }
@@ -573,21 +549,15 @@ template <int N>
         return PowTaylor(x, static_cast<double>(numerator));
     }
     const Interval u = x.c[0];
-    const double exponent = static_cast<double>(numerator) / static_cast<double>(denominator);
-    const double up = std::nextafter(exponent, std::numeric_limits<double>::infinity()) - exponent;
-    const double down = exponent - std::nextafter(exponent, -std::numeric_limits<double>::infinity());
-    const double delta = 0.5 * std::max(up, down);
-    const double eLow = exponent - delta;
-    const double eHigh = exponent + delta;
+    const Interval exponent = detail::RationalExponent(numerator, denominator);
     std::array<Interval, static_cast<std::size_t>(N + 1)> derivatives{};
-    derivatives[0] = detail::EncloseRealPower(u, eLow, eHigh);
+    derivatives[0] = detail::EncloseRealPower(u, exponent.lo, exponent.hi);
     Interval falling(1.0);
     for (int k = 1; k <= N; ++k)
     {
-        falling = falling * Interval(eLow - static_cast<double>(k - 1),
-                                     eHigh - static_cast<double>(k - 1));
-        const Interval power =
-            detail::EncloseRealPower(u, eLow - static_cast<double>(k), eHigh - static_cast<double>(k));
+        falling = falling * (exponent - Interval(static_cast<double>(k - 1)));
+        const Interval lowered = exponent - Interval(static_cast<double>(k));
+        const Interval power = detail::EncloseRealPower(u, lowered.lo, lowered.hi);
         derivatives[static_cast<std::size_t>(k)] = falling * power;
     }
     return ComposeUnary(x, derivatives);
@@ -618,8 +588,7 @@ template <int N>
 /// \param x Non-negative-base jet.
 /// \returns The Taylor polynomial of sqrt(x(u)).
 /// \ingroup excgrid-kernel
-template <class T, int N>
-[[nodiscard]] inline Taylor1<T, N> sqrt(const Taylor1<T, N>& x) noexcept {
+template <class T, int N> [[nodiscard]] inline Taylor1<T, N> sqrt(const Taylor1<T, N>& x) noexcept {
     return PowTaylor(x, 0.5);
 }
 
@@ -632,7 +601,8 @@ template <class T, int N>
 /// \returns The Taylor polynomial of the rational power.
 /// \ingroup excgrid-kernel
 template <class T, int N>
-[[nodiscard]] inline Taylor1<T, N> powr(const Taylor1<T, N>& x, int numerator,
+[[nodiscard]] inline Taylor1<T, N> powr(const Taylor1<T, N>& x,
+                                        int numerator,
                                         int denominator) noexcept {
     if constexpr (std::same_as<T, Interval>)
     {

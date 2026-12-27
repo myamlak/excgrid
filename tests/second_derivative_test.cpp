@@ -1,13 +1,13 @@
 
 #include "excgrid/kernel.hpp"
-#include "excgrid/kernels.hpp"
+#include "kernel_functions.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <string_view>
 #include <gtest/gtest.h>
+#include <string_view>
 
 namespace {
 
@@ -17,7 +17,9 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kCx = 0.9305257363491;
 
 // e = -Cx rho^(4/3) => d2e/drho2 = -(4/9) Cx rho^(-2/3).
-double SlaterCurvature(double rho) { return -(4.0 / 9.0) * kCx * std::pow(rho, -2.0 / 3.0); }
+double SlaterCurvature(double rho) {
+    return -(4.0 / 9.0) * kCx * std::pow(rho, -2.0 / 3.0);
+}
 
 // (3/10)(6 pi^2)^(2/3) rho^(5/3), as the tier's definitions use.
 double TauUniform(double rho) {
@@ -77,8 +79,9 @@ excgrid::PointSecondDerivativeMatrix TauMatrix(double rhoA,
     excgrid::PointSecondDerivativeMatrix matrix;
     excgrid::PointResult result;
 
-    const excgrid::KernelStatus status = excgrid::FindFunctional("tau_x")->EvaluatePointMaterialising(
-        TauPoint(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB), result, matrix);
+    const excgrid::KernelStatus status =
+        excgrid::FindFunctional("tau_x")->EvaluatePointMaterialising(
+            TauPoint(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB), result, matrix);
     EXPECT_EQ(status, excgrid::KernelStatus::kOk);
 
     return matrix;
@@ -109,7 +112,8 @@ TierPoint MakePoint(const excgrid::ComponentMask& mask,
         point.ids[point.active] = id;
         point.values[point.active] = 0.0;
 
-        // Value-initialized past the supplied entries: scanning the whole array would overwrite component zero.
+        // Value-initialized past the supplied entries: scanning the whole array would overwrite
+        // component zero.
         for (const auto& [named, value] : supplied)
         {
             if (named == id)
@@ -136,7 +140,8 @@ excgrid::PointInputs InputsOf(const TierPoint& point) {
     return inputs;
 }
 
-// Blind to the energy being wrong; the step is scaled off the perturbed value and every invariant stays positive.
+// Blind to the energy being wrong; the step is scaled off the perturbed value and every invariant
+// stays positive.
 void CheckTierAgainstFiniteDifference(const excgrid::XcFunctional& functional,
                                       const TierPoint& point,
                                       std::string_view label) {
@@ -165,7 +170,8 @@ void CheckTierAgainstFiniteDifference(const excgrid::XcFunctional& functional,
             const double scale = std::max(1.0, std::abs(point.values[j]));
             const double step = 1e-5 * scale;
 
-            const double plus = firstAt(j, point.values[j] + step).first[excgrid::IndexOf(point.ids[i])];
+            const double plus =
+                firstAt(j, point.values[j] + step).first[excgrid::IndexOf(point.ids[i])];
             const double minus =
                 firstAt(j, point.values[j] - step).first[excgrid::IndexOf(point.ids[i])];
             const double difference = (plus - minus) / (2.0 * step);
@@ -196,26 +202,38 @@ std::array<std::pair<excgrid::Component, double>, excgrid::kComponentCapacity> G
 }
 
 const std::array<std::string_view, 42> kEveryShippedName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
-    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
-    "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-    "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
+    "slater",   "vwn5",      "vwn3",      "pw92",
+    "svwn",     "spw92",     "becke88",   "sr_becke88_w033",
+    "pw91_x",   "pbe_x",     "revpbe_x",  "rpbe_x",
+    "mpw91_x",  "pbesol_x",  "lyp",       "pbe_c",
+    "pw91_c",   "p86",       "pbe",       "pw91",
+    "revpbe",   "rpbe",      "mpw91",     "pbesol",
+    "b3lyp",    "cam_b3lyp", "lc_blyp",   "pbe0",
+    "b3pw91",   "mpw1pw91",  "bhandhlyp", "b3p86",
+    "tau_x",    "tpss_x",    "tpss_c",    "tpss",
+    "r2scan_x", "r2scan_c",  "r2scan",    "scan_x",
+    "scan_c",   "scan",
 };
 
-// Every shipped name carries a second-derivative tier; mpw91_x, and the entries built on it, is the one analytically divergent corner.
+// Every shipped name carries a second-derivative tier; mpw91_x, and the entries built on it, is the
+// one analytically divergent corner.
 const std::array<std::string_view, 42> kEveryTieredName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
-    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
-    "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-    "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
+    "slater",   "vwn5",      "vwn3",      "pw92",
+    "svwn",     "spw92",     "becke88",   "sr_becke88_w033",
+    "pw91_x",   "pbe_x",     "revpbe_x",  "rpbe_x",
+    "mpw91_x",  "pbesol_x",  "lyp",       "pbe_c",
+    "pw91_c",   "p86",       "pbe",       "pw91",
+    "revpbe",   "rpbe",      "mpw91",     "pbesol",
+    "b3lyp",    "cam_b3lyp", "lc_blyp",   "pbe0",
+    "b3pw91",   "mpw1pw91",  "bhandhlyp", "b3p86",
+    "tau_x",    "tpss_x",    "tpss_c",    "tpss",
+    "r2scan_x", "r2scan_c",  "r2scan",    "scan_x",
+    "scan_c",   "scan",
 };
 
 const std::array<std::string_view, 0> kEveryUntieredName = {};
 
 } // namespace
-
 
 TEST(SecondDerivativeTest, SlaterDensityCurvatureIsTheClosedForm) {
     const excgrid::PointSecondDerivativeMatrix matrix =
@@ -230,7 +248,8 @@ TEST(SecondDerivativeTest, SlaterDensityCurvatureIsTheClosedForm) {
     EXPECT_NE(matrix.upper[Packed(1, 1, 2)], 0.0);
 }
 
-// Enhancement flat to first order in the gradient: the density curvature at zero gradient is the LSDA one.
+// Enhancement flat to first order in the gradient: the density curvature at zero gradient is the
+// LSDA one.
 TEST(SecondDerivativeTest, PbeDensityCurvatureAtZeroGradientIsTheLsdaOne) {
     const excgrid::PointSecondDerivativeMatrix matrix =
         GgaMatrix(excgrid::PbeExchangeSecondDerivatives, kRhoA, kRhoB, 0.0, 0.0, 0.0);
@@ -279,10 +298,11 @@ TEST(SecondDerivativeTest, TheGradientExpansionIsFlatInTheGradientAndTheKineticD
     EXPECT_DOUBLE_EQ(matrix.upper[Packed(sigmaAbSlot, tauBSlot, kActive)], 0.0);
     EXPECT_DOUBLE_EQ(matrix.upper[Packed(sigmaBbSlot, tauBSlot, kActive)], 0.0);
 
-    // e = -Cx rho^(4/3)(1 + (1 - tauP/tauUnif)/12); d2e/drho dsigma = (4/3) Cx / (28.8 (6 pi^2)^(2/3)) rho^(-7/3), d2e/drho dtau = -(1/3) Cx / (3.6 (6 pi^2)^(2/3)) rho^(-4/3).
+    // e = -Cx rho^(4/3)(1 + (1 - tauP/tauUnif)/12); d2e/drho dsigma = (4/3) Cx / (28.8 (6
+    // pi^2)^(2/3)) rho^(-7/3), d2e/drho dtau = -(1/3) Cx / (3.6 (6 pi^2)^(2/3)) rho^(-4/3).
     const double kSixPiSquared = 6.0 * kPi * kPi;
-    const double densityGradient =
-        (4.0 / 3.0) * kCx / (28.8 * std::pow(kSixPiSquared, 2.0 / 3.0)) * std::pow(rhoA, -7.0 / 3.0);
+    const double densityGradient = (4.0 / 3.0) * kCx / (28.8 * std::pow(kSixPiSquared, 2.0 / 3.0)) *
+                                   std::pow(rhoA, -7.0 / 3.0);
     const double densityKinetic = -(1.0 / 3.0) * kCx / (3.6 * std::pow(kSixPiSquared, 2.0 / 3.0)) *
                                   std::pow(rhoA, -4.0 / 3.0);
 
@@ -303,7 +323,8 @@ TEST(SecondDerivativeTest, TheGradientExpansionIsFlatInTheGradientAndTheKineticD
                 1e-12);
 }
 
-// de/dsigma = -(1/(8 rho)) de/dtau, so d2e/drho dsigma + (1/(8 rho)) d2e/drho dtau - (1/(8 rho^2)) de/dtau = 0.
+// de/dsigma = -(1/(8 rho)) de/dtau, so d2e/drho dsigma + (1/(8 rho)) d2e/drho dtau - (1/(8 rho^2))
+// de/dtau = 0.
 TEST(SecondDerivativeTest, TheDifferentiatedVonWeizsaeckerRelationHolds) {
     constexpr std::size_t kActive = 7;
     constexpr std::size_t rhoASlot = 0;
@@ -326,10 +347,9 @@ TEST(SecondDerivativeTest, TheDifferentiatedVonWeizsaeckerRelationHolds) {
     EXPECT_EQ(status, excgrid::KernelStatus::kOk);
     const double vtauA = first.first[excgrid::IndexOf(excgrid::Component::TauA)];
 
-    const double residual =
-        matrix.upper[Packed(rhoASlot, sigmaAaSlot, kActive)] +
-        matrix.upper[Packed(rhoASlot, tauASlot, kActive)] / (8.0 * rhoA) -
-        vtauA / (8.0 * rhoA * rhoA);
+    const double residual = matrix.upper[Packed(rhoASlot, sigmaAaSlot, kActive)] +
+                            matrix.upper[Packed(rhoASlot, tauASlot, kActive)] / (8.0 * rhoA) -
+                            vtauA / (8.0 * rhoA * rhoA);
 
     EXPECT_NE(vtauA, 0.0);
     EXPECT_NEAR(residual, 0.0, 1e-12 * std::abs(vtauA / (8.0 * rhoA * rhoA)));
@@ -344,7 +364,8 @@ TEST(SecondDerivativeTest, TheMatrixIsTheDerivativeOfTheKernelsOwnFirstDerivativ
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const TierPoint point = MakePoint(functional->RequiredMask(), supplied);
@@ -354,20 +375,19 @@ TEST(SecondDerivativeTest, TheMatrixIsTheDerivativeOfTheKernelsOwnFirstDerivativ
     }
 }
 
-// At an exactly zero gradient the tier must be finite wherever the kernel is, and equal the
-// limit. Pinned: mpw91_x's x^3.72 curvature diverges there, and the mpw91 family inherits it;
-// p86's gamma*exp(-a*sqrt(gamma)) has a -3a/(4 sqrt(gamma)) curvature, so its sigma-sigma entries
-// (9-14) diverge, while its rho-sigma entries (2,3,4,6,7,8) are singular in the unguarded source
-// but have finite limits; mpw1pw91 and b3p86 inherit their component's holes.
-const std::array<std::string_view, 5> kTierHolesAtZeroGradient = {"mpw91_x", "mpw91", "mpw1pw91",
-                                                                  "p86", "b3p86"};
+// At a zero gradient every entry must be finite, and equal to the limit where there is one.
+// The curvature by sigma of these five has no finite limit: x^3.72 in mpw91_x and sqrt(gamma)
+// in p86. There the functionals return the large, finite value at the smallest gradient.
+const std::array<std::string_view, 5> kNoLimitAtZeroGradient = {
+    "mpw91_x", "mpw91", "mpw1pw91", "p86", "b3p86"};
 
 TEST(SecondDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
     constexpr double kNearlyZeroGradient = 1e-30;
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const auto cornerInputs = [](double sigma) {
@@ -405,9 +425,9 @@ TEST(SecondDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
 
         EXPECT_TRUE(kernelFinite) << name;
 
-        const bool pinnedTierHole =
-            std::find(kTierHolesAtZeroGradient.begin(), kTierHolesAtZeroGradient.end(), name) !=
-            kTierHolesAtZeroGradient.end();
+        const bool hasLimit =
+            std::find(kNoLimitAtZeroGradient.begin(), kNoLimitAtZeroGradient.end(), name) ==
+            kNoLimitAtZeroGradient.end();
 
         const auto corner = [&](double sigma) {
             excgrid::PointResult result;
@@ -421,28 +441,26 @@ TEST(SecondDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
         const excgrid::PointSecondDerivativeMatrix atZero = corner(0.0);
         const excgrid::PointSecondDerivativeMatrix adjacent = corner(kNearlyZeroGradient);
 
-        bool anyHole = false;
         for (std::size_t k = 0; k < atZero.upper.size(); ++k)
         {
-            if (!std::isfinite(atZero.upper[k]))
-            {
-                anyHole = true;
-                EXPECT_TRUE(pinnedTierHole) << name << " entry " << k;
-                continue;
-            }
+            EXPECT_TRUE(std::isfinite(atZero.upper[k])) << name << " entry " << k;
 
-            EXPECT_NEAR(atZero.upper[k], adjacent.upper[k],
-                        1e-9 * std::max(1.0, std::abs(adjacent.upper[k])))
-                << name << " entry " << k;
+            if (hasLimit)
+            {
+                EXPECT_NEAR(atZero.upper[k],
+                            adjacent.upper[k],
+                            1e-9 * std::max(1.0, std::abs(adjacent.upper[k])))
+                    << name << " entry " << k;
+            }
         }
-        EXPECT_EQ(anyHole, pinnedTierHole) << name;
     }
 }
 
 // ---------------------------------------------------------------------------
 // The uniform-gas condition where it does NOT hold, stated as a measurement
 
-// F(s) = 1 + kappa - kappa/(1 + mu s^2/kappa), s^2 = sigmaAa / radial^2, radial = kF(2 rhoA) 2 rhoA; d2e/dsigma^2|0 = -2 mu^2 rhoA epsX(2 rhoA) / (kappa radial^4).
+// F(s) = 1 + kappa - kappa/(1 + mu s^2/kappa), s^2 = sigmaAa / radial^2, radial = kF(2 rhoA) 2
+// rhoA; d2e/dsigma^2|0 = -2 mu^2 rhoA epsX(2 rhoA) / (kappa radial^4).
 TEST(SecondDerivativeTest, PbeGradientCurvatureAtAUniformGasIsItsAnalyticValue) {
     constexpr double kMu = 0.2195149727645171;
     constexpr double kKappa = 0.804;
@@ -454,8 +472,7 @@ TEST(SecondDerivativeTest, PbeGradientCurvatureAtAUniformGasIsItsAnalyticValue) 
     const double radial = kFermi * 2.0 * kRhoA;
 
     const double channelEnergy = -kCx * std::pow(kRhoA, 4.0 / 3.0);
-    const double analytic =
-        -2.0 * channelEnergy * kMu * kMu / (kKappa * std::pow(radial, 4.0));
+    const double analytic = -2.0 * channelEnergy * kMu * kMu / (kKappa * std::pow(radial, 4.0));
 
     EXPECT_GT(analytic, 0.0);
     EXPECT_NE(analytic, 0.0);
@@ -480,9 +497,9 @@ TEST(SecondDerivativeTest, TheBecke88CornerIsTheClosedFormCurvature) {
     EXPECT_NEAR(matrix.upper[Packed(4, 4, 5)], betaClosedForm, 1e-12 * betaClosedForm);
 }
 
-
 TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
-    // The hand-written lists are pinned to the registry first, so a new functional cannot fall outside every loop.
+    // The hand-written lists are pinned to the registry first, so a new functional cannot fall
+    // outside every loop.
     {
         std::size_t shipped = 0;
         for (const std::string_view name : excgrid::FunctionalNames())
@@ -497,7 +514,8 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     for (const std::string_view name : kEveryTieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const excgrid::ComponentMask spanned = functional->SecondDerivativeMask();
@@ -512,7 +530,8 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     for (const std::string_view name : kEveryUntieredName)
     {
-        const excgrid::XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
         ASSERT_NE(functional, nullptr);
 
         const excgrid::ComponentMask spanned = functional->SecondDerivativeMask();
@@ -536,10 +555,11 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
 
     for (const std::string_view name : kEveryShippedName)
     {
-        const bool tiered = std::find(kEveryTieredName.begin(), kEveryTieredName.end(), name)
-                            != kEveryTieredName.end();
-        const bool untiered = std::find(kEveryUntieredName.begin(), kEveryUntieredName.end(), name)
-                              != kEveryUntieredName.end();
+        const bool tiered = std::find(kEveryTieredName.begin(), kEveryTieredName.end(), name) !=
+                            kEveryTieredName.end();
+        const bool untiered =
+            std::find(kEveryUntieredName.begin(), kEveryUntieredName.end(), name) !=
+            kEveryUntieredName.end();
 
         EXPECT_NE(tiered, untiered) << name;
     }
@@ -626,7 +646,8 @@ TEST(SecondDerivativeTest, ARecipeWithEveryTermTieredIsTheWeightedSumOfThem) {
         EXPECT_DOUBLE_EQ(matrix.upper[k], expected.upper[k]) << "entry " << k;
     }
 
-    // The contracted entry point is the materialised matrix contracted with the caller's right-hand side (upper triangle only).
+    // The contracted entry point is the materialised matrix contracted with the caller's right-hand
+    // side (upper triangle only).
     excgrid::PointSecondDerivative second;
     const std::array<double, 5> rightHandSide{1.0, 0.5, 0.25, -0.125, 2.0};
     ASSERT_EQ(hybrid->EvaluatePointWithSecondDerivatives(inputs, rightHandSide, result, second),

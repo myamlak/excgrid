@@ -52,8 +52,7 @@ inline constexpr std::size_t kThirdDerivativeCapacity = 16;
 /// kThirdDerivativeCapacity components: the upper simplex (i <= j <= k).
 /// \ingroup excgrid-components
 inline constexpr std::size_t kThirdDerivativeTensorCapacity =
-    kThirdDerivativeCapacity * (kThirdDerivativeCapacity + 1) *
-    (kThirdDerivativeCapacity + 2) / 6;
+    kThirdDerivativeCapacity * (kThirdDerivativeCapacity + 1) * (kThirdDerivativeCapacity + 2) / 6;
 
 /// A stable input identifier.
 /// \ingroup excgrid-components
@@ -137,5 +136,20 @@ struct ComponentInfo {
 [[nodiscard]] constexpr std::size_t IndexOf(Component id) noexcept {
     return static_cast<std::size_t>(id);
 }
+
+/// How an evaluation ended; every refusal is named.
+/// \ingroup excgrid-kernel
+enum class KernelStatus : std::uint8_t {
+    kOk = 0, ///< The values were produced.
+    kRefusedUnsupportedCapability = 1, ///< The functional or the tier is not implemented.
+    kRefusedMissingProvider = 2, ///< A capability needs a provider that is absent.
+    kRefusedExhaustedCapacity = 3, ///< The request needs more components than the capacity.
+    kRefusedVersionMismatch = 4, ///< The version differs, or the mask carries an unknown component.
+    kRefusedUnsupportedCombination = 5, ///< The combination is not one this library answers.
+    kRefusedSecondDerivativeCoverage = 6, ///< The tier exists but does not span the request.
+    kRefusedThirdDerivativeCoverage = 7, ///< The third-derivative tier exists but does not
+                                         ///< span the request.
+    kRefusedOutOfDomain = 8, ///< Active XC input is non-finite or outside its physical domain.
+};
 
 } // namespace excgrid

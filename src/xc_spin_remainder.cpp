@@ -32,10 +32,15 @@ using numeric::Taylor1;
 using numeric::Taylor2;
 
 [[nodiscard]] constexpr RemainderBound MakeBound(double lower,
+                                                 double upper,
                                                  std::uint8_t route,
                                                  std::uint8_t reason = kRemainderReasonNone,
                                                  int segments = 0) noexcept {
-    return RemainderBound{lower, route, reason, segments};
+    return RemainderBound{lower, route, reason, segments, upper};
+}
+
+[[nodiscard]] constexpr RemainderBound Refuse(std::uint8_t reason) noexcept {
+    return MakeBound(0.0, 0.0, kRemainderRouteRefused, reason);
 }
 
 enum class ProgramKind { kPbeC, kSlater, kVwn5, kVwn3, kPw92, kSvwn, kSpw92 };
@@ -184,12 +189,13 @@ template <ProgramKind K> struct Program {
     return Intersect(a, b, ab) && Intersect(ab, c, out);
 }
 
+// S |psi| < sqrt(density), decided with outward rounding so that a case within
+// rounding of the edge is refused.
 [[nodiscard]] bool BelowSpinEdge(const SpinEdgeGuard& guard,
                                  double psiNorm,
-                                 long double density) noexcept {
-    const long double amplitude =
-        static_cast<long double>(guard.perturbationScale) * static_cast<long double>(psiNorm);
-    return amplitude * amplitude < density;
+                                 double density) noexcept {
+    const Interval amplitude = Interval(guard.perturbationScale) * Interval(psiNorm);
+    return numeric::Square(amplitude).hi < density;
 }
 
 enum class SpinRoute { kTwoSpin, kOneSpin, kEmpty, kInvalid, kSpinEdgeA, kSpinEdgeB };
@@ -246,11 +252,11 @@ struct PointPass {
 };
 
 template <ProgramKind K>
-[[nodiscard]] PointPass PassRhoARhoB(double rhoA, double rhoB, double gamma) noexcept {
+[[nodiscard]] PointPass PassRhoARhoB(double rhoA, double rhoB, const Interval& gamma) noexcept {
     using T = Taylor2<Interval, 2>;
     const T x = T::Variable(Interval::Point(rhoA), 0);
     const T y = T::Variable(Interval::Point(rhoB), 1);
-    const T g(Interval::Point(gamma));
+    const T g(gamma);
     const T h = Program<K>::Evaluate(x, y, g);
     return {h.c[0],
             h.c[T::Index(1, 0)],
@@ -261,11 +267,11 @@ template <ProgramKind K>
 }
 
 template <ProgramKind K>
-[[nodiscard]] PointPass PassRhoAGamma(double rhoA, double rhoB, double gamma) noexcept {
+[[nodiscard]] PointPass PassRhoAGamma(double rhoA, double rhoB, const Interval& gamma) noexcept {
     using T = Taylor2<Interval, 2>;
     const T x = T::Variable(Interval::Point(rhoA), 0);
     const T y(Interval::Point(rhoB));
-    const T g = T::Variable(Interval::Point(gamma), 1);
+    const T g = T::Variable(gamma, 1);
     const T h = Program<K>::Evaluate(x, y, g);
     return {h.c[0],
             h.c[T::Index(1, 0)],
@@ -276,11 +282,11 @@ template <ProgramKind K>
 }
 
 template <ProgramKind K>
-[[nodiscard]] PointPass PassRhoBGamma(double rhoA, double rhoB, double gamma) noexcept {
+[[nodiscard]] PointPass PassRhoBGamma(double rhoA, double rhoB, const Interval& gamma) noexcept {
     using T = Taylor2<Interval, 2>;
     const T x(Interval::Point(rhoA));
     const T y = T::Variable(Interval::Point(rhoB), 0);
-    const T g = T::Variable(Interval::Point(gamma), 1);
+    const T g = T::Variable(gamma, 1);
     const T h = Program<K>::Evaluate(x, y, g);
     return {h.c[0],
             h.c[T::Index(1, 0)],
@@ -361,7 +367,7 @@ template <ProgramKind K>
 template <ProgramKind K>
 [[nodiscard]] Result<XcSpinEvaluationBounds> EvaluatePointCanonical(double rhoA,
                                                                     double rhoB,
-                                                                    double gamma,
+                                                                    const Interval& gamma,
                                                                     bool swapped) noexcept {
     const PointPass ab = PassRhoARhoB<K>(rhoA, rhoB, gamma);
     const PointPass ag = PassRhoAGamma<K>(rhoA, rhoB, gamma);
@@ -405,11 +411,11 @@ template <ProgramKind K>
 
 template <ProgramKind K>
 [[nodiscard]] Result<XcSpinEvaluationBounds> EvaluateOneSpinCanonical(double rhoActive,
-                                                                      double gamma,
+                                                                      const Interval& gamma,
                                                                       bool swapped) noexcept {
     using T = Taylor2<Interval, 2>;
     const T x = T::Variable(Interval::Point(rhoActive), 0);
-    const T g = T::Variable(Interval::Point(gamma), 1);
+    const T g = T::Variable(gamma, 1);
     const T h = Program<K>::EvaluateOneSpin(x, g);
     XcSpinEvaluationBounds out;
     out.energyDensity = h.c[0];
@@ -458,11 +464,14 @@ template <ProgramKind K>
     const double cRhoB = swapped ? rhoA : rhoB;
     const double cSigmaAA = swapped ? sigmaBB : sigmaAA;
     const double cSigmaBB = swapped ? sigmaAA : sigmaBB;
-    const double gamma = cSigmaAA + 2.0 * sigmaAB + cSigmaBB;
-    if (!(gamma >= 0.0) || !std::isfinite(gamma))
+    // gamma = |grad rho_A + grad rho_B|^2 cancels for opposite gradients, so its
+    // rounding error is carried as an interval; the exact value is never negative.
+    Interval gamma = Interval(cSigmaAA) + 2.0 * Interval(sigmaAB) + Interval(cSigmaBB);
+    if (!(gamma.hi >= 0.0) || !gamma.IsFinite())
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
+    gamma.lo = std::max(gamma.lo, 0.0);
     SpinEdgeGuard cGuard = guard;
     if (swapped)
     {
@@ -590,9 +599,8 @@ struct SpinPath {
     }
     if (!emptyA)
     {
-        const long double minRhoA =
-            static_cast<long double>(rhoA) - static_cast<long double>(cDirection.aAminus);
-        if (!(rhoA > 0.0) || !(minRhoA > 0.0L) || !BelowSpinEdge(cGuard, cGuard.psiNormA, minRhoA))
+        const double minRhoA = numeric::detail::RoundDown(rhoA - cDirection.aAminus);
+        if (!(rhoA > 0.0) || !(minRhoA > 0.0) || !BelowSpinEdge(cGuard, cGuard.psiNormA, minRhoA))
         {
             path.branch = PathBranch::kSpinEdgeA;
             return path;
@@ -600,9 +608,8 @@ struct SpinPath {
     }
     if (!emptyB)
     {
-        const long double minRhoB =
-            static_cast<long double>(rhoB) - static_cast<long double>(cDirection.aBminus);
-        if (!(rhoB > 0.0) || !(minRhoB > 0.0L) || !BelowSpinEdge(cGuard, cGuard.psiNormB, minRhoB))
+        const double minRhoB = numeric::detail::RoundDown(rhoB - cDirection.aBminus);
+        if (!(rhoB > 0.0) || !(minRhoB > 0.0) || !BelowSpinEdge(cGuard, cGuard.psiNormB, minRhoB))
         {
             path.branch = PathBranch::kSpinEdgeB;
             return path;
@@ -621,10 +628,10 @@ struct SpinPath {
     path.branch = (emptyA || emptyB) ? PathBranch::kOneSpin : PathBranch::kTwoSpin;
     path.rA = Interval(-cDirection.aAminus, cDirection.aAplus);
     path.rB = Interval(-cDirection.aBminus, cDirection.aBplus);
-    const double b = cDirection.bA + cDirection.bB;
-    const double xBound = std::sqrt(gamma) * b;
+    const Interval b = Interval(cDirection.bA) + Interval(cDirection.bB);
+    const double xBound = (numeric::sqrt(Interval(gamma)) * b).hi;
     path.x = Interval(-xBound, xBound);
-    path.y = Interval(0.0, b * b);
+    path.y = Interval(0.0, numeric::Square(b).hi);
     if (!path.rA.IsFinite() || !path.rB.IsFinite() || !path.x.IsFinite() || !path.y.IsFinite())
     {
         path.branch = PathBranch::kInvalid;
@@ -670,7 +677,7 @@ template <ProgramKind K, int N>
 }
 
 template <ProgramKind K, int N>
-[[nodiscard]] bool PointLower(const SpinPath& path, Interval& pointLower) noexcept {
+[[nodiscard]] bool PointSum(const SpinPath& path, Interval& pointSum) noexcept {
     std::array<Interval, static_cast<std::size_t>(N + 1)> coefficients{};
     if (!EvaluatePathJetKind<K, N>(path, Interval::Point(0.0), coefficients))
     {
@@ -685,7 +692,7 @@ template <ProgramKind K, int N>
             return false;
         }
     }
-    pointLower = sum;
+    pointSum = sum;
     return true;
 }
 
@@ -699,9 +706,9 @@ struct PathPiece {
 template <int N>
 [[nodiscard]] bool ComputePathTotal(const std::array<PathPiece, 32>& pieces,
                                     int count,
-                                    const Interval& pointLower,
+                                    const Interval& pointSum,
                                     Interval& total) noexcept {
-    total = pointLower;
+    total = pointSum;
     for (int i = 0; i < count; ++i)
     {
         total = total + pieces[static_cast<std::size_t>(i)].weight *
@@ -717,8 +724,8 @@ template <int N>
 template <ProgramKind K, int N>
 [[nodiscard]] bool EvaluateSegmented(const SpinPath& path,
                                      const RemainderBoundOptions& options,
-                                     const Interval& pointLower,
-                                     double& lowerOut,
+                                     const Interval& pointSum,
+                                     Interval& remainder,
                                      int& segmentsUsed) noexcept {
     std::array<PathPiece, 32> pieces{};
     const int start = options.pathSegments;
@@ -741,11 +748,12 @@ template <ProgramKind K, int N>
             PathPiece{tLow, tHigh, coefficients[static_cast<std::size_t>(N)], weight};
     }
     Interval total;
-    if (!ComputePathTotal<N>(pieces, start, pointLower, total))
+    if (!ComputePathTotal<N>(pieces, start, pointSum, total))
     {
         return false;
     }
-    double bestLower = total.lo;
+    // Every total encloses the same remainder, so the best of each side is valid.
+    remainder = total;
     int count = start;
     while (count < options.maxPathSegments && count < 32)
     {
@@ -791,62 +799,54 @@ template <ProgramKind K, int N>
         next[static_cast<std::size_t>(count)] = PathPiece{
             mid, parent.tHigh, rightCoefficients[static_cast<std::size_t>(N)], rightWeight};
         Interval nextTotal;
-        if (!ComputePathTotal<N>(next, count + 1, pointLower, nextTotal))
+        if (!ComputePathTotal<N>(next, count + 1, pointSum, nextTotal))
         {
             break;
         }
         pieces = next;
         ++count;
-        bestLower = std::max(bestLower, nextTotal.lo);
+        remainder.lo = std::max(remainder.lo, nextTotal.lo);
+        remainder.hi = std::min(remainder.hi, nextTotal.hi);
     }
-    lowerOut = std::min(bestLower, 0.0);
     segmentsUsed = count;
     return true;
 }
 
 template <ProgramKind K, int N>
-[[nodiscard]] bool CentredLower(const SpinPath& path,
-                                const Interval& pointLower,
-                                double& lowerOut) noexcept {
+[[nodiscard]] bool CentredRemainder(const SpinPath& path,
+                                    const Interval& pointSum,
+                                    Interval& remainder) noexcept {
     std::array<Interval, static_cast<std::size_t>(N + 1)> coefficients{};
     if (!EvaluatePathJetKind<K, N>(path, Interval(0.0, 1.0), coefficients))
     {
         return false;
     }
     const Interval weight = numeric::TaylorLagrangeWeight<N>(0.0, 1.0);
-    const Interval total = pointLower + weight * coefficients[static_cast<std::size_t>(N)];
-    if (!total.IsFinite())
-    {
-        return false;
-    }
-    lowerOut = std::min(total.lo, 0.0);
-    return true;
+    remainder = pointSum + weight * coefficients[static_cast<std::size_t>(N)];
+    return remainder.IsFinite();
 }
 
 template <ProgramKind K, int N>
 [[nodiscard]] RemainderBound SpinBoundAtOrder(const SpinPath& path,
                                               const RemainderBoundOptions& options) noexcept {
-    Interval pointLower(0.0);
-    if (!PointLower<K, N>(path, pointLower))
+    Interval pointSum(0.0);
+    if (!PointSum<K, N>(path, pointSum))
     {
-        return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
+        return Refuse(kRemainderReasonNonFinite);
     }
     const bool pathJet = options.method == kRemainderMethodPathJet;
-    double lower = 0.0;
+    Interval remainder;
     int segments = 0;
-    if (pathJet)
+    if (pathJet ? !EvaluateSegmented<K, N>(path, options, pointSum, remainder, segments)
+                : !CentredRemainder<K, N>(path, pointSum, remainder))
     {
-        if (!EvaluateSegmented<K, N>(path, options, pointLower, lower, segments))
-        {
-            return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
-        }
-        return MakeBound(lower, kRemainderRoutePathJet, kRemainderReasonNone, segments);
+        return Refuse(kRemainderReasonNonFinite);
     }
-    if (!CentredLower<K, N>(path, pointLower, lower))
-    {
-        return MakeBound(0.0, kRemainderRouteRefused, kRemainderReasonNonFinite, 0);
-    }
-    return MakeBound(lower, kRemainderRouteCentred, kRemainderReasonNone, 0);
+    return MakeBound(std::min(remainder.lo, 0.0),
+                     std::max(remainder.hi, 0.0),
+                     pathJet ? kRemainderRoutePathJet : kRemainderRouteCentred,
+                     kRemainderReasonNone,
+                     segments);
 }
 
 [[nodiscard]] Result<RemainderBound> SpinBoundDispatch(
@@ -886,23 +886,16 @@ template <ProgramKind K, int N>
     switch (path.branch)
     {
     case PathBranch::kSpinEdgeA:
-        return MakeBound(0.0,
-                         kRemainderRouteRefused,
-                         swapped ? kRemainderReasonSpinEdgeB : kRemainderReasonSpinEdgeA,
-                         0);
+        return Refuse(swapped ? kRemainderReasonSpinEdgeB : kRemainderReasonSpinEdgeA);
     case PathBranch::kSpinEdgeB:
-        return MakeBound(0.0,
-                         kRemainderRouteRefused,
-                         swapped ? kRemainderReasonSpinEdgeA : kRemainderReasonSpinEdgeB,
-                         0);
+        return Refuse(swapped ? kRemainderReasonSpinEdgeA : kRemainderReasonSpinEdgeB);
     case PathBranch::kInvalid:
         return std::unexpected(ErrorCode::kInvalidArgument);
     case PathBranch::kEmpty:
         return MakeBound(0.0,
+                         0.0,
                          options.method == kRemainderMethodPathJet ? kRemainderRoutePathJet
-                                                                   : kRemainderRouteCentred,
-                         kRemainderReasonNone,
-                         0);
+                                                                   : kRemainderRouteCentred);
     case PathBranch::kOneSpin:
     case PathBranch::kTwoSpin:
         break;

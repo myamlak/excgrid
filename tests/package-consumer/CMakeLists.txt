@@ -2,16 +2,20 @@
 # installed excgrid package and links one component (or the umbrella).  It
 # includes installed headers only and never sees the excgrid source tree.
 #
-# Modes (EXCGRID_CONSUMER_MODE): grid, xc, dispersion, device, umbrella,
+# Modes (EXCGRID_CONSUMER_MODE): headers, grid, xc, dispersion, device, umbrella,
 # bad-component (the configure must fail), optional-component (the package is
 # found, the unknown optional component is reported not-found).
 
 cmake_minimum_required(VERSION 3.25)
 project(excgrid_package_consumer LANGUAGES CXX)
 
-set(EXCGRID_CONSUMER_MODE "umbrella" CACHE STRING "grid, xc, dispersion, device, umbrella, bad-component or optional-component")
+set(EXCGRID_CONSUMER_MODE "umbrella" CACHE STRING "headers, grid, xc, dispersion, device, umbrella, bad-component or optional-component")
 
-if(EXCGRID_CONSUMER_MODE STREQUAL "grid")
+if(EXCGRID_CONSUMER_MODE STREQUAL "headers")
+    find_package(excgrid CONFIG REQUIRED COMPONENTS headers)
+    set(consumer_source headers.cpp)
+    set(consumer_target excgrid::headers)
+elseif(EXCGRID_CONSUMER_MODE STREQUAL "grid")
     find_package(excgrid CONFIG REQUIRED COMPONENTS grid)
     set(consumer_source grid.cpp)
     set(consumer_target excgrid::grid)

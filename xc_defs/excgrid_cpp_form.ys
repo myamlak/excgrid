@@ -14,7 +14,6 @@ RuleBase("ExCppForm", {expression, precedence});
 // by the flag's existence - byte-identity of the host outputs is the
 // freshness gate's condition.
 If(IsBound(ExCppDevice), True, ExCppDevice := 0);
-ExCppMathPrefix() := If(ExCppDevice = 1, "xc_math::", "std::");
 
 ExCppFormMaxPrec() := 60000;
 
@@ -71,10 +70,10 @@ Function("ExCppFormBracketIf", {pred, string})
     ExCppFormBracketIf(p < OpPrecedence("+"),
         ConcatStrings(" - ", ExCppForm(y, OpPrecedence("+") - 1)));
 
-// Powers print as std::pow; the base and exponent are never bracketed.
+// Powers print as FixedPow, or as xc_math::pow on the device, which calls it; the base and exponent are never bracketed.
 100 # ExCppForm(_x ^ _y, _p) <--
     ExCppFormBracketIf(p <= OpPrecedence("^"),
-        ConcatStrings(ExCppMathPrefix(), "pow(", ExCppForm(x, ExCppFormMaxPrec()), ", ",
+        ConcatStrings(If(ExCppDevice = 1, "xc_math::pow(", "FixedPow("), ExCppForm(x, ExCppFormMaxPrec()), ", ",
                       ExCppForm(y, ExCppFormMaxPrec()), ")"));
 
 // Ordering comparisons (a piecewise kernel's branch condition).  yacas parses every one

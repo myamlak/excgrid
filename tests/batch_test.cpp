@@ -4,10 +4,10 @@
 
 #include "excgrid/kernel.hpp"
 
-#include <gtest/gtest.h>
-
 #include <array>
 #include <cstddef>
+#include <gtest/gtest.h>
+#include <limits>
 #include <string_view>
 
 namespace {
@@ -86,8 +86,8 @@ excgrid::PointInputs PointOf(std::size_t i) {
 }
 
 TEST(BatchTest, TheBatchEqualsThePointApiBitwise) {
-    for (const std::string_view name : {"slater", "vwn5", "pw92", "becke88", "pbe_x",
-                                        "lyp", "pbe_c", "pbe", "pbe0", "b3lyp"})
+    for (const std::string_view name :
+         {"slater", "vwn5", "pw92", "becke88", "pbe_x", "lyp", "pbe_c", "pbe", "pbe0", "b3lyp"})
     {
         const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
         ASSERT_NE(functional, nullptr) << name;
@@ -96,8 +96,7 @@ TEST(BatchTest, TheBatchEqualsThePointApiBitwise) {
         const excgrid::BatchPointInputs inputs = storage.Inputs(functional->RequiredMask());
         excgrid::BatchPointOutputs outputs = storage.Outputs();
 
-        ASSERT_EQ(functional->EvaluateBatch(inputs, outputs), excgrid::KernelStatus::kOk)
-            << name;
+        ASSERT_EQ(functional->EvaluateBatch(inputs, outputs), excgrid::KernelStatus::kOk) << name;
 
         for (std::size_t i = 0; i < kCount; ++i)
         {
@@ -166,16 +165,60 @@ TEST(BatchTest, AnEmptyBatchIsAValidNoOp) {
     EXPECT_EQ(inputs.size(), 0u);
 }
 
-TEST(BatchTest, TheTauTierRefusesTheBatchRouteByName) {
-    const excgrid::XcFunctional* functional = excgrid::FindFunctional("tpss_c");
-    ASSERT_NE(functional, nullptr);
+TEST(BatchTest, AMetaGgaFunctionalHasTheResultsOfThePointFunction) {
+    for (const std::string_view name : {"tpss_c", "tpss", "r2scan"})
+    {
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        ASSERT_NE(functional, nullptr);
 
-    BatchStorage storage;
-    excgrid::BatchPointInputs inputs = storage.Inputs(functional->RequiredMask());
-    excgrid::BatchPointOutputs outputs = storage.Outputs();
+        BatchStorage storage;
+        excgrid::BatchPointInputs inputs = storage.Inputs(functional->RequiredMask());
+        excgrid::BatchPointOutputs outputs = storage.Outputs();
+        ASSERT_EQ(functional->EvaluateBatch(inputs, outputs), excgrid::KernelStatus::kOk);
 
-    EXPECT_EQ(functional->EvaluateBatch(inputs, outputs),
-              excgrid::KernelStatus::kRefusedUnsupportedCapability);
+        for (std::size_t i = 0; i < kCount; ++i)
+        {
+            excgrid::PointInputs point;
+            point.Set(excgrid::Component::RhoA, inputs.rhoA[i]);
+            point.Set(excgrid::Component::RhoB, inputs.rhoB[i]);
+            point.Set(excgrid::Component::SigmaAa, inputs.sigmaAa[i]);
+            point.Set(excgrid::Component::SigmaAb, inputs.sigmaAb[i]);
+            point.Set(excgrid::Component::SigmaBb, inputs.sigmaBb[i]);
+            point.Set(excgrid::Component::TauA, inputs.tauA[i]);
+            point.Set(excgrid::Component::TauB, inputs.tauB[i]);
+            excgrid::PointResult result;
+            ASSERT_EQ(functional->EvaluatePointChecked(point, result), excgrid::KernelStatus::kOk);
+            EXPECT_EQ(storage.exc[i], result.exc) << name << ' ' << i;
+            EXPECT_EQ(outputs.vtauA[i], result.first[excgrid::IndexOf(excgrid::Component::TauA)])
+                << name << ' ' << i;
+        }
+    }
+}
+
+TEST(BatchTest, APointOutsideTheDomainIsRefusedAloneAndItsSlotsStay) {
+    for (const std::string_view name : {"slater", "pbe_c", "pbe", "b3lyp"})
+    {
+        const excgrid::XcFunctional* functional = excgrid::FindFunctional(name);
+        ASSERT_NE(functional, nullptr) << name;
+
+        BatchStorage storage;
+        storage.rhoB[1] = -0.1;
+        storage.rhoA[3] = std::numeric_limits<double>::quiet_NaN();
+        storage.exc.fill(1234.5);
+        const excgrid::BatchPointInputs inputs = storage.Inputs(functional->RequiredMask());
+        excgrid::BatchPointOutputs outputs = storage.Outputs();
+        ASSERT_EQ(functional->EvaluateBatch(inputs, outputs), excgrid::KernelStatus::kOk);
+
+        for (std::size_t i = 0; i < kCount; ++i)
+        {
+            const bool refused = i == 1 || i == 3;
+            EXPECT_EQ(storage.status[i],
+                      refused ? excgrid::KernelStatus::kRefusedOutOfDomain
+                              : excgrid::KernelStatus::kOk)
+                << name << ' ' << i;
+            EXPECT_EQ(storage.exc[i] == 1234.5, refused) << name << ' ' << i;
+        }
+    }
 }
 
 } // namespace
@@ -211,8 +254,7 @@ TEST(BatchTest, ASupersetMaskKeepsParity) {
         EXPECT_DOUBLE_EQ(outputs.vsigmaBb[i],
                          result.first[excgrid::IndexOf(excgrid::Component::SigmaBb)])
             << i;
-        EXPECT_DOUBLE_EQ(outputs.vtauA[i],
-                         result.first[excgrid::IndexOf(excgrid::Component::TauA)])
+        EXPECT_DOUBLE_EQ(outputs.vtauA[i], result.first[excgrid::IndexOf(excgrid::Component::TauA)])
             << i;
     }
 }

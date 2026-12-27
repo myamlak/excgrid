@@ -1,13 +1,12 @@
 #pragma once
 
+#include "excgrid/components.hpp"
 #include "excgrid/xc_export.h"
 
 #include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
-
-#include "excgrid/components.hpp"
 // CUDA translation units compile as C++20 (CMakeLists.txt CUDA_STANDARD 20), where
 // std::expected does not exist; the device path never resolves names at runtime.
 #if !defined(__CUDACC__)
@@ -37,12 +36,16 @@ struct ComponentMask {
     /// Adds a component.
     /// \param id The identifier.
     /// \ingroup excgrid-kernel
-    constexpr void Set(Component id) noexcept { bits |= 1U << static_cast<std::uint32_t>(id); }
+    constexpr void Set(Component id) noexcept {
+        bits |= 1U << static_cast<std::uint32_t>(id);
+    }
 
     /// Removes a component.
     /// \param id The identifier.
     /// \ingroup excgrid-kernel
-    constexpr void Clear(Component id) noexcept { bits &= ~(1U << static_cast<std::uint32_t>(id)); }
+    constexpr void Clear(Component id) noexcept {
+        bits &= ~(1U << static_cast<std::uint32_t>(id));
+    }
 
     /// How many components are active.
     /// \returns The population count.
@@ -50,7 +53,8 @@ struct ComponentMask {
     [[nodiscard]] constexpr std::size_t ActiveCount() const noexcept {
         std::uint32_t rest = bits;
         std::size_t count = 0;
-        while (rest != 0) {
+        while (rest != 0)
+        {
             count += rest & 1U;
             rest >>= 1U;
         }
@@ -62,7 +66,8 @@ struct ComponentMask {
     /// \ingroup excgrid-kernel
     [[nodiscard]] static constexpr ComponentMask Collinear() noexcept {
         ComponentMask mask;
-        for (std::uint8_t i = 0; i <= static_cast<std::uint8_t>(Component::TauB); ++i) {
+        for (std::uint8_t i = 0; i <= static_cast<std::uint8_t>(Component::TauB); ++i)
+        {
             mask.Set(static_cast<Component>(i));
         }
         return mask;
@@ -110,21 +115,6 @@ enum class Request : std::uint8_t {
     kThirdDerivativeContraction = 3, ///< Additionally the third derivatives, contracted.
 };
 
-/// How an evaluation ended; every refusal is named.
-/// \ingroup excgrid-kernel
-enum class KernelStatus : std::uint8_t {
-    kOk = 0, ///< The values were produced.
-    kRefusedUnsupportedCapability = 1, ///< The functional or the tier is not implemented.
-    kRefusedMissingProvider = 2, ///< A capability needs a provider that is absent.
-    kRefusedExhaustedCapacity = 3, ///< The request needs more components than the capacity.
-    kRefusedVersionMismatch = 4, ///< The version differs, or the mask carries an unknown component.
-    kRefusedUnsupportedCombination = 5, ///< The combination is not one this library answers.
-    kRefusedSecondDerivativeCoverage = 6, ///< The tier exists but does not span the request.
-    kRefusedThirdDerivativeCoverage = 7, ///< The third-derivative tier exists but does not
-                                         ///< span the request.
-    kRefusedOutOfDomain = 8, ///< Active XC input is non-finite or outside its physical domain.
-};
-
 /// One status's name, for a refusal message.
 /// \param status The status.
 /// \returns A short human-readable description.
@@ -151,9 +141,14 @@ struct XcKernelValue {
 /// \returns The componentwise sum.
 /// \ingroup excgrid-kernel
 constexpr XcKernelValue operator+(const XcKernelValue& a, const XcKernelValue& b) noexcept {
-    return {a.exc + b.exc,           a.vrhoA + b.vrhoA,       a.vrhoB + b.vrhoB,
-            a.vsigmaAa + b.vsigmaAa, a.vsigmaAb + b.vsigmaAb, a.vsigmaBb + b.vsigmaBb,
-            a.vtauA + b.vtauA,       a.vtauB + b.vtauB};
+    return {a.exc + b.exc,
+            a.vrhoA + b.vrhoA,
+            a.vrhoB + b.vrhoB,
+            a.vsigmaAa + b.vsigmaAa,
+            a.vsigmaAb + b.vsigmaAb,
+            a.vsigmaBb + b.vsigmaBb,
+            a.vtauA + b.vtauA,
+            a.vtauB + b.vtauB};
 }
 
 /// Componentwise accumulation.
@@ -172,9 +167,14 @@ constexpr XcKernelValue& operator+=(XcKernelValue& a, const XcKernelValue& b) no
 /// \returns The componentwise product.
 /// \ingroup excgrid-kernel
 constexpr XcKernelValue operator*(double weight, const XcKernelValue& v) noexcept {
-    return {weight * v.exc,     weight * v.vrhoA,     weight * v.vrhoB,
-            weight * v.vsigmaAa, weight * v.vsigmaAb, weight * v.vsigmaBb,
-            weight * v.vtauA,   weight * v.vtauB};
+    return {weight * v.exc,
+            weight * v.vrhoA,
+            weight * v.vrhoB,
+            weight * v.vsigmaAa,
+            weight * v.vsigmaAb,
+            weight * v.vsigmaBb,
+            weight * v.vtauA,
+            weight * v.vtauB};
 }
 
 /// Scalar weighting, mirrored order.
@@ -210,8 +210,9 @@ struct PointResult {
 /// \param mask Which identifiers the result should carry.
 /// \param result The result to fill.
 /// \ingroup excgrid-kernel
-EXCGRID_XC_EXPORT void FoldIntoResult(const XcKernelValue& value, const ComponentMask& mask,
-                    PointResult& result) noexcept;
+EXCGRID_XC_EXPORT void FoldIntoResult(const XcKernelValue& value,
+                                      const ComponentMask& mask,
+                                      PointResult& result) noexcept;
 
 /// The second-derivative work for one point, contracted: the matrix times the
 /// caller's right-hand side.
@@ -259,9 +260,7 @@ struct PointThirdDerivativeTensor {
 
 /// LDA third-derivative tier: the upper simplex over (rhoA, rhoB).
 /// \ingroup excgrid-kernel
-using LdaThirdDerivative = void (*)(double rhoA,
-                                    double rhoB,
-                                    PointThirdDerivativeTensor& tensor);
+using LdaThirdDerivative = void (*)(double rhoA, double rhoB, PointThirdDerivativeTensor& tensor);
 
 /// GGA third-derivative tier: the upper simplex over the five GGA components.
 /// \ingroup excgrid-kernel
@@ -335,17 +334,19 @@ using GgaThirdDerivative = void (*)(double rhoA,
 /// the functional's RequiredMask(); it may be a superset.
 /// \ingroup excgrid-kernel
 struct BatchPointInputs {
-    std::span<const double> rhoA;    ///< Alpha-spin density, per point.
-    std::span<const double> rhoB;    ///< Beta-spin density, per point.
+    std::span<const double> rhoA; ///< Alpha-spin density, per point.
+    std::span<const double> rhoB; ///< Beta-spin density, per point.
     std::span<const double> sigmaAa; ///< grad(rhoA) . grad(rhoA), per point.
     std::span<const double> sigmaAb; ///< grad(rhoA) . grad(rhoB), per point.
     std::span<const double> sigmaBb; ///< grad(rhoB) . grad(rhoB), per point.
-    std::span<const double> tauA;    ///< Alpha kinetic-energy density, per point.
-    std::span<const double> tauB;    ///< Beta kinetic-energy density, per point.
-    ComponentMask mask{};            ///< The request's mask, uniform for the batch.
+    std::span<const double> tauA; ///< Alpha kinetic-energy density, per point.
+    std::span<const double> tauB; ///< Beta kinetic-energy density, per point.
+    ComponentMask mask{}; ///< The request's mask, uniform for the batch.
 
     /// \returns The batch's point count.
-    [[nodiscard]] std::size_t size() const noexcept { return rhoA.size(); }
+    [[nodiscard]] std::size_t size() const noexcept {
+        return rhoA.size();
+    }
 };
 
 /// The SoA view of one batch's outputs: eight derivative arrays and the
@@ -354,18 +355,20 @@ struct BatchPointInputs {
 /// slots are untouched and its status carries the refusal.
 /// \ingroup excgrid-kernel
 struct BatchPointOutputs {
-    std::span<double> exc;       ///< Energy density, per point.
-    std::span<double> vrhoA;     ///< de/d rhoA, per point.
-    std::span<double> vrhoB;     ///< de/d rhoB, per point.
-    std::span<double> vsigmaAa;  ///< de/d sigmaAa, per point.
-    std::span<double> vsigmaAb;  ///< de/d sigmaAb, per point.
-    std::span<double> vsigmaBb;  ///< de/d sigmaBb, per point.
-    std::span<double> vtauA;     ///< de/d tauA, per point.
-    std::span<double> vtauB;     ///< de/d tauB, per point.
+    std::span<double> exc; ///< Energy density, per point.
+    std::span<double> vrhoA; ///< de/d rhoA, per point.
+    std::span<double> vrhoB; ///< de/d rhoB, per point.
+    std::span<double> vsigmaAa; ///< de/d sigmaAa, per point.
+    std::span<double> vsigmaAb; ///< de/d sigmaAb, per point.
+    std::span<double> vsigmaBb; ///< de/d sigmaBb, per point.
+    std::span<double> vtauA; ///< de/d tauA, per point.
+    std::span<double> vtauB; ///< de/d tauB, per point.
     std::span<KernelStatus> pointStatus; ///< The per-point outcome.
 
     /// \returns The batch's point count.
-    [[nodiscard]] std::size_t size() const noexcept { return exc.size(); }
+    [[nodiscard]] std::size_t size() const noexcept {
+        return exc.size();
+    }
 };
 
 /// The exact (Hartree-Fock-like) exchange a functional requires the consumer to build:
@@ -377,7 +380,7 @@ struct BatchPointOutputs {
 struct ExactExchange {
     double fullRange = 0.0; ///< Fraction of full-range 1/r exchange.
     double longRange = 0.0; ///< Extra fraction of long-range erf(omega r)/r exchange.
-    double omega = 0.0;     ///< Range-separation parameter, bohr^-1; 0 iff longRange == 0.
+    double omega = 0.0; ///< Range-separation parameter, bohr^-1; 0 iff longRange == 0.
 };
 
 /// What the consumer can build.  A consumer that does not declare
@@ -389,7 +392,8 @@ struct ConsumerSupport {
 
 /// A named, composed XC functional.
 /// \ingroup excgrid-kernel
-class EXCGRID_XC_EXPORT XcFunctional {public:
+class EXCGRID_XC_EXPORT XcFunctional {
+public:
     virtual ~XcFunctional() = default;
 
     /// Whether the kernel consumes the gradient invariants.
@@ -452,7 +456,9 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// \param second Filled on kOk; untouched otherwise.
     /// \returns kOk, or a named refusal.
     [[nodiscard]] virtual KernelStatus EvaluatePointWithSecondDerivatives(
-        const PointInputs& inputs, std::span<const double> rightHandSide, PointResult& result,
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
         PointSecondDerivative& second) const;
 
     /// One per-point evaluation materialising the second-derivative matrix; the
@@ -462,8 +468,7 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// \param matrix Filled on kOk; untouched otherwise.
     /// \returns kOk, or a named refusal.
     [[nodiscard]] virtual KernelStatus EvaluatePointMaterialising(
-        const PointInputs& inputs, PointResult& result,
-        PointSecondDerivativeMatrix& matrix) const;
+        const PointInputs& inputs, PointResult& result, PointSecondDerivativeMatrix& matrix) const;
 
     /// One per-point evaluation including a third-derivative contraction; the
     /// default refuses with kRefusedUnsupportedCapability.
@@ -483,7 +488,9 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// untouched.
     /// \returns kOk, or a named refusal.
     [[nodiscard]] virtual KernelStatus EvaluatePointWithThirdDerivatives(
-        const PointInputs& inputs, std::span<const double> rightHandSide, PointResult& result,
+        const PointInputs& inputs,
+        std::span<const double> rightHandSide,
+        PointResult& result,
         std::span<double> contracted) const;
 
     /// The components this functional's third-derivative tier covers; an empty
@@ -533,8 +540,8 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
     /// \returns The energy density and first derivatives.
     /// \ingroup excgrid-kernel
     [[deprecated("status-losing legacy adapter; use EvaluatePointChecked")]]
-    XcKernelValue Evaluate(double rhoA, double rhoB, double sigmaAa, double sigmaAb,
-                           double sigmaBb) const noexcept;
+    XcKernelValue Evaluate(
+        double rhoA, double rhoB, double sigmaAa, double sigmaAb, double sigmaBb) const noexcept;
 };
 
 /// Validates a point input against the raw point-evaluator domain.
@@ -544,8 +551,27 @@ class EXCGRID_XC_EXPORT XcFunctional {public:
 /// \param required The components the functional reads.
 /// \returns kOk, kRefusedUnsupportedCombination or kRefusedOutOfDomain.
 /// \ingroup excgrid-kernel
-[[nodiscard]] EXCGRID_XC_EXPORT KernelStatus ValidatePointDomain(
-    const PointInputs& inputs, ComponentMask required) noexcept;
+[[nodiscard]] EXCGRID_XC_EXPORT KernelStatus ValidatePointDomain(const PointInputs& inputs,
+                                                                 ComponentMask required) noexcept;
+
+/// Moves a point that rounding put just outside the domain back into it, for use
+/// before EvaluatePointChecked. A density computed from a density matrix can come
+/// out as -1e-18 where it is zero in exact arithmetic, and a kernel answers NaN to
+/// that.
+///
+/// A density in [-densityTolerance, 0] becomes 0, together with the gradient
+/// invariants and the kinetic energy density of its spin. A kinetic energy density
+/// in the same interval becomes 0. A sigmaAb that exceeds
+/// sqrt(sigmaAa sigmaBb) by less than one part in 1e10 becomes that limit.
+/// Anything farther outside, or non-finite, is not a rounding error: it is refused
+/// and \p inputs stays as it was.
+/// \param inputs The point; components absent from its mask must be zero, as in a
+/// new PointInputs.
+/// \param densityTolerance The largest negative density taken as a rounding error.
+/// \returns kOk or kRefusedOutOfDomain.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT KernelStatus
+RoundPointIntoDomain(PointInputs& inputs, double densityTolerance = 1e-12) noexcept;
 
 /// Resolves a functional that the consumer can build.  A range-separated name
 /// needs ConsumerSupport::rangeSeparatedExchange; without it the name is
