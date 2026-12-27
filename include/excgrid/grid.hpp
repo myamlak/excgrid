@@ -127,15 +127,31 @@ private:
 
 /// A caller-supplied angular rule: unit-sphere nodes with one weight each.
 ///
-/// The rule is consumed exactly as given - no closure, no degree assumption -
-/// so a rule built elsewhere (for example a symmetry-adapted union of
-/// point-group orbits) crosses this boundary without excgrid knowing point
-/// groups. The spans must outlive the call.
+/// The view is consumed synchronously and exactly as supplied.  The caller
+/// must ensure both spans remain alive and unmodified for the entire build or
+/// provider call, every node is finite and unit length, every weight is
+/// finite, and the total weight is 4*pi within the consumer's chosen
+/// normalization tolerance.  Excgrid does not close a rule under a point
+/// group, infer an exactness degree, renormalize weights, or require positive
+/// weights; negative weights are permitted.  Use ValidateAngularRule for an
+/// opt-in diagnostic check.
 /// \ingroup excgrid-grid
 struct AngularRuleView {
-    std::span<const std::array<double, 3>> points; ///< Unit-sphere nodes.
-    std::span<const double> weights; ///< One weight per node; they sum to 4 pi.
+    std::span<const std::array<double, 3>> points; ///< Finite unit-sphere nodes.
+    std::span<const double> weights; ///< Finite weights summing to 4*pi.
 };
+
+/// Opt-in validation for a custom angular rule: finite unit nodes and finite
+/// weights summing to 4*pi within \p normalizationTolerance.  It never changes
+/// or renormalizes the view and permits negative weights; it does not certify
+/// polynomial exactness or symmetry.
+/// \param rule The caller-owned rule view.
+/// \param normalizationTolerance Positive tolerance for both node norm and
+///        weight-sum checks (the sum allowance is tolerance * max(1, 4*pi)).
+/// \returns Success, or kInvalidArgument for a malformed rule or tolerance.
+/// \ingroup excgrid-grid
+[[nodiscard]] EXCGRID_GRID_EXPORT Result<void> ValidateAngularRule(
+    const AngularRuleView& rule, double normalizationTolerance = 1e-12);
 
 /// The molecular grid build parameters.
 /// \ingroup excgrid-grid

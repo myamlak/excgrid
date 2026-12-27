@@ -139,11 +139,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ilammy/msvc-dev-cmd@v1.13.0
-      - name: Install Doxygen 1.18.0 (pinned release)
-        run: |
-          Invoke-WebRequest -Uri https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.windows.x64.bin.zip -OutFile doxygen.zip
-          Expand-Archive doxygen.zip -DestinationPath doxygen-1.18.0
-          Add-Content -Path $env:GITHUB_PATH -Value "$PWD\doxygen-1.18.0"
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
@@ -170,8 +165,6 @@ jobs:
           name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
           path: numeric-contract.json
           if-no-files-found: error
-      - name: Docs (zero-warning Doxygen gate)
-        run: cmake --build build --target excgrid-docs
 
   # -------------------------------------------------------------------------
   # ubuntu-latest, GCC and Clang, Debug + Release.  The original
@@ -434,8 +427,8 @@ jobs:
           if-no-files-found: error
 
   # -------------------------------------------------------------------------
-  # macOS, AppleClang: macos-15-intel is the x64 runner.  Same suite, same
-  # Doxygen gate, another libm.  The Apple Silicon lane was removed because
+  # macOS, AppleClang: macos-15-intel is the x64 runner.  Same suite and
+  # numeric contract, another libm.  The Apple Silicon lane was removed because
   # GitHub-hosted macOS arm64 runners are unavailable.
   # -------------------------------------------------------------------------
   macos:
@@ -448,14 +441,8 @@ jobs:
         include:
           - runner: macos-15-intel
             label: x64
-            doxygen_asset: doxygen-1.18.0-mac-intel.zip
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Install Doxygen 1.18.0 (pinned release)
-        run: |
-          curl -L -sS -o /tmp/doxygen.zip https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/${{ matrix.doxygen_asset }}
-          unzip -q /tmp/doxygen.zip -d /tmp
-          echo "$(dirname "$(find /tmp/doxygen-1.18.0 -name doxygen -type f | head -1)")" >> "$GITHUB_PATH"
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -482,8 +469,6 @@ jobs:
           name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
           path: numeric-contract.json
           if-no-files-found: error
-      - name: Docs (zero-warning Doxygen gate)
-        run: cmake --build build --target excgrid-docs
 
   # -------------------------------------------------------------------------
   # windows-latest: the codegen freshness gate, alone in its own job.

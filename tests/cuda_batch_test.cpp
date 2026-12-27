@@ -9,10 +9,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -107,6 +109,38 @@ bool SameBits(double left, double right) {
 #endif
 
 } // namespace
+
+TEST(CudaBatchTest, HostBatchMarksOutOfDomainPointsWithoutWritingThem) {
+    const excgrid::XcFunctional* functional = excgrid::FindFunctional("pbe");
+    ASSERT_NE(functional, nullptr);
+
+    SoaBatch batch(kPoints);
+    Fill(batch);
+    batch.rhoA[0] = -0.1;
+    batch.rhoB[1] = -0.1;
+    batch.sigmaAa[2] = 1.0;
+    batch.sigmaAb[2] = 2.0;
+    batch.sigmaBb[2] = 1.0;
+    batch.rhoA[3] = std::numeric_limits<double>::quiet_NaN();
+    // A negative sigmaAb that is still positive semidefinite stays valid.
+    batch.sigmaAa[4] = 1.0;
+    batch.sigmaAb[4] = -0.5;
+    batch.sigmaBb[4] = 1.0;
+    std::fill(batch.exc.begin(), batch.exc.end(), -999.0);
+    excgrid::BatchPointOutputs outputs = batch.Outputs();
+
+    ASSERT_EQ(excgrid::xc::EvaluateBatchHost(*functional, batch.Inputs(), outputs),
+              excgrid::xc::XcStatus::kSuccess);
+    for (const std::size_t index : {0U, 1U, 2U, 3U})
+    {
+        EXPECT_EQ(batch.pointStatus[index],
+                  excgrid::KernelStatus::kRefusedOutOfDomain)
+            << index;
+        EXPECT_DOUBLE_EQ(batch.exc[index], -999.0) << index;
+    }
+    EXPECT_EQ(batch.pointStatus[4], excgrid::KernelStatus::kOk);
+    EXPECT_TRUE(std::isfinite(batch.exc[4]));
+}
 
 TEST(CudaBatchTest, TheHostBatchEqualsThePerPointScalarPath) {
     for (const std::string_view name : {"pbe", "tpss"}) {

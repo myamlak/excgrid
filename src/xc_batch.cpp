@@ -76,7 +76,13 @@ XcStatus EvaluateBatchHost(const XcFunctional& functional, const BatchPointInput
 
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         PointResult result;
-        const KernelStatus status = functional.EvaluatePoint(MakePoint(inputs, i), result);
+        const PointInputs point = MakePoint(inputs, i);
+        const KernelStatus domain = ValidatePointDomain(point, functional.RequiredMask());
+        if (domain != KernelStatus::kOk) {
+            outputs.pointStatus[i] = domain;
+            continue;
+        }
+        const KernelStatus status = functional.EvaluatePoint(point, result);
 
         if (status != KernelStatus::kOk) {
             outputs.pointStatus[i] = status;
@@ -125,8 +131,14 @@ XcStatus EvaluateBatchHostSecondDerivatives(const XcFunctional& functional,
     for (std::size_t i = 0; i < count; ++i) {
         PointResult result;
         PointSecondDerivativeMatrix matrix;
+        const PointInputs point = MakePoint(inputs, i);
+        const KernelStatus domain = ValidatePointDomain(point, functional.RequiredMask());
+        if (domain != KernelStatus::kOk) {
+            outputs.pointStatus[i] = domain;
+            continue;
+        }
         const KernelStatus status =
-            functional.EvaluatePointMaterialising(MakePoint(inputs, i), result, matrix);
+            functional.EvaluatePointMaterialising(point, result, matrix);
 
         if (status != KernelStatus::kOk) {
             outputs.pointStatus[i] = status;

@@ -58,6 +58,77 @@ void CheckFiniteDifferenceGga(excgrid::GgaKernel kernel, const DensityPoint& p) 
     EXPECT_NEAR(value.vsigmaBb, dSigmaBb, 1e-7 * std::max(1.0, std::abs(dSigmaBb)));
 }
 
+TEST(KernelTest, CheckedPointDomainSeparatesCapabilityAndDomain) {
+    using excgrid::Component;
+    using excgrid::KernelStatus;
+    using excgrid::PointInputs;
+    using excgrid::PointResult;
+
+    const excgrid::XcFunctional* pbe = excgrid::FindFunctional("pbe");
+    ASSERT_NE(pbe, nullptr);
+    const auto makePoint = [](double rhoA, double rhoB, double aa, double ab, double bb) {
+        PointInputs inputs;
+        inputs.Set(Component::RhoA, rhoA);
+        inputs.Set(Component::RhoB, rhoB);
+        inputs.Set(Component::SigmaAa, aa);
+        inputs.Set(Component::SigmaAb, ab);
+        inputs.Set(Component::SigmaBb, bb);
+        return inputs;
+    };
+
+    const PointInputs valid = makePoint(0.4, 0.2, 1.0, -0.5, 1.0);
+    PointResult raw;
+    PointResult checked;
+    ASSERT_EQ(pbe->EvaluatePoint(valid, raw), KernelStatus::kOk);
+    ASSERT_EQ(pbe->EvaluatePointChecked(valid, checked), KernelStatus::kOk);
+    EXPECT_DOUBLE_EQ(checked.exc, raw.exc);
+    EXPECT_DOUBLE_EQ(checked.first[excgrid::IndexOf(Component::RhoA)],
+                     raw.first[excgrid::IndexOf(Component::RhoA)]);
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const std::array<PointInputs, 8> invalid = {
+        makePoint(-0.1, 0.2, 1.0, 0.0, 1.0),
+        makePoint(0.4, -0.2, 1.0, 0.0, 1.0),
+        makePoint(0.4, 0.2, -1.0, 0.0, 1.0),
+        makePoint(0.4, 0.2, 1.0, 0.0, -1.0),
+        makePoint(0.4, 0.2, 1.0, 2.0, 1.0),
+        makePoint(nan, 0.2, 1.0, 0.0, 1.0),
+        makePoint(0.4, 0.2, inf, 0.0, 1.0),
+        makePoint(0.4, 0.2, 1.0, nan, 1.0)};
+    for (const PointInputs& inputs : invalid)
+    {
+        EXPECT_EQ(excgrid::ValidatePointDomain(inputs, pbe->RequiredMask()),
+                  KernelStatus::kRefusedOutOfDomain);
+        PointResult untouched;
+        untouched.exc = 1234.5;
+        EXPECT_EQ(pbe->EvaluatePointChecked(inputs, untouched),
+                  KernelStatus::kRefusedOutOfDomain);
+        EXPECT_DOUBLE_EQ(untouched.exc, 1234.5);
+    }
+
+    PointInputs nonfiniteTau = valid;
+    nonfiniteTau.Set(Component::TauA, inf);
+    EXPECT_EQ(excgrid::ValidatePointDomain(nonfiniteTau, pbe->RequiredMask()),
+              KernelStatus::kRefusedOutOfDomain);
+
+    PointInputs partialSigma;
+    partialSigma.Set(Component::RhoA, 0.4);
+    partialSigma.Set(Component::RhoB, 0.2);
+    partialSigma.Set(Component::SigmaAa, 1.0);
+    EXPECT_EQ(excgrid::ValidatePointDomain(partialSigma, pbe->RequiredMask()),
+              KernelStatus::kRefusedUnsupportedCombination);
+    EXPECT_EQ(pbe->EvaluatePointChecked(partialSigma, checked),
+              KernelStatus::kRefusedUnsupportedCombination);
+
+    PointInputs missingComponents;
+    missingComponents.Set(Component::RhoA, 0.4);
+    EXPECT_EQ(excgrid::ValidatePointDomain(missingComponents, pbe->RequiredMask()),
+              KernelStatus::kRefusedUnsupportedCombination);
+    EXPECT_NE(excgrid::DescribeStatus(KernelStatus::kRefusedOutOfDomain).find("domain"),
+              std::string_view::npos);
+}
+
 TEST(KernelTest, SlaterClosedForm) {
     // e_x(rhoA, rhoB) = -(3/4)(6/pi)^(1/3) (rhoA^(4/3) + rhoB^(4/3)).
     const double c = 0.75 * std::pow(6.0 / kPi, 1.0 / 3.0);

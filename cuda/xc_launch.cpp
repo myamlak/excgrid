@@ -14,11 +14,13 @@
 namespace excgrid::device {
 
 int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* const* inputs,
-                        double* const* outputs, std::size_t count);
+                        double* const* outputs, excgrid::KernelStatus* hostStatus,
+                        std::size_t count);
 
 int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits,
                                          const double* const* inputs, double* const* outputs,
-                                         double* upper, std::size_t count, int entries);
+                                         double* upper, excgrid::KernelStatus* hostStatus,
+                                         std::size_t count, int entries);
 
 int LaunchEvaluateBatchResident(int functionalId, unsigned int maskBits,
                                 const double* const* inputs, double* const* outputs,
@@ -144,18 +146,9 @@ XcStatus EvaluateBatchCuda(const XcFunctional& functional, const BatchPointInput
                                 outputs.vsigmaAb.data(), outputs.vsigmaBb.data(),
                                 outputs.vtauA.data(),  outputs.vtauB.data()};
 
-    const XcStatus status = MapLaunchStatus(device::LaunchEvaluateBatch(
-        functionalId, inputs.mask.bits, deviceInputs, deviceOutputs, inputs.size()));
-
-    if (status != XcStatus::kSuccess) {
-        return status;
-    }
-
-    for (std::size_t i = 0; i < inputs.size(); ++i) {
-        outputs.pointStatus[i] = KernelStatus::kOk;
-    }
-
-    return XcStatus::kSuccess;
+    return MapLaunchStatus(device::LaunchEvaluateBatch(
+        functionalId, inputs.mask.bits, deviceInputs, deviceOutputs,
+        outputs.pointStatus.data(), inputs.size()));
 }
 
 XcStatus EvaluateBatchCudaSecondDerivatives(const XcFunctional& functional,
@@ -220,19 +213,9 @@ XcStatus EvaluateBatchCudaSecondDerivatives(const XcFunctional& functional,
                                 outputs.vsigmaAb.data(), outputs.vsigmaBb.data(),
                                 outputs.vtauA.data(),  outputs.vtauB.data()};
 
-    const XcStatus status = MapLaunchStatus(device::LaunchEvaluateBatchSecondDerivatives(
+    return MapLaunchStatus(device::LaunchEvaluateBatchSecondDerivatives(
         functionalId, inputs.mask.bits, deviceInputs, deviceOutputs, second.upper.data(),
-        inputs.size(), static_cast<int>(entries)));
-
-    if (status != XcStatus::kSuccess) {
-        return status;
-    }
-
-    for (std::size_t i = 0; i < inputs.size(); ++i) {
-        outputs.pointStatus[i] = KernelStatus::kOk;
-    }
-
-    return XcStatus::kSuccess;
+        outputs.pointStatus.data(), inputs.size(), static_cast<int>(entries)));
 }
 
 XcStatus EvaluateBatchCudaResident(const XcFunctional& functional,

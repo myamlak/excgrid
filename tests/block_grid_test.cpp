@@ -6,6 +6,7 @@
 #include <cmath>
 #include <gtest/gtest.h>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 namespace {
@@ -289,6 +290,64 @@ TEST(BlockGridTest, AllM4LevelSetIgnoresUnusedMhlParameters) {
     EXPECT_EQ(excgrid::CreateGridDerivativeProvider(one, badMhl, mhlLevels,
                                                     DerivativeOrder::kFirst)
                   .error(),
+              ErrorCode::kInvalidArgument);
+}
+
+TEST(BlockGridTest, ValidateAngularRuleChecksDomainWithoutRenormalising) {
+    using excgrid::AngularRuleView;
+    using excgrid::ErrorCode;
+
+    const auto angular = excgrid::AngularGrid::Create(14);
+    ASSERT_TRUE(angular.has_value());
+    std::vector<std::array<double, 3>> points(angular->Size());
+    std::vector<double> weights(angular->Size());
+    for (std::size_t i = 0; i < angular->Size(); ++i)
+    {
+        points[i] = angular->Point(i);
+        weights[i] = angular->Weight(i);
+    }
+    const std::vector<std::array<double, 3>> pointsCopy = points;
+    const std::vector<double> weightsCopy = weights;
+    const AngularRuleView valid{points, weights};
+    EXPECT_TRUE(excgrid::ValidateAngularRule(valid).has_value());
+    EXPECT_EQ(points, pointsCopy);
+    EXPECT_EQ(weights, weightsCopy);
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    {
+        std::vector<std::array<double, 3>> badPoints = points;
+        badPoints[0][0] = nan;
+        EXPECT_EQ(excgrid::ValidateAngularRule({badPoints, weights}).error(),
+                  ErrorCode::kInvalidArgument);
+    }
+    {
+        std::vector<std::array<double, 3>> badPoints = points;
+        badPoints[0] = {0.0, 0.0, 0.9};
+        EXPECT_EQ(excgrid::ValidateAngularRule({badPoints, weights}).error(),
+                  ErrorCode::kInvalidArgument);
+    }
+    {
+        std::vector<double> badWeights = weights;
+        badWeights[0] = inf;
+        EXPECT_EQ(excgrid::ValidateAngularRule({points, badWeights}).error(),
+                  ErrorCode::kInvalidArgument);
+    }
+    {
+        std::vector<double> badWeights = weights;
+        badWeights[0] += 0.1;
+        EXPECT_EQ(excgrid::ValidateAngularRule({points, badWeights}).error(),
+                  ErrorCode::kInvalidArgument);
+    }
+    {
+        const std::array<std::array<double, 3>, 2> negativePoints = {{{1.0, 0.0, 0.0},
+                                                                      {0.0, 1.0, 0.0}}};
+        const std::array<double, 2> negativeWeights = {
+            4.0 * std::numbers::pi + 1.0, -1.0};
+        const AngularRuleView rule{negativePoints, negativeWeights};
+        EXPECT_TRUE(excgrid::ValidateAngularRule(rule).has_value());
+    }
+    EXPECT_EQ(excgrid::ValidateAngularRule(valid, nan).error(),
               ErrorCode::kInvalidArgument);
 }
 

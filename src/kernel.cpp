@@ -1,8 +1,20 @@
 #include "excgrid/kernel.hpp"
 
 #include <array>
+#include <cmath>
+#include <limits>
 
 namespace excgrid {
+
+namespace {
+
+constexpr double kGramRelativeTolerance = 64.0 * std::numeric_limits<double>::epsilon();
+
+constexpr std::uint32_t KnownComponentMask() noexcept {
+    return static_cast<std::uint32_t>((std::uint64_t{1} << kComponentCapacity) - 1U);
+}
+
+} // namespace
 
 std::string_view DescribeStatus(KernelStatus status) noexcept {
     switch (status) {
@@ -22,8 +34,73 @@ std::string_view DescribeStatus(KernelStatus status) noexcept {
             return "refused: the second-derivative tier does not span the components requested";
         case KernelStatus::kRefusedThirdDerivativeCoverage:
             return "refused: the third-derivative tier does not span the components requested";
+        case KernelStatus::kRefusedOutOfDomain:
+            return "refused: XC inputs are non-finite or outside the physical input domain";
     }
     return "refused: unrecognised status";
+}
+
+KernelStatus ValidatePointDomain(const PointInputs& inputs, ComponentMask required) noexcept {
+    if ((inputs.mask.bits & ~KnownComponentMask()) != 0U ||
+        (inputs.mask.bits & required.bits) != required.bits)
+    {
+        return KernelStatus::kRefusedUnsupportedCombination;
+    }
+
+    for (std::size_t i = 0; i < kComponentCapacity; ++i)
+    {
+        const Component id = static_cast<Component>(i);
+        if (inputs.mask.Test(id) && !std::isfinite(inputs.values[i]))
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+    }
+
+    if (!(inputs.Get(Component::RhoA) >= 0.0) || !(inputs.Get(Component::RhoB) >= 0.0))
+    {
+        return KernelStatus::kRefusedOutOfDomain;
+    }
+
+    const bool hasSigmaAa = inputs.mask.Test(Component::SigmaAa);
+    const bool hasSigmaAb = inputs.mask.Test(Component::SigmaAb);
+    const bool hasSigmaBb = inputs.mask.Test(Component::SigmaBb);
+    if (hasSigmaAa || hasSigmaAb || hasSigmaBb)
+    {
+        if (!(hasSigmaAa && hasSigmaAb && hasSigmaBb))
+        {
+            return KernelStatus::kRefusedUnsupportedCombination;
+        }
+        const double aa = inputs.Get(Component::SigmaAa);
+        const double ab = inputs.Get(Component::SigmaAb);
+        const double bb = inputs.Get(Component::SigmaBb);
+        if (!(aa >= 0.0) || !(bb >= 0.0))
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+        const double rootAa = std::sqrt(aa);
+        const double rootBb = std::sqrt(bb);
+        const double scale = rootAa * rootBb;
+        const double normalized =
+            (scale == 0.0)
+                ? (ab == 0.0 ? 0.0 : std::numeric_limits<double>::infinity())
+                : std::abs(ab) / scale;
+        if (!std::isfinite(normalized) || normalized > 1.0 + kGramRelativeTolerance)
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+    }
+
+    return KernelStatus::kOk;
+}
+
+KernelStatus XcFunctional::EvaluatePointChecked(const PointInputs& inputs,
+                                                PointResult& result) const {
+    const KernelStatus valid = ValidatePointDomain(inputs, RequiredMask());
+    if (valid != KernelStatus::kOk)
+    {
+        return valid;
+    }
+    return EvaluatePoint(inputs, result);
 }
 
 SchemaVersion ContractVersion() noexcept { return kSchemaVersion; }

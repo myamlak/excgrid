@@ -80,6 +80,8 @@ enum class DerivativeStatus : std::uint8_t {
     kRefusedBufferTooSmall = 2,
     /// The block carries a point this geometry's grid does not produce.
     kRefusedUndifferentiableGrid = 3,
+    /// The dense derivative layout cannot be represented in std::size_t.
+    kRefusedSizeOverflow = 4,
 };
 
 /// One request's parameters.
@@ -107,7 +109,26 @@ struct BlockDerivativeSizes {
 [[nodiscard]] EXCGRID_GRID_EXPORT BlockDerivativeSizes SizeOf(const DerivativeRequest& request,
                                           std::size_t pointCount) noexcept;
 
+/// Checked size computation for a dense BlockDerivatives request.
+/// Returns kInvalidArgument if any required element-count product overflows
+/// std::size_t.  Unlike SizeOf, this function is safe for untrusted
+/// dimensions; SizeOf keeps its unchecked compatibility arithmetic.
+/// \param request The request.
+/// \param pointCount The block's point count.
+/// \returns The element counts, or kInvalidArgument on overflow.
+/// \ingroup excgrid-gridderivs
+[[nodiscard]] EXCGRID_GRID_EXPORT Result<BlockDerivativeSizes> CheckedSizeOf(
+    const DerivativeRequest& request, std::size_t pointCount) noexcept;
+
 /// Produces a block's geometric derivatives, tied to the grid it was made for.
+///
+/// **Concurrency:** a provider instance is neither thread-safe nor re-entrant.
+/// Evaluate and EvaluateSparseWeights reuse mutable per-provider scratch arrays.
+/// Do not call them concurrently on the same instance, including through
+/// recursive entry.  To evaluate blocks concurrently, create one provider
+/// instance per worker; separate providers for the same immutable
+/// Geometry/parameters are safe to use concurrently when each call has its own
+/// output buffers.
 /// \ingroup excgrid-gridderivs
 class EXCGRID_GRID_EXPORT GridDerivativeProvider {
 public:
@@ -153,6 +174,8 @@ public:
 /// \returns The provider, or kInvalidArgument for invalid geometry or common
 /// grid parameters, kMissingBraggSlaterRadius for an untabulated element, or
 /// another named error when the grid cannot be built for \p params.
+/// Each returned provider owns mutable scratch and must not be shared between
+/// threads; create one provider per worker.
 /// \ingroup excgrid-gridderivs
 [[nodiscard]] EXCGRID_GRID_EXPORT Result<std::unique_ptr<GridDerivativeProvider>> CreateGridDerivativeProvider(
     const Geometry& geometry,

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <utility>
 
@@ -477,6 +478,50 @@ struct GridPoint {
 };
 
 } // namespace
+
+Result<void> ValidateAngularRule(const AngularRuleView& rule, double normalizationTolerance) {
+    if (rule.points.empty() || rule.points.size() != rule.weights.size() ||
+        !(normalizationTolerance >= 0.0) || !std::isfinite(normalizationTolerance))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    long double sum = 0.0L;
+    for (std::size_t i = 0; i < rule.points.size(); ++i)
+    {
+        const std::array<double, 3>& point = rule.points[i];
+        for (const double coordinate : point)
+        {
+            if (!std::isfinite(coordinate))
+            {
+                return std::unexpected(ErrorCode::kInvalidArgument);
+            }
+        }
+        const long double x = point[0];
+        const long double y = point[1];
+        const long double z = point[2];
+        const long double norm = std::sqrt(x * x + y * y + z * z);
+        if (std::abs(norm - 1.0L) > static_cast<long double>(normalizationTolerance))
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+        const double weight = rule.weights[i];
+        if (!std::isfinite(weight))
+        {
+            return std::unexpected(ErrorCode::kInvalidArgument);
+        }
+        sum += static_cast<long double>(weight);
+    }
+
+    const long double target = 4.0L * std::numbers::pi_v<long double>;
+    const long double allowance =
+        static_cast<long double>(normalizationTolerance) * std::max(1.0L, target);
+    if (!std::isfinite(sum) || std::abs(sum - target) > allowance)
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+    return {};
+}
 
 Result<BlockGrid> BlockGrid::Create(const Geometry& geometry, const GridParams& params) {
     const Result<void> inputs = internal::ValidateGridInputs(geometry, params, true);

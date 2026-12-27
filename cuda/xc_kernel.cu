@@ -21,13 +21,66 @@ constexpr int kInputs = 7;
 constexpr int kOutputs = 8;
 constexpr int kSecondEntries = 28;
 
-constexpr std::uint32_t MaskBit(Component component) noexcept {
+EXCGRID_HD constexpr std::uint32_t MaskBit(Component component) noexcept {
     return 1U << static_cast<std::uint32_t>(component);
 }
 
 EXCGRID_HD double ActiveComponent(unsigned int maskBits, Component component,
                                   double value) noexcept {
     return (maskBits & MaskBit(component)) != 0 ? value : 0.0;
+}
+
+__device__ bool IsFiniteDouble(double value) noexcept {
+    const unsigned long long bits = __double_as_longlong(value);
+    return (bits & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
+}
+
+__device__ KernelStatus ValidateDevicePoint(unsigned int maskBits, double rhoA, double rhoB,
+                                            double sigmaAa, double sigmaAb, double sigmaBb,
+                                            double tauA, double tauB) noexcept {
+    if (!IsFiniteDouble(rhoA) || !IsFiniteDouble(rhoB) || !IsFiniteDouble(sigmaAa) ||
+        !IsFiniteDouble(sigmaAb) || !IsFiniteDouble(sigmaBb) || !IsFiniteDouble(tauA) ||
+        !IsFiniteDouble(tauB))
+    {
+        return KernelStatus::kRefusedOutOfDomain;
+    }
+    if (!(rhoA >= 0.0) || !(rhoB >= 0.0))
+    {
+        return KernelStatus::kRefusedOutOfDomain;
+    }
+    const bool hasAa = (maskBits & MaskBit(Component::SigmaAa)) != 0;
+    const bool hasAb = (maskBits & MaskBit(Component::SigmaAb)) != 0;
+    const bool hasBb = (maskBits & MaskBit(Component::SigmaBb)) != 0;
+    if (hasAa || hasAb || hasBb)
+    {
+        if (!(hasAa && hasAb && hasBb))
+        {
+            return KernelStatus::kRefusedUnsupportedCombination;
+        }
+        if (!(sigmaAa >= 0.0) || !(sigmaBb >= 0.0))
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+        const double scale = sqrt(sigmaAa) * sqrt(sigmaBb);
+        const double absoluteAb = sigmaAb < 0.0 ? -sigmaAb : sigmaAb;
+        double normalized = 0.0;
+        if (scale == 0.0)
+        {
+            if (absoluteAb != 0.0)
+            {
+                return KernelStatus::kRefusedOutOfDomain;
+            }
+        } else
+        {
+            normalized = absoluteAb / scale;
+        }
+        constexpr double kGramTolerance = 64.0 * 2.2204460492503131e-16;
+        if (!IsFiniteDouble(normalized) || normalized > 1.0 + kGramTolerance)
+        {
+            return KernelStatus::kRefusedOutOfDomain;
+        }
+    }
+    return KernelStatus::kOk;
 }
 
 int Allocate(double** pointer, std::size_t elements) noexcept {
@@ -73,14 +126,28 @@ __global__ void EvaluateBatchKernel(int functionalId, unsigned int maskBits, con
         return;
     }
 
+    const double activeRhoA = ActiveComponent(maskBits, Component::RhoA, rhoA[index]);
+    const double activeRhoB = ActiveComponent(maskBits, Component::RhoB, rhoB[index]);
+    const double activeSigmaAa = ActiveComponent(maskBits, Component::SigmaAa, sigmaAa[index]);
+    const double activeSigmaAb = ActiveComponent(maskBits, Component::SigmaAb, sigmaAb[index]);
+    const double activeSigmaBb = ActiveComponent(maskBits, Component::SigmaBb, sigmaBb[index]);
+    const double activeTauA = ActiveComponent(maskBits, Component::TauA, tauA[index]);
+    const double activeTauB = ActiveComponent(maskBits, Component::TauB, tauB[index]);
+    const KernelStatus domain =
+        ValidateDevicePoint(maskBits, activeRhoA, activeRhoB, activeSigmaAa, activeSigmaAb,
+                            activeSigmaBb, activeTauA, activeTauB);
+    if (domain != KernelStatus::kOk)
+    {
+        if (pointStatus != nullptr)
+        {
+            pointStatus[index] = domain;
+        }
+        return;
+    }
+
     const XcKernelValue value = EvaluateFunctionalDevice(
-        functionalId, ActiveComponent(maskBits, Component::RhoA, rhoA[index]),
-        ActiveComponent(maskBits, Component::RhoB, rhoB[index]),
-        ActiveComponent(maskBits, Component::SigmaAa, sigmaAa[index]),
-        ActiveComponent(maskBits, Component::SigmaAb, sigmaAb[index]),
-        ActiveComponent(maskBits, Component::SigmaBb, sigmaBb[index]),
-        ActiveComponent(maskBits, Component::TauA, tauA[index]),
-        ActiveComponent(maskBits, Component::TauB, tauB[index]));
+        functionalId, activeRhoA, activeRhoB, activeSigmaAa, activeSigmaAb, activeSigmaBb,
+        activeTauA, activeTauB);
 
     exc[index] = value.exc;
     vrhoA[index] = value.vrhoA;
@@ -115,6 +182,17 @@ __global__ void EvaluateBatchSecondDerivativeKernel(
     const double activeSigmaBb = ActiveComponent(maskBits, Component::SigmaBb, sigmaBb[index]);
     const double activeTauA = ActiveComponent(maskBits, Component::TauA, tauA[index]);
     const double activeTauB = ActiveComponent(maskBits, Component::TauB, tauB[index]);
+    const KernelStatus domain =
+        ValidateDevicePoint(maskBits, activeRhoA, activeRhoB, activeSigmaAa, activeSigmaAb,
+                            activeSigmaBb, activeTauA, activeTauB);
+    if (domain != KernelStatus::kOk)
+    {
+        if (pointStatus != nullptr)
+        {
+            pointStatus[index] = domain;
+        }
+        return;
+    }
 
     const XcKernelValue value = EvaluateFunctionalDevice(
         functionalId, activeRhoA, activeRhoB, activeSigmaAa, activeSigmaAb, activeSigmaBb,
@@ -158,9 +236,10 @@ __global__ void FillStatusKernel(excgrid::KernelStatus* pointStatus, std::size_t
 
 // 0 success, 2 allocation, 3 launch, 4 runtime; the host wrapper maps them.
 int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* const* inputs,
-                        double* const* outputs, std::size_t count) {
+                        double* const* outputs, KernelStatus* hostStatus, std::size_t count) {
     double* deviceInputs[kInputs] = {};
     double* deviceOutputs[kOutputs] = {};
+    KernelStatus* deviceStatus = nullptr;
     int status = 0;
 
     for (int i = 0; i < kInputs; ++i) {
@@ -177,6 +256,13 @@ int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* c
         }
     }
 
+    if (hostStatus != nullptr && count > 0) {
+        if (cudaMalloc(&deviceStatus, count * sizeof(KernelStatus)) != cudaSuccess) {
+            status = 2;
+            goto cleanup;
+        }
+    }
+
     {
         constexpr int kThreads = 256;
         const unsigned int blocks = static_cast<unsigned int>((count + kThreads - 1) / kThreads);
@@ -184,8 +270,8 @@ int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* c
             functionalId, maskBits, deviceInputs[0], deviceInputs[1], deviceInputs[2],
             deviceInputs[3], deviceInputs[4], deviceInputs[5], deviceInputs[6],
             deviceOutputs[0], deviceOutputs[1], deviceOutputs[2], deviceOutputs[3],
-            deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7], nullptr,
-            count);
+            deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7],
+            deviceStatus, count);
     }
 
     if (cudaGetLastError() != cudaSuccess) {
@@ -205,9 +291,19 @@ int LaunchEvaluateBatch(int functionalId, unsigned int maskBits, const double* c
         }
     }
 
+    if (hostStatus != nullptr && count > 0 &&
+        cudaMemcpy(hostStatus, deviceStatus, count * sizeof(KernelStatus),
+                   cudaMemcpyDeviceToHost) != cudaSuccess) {
+        status = 4;
+        goto cleanup;
+    }
+
 cleanup:
     FreeAll(deviceInputs, kInputs);
     FreeAll(deviceOutputs, kOutputs);
+    if (deviceStatus != nullptr) {
+        cudaFree(deviceStatus);
+    }
     return status;
 }
 
@@ -216,10 +312,12 @@ cleanup:
 // addresses.
 int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits,
                                          const double* const* inputs, double* const* outputs,
-                                         double* upper, std::size_t count, int entries) {
+                                         double* upper, KernelStatus* hostStatus, std::size_t count,
+                                         int entries) {
     double* deviceInputs[kInputs] = {};
     double* deviceOutputs[kOutputs] = {};
     double* deviceUpper = nullptr;
+    KernelStatus* deviceStatus = nullptr;
     int status = 0;
 
     for (int i = 0; i < kInputs; ++i) {
@@ -241,6 +339,13 @@ int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits
         goto cleanup;
     }
 
+    if (hostStatus != nullptr && count > 0) {
+        if (cudaMalloc(&deviceStatus, count * sizeof(KernelStatus)) != cudaSuccess) {
+            status = 2;
+            goto cleanup;
+        }
+    }
+
     {
         constexpr int kThreads = 256;
         const unsigned int blocks = static_cast<unsigned int>((count + kThreads - 1) / kThreads);
@@ -249,7 +354,7 @@ int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits
             deviceInputs[3], deviceInputs[4], deviceInputs[5], deviceInputs[6],
             deviceOutputs[0], deviceOutputs[1], deviceOutputs[2], deviceOutputs[3],
             deviceOutputs[4], deviceOutputs[5], deviceOutputs[6], deviceOutputs[7],
-            deviceUpper, nullptr, count, entries);
+            deviceUpper, deviceStatus, count, entries);
     }
 
     if (cudaGetLastError() != cudaSuccess) {
@@ -274,12 +379,22 @@ int LaunchEvaluateBatchSecondDerivatives(int functionalId, unsigned int maskBits
         goto cleanup;
     }
 
+    if (hostStatus != nullptr && count > 0 &&
+        cudaMemcpy(hostStatus, deviceStatus, count * sizeof(KernelStatus),
+                   cudaMemcpyDeviceToHost) != cudaSuccess) {
+        status = 4;
+        goto cleanup;
+    }
+
 cleanup:
     FreeAll(deviceInputs, kInputs);
     FreeAll(deviceOutputs, kOutputs);
 
     if (deviceUpper != nullptr) {
         cudaFree(deviceUpper);
+    }
+    if (deviceStatus != nullptr) {
+        cudaFree(deviceStatus);
     }
 
     return status;

@@ -11,12 +11,14 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <gtest/gtest.h>
 #include <iomanip>
 #include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -1555,6 +1557,78 @@ TEST(GridDerivativeProviderTest, SparsePrunedGradientMatchesFiniteDifferences) {
         params.partition = partition;
         ExpectSparseGradientMatchesFiniteDifferences(ThreeRows(), params, &levels);
     }
+}
+
+TEST(GridDerivativeProviderTest, IndependentProvidersRunConcurrently) {
+    const Geometry geometry = Triatomic();
+    GridParams params = BlockParams();
+    params.trimWeight = 0.0;
+    const auto grid = BlockGrid::Create(geometry, params);
+    ASSERT_TRUE(grid.has_value());
+    const DerivativeRequest request =
+        MakeRequest(geometry, BothParts(), DerivativeOrder::kFirst);
+    const Block& block = grid->Blocks().front();
+
+    const auto run = [&](GridDerivativeProvider& provider) {
+        Buffers buffers = MakeBuffers(block, request);
+        const DerivativeStatus status = provider.Evaluate(block, request, buffers.View(block));
+        return std::make_pair(status, buffers.weightFirst);
+    };
+
+    auto serialProvider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(serialProvider.has_value());
+    const auto serial = run(**serialProvider);
+    ASSERT_EQ(serial.first, DerivativeStatus::kOk);
+
+    auto firstProvider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
+    auto secondProvider =
+        excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst);
+    ASSERT_TRUE(firstProvider.has_value());
+    ASSERT_TRUE(secondProvider.has_value());
+    auto first =
+        std::async(std::launch::async, [&]() { return run(**firstProvider); });
+    auto second =
+        std::async(std::launch::async, [&]() { return run(**secondProvider); });
+    const auto firstResult = first.get();
+    const auto secondResult = second.get();
+    EXPECT_EQ(firstResult.first, DerivativeStatus::kOk);
+    EXPECT_EQ(secondResult.first, DerivativeStatus::kOk);
+    EXPECT_EQ(firstResult.second, serial.second);
+    EXPECT_EQ(secondResult.second, serial.second);
+}
+
+TEST(GridDerivativeSizeTest, CheckedSizeOfRejectsOverflowWithoutAllocation) {
+    DerivativeRequest request;
+    request.parts = BothParts();
+    request.order = DerivativeOrder::kSecond;
+    request.nuclearCoordinateCount = std::numeric_limits<std::size_t>::max() / 2U + 1U;
+
+    const auto checked = excgrid::CheckedSizeOf(request, 1U);
+    ASSERT_FALSE(checked.has_value());
+    EXPECT_EQ(checked.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+TEST(GridDerivativeSizeTest, EvaluateRefusesOverflowBeforeAnyWrite) {
+    const Geometry geometry{{excgrid::Atom{1, {0.0, 0.0, 0.0}}}};
+    const GridParams params = BlockParams();
+    auto provider =
+        excgrid::BlockGridDerivativeProvider::Create(geometry, params, DerivativeOrder::kSecond);
+    ASSERT_TRUE(provider.has_value());
+
+    Block impossible;
+    impossible.pointCount = std::numeric_limits<std::size_t>::max();
+    DerivativeRequest request;
+    request.parts = BothParts();
+    request.order = DerivativeOrder::kSecond;
+    request.nuclearCoordinateCount = 3U;
+    Buffers buffers;
+    const BlockDerivatives view = buffers.View(impossible);
+
+    EXPECT_EQ(provider->Evaluate(impossible, request, view),
+              DerivativeStatus::kRefusedSizeOverflow);
+    EXPECT_TRUE(buffers.AllHold(0.0));
 }
 
 TEST(GridDerivativeProviderTest, SparseOutputStorageScalesWithSupportForLargeN) {
