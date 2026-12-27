@@ -72,7 +72,8 @@ interval outputs are unchanged and still regenerate identically.
   the separate density-box requirement `rho_s - a_s^- > 0` (the point API
   checks `S |psi_s| < sqrt(rho_s)` at the point).  Edge failures are named
   `xc.remainder.spin-edge.A` / `.B` through `ErrorCode::kSpinEdgeA/B`
-  (`XcSpinEdgeRefusalName`) or `RemainderBound` reason `3`/`4`
+  (values 7 and 8, appended after `kNumericalFailure = 6`;
+  `XcSpinEdgeRefusalName`) or `RemainderBound` reason `3`/`4`
   (`XcSpinRemainderReasonName`).  A non-finite spin jet returns refused route
   `2` with reason `2`; no value-only fallback is claimed for the spin API.
   `RemainderBoundOptions::densityFloor`, `fallbackPathPieces` and

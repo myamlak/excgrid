@@ -441,7 +441,8 @@ def check_point_refusals(probe):
         if rows[0][1][1] != rows[1][1][2] or rows[0][1][0] != rows[1][1][0]:
             print("one-spin swap mismatch")
             failures += 1
-    if rows[2][0] != "ERROR" or rows[2][2] != "xc.remainder.spin-edge.B" or rows[2][1] != 7:
+    # ErrorCode values after kNumericalFailure = 6: kSpinEdgeA = 7, kSpinEdgeB = 8.
+    if rows[2][0] != "ERROR" or rows[2][2] != "xc.remainder.spin-edge.B" or rows[2][1] != 8:
         print("nodal spin-edge B point refusal wrong", rows[2])
         failures += 1
     if rows[3][0] != 0:
@@ -457,9 +458,9 @@ def check_point_refusals(probe):
         point_line(0.6, 0.4, 0.05, (1, 1, 1e2, 0.0, 1.0)),
     ]
     edge_rows = parse_point(run_probe(probe, ["point", "pbe_c"], edge_lines))
-    expected = [("xc.remainder.spin-edge.A", 6),
-                ("xc.remainder.spin-edge.A", 6),
-                ("xc.remainder.spin-edge.B", 7)]
+    expected = [("xc.remainder.spin-edge.A", 7),
+                ("xc.remainder.spin-edge.A", 7),
+                ("xc.remainder.spin-edge.B", 8)]
     for row, exp in zip(edge_rows, expected):
         if row[0] != "ERROR" or row[2] != exp[0] or row[1] != exp[1]:
             print("point edge refusal wrong", row, exp)
