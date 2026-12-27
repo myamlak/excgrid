@@ -3,22 +3,25 @@
 // bivariate box selectable for comparison and a value-only / path-piece
 // fallback for strictly positive boxes whose path jet is non-finite.
 
+#if defined(__FAST_MATH__)
+#error "excgrid interval evaluation requires IEEE floating-point semantics"
+#endif
+
 #include "excgrid/xc_remainder.hpp"
 
 #include "excgrid/interval/taylor1.hpp"
 #include "excgrid/interval/taylor2.hpp"
-#ifdef EXCGRID_WITH_MPFR
-#include "interval_mpfr.hpp"
-#endif
 #include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
 #include "excgrid/kernel.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <string>
 #include <string_view>
 
 namespace excgrid {
@@ -980,163 +983,182 @@ template <ProgramKind K, int N>
     }
 }
 
-template <class IntervalT>
-[[nodiscard]] Interval ToInterval(const IntervalT& value) noexcept {
-    return Interval(value.lo, value.hi);
-}
-
-template <class IntervalT, ProgramKind K>
-[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsOnBox(const IntervalT& rho,
-                                                              const IntervalT& sigma) noexcept {
-    using T = Taylor2<IntervalT, 2>;
+template <ProgramKind K>
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsOnBox(const Interval& rho,
+                                                              const Interval& sigma) noexcept {
+    using T = Taylor2<Interval, 2>;
     const T rhoPoint = T::Variable(rho, 0);
     const T sigmaPoint = T::Variable(sigma, 1);
-    const T tensor = Program<K>::Evaluate(rhoPoint, sigmaPoint);
+    const PointDerivatives point = ExtractPoint(Program<K>::Evaluate(rhoPoint, sigmaPoint));
     const XcEvaluationBounds out{
-        ToInterval(tensor.c[0]),
-        ToInterval(tensor.c[T::Index(1, 0)]),
-        ToInterval(tensor.c[T::Index(0, 1)]),
-        ToInterval(IntervalT(2.0) * tensor.c[T::Index(2, 0)]),
-        ToInterval(tensor.c[T::Index(1, 1)]),
-        ToInterval(IntervalT(2.0) * tensor.c[T::Index(0, 2)])};
+        point.e0, point.er, point.es, point.err, point.ers, point.ess};
     if (!out.energyDensity.IsFinite() || !out.vRho.IsFinite() ||
         !out.vSigma.IsFinite() || !out.fRhoRho.IsFinite() ||
         !out.fRhoSigma.IsFinite() || !out.fSigmaSigma.IsFinite())
     {
-        return std::unexpected(ErrorCode::kInvalidArgument);
+        numeric::detail::MarkNonFinite();
+        return std::unexpected(ErrorCode::kNonFiniteResult);
     }
     return out;
-}
-
-template <class IntervalT>
-[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatchKind(
-    ProgramKind kind, const IntervalT& rho, const IntervalT& sigma) noexcept {
-    switch (kind)
-    {
-    case ProgramKind::kPbe:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbe>(rho, sigma);
-    case ProgramKind::kPbeX:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbeX>(rho, sigma);
-    case ProgramKind::kPbeC:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbeC>(rho, sigma);
-    case ProgramKind::kSlater:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSlater>(rho, sigma);
-    case ProgramKind::kVwn5:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kVwn5>(rho, sigma);
-    case ProgramKind::kVwn3:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kVwn3>(rho, sigma);
-    case ProgramKind::kPw92:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPw92>(rho, sigma);
-    case ProgramKind::kSvwn:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSvwn>(rho, sigma);
-    default:
-        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSpw92>(rho, sigma);
-    }
 }
 
 [[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatch(
     ProgramKind kind, const Interval& rho, const Interval& sigma) noexcept {
-    return EvaluationBoundsDispatchKind(kind, rho, sigma);
-}
-
-#ifdef EXCGRID_WITH_MPFR
-void HullSlot(Interval& target, const Interval& other) noexcept {
-    target = Interval(std::min(target.lo, other.lo), std::max(target.hi, other.hi));
-}
-
-void HullWithPlatformPoint(XcEvaluationBounds& target,
-                           const XcEvaluationBounds& platform) noexcept {
-    HullSlot(target.energyDensity, platform.energyDensity);
-    HullSlot(target.vRho, platform.vRho);
-    HullSlot(target.vSigma, platform.vSigma);
-    HullSlot(target.fRhoRho, platform.fRhoRho);
-    HullSlot(target.fRhoSigma, platform.fRhoSigma);
-    HullSlot(target.fSigmaSigma, platform.fSigmaSigma);
-}
-#endif
-
-[[nodiscard]] XcEvaluationBoxBounds WithProvenance(const XcEvaluationBounds& bounds,
-                                                   XcTranscendentalBackend backend) noexcept {
-    XcEvaluationBoxBounds out{};
-    static_cast<XcEvaluationBounds&>(out) = bounds;
-    out.provenance = XcEvaluationProvenance{XcIntervalTierVersion(), backend,
-                                            XcTranscendentalBackendVersion(backend)};
-    return out;
-}
-
-[[nodiscard]] Result<XcEvaluationBoxBounds> EvaluationBoundsBoxDispatch(
-    ProgramKind kind, const Interval& rho, const Interval& sigma,
-    XcTranscendentalBackend backend) noexcept {
-    if (backend == XcTranscendentalBackend::kPlatformLibm)
+    switch (kind)
     {
-        const Result<XcEvaluationBounds> bounds = EvaluationBoundsDispatch(kind, rho, sigma);
-        if (!bounds)
-        {
-            return std::unexpected(bounds.error());
-        }
-        return WithProvenance(*bounds, backend);
+    case ProgramKind::kPbe:
+        return EvaluationBoundsOnBox<ProgramKind::kPbe>(rho, sigma);
+    case ProgramKind::kPbeX:
+        return EvaluationBoundsOnBox<ProgramKind::kPbeX>(rho, sigma);
+    case ProgramKind::kPbeC:
+        return EvaluationBoundsOnBox<ProgramKind::kPbeC>(rho, sigma);
+    case ProgramKind::kSlater:
+        return EvaluationBoundsOnBox<ProgramKind::kSlater>(rho, sigma);
+    case ProgramKind::kVwn5:
+        return EvaluationBoundsOnBox<ProgramKind::kVwn5>(rho, sigma);
+    case ProgramKind::kVwn3:
+        return EvaluationBoundsOnBox<ProgramKind::kVwn3>(rho, sigma);
+    case ProgramKind::kPw92:
+        return EvaluationBoundsOnBox<ProgramKind::kPw92>(rho, sigma);
+    case ProgramKind::kSvwn:
+        return EvaluationBoundsOnBox<ProgramKind::kSvwn>(rho, sigma);
+    default:
+        return EvaluationBoundsOnBox<ProgramKind::kSpw92>(rho, sigma);
     }
-#ifdef EXCGRID_WITH_MPFR
-    if (backend == XcTranscendentalBackend::kDirectedMpfr)
+}
+
+[[nodiscard]] bool BoxProgramFor(std::string_view functional, ProgramKind& kind) noexcept {
+    if (functional == "pbe_x")
     {
-        const numeric::CertifiedInterval directedRho(rho.lo, rho.hi);
-        const numeric::CertifiedInterval directedSigma(sigma.lo, sigma.hi);
-        const Result<XcEvaluationBounds> bounds =
-            EvaluationBoundsDispatchKind(kind, directedRho, directedSigma);
-        if (!bounds)
-        {
-            return std::unexpected(bounds.error());
-        }
-        XcEvaluationBounds hulled = *bounds;
-        if (rho.lo == rho.hi && sigma.lo == sigma.hi)
-        {
-            const Result<XcEvaluationBounds> platform =
-                EvaluationBoundsDispatch(kind, rho, sigma);
-            if (platform)
-            {
-                HullWithPlatformPoint(hulled, *platform);
-            }
-        }
-        return WithProvenance(hulled, backend);
+        return false;
     }
+    return ProgramFor(functional, kind);
+}
+
+[[nodiscard]] bool Binary64ArithmeticContractVerified() noexcept {
+#if defined(__FAST_MATH__)
+    return false;
+#else
+    if (!std::numeric_limits<double>::is_iec559 ||
+        std::numeric_limits<double>::radix != 2 || std::numeric_limits<double>::digits != 53)
+    {
+        return false;
+    }
+    const double denorm = std::numeric_limits<double>::denorm_min();
+    if (!(denorm > 0.0) || !(denorm < std::numeric_limits<double>::min()))
+    {
+        return false;
+    }
+    if (std::fegetround() != FE_TONEAREST)
+    {
+        return false;
+    }
+    volatile double d = denorm;
+    volatile double one = 1.0;
+    volatile double preserved = d * one;
+    return preserved == d && std::fpclassify(preserved) == FP_SUBNORMAL;
 #endif
-    return std::unexpected(ErrorCode::kMathBackendUnavailable);
+}
+
+[[nodiscard]] Result<XcEvaluationBounds> EvaluateBoundsBoxImpl(
+    std::string_view functional, numeric::Interval rho, numeric::Interval sigma,
+    const XcEvaluationBoundsOptions& options, bool boxContractOnly) noexcept {
+    if (!rho.IsFinite() || !sigma.IsFinite() || !(rho.lo <= rho.hi) ||
+        !(sigma.lo <= sigma.hi))
+    {
+        return std::unexpected(ErrorCode::kInvalidBox);
+    }
+    if (!(rho.lo > 0.0) || !(sigma.lo >= 0.0))
+    {
+        return std::unexpected(ErrorCode::kOutOfDomain);
+    }
+
+    ProgramKind kind = ProgramKind::kPbe;
+    const bool selected =
+        boxContractOnly ? BoxProgramFor(functional, kind) : ProgramFor(functional, kind);
+    if (!selected)
+    {
+        if (!KnownFunctional(functional))
+        {
+            return std::unexpected(ErrorCode::kUnknownFunctional);
+        }
+        return std::unexpected(ErrorCode::kUnsupported);
+    }
+
+    numeric::detail::MathBackendState state;
+    if (options.mathBackend == XcMathBackend::kRequireMpfrDirected)
+    {
+        state.backend = numeric::detail::MpfrDirectedBackend();
+        if (!state.backend || !state.backend->correctlyRounded)
+        {
+            return std::unexpected(ErrorCode::kMathBackendUnverified);
+        }
+    } else if (options.mathBackend == XcMathBackend::kLibmPlatformContract)
+    {
+        state.backend = nullptr;
+    } else
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    const bool strict = options.mathBackend == XcMathBackend::kRequireMpfrDirected;
+    if (strict && !Binary64ArithmeticContractVerified())
+    {
+        return std::unexpected(ErrorCode::kMathBackendUnverified);
+    }
+
+    numeric::detail::ScopedMathBackend scope(state);
+    Result<XcEvaluationBounds> result = EvaluationBoundsDispatch(kind, rho, sigma);
+    if (state.outOfDomain)
+    {
+        return std::unexpected(ErrorCode::kOutOfDomain);
+    }
+    if (state.nonFinite)
+    {
+        return std::unexpected(ErrorCode::kNonFiniteResult);
+    }
+    if (!result)
+    {
+        return std::unexpected(ErrorCode::kNumericalFailure);
+    }
+
+    const auto finite = [](const numeric::Interval& value) {
+        return value.IsFinite() && value.lo <= value.hi;
+    };
+    if (!finite(result->energyDensity) || !finite(result->vRho) ||
+        !finite(result->vSigma) || !finite(result->fRhoRho) ||
+        !finite(result->fRhoSigma) || !finite(result->fSigmaSigma))
+    {
+        return std::unexpected(ErrorCode::kNonFiniteResult);
+    }
+
+    XcEvaluationBoundsProvenance provenance;
+    provenance.intervalProgramVersion = std::string(XcIntervalTierVersion());
+    if (strict)
+    {
+        provenance.transcendentalBackend = state.backend->id;
+        provenance.transcendentalLibraryVersion = state.backend->version;
+        provenance.precisionBits = state.backend->precisionBits;
+        provenance.correctlyRoundedTranscendentals = state.backend->correctlyRounded;
+        provenance.ieeeArithmeticContractVerified = true;
+        provenance.certificateCapable = true;
+    } else
+    {
+        provenance.transcendentalBackend = "libm-8ulp-empirical";
+        provenance.transcendentalLibraryVersion = "platform-libm-unpinned";
+        provenance.precisionBits = 0;
+        provenance.correctlyRoundedTranscendentals = false;
+        provenance.ieeeArithmeticContractVerified = false;
+        provenance.certificateCapable = false;
+    }
+    result->provenance = provenance;
+    return result;
 }
 
 } // namespace
 
 std::string_view XcIntervalTierVersion() noexcept {
     return "excgrid-interval-tier-2";
-}
-
-bool XcTranscendentalBackendAvailable(XcTranscendentalBackend backend) noexcept {
-    switch (backend)
-    {
-    case XcTranscendentalBackend::kPlatformLibm:
-        return true;
-    case XcTranscendentalBackend::kDirectedMpfr:
-#ifdef EXCGRID_WITH_MPFR
-        return numeric::directed_mpfr::Available();
-#else
-        return false;
-#endif
-    }
-    return false;
-}
-
-std::string_view XcTranscendentalBackendVersion(XcTranscendentalBackend backend) noexcept {
-    switch (backend)
-    {
-    case XcTranscendentalBackend::kPlatformLibm:
-        return "platform-libm";
-    case XcTranscendentalBackend::kDirectedMpfr:
-#ifdef EXCGRID_WITH_MPFR
-        return numeric::directed_mpfr::Version();
-#else
-        return {};
-#endif
-    }
-    return {};
 }
 
 Result<RemainderBound> XcRemainderLowerBound(std::string_view functional, double rho,
@@ -1196,53 +1218,25 @@ Result<void> XcRemainderLowerBoundBatch(std::string_view functional, std::span<c
     return {};
 }
 
-Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, double rho,
-                                                    double sigma) noexcept {
-    if (!(rho > 0.0) || !(sigma >= 0.0) || !std::isfinite(rho) || !std::isfinite(sigma))
-    {
-        return std::unexpected(ErrorCode::kInvalidArgument);
-    }
-    ProgramKind kind = ProgramKind::kPbe;
-    if (!ProgramFor(functional, kind))
-    {
-        if (!KnownFunctional(functional))
-        {
-            return std::unexpected(ErrorCode::kUnknownFunctional);
-        }
-        return std::unexpected(ErrorCode::kUnsupported);
-    }
-    return EvaluationBoundsDispatch(kind, Interval::Point(rho), Interval::Point(sigma));
-}
-
-Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(std::string_view functional,
-                                                    numeric::Interval rho,
-                                                    numeric::Interval sigma) noexcept {
-    return XcEvaluationBoundsBox(functional, rho, sigma,
-                                 XcTranscendentalBackend::kPlatformLibm);
-}
-
 Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
     std::string_view functional, numeric::Interval rho, numeric::Interval sigma,
-    XcTranscendentalBackend backend) noexcept {
-    if (!rho.IsFinite() || !sigma.IsFinite() || !(rho.lo <= rho.hi) ||
-        !(sigma.lo <= sigma.hi) || !(rho.lo > 0.0) || !(sigma.lo >= 0.0))
-    {
-        return std::unexpected(ErrorCode::kInvalidArgument);
-    }
-    ProgramKind kind = ProgramKind::kPbe;
-    if (!ProgramFor(functional, kind))
-    {
-        if (!KnownFunctional(functional))
-        {
-            return std::unexpected(ErrorCode::kUnknownFunctional);
-        }
-        return std::unexpected(ErrorCode::kUnsupported);
-    }
-    if (!XcTranscendentalBackendAvailable(backend))
-    {
-        return std::unexpected(ErrorCode::kMathBackendUnavailable);
-    }
-    return EvaluationBoundsBoxDispatch(kind, rho, sigma, backend);
+    const XcEvaluationBoundsOptions& options) noexcept {
+    return EvaluateBoundsBoxImpl(functional, rho, sigma, options, true);
+}
+
+Result<XcEvaluationBounds> XcPointEvaluationBounds(
+    std::string_view functional, double rho, double sigma,
+    const XcEvaluationBoundsOptions& options) noexcept {
+    return EvaluateBoundsBoxImpl(functional, numeric::Interval::Point(rho),
+                                 numeric::Interval::Point(sigma), options, false);
+}
+
+Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, double rho,
+                                                    double sigma) noexcept {
+    XcEvaluationBoundsOptions legacy;
+    legacy.mathBackend = XcMathBackend::kLibmPlatformContract;
+    return EvaluateBoundsBoxImpl(functional, numeric::Interval::Point(rho),
+                                 numeric::Interval::Point(sigma), legacy, false);
 }
 
 } // namespace excgrid

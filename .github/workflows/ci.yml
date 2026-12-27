@@ -228,7 +228,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libmpfr-dev
       - name: Configure (with directed MPFR backend)
         if: matrix.mpfr == 1
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DEXCGRID_WITH_MPFR=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DEXCGRID_ENABLE_MPFR_CERTIFIED_MATH=ON
       - name: Configure
         if: matrix.mpfr != 1
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}

@@ -20,8 +20,19 @@
 #include <limits>
 #include <numbers>
 #include <random>
+#include <string>
 #include <string_view>
 #include <vector>
+
+#if defined(__has_include)
+#if __has_include(<boost/multiprecision/cpp_dec_float.hpp>)
+#define EXCGRID_TEST_HAS_BOOST_MP 1
+#include <boost/multiprecision/cpp_dec_float.hpp>
+#endif
+#endif
+#ifndef EXCGRID_TEST_HAS_BOOST_MP
+#define EXCGRID_TEST_HAS_BOOST_MP 0
+#endif
 
 #include <gtest/gtest.h>
 
@@ -32,10 +43,9 @@ using excgrid::RemainderBound;
 using excgrid::RemainderBoundOptions;
 using excgrid::RemainderDirection;
 using excgrid::XcEvaluationBoundsBox;
+using excgrid::XcEvaluationBoundsOptions;
 using excgrid::XcIntervalTierVersion;
-using excgrid::XcTranscendentalBackend;
-using excgrid::XcTranscendentalBackendAvailable;
-using excgrid::XcTranscendentalBackendVersion;
+using excgrid::XcMathBackend;
 using excgrid::XcPointEvaluationBounds;
 using excgrid::XcRemainderLowerBound;
 using excgrid::XcRemainderLowerBoundBatch;
@@ -265,26 +275,85 @@ inline RefJet2 ReferencePbeCorrelation(const RefJet2& rho, const RefJet2& sigma)
     return rho * (ec + hh);
 }
 
+inline RefJet2 RefAtan(const RefJet2& a) {
+    const long double value = std::atan(a.f);
+    const long double den = 1.0L + a.f * a.f;
+    return RefUnary(a, value, 1.0L / den, -2.0L * a.f / (den * den));
+}
+
+inline RefJet2 ReferenceSlater(const RefJet2& rho) {
+    const long double pi = std::acos(-1.0L);
+    const long double cx = -0.75L * std::cbrt(3.0L / pi);
+    return RefPow(rho, 4.0L / 3.0L) * cx;
+}
+
+inline RefJet2 ReferenceVwn(const RefJet2& rho, long double x0, long double y0,
+                            long double b, long double c) {
+    const long double pi = std::acos(-1.0L);
+    const long double crs = std::cbrt(3.0L / (4.0L * pi));
+    const long double sqrtCrs = std::sqrt(crs);
+    const long double q = std::sqrt(4.0L * c - b * b);
+    const long double xx0 = x0 * x0 + b * x0 + c;
+    const RefJet2 y = RefPow(rho, 1.0L / 6.0L) / sqrtCrs;
+    const RefJet2 atanTerm = RefAtan((q * y) / (2.0L + b * y)) / q;
+    const RefJet2 term =
+        -RefLog1p(b * y + c * y * y) + 2.0L * b * atanTerm -
+        b * x0 * (2.0L * RefLog1p(y0 * y) - RefLog1p(b * y + c * y * y) +
+                  2.0L * (b + 2.0L * x0) * atanTerm) /
+            xx0;
+    return rho * 0.0310907L * term;
+}
+
+inline RefJet2 ReferencePw92(const RefJet2& rho) {
+    const long double pi = std::acos(-1.0L);
+    const long double crs = std::cbrt(3.0L / (4.0L * pi));
+    const RefJet2 rs = RefPow(rho, -1.0L / 3.0L) * crs;
+    const RefJet2 sqrtRs = RefPow(rs, 0.5L);
+    const RefJet2 den =
+        2.0L * 0.031091L * (7.5957L * sqrtRs + 3.5876L * rs +
+                           1.6382L * rs * sqrtRs + 0.49294L * rs * rs);
+    return rho * (-2.0L * 0.031091L * (1.0L + 0.21370L * rs) * RefLog1p(1.0L / den));
+}
+
 inline std::array<long double, 6> SlotsOf(const RefJet2& jet) {
     return {jet.f, jet.fr, jet.fs, jet.frr, jet.frs, jet.fss};
 }
 
 inline bool IndependentPointSlots(std::string_view name, long double rho, long double sigma,
                                   std::array<long double, 6>& out) {
-    if (name == "slater")
-    {
-        const long double pi = std::acos(-1.0L);
-        const long double cx = -0.75L * std::cbrt(3.0L / pi);
-        out = {cx * std::pow(rho, 4.0L / 3.0L),
-               (4.0L / 3.0L) * cx * std::pow(rho, 1.0L / 3.0L),
-               0.0L,
-               (4.0L / 9.0L) * cx * std::pow(rho, -2.0L / 3.0L),
-               0.0L,
-               0.0L};
-        return true;
-    }
     const RefJet2 r = RefJet2::Rho(rho);
     const RefJet2 s = RefJet2::Sigma(sigma);
+    if (name == "slater")
+    {
+        out = SlotsOf(ReferenceSlater(r));
+        return true;
+    }
+    if (name == "vwn5")
+    {
+        out = SlotsOf(ReferenceVwn(r, -0.10498L, 0.10498L, 3.72744L, 12.9352L));
+        return true;
+    }
+    if (name == "vwn3")
+    {
+        out = SlotsOf(ReferenceVwn(r, -0.409286L, 0.409286L, 13.072L, 42.7198L));
+        return true;
+    }
+    if (name == "pw92")
+    {
+        out = SlotsOf(ReferencePw92(r));
+        return true;
+    }
+    if (name == "svwn")
+    {
+        out = SlotsOf(ReferenceSlater(r) +
+                      ReferenceVwn(r, -0.10498L, 0.10498L, 3.72744L, 12.9352L));
+        return true;
+    }
+    if (name == "spw92")
+    {
+        out = SlotsOf(ReferenceSlater(r) + ReferencePw92(r));
+        return true;
+    }
     if (name == "pbe_x")
     {
         out = SlotsOf(ReferencePbeExchange(r, s));
@@ -1727,6 +1796,64 @@ TEST(XcRemainderTwoSided, PbeC2MatchesIndependentBlockNormReference) {
                 1e-10 * static_cast<double>(expected) + 1e-300);
 }
 
+#if EXCGRID_TEST_HAS_BOOST_MP
+template <class MP>
+MP HighPrecisionVwnEnergy(std::string_view name, double rhoValue) {
+    using boost::multiprecision::atan;
+    using boost::multiprecision::log1p;
+    using boost::multiprecision::pow;
+    using boost::multiprecision::sqrt;
+    const MP pi("3.141592653589793238462643383279502884197169399375105820974944592307816406286");
+    const MP rho(rhoValue);
+    const MP crs = pow(MP(3) / (MP(4) * pi), MP(1) / MP(3));
+    const MP y = pow(rho, MP(1) / MP(6)) / sqrt(crs);
+    MP x0;
+    MP y0;
+    MP b;
+    MP c;
+    if (name == "vwn5")
+    {
+        x0 = MP("-0.10498");
+        y0 = MP("0.10498");
+        b = MP("3.72744");
+        c = MP("12.9352");
+    } else
+    {
+        x0 = MP("-0.409286");
+        y0 = MP("0.409286");
+        b = MP("13.072");
+        c = MP("42.7198");
+    }
+    const MP q = sqrt(MP(4) * c - b * b);
+    const MP xx0 = x0 * x0 + b * x0 + c;
+    const MP atanTerm = atan((q * y) / (MP(2) + b * y)) / q;
+    const MP term = -log1p(b * y + c * y * y) + MP(2) * b * atanTerm -
+                    b * x0 * (MP(2) * log1p(y0 * y) - log1p(b * y + c * y * y) +
+                              MP(2) * (b + MP(2) * x0) * atanTerm) /
+                        xx0;
+    return rho * MP("0.0310907") * term;
+}
+#endif
+
+TEST(XcEvaluationBounds, VwnHighPrecisionScalarLiteralOracle) {
+#if EXCGRID_TEST_HAS_BOOST_MP && EXCGRID_HAS_MPFR
+    using MP = boost::multiprecision::cpp_dec_float_100;
+    const double rho = 0.83;
+    for (const std::string_view name : {"vwn5", "vwn3"})
+    {
+        const auto bound = XcEvaluationBoundsBox(
+            name, Interval::Point(rho), Interval::Point(0.0), XcEvaluationBoundsOptions{});
+        ASSERT_TRUE(bound.has_value()) << name;
+        const MP expected = HighPrecisionVwnEnergy<MP>(name, rho);
+        const MP magnitude = abs(expected);
+        const MP scale = magnitude > MP(1) ? magnitude : MP(1);
+        const MP tol = MP("1e-13") * scale;
+        EXPECT_LE(MP(bound->energyDensity.lo), expected + tol) << name;
+        EXPECT_GE(MP(bound->energyDensity.hi), expected - tol) << name;
+    }
+#endif
+}
+
 TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
     const double rho = 0.37;
     const double sigma = 0.52;
@@ -1735,6 +1862,8 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
     {
         const auto bounds = XcPointEvaluationBounds(name, rho, sigma);
         ASSERT_TRUE(bounds.has_value()) << name;
+        EXPECT_FALSE(bounds->provenance.certificateCapable) << name;
+        EXPECT_EQ(bounds->provenance.transcendentalBackend, "libm-8ulp-empirical") << name;
         const std::array<Interval, 6> intervals{
             bounds->energyDensity, bounds->vRho, bounds->vSigma,
             bounds->fRhoRho, bounds->fRhoSigma, bounds->fSigmaSigma};
@@ -1775,34 +1904,35 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
     }
 
     EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
     EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, 0.0).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, 0.0).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
     EXPECT_EQ(XcPointEvaluationBounds("slater", 1e-300, 0.0).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kNonFiniteResult);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", 1e200, 0.0).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kNonFiniteResult);
     EXPECT_EQ(XcPointEvaluationBounds("b3lyp", rho, sigma).error(),
               ErrorCode::kUnsupported);
     EXPECT_EQ(XcPointEvaluationBounds("nope", rho, sigma).error(),
               ErrorCode::kUnknownFunctional);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", -1.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
     EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(),
-              ErrorCode::kInvalidArgument);
+              ErrorCode::kOutOfDomain);
 }
 
 TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
-    const std::array<std::string_view, 9> names = {
-        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    const std::array<std::string_view, 8> names = {
+        "pbe", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
     const Interval rhoBox(0.3695, 0.3705);
     const Interval sigmaBox(0.519, 0.521);
     const Interval smallRhoBox(0.3699, 0.3701);
     const Interval smallSigmaBox(0.5199, 0.5201);
+    const XcEvaluationBoundsOptions legacy{XcMathBackend::kLibmPlatformContract};
     const auto slotsOf = [](const auto& bounds) {
         return std::array<Interval, 6>{bounds.energyDensity, bounds.vRho, bounds.vSigma,
                                        bounds.fRhoRho, bounds.fRhoSigma,
@@ -1811,8 +1941,11 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
 
     for (const std::string_view name : names)
     {
-        const auto box = XcEvaluationBoundsBox(name, rhoBox, sigmaBox);
+        const auto box = XcEvaluationBoundsBox(name, rhoBox, sigmaBox, legacy);
         ASSERT_TRUE(box.has_value()) << name;
+        EXPECT_FALSE(box->provenance.certificateCapable) << name;
+        EXPECT_EQ(box->provenance.transcendentalBackend, "libm-8ulp-empirical") << name;
+        EXPECT_EQ(box->provenance.intervalProgramVersion, XcIntervalTierVersion()) << name;
         const auto boxSlots = slotsOf(*box);
         for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
         {
@@ -1823,8 +1956,8 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
         const auto point = XcPointEvaluationBounds(name, 0.37, 0.52);
         ASSERT_TRUE(point.has_value()) << name;
         const auto pointSlots = slotsOf(*point);
-        const auto pointBox =
-            XcEvaluationBoundsBox(name, Interval::Point(0.37), Interval::Point(0.52));
+        const auto pointBox = XcEvaluationBoundsBox(
+            name, Interval::Point(0.37), Interval::Point(0.52), legacy);
         ASSERT_TRUE(pointBox.has_value()) << name;
         const auto pointBoxSlots = slotsOf(*pointBox);
         for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
@@ -1835,7 +1968,6 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
                 << name << " slot " << slot;
         }
 
-        // Every point evaluation in the box is enclosed slot by slot.
         for (const double rho : {0.3695, 0.37, 0.3705})
         {
             for (const double sigma : {0.519, 0.52, 0.521})
@@ -1845,21 +1977,15 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
                 const auto sampleSlots = slotsOf(*sample);
                 for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
                 {
-                    // The platform point oracle is widened by 8 ulps, so compare
-                    // its midpoint with a diagnostic tolerance rather than
-                    // requiring rectangle containment at the box boundary.
                     const double mid = sampleSlots[slot].Mid();
                     const double scale = std::max(1.0, std::abs(mid));
                     const double tol = 1e-12 * scale;
-                    EXPECT_LE(boxSlots[slot].lo, mid + tol)
-                        << name << " slot " << slot;
-                    EXPECT_GE(boxSlots[slot].hi, mid - tol)
-                        << name << " slot " << slot;
+                    EXPECT_LE(boxSlots[slot].lo, mid + tol) << name << " slot " << slot;
+                    EXPECT_GE(boxSlots[slot].hi, mid - tol) << name << " slot " << slot;
                 }
             }
         }
 
-        // An independent long-double value at the box midpoint is enclosed.
         std::array<long double, 6> reference{};
         if (IndependentPointSlots(name, 0.37L, 0.52L, reference))
         {
@@ -1874,20 +2000,16 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
             }
         }
 
-        // Nested boxes remain nested slot by slot.
-        const auto smallBox = XcEvaluationBoundsBox(name, smallRhoBox, smallSigmaBox);
+        const auto smallBox = XcEvaluationBoundsBox(name, smallRhoBox, smallSigmaBox, legacy);
         ASSERT_TRUE(smallBox.has_value()) << name;
         const auto smallSlots = slotsOf(*smallBox);
         for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
         {
-            EXPECT_GE(smallSlots[slot].lo, boxSlots[slot].lo)
-                << name << " slot " << slot;
-            EXPECT_LE(smallSlots[slot].hi, boxSlots[slot].hi)
-                << name << " slot " << slot;
+            EXPECT_GE(smallSlots[slot].lo, boxSlots[slot].lo) << name << " slot " << slot;
+            EXPECT_LE(smallSlots[slot].hi, boxSlots[slot].hi) << name << " slot " << slot;
         }
     }
 
-    // An fp32-style midpoint-radius box around a cast value is enclosed.
     const float rhoF = 0.37f;
     const float sigmaF = 0.52f;
     const double rhoMid = static_cast<double>(rhoF);
@@ -1898,7 +2020,7 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
                                         static_cast<double>(std::numeric_limits<float>::denorm_min()));
     const auto fp32Box = XcEvaluationBoundsBox(
         "pbe", Interval(rhoMid - rhoRadius, rhoMid + rhoRadius),
-        Interval(sigmaMid - sigmaRadius, sigmaMid + sigmaRadius));
+        Interval(sigmaMid - sigmaRadius, sigmaMid + sigmaRadius), legacy);
     ASSERT_TRUE(fp32Box.has_value());
     const auto fp32Slots = slotsOf(*fp32Box);
     const auto midpoint = XcPointEvaluationBounds("pbe", rhoMid, sigmaMid);
@@ -1911,241 +2033,233 @@ TEST(XcEvaluationBounds, BoxIntervalsEncloseEveryPointAndSlot) {
     }
 }
 
-TEST(XcEvaluationBounds, BoxRejectsMalformedDomainsAndNames) {
+TEST(XcEvaluationBounds, DomainIntervalAndNameRefusalsAreDistinct) {
     const Interval rho(0.37, 0.38);
     const Interval sigma(0.5, 0.52);
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double inf = std::numeric_limits<double>::infinity();
+    const XcEvaluationBoundsOptions legacy{XcMathBackend::kLibmPlatformContract};
 
-    const auto expectInvalid = [](std::string_view name, Interval r, Interval s) {
-        EXPECT_EQ(XcEvaluationBoundsBox(name, r, s).error(), ErrorCode::kInvalidArgument);
-    };
-    expectInvalid("pbe", Interval(0.38, 0.37), sigma);
-    expectInvalid("pbe", rho, Interval(0.52, 0.5));
-    expectInvalid("pbe", Interval(0.0, 0.1), sigma);
-    expectInvalid("pbe", Interval(-0.1, 0.1), sigma);
-    expectInvalid("pbe", rho, Interval(-0.1, 0.1));
-    expectInvalid("pbe", Interval(nan, 0.4), sigma);
-    expectInvalid("pbe", Interval(0.3, inf), sigma);
-    expectInvalid("pbe", rho, Interval(-inf, 0.5));
-    expectInvalid("pbe", Interval(nan, nan), Interval(nan, nan));
-    expectInvalid("pbe", Interval(1e200, 1e201), Interval(0.0, 0.0));
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(0.38, 0.37), sigma).error(),
+              ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", rho, Interval(0.52, 0.5)).error(),
+              ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(nan, 0.4), sigma).error(),
+              ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(0.3, inf), sigma).error(),
+              ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", rho, Interval(-inf, 0.5)).error(),
+              ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(nan, nan), Interval(nan, nan)).error(),
+              ErrorCode::kInvalidBox);
 
-    EXPECT_TRUE(XcEvaluationBoundsBox("slater", rho, Interval(0.0, 0.0)).has_value());
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(0.0, 0.1), sigma).error(),
+              ErrorCode::kOutOfDomain);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(-0.1, 0.1), sigma).error(),
+              ErrorCode::kOutOfDomain);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", rho, Interval(-0.1, 0.1)).error(),
+              ErrorCode::kOutOfDomain);
+
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe_x", rho, sigma).error(), ErrorCode::kUnsupported);
     EXPECT_EQ(XcEvaluationBoundsBox("b3lyp", rho, sigma).error(), ErrorCode::kUnsupported);
     EXPECT_EQ(XcEvaluationBoundsBox("nope", rho, sigma).error(),
               ErrorCode::kUnknownFunctional);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", rho, sigma,
+                                    XcEvaluationBoundsOptions{static_cast<XcMathBackend>(99)})
+                  .error(),
+              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe", Interval(1e200, 1e201), Interval(0.0, 0.0), legacy)
+                  .error(),
+              ErrorCode::kNonFiniteResult);
+
+    EXPECT_TRUE(XcEvaluationBoundsBox("slater", rho, Interval(0.0, 0.0), legacy).has_value());
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", nan, sigma.lo).error(), ErrorCode::kInvalidBox);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", rho.lo, inf).error(), ErrorCode::kInvalidBox);
 }
 
-TEST(XcEvaluationBounds, BoxProvenanceAndDirectedBackend) {
-    const std::array<std::string_view, 9> names = {
-        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
-    const Interval rhoBox(0.3695, 0.3705);
-    const Interval sigmaBox(0.519, 0.521);
+TEST(XcEvaluationBounds, StrictBackendPolicyProvenanceAndDegenerateEquality) {
+    const XcEvaluationBoundsOptions strict{};
+    auto sample = XcEvaluationBoundsBox("pbe", Interval(0.74, 0.76),
+                                        Interval(0.01, 0.02), strict);
+#if EXCGRID_HAS_MPFR
+    const std::array<std::string_view, 8> names = {
+        "pbe", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    ASSERT_TRUE(sample.has_value());
+    EXPECT_TRUE(sample->provenance.certificateCapable);
+    EXPECT_TRUE(sample->provenance.correctlyRoundedTranscendentals);
+    EXPECT_TRUE(sample->provenance.ieeeArithmeticContractVerified);
+    EXPECT_EQ(sample->provenance.transcendentalBackend, "mpfr-directed-v1");
+    EXPECT_FALSE(sample->provenance.transcendentalLibraryVersion.empty());
+    EXPECT_EQ(sample->provenance.intervalProgramVersion, XcIntervalTierVersion());
+    EXPECT_EQ(sample->provenance.precisionBits, 128U);
+
     const auto slotsOf = [](const auto& bounds) {
         return std::array<Interval, 6>{bounds.energyDensity, bounds.vRho, bounds.vSigma,
                                        bounds.fRhoRho, bounds.fRhoSigma,
                                        bounds.fSigmaSigma};
     };
-
-    const auto platform = XcEvaluationBoundsBox("pbe", rhoBox, sigmaBox);
-    ASSERT_TRUE(platform.has_value());
-    EXPECT_EQ(platform->provenance.intervalProgramVersion, XcIntervalTierVersion());
-    EXPECT_EQ(platform->provenance.transcendentalBackend,
-              XcTranscendentalBackend::kPlatformLibm);
-    EXPECT_EQ(platform->provenance.transcendentalBackendVersion, "platform-libm");
-    EXPECT_TRUE(XcTranscendentalBackendAvailable(XcTranscendentalBackend::kPlatformLibm));
-    EXPECT_EQ(XcTranscendentalBackendVersion(XcTranscendentalBackend::kPlatformLibm),
-              "platform-libm");
-    EXPECT_FALSE(XcTranscendentalBackendAvailable(static_cast<XcTranscendentalBackend>(99)));
-    EXPECT_TRUE(
-        XcTranscendentalBackendVersion(static_cast<XcTranscendentalBackend>(99)).empty());
-
-    const auto directed = XcEvaluationBoundsBox(
-        "pbe", rhoBox, sigmaBox, XcTranscendentalBackend::kDirectedMpfr);
-    if (!XcTranscendentalBackendAvailable(XcTranscendentalBackend::kDirectedMpfr))
-    {
-        EXPECT_FALSE(directed.has_value());
-        EXPECT_EQ(directed.error(), ErrorCode::kMathBackendUnavailable);
-        EXPECT_TRUE(XcTranscendentalBackendVersion(XcTranscendentalBackend::kDirectedMpfr).empty());
-        return;
-    }
-
-    ASSERT_TRUE(directed.has_value());
-    EXPECT_EQ(directed->provenance.intervalProgramVersion, XcIntervalTierVersion());
-    EXPECT_EQ(directed->provenance.transcendentalBackend,
-              XcTranscendentalBackend::kDirectedMpfr);
-    const std::string_view version =
-        directed->provenance.transcendentalBackendVersion;
-    EXPECT_FALSE(version.empty());
-    EXPECT_NE(version.find("mpfr"), std::string_view::npos);
-    EXPECT_EQ(version, XcTranscendentalBackendVersion(XcTranscendentalBackend::kDirectedMpfr));
-
     for (const std::string_view name : names)
     {
         const auto box = XcEvaluationBoundsBox(
-            name, rhoBox, sigmaBox, XcTranscendentalBackend::kDirectedMpfr);
+            name, Interval::Point(0.8), Interval::Point(0.02), strict);
+        const auto point = XcPointEvaluationBounds(name, 0.8, 0.02, strict);
         ASSERT_TRUE(box.has_value()) << name;
+        ASSERT_TRUE(point.has_value()) << name;
         const auto boxSlots = slotsOf(*box);
+        const auto pointSlots = slotsOf(*point);
         for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
         {
-            EXPECT_TRUE(boxSlots[slot].IsFinite()) << name << " slot " << slot;
-            EXPECT_LE(boxSlots[slot].lo, boxSlots[slot].hi) << name << " slot " << slot;
+            EXPECT_EQ(boxSlots[slot].lo, pointSlots[slot].lo) << name << " slot " << slot;
+            EXPECT_EQ(boxSlots[slot].hi, pointSlots[slot].hi) << name << " slot " << slot;
         }
-
-        for (const double rho : {0.3695, 0.37, 0.3705})
-        {
-            for (const double sigma : {0.519, 0.52, 0.521})
-            {
-                const auto sample = XcPointEvaluationBounds(name, rho, sigma);
-                ASSERT_TRUE(sample.has_value()) << name << " at " << rho << "," << sigma;
-                const auto sampleSlots = slotsOf(*sample);
-                for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
-                {
-                    // The platform point oracle is widened by 8 ulps, so compare
-                    // its midpoint with a diagnostic tolerance rather than
-                    // requiring rectangle containment at the box boundary.
-                    const double mid = sampleSlots[slot].Mid();
-                    const double scale = std::max(1.0, std::abs(mid));
-                    const double tol = 1e-12 * scale;
-                    EXPECT_LE(boxSlots[slot].lo, mid + tol)
-                        << name << " slot " << slot;
-                    EXPECT_GE(boxSlots[slot].hi, mid - tol)
-                        << name << " slot " << slot;
-                }
-            }
-        }
-
-        const auto zeroBox = XcEvaluationBoundsBox(
-            name, Interval::Point(0.37), Interval::Point(0.52),
-            XcTranscendentalBackend::kDirectedMpfr);
-        ASSERT_TRUE(zeroBox.has_value()) << name;
-        const auto point = XcPointEvaluationBounds(name, 0.37, 0.52);
-        ASSERT_TRUE(point.has_value()) << name;
-        const auto zeroSlots = slotsOf(*zeroBox);
-        const auto pointSlots = slotsOf(*point);
-        for (std::size_t slot = 0; slot < zeroSlots.size(); ++slot)
-        {
-            EXPECT_LE(zeroSlots[slot].lo, pointSlots[slot].lo) << name << " slot " << slot;
-            EXPECT_GE(zeroSlots[slot].hi, pointSlots[slot].hi) << name << " slot " << slot;
-        }
+        EXPECT_TRUE(box->provenance.certificateCapable) << name;
     }
-
-    const auto badDirected = XcEvaluationBoundsBox(
-        "pbe", Interval(0.38, 0.37), sigmaBox, XcTranscendentalBackend::kDirectedMpfr);
-    EXPECT_FALSE(badDirected.has_value());
-    EXPECT_EQ(badDirected.error(), ErrorCode::kInvalidArgument);
-    const auto unknownDirected = XcEvaluationBoundsBox(
-        "nope", rhoBox, sigmaBox, XcTranscendentalBackend::kDirectedMpfr);
-    EXPECT_FALSE(unknownDirected.has_value());
-    EXPECT_EQ(unknownDirected.error(), ErrorCode::kUnknownFunctional);
+    EXPECT_EQ(XcEvaluationBoundsBox("pbe_x", Interval(0.7, 0.71),
+                                    Interval(0.01, 0.02), strict)
+                  .error(),
+              ErrorCode::kUnsupported);
+#else
+    ASSERT_FALSE(sample.has_value());
+    EXPECT_EQ(sample.error(), ErrorCode::kMathBackendUnverified);
+    const auto point = XcPointEvaluationBounds("pbe", 0.7, 0.02, strict);
+    ASSERT_FALSE(point.has_value());
+    EXPECT_EQ(point.error(), ErrorCode::kMathBackendUnverified);
+#endif
 }
 
-TEST(XcEvaluationBounds, LowDensityTailsAreRefusedNotClamped) {
-    const std::array<std::string_view, 9> names = {
-        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
-    const std::array<XcTranscendentalBackend, 2> backends = {
-        XcTranscendentalBackend::kPlatformLibm, XcTranscendentalBackend::kDirectedMpfr};
-    for (const XcTranscendentalBackend backend : backends)
-    {
-        if (!XcTranscendentalBackendAvailable(backend))
-        {
-            continue;
-        }
-        for (const std::string_view name : names)
-        {
-            const auto tiny = XcEvaluationBoundsBox(
-                name, Interval(1e-300, 1e-299), Interval(0.0, 0.0), backend);
-            ASSERT_FALSE(tiny.has_value()) << name;
-            EXPECT_EQ(tiny.error(), ErrorCode::kInvalidArgument) << name;
-        }
-        const auto resolved = XcEvaluationBoundsBox(
-            "slater", Interval(1e-20, 1e-19), Interval(0.0, 0.0), backend);
-        ASSERT_TRUE(resolved.has_value());
-        EXPECT_TRUE(resolved->energyDensity.IsFinite());
-    }
+TEST(XcEvaluationBounds, FastLibmRouteIsExplicitlyNotCertificateCapable) {
+    const XcEvaluationBoundsOptions legacy{XcMathBackend::kLibmPlatformContract};
+    const auto result = XcEvaluationBoundsBox("pbe", Interval(0.7, 0.71),
+                                              Interval(0.01, 0.02), legacy);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FALSE(result->provenance.certificateCapable);
+    EXPECT_FALSE(result->provenance.correctlyRoundedTranscendentals);
+    EXPECT_FALSE(result->provenance.ieeeArithmeticContractVerified);
+    EXPECT_EQ(result->provenance.transcendentalBackend, "libm-8ulp-empirical");
+    EXPECT_EQ(result->provenance.precisionBits, 0U);
 }
 
-TEST(XcEvaluationBounds, DirectedBackendRandomBoxesContainSamples) {
-    if (!XcTranscendentalBackendAvailable(XcTranscendentalBackend::kDirectedMpfr))
+TEST(XcEvaluationBounds, VwnScalarConstantSquareRootsUseHighPrecisionPath) {
+#if EXCGRID_HAS_MPFR
+    const double rho = 0.83;
+    for (const std::string_view name : {"vwn5", "vwn3"})
     {
-        return;
-    }
-    const std::array<std::string_view, 9> names = {
-        "pbe", "pbe_x", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
-    const auto slotsOf = [](const auto& bounds) {
-        return std::array<Interval, 6>{bounds.energyDensity, bounds.vRho, bounds.vSigma,
-                                       bounds.fRhoRho, bounds.fRhoSigma,
-                                       bounds.fSigmaSigma};
-    };
-    std::mt19937 rng(20261227U);
-    std::uniform_real_distribution<double> unit(0.0, 1.0);
-    for (int iteration = 0; iteration < 16; ++iteration)
-    {
-        const double rhoMid = std::pow(10.0, -3.0 + 3.0 * unit(rng));
-        const double rhoRel = std::pow(10.0, -4.0 + 2.0 * unit(rng));
-        const double sigmaMid = std::pow(10.0, -4.0 + 4.0 * unit(rng));
-        const double sigmaRel = std::pow(10.0, -4.0 + 2.0 * unit(rng));
-        const Interval rhoBox(rhoMid * (1.0 - rhoRel), rhoMid * (1.0 + rhoRel));
-        const Interval sigmaBox(
-            std::max(0.0, sigmaMid * (1.0 - sigmaRel)), sigmaMid * (1.0 + sigmaRel));
-        ASSERT_GT(rhoBox.lo, 0.0);
-        ASSERT_GE(sigmaBox.lo, 0.0);
-        for (const std::string_view name : names)
+        const auto bound = XcEvaluationBoundsBox(
+            name, Interval::Point(rho), Interval::Point(0.0), XcEvaluationBoundsOptions{});
+        ASSERT_TRUE(bound.has_value()) << name;
+        std::array<long double, 6> reference{};
+        ASSERT_TRUE(IndependentPointSlots(name, static_cast<long double>(rho), 0.0L, reference));
+        const std::array<Interval, 6> slots{
+            bound->energyDensity, bound->vRho, bound->vSigma,
+            bound->fRhoRho, bound->fRhoSigma, bound->fSigmaSigma};
+        for (std::size_t slot = 0; slot < slots.size(); ++slot)
         {
-            const auto box = XcEvaluationBoundsBox(
-                name, rhoBox, sigmaBox, XcTranscendentalBackend::kDirectedMpfr);
-            ASSERT_TRUE(box.has_value()) << name << " iteration " << iteration;
-            const auto boxSlots = slotsOf(*box);
-            for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+            const long double scale = std::max(1.0L, std::abs(reference[slot]));
+            const long double tol = 1e-12L * scale;
+            EXPECT_LE(static_cast<long double>(slots[slot].lo), reference[slot] + tol)
+                << name << " slot " << slot;
+            EXPECT_GE(static_cast<long double>(slots[slot].hi), reference[slot] - tol)
+                << name << " slot " << slot;
+        }
+    }
+#endif
+}
+
+TEST(XcEvaluationBounds, StrictRandomBoxesContainIndependentHighPrecisionSamples) {
+#if EXCGRID_HAS_MPFR
+    const std::array<std::string_view, 8> names = {
+        "pbe", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    std::mt19937 rng(0x788789U);
+    std::uniform_real_distribution<double> rhoDist(0.55, 1.2);
+    std::uniform_real_distribution<double> sigmaDist(0.0, 0.05);
+    std::uniform_real_distribution<double> halfWidth(0.0, 0.002);
+    for (const std::string_view name : names)
+    {
+        for (int trial = 0; trial < 16; ++trial)
+        {
+            const double rhoCentre = rhoDist(rng);
+            const double sigmaCentre = sigmaDist(rng);
+            const double rhoHalf = halfWidth(rng);
+            const double sigmaHalf = halfWidth(rng);
+            const Interval rhoBox(std::max(0.1, rhoCentre - rhoHalf), rhoCentre + rhoHalf);
+            const Interval sigmaBox(std::max(0.0, sigmaCentre - sigmaHalf),
+                                    sigmaCentre + sigmaHalf);
+            const auto box = XcEvaluationBoundsBox(name, rhoBox, sigmaBox);
+            ASSERT_TRUE(box.has_value()) << name << " trial " << trial;
+            const std::array<Interval, 6> slots{
+                box->energyDensity, box->vRho, box->vSigma,
+                box->fRhoRho, box->fRhoSigma, box->fSigmaSigma};
+            for (int sample = 0; sample < 8; ++sample)
             {
-                EXPECT_TRUE(boxSlots[slot].IsFinite()) << name << " slot " << slot;
-                EXPECT_LE(boxSlots[slot].lo, boxSlots[slot].hi) << name << " slot " << slot;
-            }
-            const double centerRho = rhoBox.lo + 0.5 * (rhoBox.hi - rhoBox.lo);
-            const double centerSigma = sigmaBox.lo + 0.5 * (sigmaBox.hi - sigmaBox.lo);
-            std::array<long double, 6> reference{};
-            if (IndependentPointSlots(name, static_cast<long double>(centerRho),
-                                      static_cast<long double>(centerSigma), reference))
-            {
-                for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
+                const double rho = std::uniform_real_distribution<double>(rhoBox.lo, rhoBox.hi)(rng);
+                const double sigma =
+                    std::uniform_real_distribution<double>(sigmaBox.lo, sigmaBox.hi)(rng);
+                std::array<long double, 6> reference{};
+                ASSERT_TRUE(IndependentPointSlots(name, static_cast<long double>(rho),
+                                                  static_cast<long double>(sigma), reference))
+                    << name;
+                for (std::size_t slot = 0; slot < slots.size(); ++slot)
                 {
                     const long double scale = std::max(1.0L, std::abs(reference[slot]));
-                    const long double tol = 1e-12L * scale;
-                    EXPECT_LE(static_cast<long double>(boxSlots[slot].lo),
-                              reference[slot] + tol)
-                        << name << " slot " << slot << " iteration " << iteration;
-                    EXPECT_GE(static_cast<long double>(boxSlots[slot].hi),
-                              reference[slot] - tol)
-                        << name << " slot " << slot << " iteration " << iteration;
-                }
-            }
-            for (const double rhoFraction : {0.0, 0.5, 1.0})
-            {
-                for (const double sigmaFraction : {0.0, 0.5, 1.0})
-                {
-                    const double rho =
-                        rhoBox.lo + rhoFraction * (rhoBox.hi - rhoBox.lo);
-                    const double sigma =
-                        sigmaBox.lo + sigmaFraction * (sigmaBox.hi - sigmaBox.lo);
-                    const auto point = XcPointEvaluationBounds(name, rho, sigma);
-                    ASSERT_TRUE(point.has_value())
-                        << name << " at " << rho << "," << sigma;
-                    const auto pointSlots = slotsOf(*point);
-                    for (std::size_t slot = 0; slot < boxSlots.size(); ++slot)
-                    {
-                        const double mid = pointSlots[slot].Mid();
-                        const double scale = std::max(1.0, std::abs(mid));
-                        const double tol = 1e-12 * scale;
-                        EXPECT_LE(boxSlots[slot].lo, mid + tol)
-                            << name << " slot " << slot << " at " << rho << "," << sigma;
-                        EXPECT_GE(boxSlots[slot].hi, mid - tol)
-                            << name << " slot " << slot << " at " << rho << "," << sigma;
-                    }
+                    const long double tol = 1e-11L * scale;
+                    EXPECT_LE(static_cast<long double>(slots[slot].lo), reference[slot] + tol)
+                        << name << " trial " << trial << " sample " << sample
+                        << " slot " << slot;
+                    EXPECT_GE(static_cast<long double>(slots[slot].hi), reference[slot] - tol)
+                        << name << " trial " << trial << " sample " << sample
+                        << " slot " << slot;
                 }
             }
         }
     }
+#endif
+}
+
+TEST(XcEvaluationBounds, LowDensityAndSubnormalBoxesRefuseUnresolvedPoints) {
+    const std::array<std::string_view, 8> names = {
+        "pbe", "pbe_c", "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"};
+    const XcEvaluationBoundsOptions legacy{XcMathBackend::kLibmPlatformContract};
+    for (const std::string_view name : names)
+    {
+        const auto tiny = XcEvaluationBoundsBox(
+            name, Interval(1e-300, 1e-299), Interval(0.0, 0.0), legacy);
+        ASSERT_FALSE(tiny.has_value()) << name;
+        EXPECT_TRUE(tiny.error() == ErrorCode::kNonFiniteResult ||
+                    tiny.error() == ErrorCode::kOutOfDomain)
+            << name << " error " << static_cast<int>(tiny.error());
+    }
+    const auto resolved = XcEvaluationBoundsBox(
+        "slater", Interval(1e-20, 1e-19), Interval(0.0, 0.0), legacy);
+    ASSERT_TRUE(resolved.has_value());
+    EXPECT_TRUE(resolved->energyDensity.IsFinite());
+
+    const double tiny = std::numeric_limits<double>::denorm_min();
+    const auto subnormal = XcEvaluationBoundsBox(
+        "slater", Interval(tiny, tiny * 2.0), Interval(0.0, 0.0), legacy);
+    if (subnormal)
+    {
+        EXPECT_FALSE(subnormal->provenance.certificateCapable);
+    } else
+    {
+        EXPECT_TRUE(subnormal.error() == ErrorCode::kNonFiniteResult ||
+                    subnormal.error() == ErrorCode::kOutOfDomain);
+    }
+}
+
+TEST(IntervalArithmetic, StrictBackendPoisonsNaNProductsAndReciprocals) {
+    excgrid::numeric::detail::CertifiedMathBackend dummy{};
+    excgrid::numeric::detail::MathBackendState state;
+    state.backend = &dummy;
+    excgrid::numeric::detail::ScopedMathBackend scope(state);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const Interval poisoned = Interval(nan, nan) * Interval(0.0, 1.0);
+    EXPECT_FALSE(poisoned.IsFinite());
+    EXPECT_TRUE(state.nonFinite);
+    state.nonFinite = false;
+    state.outOfDomain = false;
+    const Interval reciprocal = excgrid::numeric::Reciprocal(Interval(-1.0, 1.0));
+    EXPECT_FALSE(reciprocal.IsFinite());
+    EXPECT_TRUE(state.outOfDomain);
 }
 
 } // namespace

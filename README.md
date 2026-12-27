@@ -149,8 +149,10 @@ what the caller requires. The tree also works embedded with
 
 Options: `EXCGRID_BUILD_TESTS` (ON at top level) builds the test suite;
 `EXCGRID_BUILD_CUDA` (OFF) builds the optional CUDA XC evaluator;
-`EXCGRID_WITH_MPFR` (OFF) builds the directed MPFR transcendental backend for
-the XC box evaluator, linking the system MPFR library;
+`EXCGRID_ENABLE_MPFR_CERTIFIED_MATH` (OFF) builds the directed MPFR
+transcendental backend for strict XC box evaluation, linking the system MPFR
+and GMP libraries; with a static build, consumers of `excgrid::xc` must link
+MPFR and GMP as well;
 `BUILD_SHARED_LIBS` (OFF) builds the component libraries shared.
 
 ## Functionals

@@ -16,12 +16,13 @@ BSD-3-Clause text is `LICENSE`).
 
 ## Optional MPFR backend
 
-When configured with `EXCGRID_WITH_MPFR=ON`, excgrid links the system MPFR
-library (LGPL-3.0-or-later) and its GMP dependency (LGPL-3.0-or-later or
-GPL-2.0-or-later).  Neither is vendored, copied into the tree, or required by
+When configured with `EXCGRID_ENABLE_MPFR_CERTIFIED_MATH=ON`, excgrid links
+the system MPFR library (LGPL-3.0-or-later) and its GMP dependency
+(LGPL-3.0-or-later or GPL-2.0-or-later).  Neither is vendored, copied into the tree, or required by
 the default build; the default build uses only the standard library.  A
 distributor that enables this option supplies the MPFR/GMP runtime and its
-license notices with the binary.
+license notices with the binary.  In a static build, consumers of the strict
+XC component also link MPFR and GMP.
 
 ## Vendored Yacas
 

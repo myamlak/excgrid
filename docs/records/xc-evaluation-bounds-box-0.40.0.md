@@ -1,74 +1,97 @@
-# Box evaluation bounds with certified transcendental backends (0.40.0)
+# Box evaluation bounds with directed transcendental backend (0.40.0)
 
 This release adds a nonzero-input-box interval evaluator for the shipped
 closed-shell interval-tier programs, together with a directed-rounding MPFR
-transcendental backend and explicit provenance.  A consumer can bound the
-energy density, its first derivatives and its second derivatives over density
-and gradient-invariant boxes rather than only at a zero-width point.
+transcendental backend, exact rational powers, and explicit provenance.  A
+consumer can bound the energy density, its first derivatives and its second
+derivatives over density and gradient-invariant boxes rather than only at a
+zero-width point.
 
 ## What changed
 
 - `XcEvaluationBoundsBox(functional, numeric::Interval rho,
-  numeric::Interval sigma)` returns `XcEvaluationBoxBounds`, a struct derived
-  from the six-interval `XcEvaluationBounds` (`energyDensity`, `vRho`, `vSigma`,
-  `fRhoRho`, `fRhoSigma`, `fSigmaSigma`) and carrying `provenance` with
-  `intervalProgramVersion`, `transcendentalBackend` and
-  `transcendentalBackendVersion`.
-- The input intervals must be finite and ordered with `rho.lo > 0` and
-  `sigma.lo >= 0`; a reversed interval, a box reaching or crossing zero
-  density, a negative sigma, an unresolved low-density tail, a non-finite
-  input or a non-finite result returns `kInvalidArgument`.  Points are never
-  clamped or silently dropped.  Unknown names return `kUnknownFunctional`,
-  known names without a closed-shell interval program return `kUnsupported`,
-  and an unknown or unbuilt transcendental backend returns the new
-  `kMathBackendUnavailable`, as documented in `docs/kernel-api.md`.
-- `XcTranscendentalBackend` selects the backend:
-  - `kPlatformLibm` (the three-argument default) keeps the existing platform
-    contract: host libm values widened by 8 ulps for `exp`, `log`, `log1p`,
-    `expm1`, `atan` and real `pow`, and by 2 ulps for `sqrt`.  It is a tested
-    platform contract, not a universal theorem, and remains the backend of
-    `XcPointEvaluationBounds`.
-  - `kDirectedMpfr` evaluates every transcendental operation with MPFR
-    directed rounding at 53-bit precision and converts each endpoint to
-    binary64 in the matching outward direction.  A
-    `CertifiedInterval` coefficient type (`src/interval_mpfr.hpp`) reuses the
-    existing generated interval programs and `Taylor2` derivative machinery
-    through `Taylor2IntervalTraits`, without touching generated kernels or
-    codegen inputs.  Basic arithmetic uses the existing outward-rounded
-    binary64 operations.  The backend is compiled when CMake option
-    `EXCGRID_WITH_MPFR=ON` (linking the system MPFR library); when it is not
-    built, requests return `kMathBackendUnavailable`, and
-    `XcTranscendentalBackendAvailable`/`XcTranscendentalBackendVersion`
-    report availability and version (for example `mpfr-4.2.2-directed`).
-- A four-argument `XcEvaluationBoundsBox` overload selects the backend
-  explicitly; `XcTranscendentalBackendAvailable` and
-  `XcTranscendentalBackendVersion` expose the query surface.  A zero-width
-  box with `kPlatformLibm` equals `XcPointEvaluationBounds`; with
-  `kDirectedMpfr` the result is hulled with the platform point enclosure so it
-  also contains the zero-width oracle.
-- Supported names are the existing closed-shell interval tier: `slater`,
-  `vwn5`, `vwn3`, `pw92`, `svwn`, `spw92`, `pbe`, `pbe_x` and `pbe_c`.
-  The evaluator bounds the functional on caller-supplied boxes only;
-  certified AO and density input boxes and overlap/transform enclosures remain
-  the consumer's responsibility.
-- The Linux GCC Release CI leg installs `libmpfr-dev` and configures
-  `EXCGRID_WITH_MPFR=ON`; the existing default legs continue to build without
-  MPFR and exercise the unavailable-backend refusal path.
+  numeric::Interval sigma, const XcEvaluationBoundsOptions& options = {})`
+  returns `XcEvaluationBoxBounds` (an alias of `XcEvaluationBounds`).  The six
+  aggregate fields `energyDensity`, `vRho`, `vSigma`, `fRhoRho`, `fRhoSigma`
+  and `fSigmaSigma` remain first; `provenance` is appended with a default.
+- `XcEvaluationBoundsProvenance` records `intervalProgramVersion`,
+  `transcendentalBackend`, `transcendentalLibraryVersion`, `precisionBits`,
+  `correctlyRoundedTranscendentals`, `ieeeArithmeticContractVerified` and
+  `certificateCapable`.  The strict route records `mpfr-directed-v1`, the MPFR
+  library version, 128 precision bits and true for the correctness fields; the
+  explicit legacy route records `libm-8ulp-empirical`, zero precision bits and
+  false for the certification fields.
+- `XcMathBackend` selects `kRequireMpfrDirected` (the default) or
+  `kLibmPlatformContract`; `XcEvaluationBoundsOptions` carries the choice.
+  `XcEvaluationBoundsBox` defaults to the strict MPFR route and never falls back
+  to libm.  Without MPFR or with a failed IEEE binary64 gate it returns
+  `kMathBackendUnverified`.  The three-argument legacy `XcPointEvaluationBounds`
+  overload keeps the platform-libm route and records a non-certified
+  provenance; an options overload selects the strict backend for point bounds.
+- Refusals are distinct `ErrorCode` values: `kInvalidBox` (non-finite,
+  reversed or malformed box), `kOutOfDomain` (non-positive lower density,
+  negative sigma or intermediate domain failure), `kNonFiniteResult`
+  (non-finite intermediate or result), `kUnknownFunctional`, `kUnsupported`
+  (including `pbe_x` in the closed-shell box API), `kInvalidArgument` (invalid
+  backend option) and `kMathBackendUnverified`.  Points are never clamped or
+  silently dropped.
+- The supported closed-shell box names are `slater`, `vwn5`, `vwn3`, `pw92`,
+  `svwn`, `spw92`, `pbe` and `pbe_c`.  `pbe_x` and spin-resolved/total-spin
+  PBE remain outside this `(rho, sigma)` box API; `pbe_x` returns
+  `kUnsupported` from the box call.
+- `include/excgrid/interval/certified_math.hpp` defines the private scoped
+  backend hook used by `Interval`; `src/certified_math_mpfr.cpp` implements the
+  MPFR directed backend for `exp`, `expm1`, `log`, `log1p`, `atan`, `sqrt`,
+  exact rational powers and arbitrary represented binary64 exponents.
+  `Interval` arithmetic and `Taylor2` continue to be reused.  A strict scope
+  poisons NaN products in `Interval::operator*` and marks denominator intervals
+  that cross zero out of domain instead of masking them.
+- `powr` and `PowTaylorRational` carry exact `std::int64_t`
+  numerator/denominator ratios; strict rational powers and derivative
+  coefficients use directed MPFR rational division (`mpfr_set_sj`/`mpfr_div`)
+  rather than a half-ULP bracket around a rounded double exponent.  `sqrt` of a
+  `Taylor2<Interval, N>` routes through the rational `1/2` path.
+- The TierInterval generator wraps every emitted transcendental argument in
+  `Num(...)` in `xc_defs/excgrid_interval_generate.ys` and
+  `xc_defs/excgrid_interval_spin_generate.ys`; `generated/lda_energy.hpp`,
+  `generated/pbe_energy.hpp`, `generated/spin_lda_energy.hpp` and
+  `generated/spin_pbe_correlation.hpp` were regenerated.  `tools/regenerate.py`
+  rejects generated interval headers containing an unwrapped transcendental
+  call or missing the `numeric::sqrt(Num(0.378469910464e2))` wrapper.
+- The strict route checks the runtime binary64 arithmetic contract (IEEE
+  binary64, round-to-nearest, gradual underflow), rejects compilation under
+  `__FAST_MATH__`, and builds with source-level `-fno-fast-math
+  -frounding-math` on GCC/Clang alongside the existing contraction policy.
+  CMake option `EXCGRID_ENABLE_MPFR_CERTIFIED_MATH` enables the MPFR/GMP link
+  and exposes `EXCGRID_HAS_MPFR=1`; the Linux GCC Release CI leg installs
+  `libmpfr-dev` and enables it.  Default builds keep the standard-library
+  baseline and exercise the `kMathBackendUnverified` refusal.
 
 ## Evidence
 
-- `tests/xc_remainder_test.cpp` adds box provenance and directed-backend
-  tests: all nine functionals and six slots over deterministic boxes, nested
-  boxes, fp32-style midpoint-radius boxes, zero-width equality/containment,
-  sampled containment across 16 deterministic random boxes for all nine
-  functionals, malformed domains/names, and the unavailable-backend refusal
-  (`kMathBackendUnavailable`) when MPFR is not compiled.
+- `tests/xc_remainder_test.cpp` covers point and box enclosures for all
+  supported names, degenerate strict box/point equality slot by slot, the
+  VWN3/VWN5 scalar-constant wrapper regression against the long-double oracle,
+  deterministic random strict boxes against the high-precision oracle, distinct
+  domain/interval/name refusals, strict-default provenance, the explicit
+  non-certified libm route, low-density/subnormal refusal and NaN-product
+  poisoning in a strict scope.
+- `tests/xc_math_backend_test.cpp` tests the MPFR backend special values,
+  invalid domains, exact rational bounds including `-8/5`, `-1/6` and `-19/5`,
+  exact rational powers, checked integer derivative arithmetic, and the
+  generated-header `Num(...)` wrapper freshness check.
 - Local targeted run on Linux GCC 15.2.0 (C++23, `NDEBUG`, `-O0`,
   `-ffp-contract=off`):
-  - without MPFR: `tests/xc_remainder_test.cpp` passes 38/38 tests;
-  - with MPFR 4.2.2 (`EXCGRID_WITH_MPFR=ON`): `tests/xc_remainder_test.cpp`
-    passes 38/38 tests; `tests/xc_spin_interval_test.cpp` passes 12/12 and
-    `tests/xc_spin_remainder_test.cpp` passes 13/13;
-  - `python tools/check_freshness.py` reports 39 inputs current and
-    `python tools/gen_cuda_dispatch.py --check` matches its table;
-  - Doxygen 1.18.0 builds the API reference with zero warnings.
+  - with MPFR 4.2.2 (`EXCGRID_ENABLE_MPFR_CERTIFIED_MATH=ON`):
+    `tests/xc_remainder_test.cpp` plus `tests/xc_math_backend_test.cpp` pass
+    (48 tests from 17 suites);
+  - without MPFR (`EXCGRID_HAS_MPFR=0`): the same suites pass (48 tests from
+    17 suites) and strict boxes return `kMathBackendUnverified`;
+  - `tests/xc_spin_interval_test.cpp` (12 tests) and
+    `tests/xc_spin_remainder_test.cpp` (13 tests) pass;
+  - `python tools/regenerate.py --check --only
+    lda_interval,pbe_interval,spin_lda_interval,spin_pbe_correlation` matches
+    the generator sources and validates the `Num(...)` wrappers;
+  - `python tools/check_freshness.py` reports the updated manifest current,
+    `python tools/gen_cuda_dispatch.py --check` matches its table and Doxygen
+    1.18.0 reports zero warnings.

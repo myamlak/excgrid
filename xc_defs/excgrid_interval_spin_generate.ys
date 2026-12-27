@@ -4,7 +4,7 @@
 
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "ExpM1") <--
-    ConcatStrings("numeric::expm1(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::expm1(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "SpinGuard") <--
     "numeric::spin_guard<Num>()";

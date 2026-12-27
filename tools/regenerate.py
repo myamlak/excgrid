@@ -160,6 +160,27 @@ INTERVAL_SHAPE = (
 )
 
 
+#: Generated interval-tier calls must pass their argument through Num(...) so a
+#: scalar literal cannot select the scalar double overload and bypass the
+#: interval or certified backend.
+INTERVAL_CALL = re.compile(r"numeric::(?:sqrt|log|log1p|exp|expm1|atan|powr)\(")
+
+
+def inspect_interval_wrappers(text, header_name):
+    """Reasons a TierInterval header bypasses the templated number type."""
+    problems = []
+    for match in INTERVAL_CALL.finditer(text):
+        if not text.startswith("Num(", match.end()):
+            snippet = text[match.start():match.start() + 80].splitlines()[0]
+            problems.append(f"unwrapped interval call: {snippet!r}")
+    if header_name in ("lda_energy.hpp", "spin_lda_energy.hpp"):
+        for expected in ("numeric::sqrt(Num(0.378469910464e2))",
+                         "numeric::sqrt(Num(0.00002016e2))"):
+            if expected not in text:
+                problems.append(f"missing expected generated wrapper {expected}")
+    return problems
+
+
 def inspect_expansion(stdout_text, stderr_text, shape=KERNEL_SHAPE):
     """The reasons a captured expansion is not a kernel; an empty list means it is.
 
@@ -223,6 +244,8 @@ def generate_one(yacas, scripts_root, ey_path, out_path, clang_format=None,
                 f"was NOT rewritten and the freshness manifest has NOT been blessed. "
                 f"{error_digest(completed.stdout, completed.stderr)}")
         problems = inspect_expansion(completed.stdout, completed.stderr, shape)
+        if out_path.suffix == ".hpp":
+            problems.extend(inspect_interval_wrappers(completed.stdout, out_path.name))
         if problems:
             raise SystemExit(
                 f"{ey_path.name}: yacas exited 0 but produced no kernel, so {out_path.name} "
