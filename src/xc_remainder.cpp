@@ -1039,6 +1039,7 @@ template <class IntervalT>
     return EvaluationBoundsDispatchKind(kind, rho, sigma);
 }
 
+#ifdef EXCGRID_WITH_MPFR
 void HullSlot(Interval& target, const Interval& other) noexcept {
     target = Interval(std::min(target.lo, other.lo), std::max(target.hi, other.hi));
 }
@@ -1052,6 +1053,7 @@ void HullWithPlatformPoint(XcEvaluationBounds& target,
     HullSlot(target.fRhoSigma, platform.fRhoSigma);
     HullSlot(target.fSigmaSigma, platform.fSigmaSigma);
 }
+#endif
 
 [[nodiscard]] XcEvaluationBoxBounds WithProvenance(const XcEvaluationBounds& bounds,
                                                    XcTranscendentalBackend backend) noexcept {
