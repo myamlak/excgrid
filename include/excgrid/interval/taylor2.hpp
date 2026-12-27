@@ -17,6 +17,38 @@
 
 namespace excgrid::numeric {
 
+/// Customization point for interval coefficient types used by Taylor2.
+/// The primary template marks a type as not interval-valued; interval types
+/// specialise the traits with their positive-base test and real-power
+/// enclosure.
+/// \tparam T Coefficient type.
+/// \ingroup excgrid-kernel
+template <class T>
+struct Taylor2IntervalTraits {
+    static constexpr bool kIsInterval = false; ///< Whether T is an interval coefficient type.
+};
+
+/// Traits of the platform-libm Interval coefficient type.
+/// \ingroup excgrid-kernel
+template <>
+struct Taylor2IntervalTraits<Interval> {
+    static constexpr bool kIsInterval = true; ///< Interval-valued coefficient type.
+    /// \param value Argument interval.
+    /// \returns Whether value has a strictly positive lower endpoint.
+    [[nodiscard]] static inline bool IsPositive(const Interval& value) noexcept {
+        return value.lo > 0.0;
+    }
+    /// Enclose x^t over the base and exponent rectangle.
+    /// \param base Base interval.
+    /// \param exponentLow Lower exponent endpoint.
+    /// \param exponentHigh Upper exponent endpoint.
+    /// \returns Enclosure of x^t.
+    [[nodiscard]] static inline Interval EncloseRealPower(const Interval& base, double exponentLow,
+                                                          double exponentHigh) noexcept {
+        return detail::EncloseRealPower(base, exponentLow, exponentHigh);
+    }
+};
+
 template <class T, int N>
 struct Taylor2 {
     static_assert(N >= 0, "Taylor order must be non-negative");
@@ -355,9 +387,9 @@ template <class T, int N>
     derivatives[0] = PowValue(u, exponent);
     double coefficient = 1.0;
     bool positiveBase = false;
-    if constexpr (std::same_as<T, Interval>)
+    if constexpr (Taylor2IntervalTraits<T>::kIsInterval)
     {
-        positiveBase = u.lo > 0.0;
+        positiveBase = Taylor2IntervalTraits<T>::IsPositive(u);
     } else
     {
         positiveBase = u > 0.0;
@@ -387,13 +419,13 @@ template <class T, int N>
     return ComposeUnary(x, derivatives);
 }
 
-template <int N>
-[[nodiscard]] inline Taylor2<Interval, N> PowTaylorRational(const Taylor2<Interval, N>& x,
-                                                            int numerator,
-                                                            int denominator) noexcept {
+template <class T, int N>
+[[nodiscard]] inline Taylor2<T, N> PowTaylorRational(const Taylor2<T, N>& x, int numerator,
+                                                     int denominator) noexcept {
+    using Traits = Taylor2IntervalTraits<T>;
     if (denominator == 0)
     {
-        return Taylor2<Interval, N>(Interval(std::numeric_limits<double>::quiet_NaN()));
+        return Taylor2<T, N>(T(std::numeric_limits<double>::quiet_NaN()));
     }
     if (denominator < 0)
     {
@@ -404,22 +436,23 @@ template <int N>
     {
         return PowTaylor(x, static_cast<double>(numerator));
     }
-    const Interval u = x.c[0];
+    const T u = x.c[0];
     const double exponent = static_cast<double>(numerator) / static_cast<double>(denominator);
     const double up = std::nextafter(exponent, std::numeric_limits<double>::infinity()) - exponent;
-    const double down = exponent - std::nextafter(exponent, -std::numeric_limits<double>::infinity());
+    const double down =
+        exponent - std::nextafter(exponent, -std::numeric_limits<double>::infinity());
     const double delta = 0.5 * std::max(up, down);
     const double eLow = exponent - delta;
     const double eHigh = exponent + delta;
-    std::array<Interval, static_cast<std::size_t>(N + 1)> derivatives{};
-    derivatives[0] = detail::EncloseRealPower(u, eLow, eHigh);
-    Interval falling(1.0);
+    std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
+    derivatives[0] = Traits::EncloseRealPower(u, eLow, eHigh);
+    T falling(1.0);
     for (int k = 1; k <= N; ++k)
     {
-        falling = falling * Interval(eLow - static_cast<double>(k - 1),
-                                     eHigh - static_cast<double>(k - 1));
-        const Interval power =
-            detail::EncloseRealPower(u, eLow - static_cast<double>(k), eHigh - static_cast<double>(k));
+        falling = falling * T(eLow - static_cast<double>(k - 1),
+                              eHigh - static_cast<double>(k - 1));
+        const T power =
+            Traits::EncloseRealPower(u, eLow - static_cast<double>(k), eHigh - static_cast<double>(k));
         derivatives[static_cast<std::size_t>(k)] = falling * power;
     }
     return ComposeUnary(x, derivatives);
@@ -433,9 +466,9 @@ template <class T, int N>
 template <class T, int N>
 [[nodiscard]] inline Taylor2<T, N> powr(const Taylor2<T, N>& x, int numerator,
                                         int denominator) noexcept {
-    if constexpr (std::same_as<T, Interval>)
+    if constexpr (Taylor2IntervalTraits<T>::kIsInterval)
     {
-        return PowTaylorRational<N>(x, numerator, denominator);
+        return PowTaylorRational<T, N>(x, numerator, denominator);
     } else
     {
         return PowTaylor(x, static_cast<double>(numerator) / static_cast<double>(denominator));

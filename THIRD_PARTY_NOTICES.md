@@ -14,6 +14,15 @@ BSD-3-Clause text is `LICENSE`).
 | Lebedev-Laikov quadrature tables | 16 sizes, re-derived and certified | angular quadrature (`include/excgrid/internal/lebedev_tables.hpp`) | published mathematical data; the orbit structure per size and the values that seed the solve are the published tables of Lebedev & Laikov, Dokl. Math. 59 (1999) 477 (the citation `CITATION.bib` records), as distributed through the CCL, and are carried as data in `tools/gen_lebedev.py`; the header itself is this repository's own solve of the moment conditions, certified by that script. No third-party source code is shipped, linked, or used at build or run time |
 | DFT-D3 parameter data | Grimme 2010 | C6/r0/r2r4/rcov tables (`tools/data/`, transcribed into `src/d3_tables.inc`) | published scientific parameter data; numeric values only, transcribed from the GPL-1.0-or-later `loriab/dftd3` distribution — no code taken; see "DFT-D3 data" below |
 
+## Optional MPFR backend
+
+When configured with `EXCGRID_WITH_MPFR=ON`, excgrid links the system MPFR
+library (LGPL-3.0-or-later) and its GMP dependency (LGPL-3.0-or-later or
+GPL-2.0-or-later).  Neither is vendored, copied into the tree, or required by
+the default build; the default build uses only the standard library.  A
+distributor that enables this option supplies the MPFR/GMP runtime and its
+license notices with the binary.
+
 ## Vendored Yacas
 
 Yacas is the excgrid codegen maintainer tool, vendored as a plain

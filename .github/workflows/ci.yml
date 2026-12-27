@@ -186,21 +186,25 @@ jobs:
             cc: gcc
             cxx: g++
             oracle: 1
+            mpfr: 1
           - compiler: gcc
             build_type: Debug
             cc: gcc
             cxx: g++
             oracle: 0
+            mpfr: 0
           - compiler: clang
             build_type: Release
             cc: clang-21
             cxx: clang++-21
             oracle: 1
+            mpfr: 0
           - compiler: clang
             build_type: Debug
             cc: clang-21
             cxx: clang++-21
             oracle: 0
+            mpfr: 0
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
@@ -219,7 +223,14 @@ jobs:
       - name: Set up Python deps (pyscf, the Libxc oracle)
         if: matrix.oracle == 1
         run: python3 -m pip install --quiet -r requirements-verif.txt
+      - name: Install MPFR (directed backend leg)
+        if: matrix.mpfr == 1
+        run: sudo apt-get update && sudo apt-get install -y libmpfr-dev
+      - name: Configure (with directed MPFR backend)
+        if: matrix.mpfr == 1
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DEXCGRID_WITH_MPFR=ON
       - name: Configure
+        if: matrix.mpfr != 1
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
         run: cmake --build build -j 4

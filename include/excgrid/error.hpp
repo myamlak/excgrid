@@ -22,6 +22,7 @@ enum class ErrorCode {
     kNumericalFailure, ///< A generated numerical object is non-finite or outside its positive domain.
     kSpinEdgeA, ///< The open-shell spin edge was reached in channel A (xc.remainder.spin-edge.A).
     kSpinEdgeB, ///< The open-shell spin edge was reached in channel B (xc.remainder.spin-edge.B).
+    kMathBackendUnavailable, ///< The requested transcendental backend is not built.
 };
 
 /// The library's result type.

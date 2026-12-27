@@ -610,9 +610,25 @@ namespace excgrid {
     };
     Result<XcEvaluationBounds> XcPointEvaluationBounds(
         std::string_view functional, double rho, double sigma);
-    using XcEvaluationBoxBounds = XcEvaluationBounds;
+    enum class XcTranscendentalBackend : std::uint8_t {
+        kPlatformLibm = 0,
+        kDirectedMpfr = 1,
+    };
+    struct XcEvaluationProvenance {
+        std::string_view intervalProgramVersion;
+        XcTranscendentalBackend transcendentalBackend;
+        std::string_view transcendentalBackendVersion;
+    };
+    struct XcEvaluationBoxBounds : XcEvaluationBounds {
+        XcEvaluationProvenance provenance;
+    };
+    bool XcTranscendentalBackendAvailable(XcTranscendentalBackend backend);
+    std::string_view XcTranscendentalBackendVersion(XcTranscendentalBackend backend);
     Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
         std::string_view functional, numeric::Interval rho, numeric::Interval sigma);
+    Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
+        std::string_view functional, numeric::Interval rho, numeric::Interval sigma,
+        XcTranscendentalBackend backend);
 }
 ```
 
@@ -659,13 +675,32 @@ non-finite point evaluation returns `kInvalidArgument`.  `XcEvaluationBoundsBox`
 applies the same six-slot enclosure to a nonzero-width input box: `rho` and
 `sigma` must be finite ordered intervals with `rho.lo > 0` and `sigma.lo >= 0`;
 each returned interval encloses the corresponding energy or derivative over
-every point of the box using the same generated programs and supported names,
-and a zero-width box gives the same result as `XcPointEvaluationBounds`.  A
-reversed, domain-crossing or non-finite input or result returns
+every point of the box using the generated interval programs and `Taylor2`
+derivative machinery and supported names.  A reversed, domain-crossing,
+low-density-unresolved or non-finite input or result returns
 `kInvalidArgument`; unknown and unsupported names return `kUnknownFunctional`
-and `kUnsupported`.  The box evaluator bounds the functional only; certified
-AO/density input boxes and overlap/transform enclosures remain the consumer's
-responsibility. The legacy centred
+and `kUnsupported`; a requested backend that is unknown or not built returns
+`kMathBackendUnavailable`.  Points are never clamped or silently dropped: a
+box whose interval evaluation cannot be bounded finitely is refused.  The
+three-argument overload uses `kPlatformLibm`; the four-argument overload
+selects `kPlatformLibm` or `kDirectedMpfr`.  Every successful result carries
+`provenance.intervalProgramVersion` (equal to `XcIntervalTierVersion()`),
+`provenance.transcendentalBackend` and
+`provenance.transcendentalBackendVersion`.  `XcTranscendentalBackendAvailable`
+reports whether a backend is built, and `XcTranscendentalBackendVersion`
+returns its static version string or an empty view when unavailable or unknown.
+`kPlatformLibm` is the existing platform contract: host libm values widened by
+8 ulps for `exp`, `log`, `log1p`, `expm1`, `atan` and real `pow` and by 2 ulps
+for `sqrt`; it is certified only on a host whose libm satisfies those bounds,
+and is the backend used by `XcPointEvaluationBounds`.  `kDirectedMpfr` evaluates
+every transcendental operation with MPFR directed rounding and outward binary64
+conversion, independent of the host libm; it is built when CMake option
+`EXCGRID_WITH_MPFR` is enabled (linking the system MPFR library) and otherwise
+returns `kMathBackendUnavailable`.  For a zero-width box the platform backend
+matches `XcPointEvaluationBounds`; the directed backend returns an enclosure
+that contains the platform point enclosure as well as the exact point value.
+The box evaluator bounds the functional only; certified AO/density input boxes
+and overlap/transform enclosures remain the consumer's responsibility. The legacy centred
 method
 (`method = 0`) returns non-certified comparison values regardless of route,
 including its fallback route. The default path-jet route evaluates the scalar path

@@ -22,6 +22,12 @@ option(EXCGRID_BUILD_TESTS "Build the excgrid test suite (gtest, FetchContent)"
 # ON by default: a gate that is off until someone opts in is not a gate.
 option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ON)
 
+# Optional directed-rounding transcendental backend for the XC box evaluator.
+# Off by default: the library keeps its standard-library-only baseline.  When
+# enabled, the build links the system MPFR library and the directed backend is
+# available through XcEvaluationBoundsBox(..., kDirectedMpfr).
+option(EXCGRID_WITH_MPFR "Build the directed MPFR transcendental backend" OFF)
+
 # Three component libraries behind one umbrella.  excgrid::excgrid keeps its
 # old meaning: linking it brings all three, so existing consumers do not change.
 #
@@ -112,6 +118,15 @@ excgrid_component(xc
 excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
+
+if (EXCGRID_WITH_MPFR)
+    find_path(EXCGRID_MPFR_INCLUDE_DIR NAMES mpfr.h REQUIRED)
+    find_library(EXCGRID_MPFR_LIBRARY NAMES mpfr REQUIRED)
+    target_sources(excgrid-xc PRIVATE src/interval_mpfr.cpp)
+    target_include_directories(excgrid-xc PRIVATE "${EXCGRID_MPFR_INCLUDE_DIR}")
+    target_link_libraries(excgrid-xc PRIVATE "${EXCGRID_MPFR_LIBRARY}")
+    target_compile_definitions(excgrid-xc PRIVATE EXCGRID_WITH_MPFR=1)
+endif()
 
 # Internal D4 convention selection for measurement builds.  Not installed and
 # not part of the consumer surface: "papers" rebuilds the dispersion component

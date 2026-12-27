@@ -7,6 +7,9 @@
 
 #include "excgrid/interval/taylor1.hpp"
 #include "excgrid/interval/taylor2.hpp"
+#ifdef EXCGRID_WITH_MPFR
+#include "interval_mpfr.hpp"
+#endif
 #include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
 #include "excgrid/kernel.hpp"
@@ -977,15 +980,25 @@ template <ProgramKind K, int N>
     }
 }
 
-template <ProgramKind K>
-[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsOnBox(const Interval& rho,
-                                                              const Interval& sigma) noexcept {
-    using T = Taylor2<Interval, 2>;
+template <class IntervalT>
+[[nodiscard]] Interval ToInterval(const IntervalT& value) noexcept {
+    return Interval(value.lo, value.hi);
+}
+
+template <class IntervalT, ProgramKind K>
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsOnBox(const IntervalT& rho,
+                                                              const IntervalT& sigma) noexcept {
+    using T = Taylor2<IntervalT, 2>;
     const T rhoPoint = T::Variable(rho, 0);
     const T sigmaPoint = T::Variable(sigma, 1);
-    const PointDerivatives point = ExtractPoint(Program<K>::Evaluate(rhoPoint, sigmaPoint));
+    const T tensor = Program<K>::Evaluate(rhoPoint, sigmaPoint);
     const XcEvaluationBounds out{
-        point.e0, point.er, point.es, point.err, point.ers, point.ess};
+        ToInterval(tensor.c[0]),
+        ToInterval(tensor.c[T::Index(1, 0)]),
+        ToInterval(tensor.c[T::Index(0, 1)]),
+        ToInterval(IntervalT(2.0) * tensor.c[T::Index(2, 0)]),
+        ToInterval(tensor.c[T::Index(1, 1)]),
+        ToInterval(IntervalT(2.0) * tensor.c[T::Index(0, 2)])};
     if (!out.energyDensity.IsFinite() || !out.vRho.IsFinite() ||
         !out.vSigma.IsFinite() || !out.fRhoRho.IsFinite() ||
         !out.fRhoSigma.IsFinite() || !out.fSigmaSigma.IsFinite())
@@ -995,35 +1008,133 @@ template <ProgramKind K>
     return out;
 }
 
-[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatch(
-    ProgramKind kind, const Interval& rho, const Interval& sigma) noexcept {
+template <class IntervalT>
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatchKind(
+    ProgramKind kind, const IntervalT& rho, const IntervalT& sigma) noexcept {
     switch (kind)
     {
     case ProgramKind::kPbe:
-        return EvaluationBoundsOnBox<ProgramKind::kPbe>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbe>(rho, sigma);
     case ProgramKind::kPbeX:
-        return EvaluationBoundsOnBox<ProgramKind::kPbeX>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbeX>(rho, sigma);
     case ProgramKind::kPbeC:
-        return EvaluationBoundsOnBox<ProgramKind::kPbeC>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPbeC>(rho, sigma);
     case ProgramKind::kSlater:
-        return EvaluationBoundsOnBox<ProgramKind::kSlater>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSlater>(rho, sigma);
     case ProgramKind::kVwn5:
-        return EvaluationBoundsOnBox<ProgramKind::kVwn5>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kVwn5>(rho, sigma);
     case ProgramKind::kVwn3:
-        return EvaluationBoundsOnBox<ProgramKind::kVwn3>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kVwn3>(rho, sigma);
     case ProgramKind::kPw92:
-        return EvaluationBoundsOnBox<ProgramKind::kPw92>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kPw92>(rho, sigma);
     case ProgramKind::kSvwn:
-        return EvaluationBoundsOnBox<ProgramKind::kSvwn>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSvwn>(rho, sigma);
     default:
-        return EvaluationBoundsOnBox<ProgramKind::kSpw92>(rho, sigma);
+        return EvaluationBoundsOnBox<IntervalT, ProgramKind::kSpw92>(rho, sigma);
     }
+}
+
+[[nodiscard]] Result<XcEvaluationBounds> EvaluationBoundsDispatch(
+    ProgramKind kind, const Interval& rho, const Interval& sigma) noexcept {
+    return EvaluationBoundsDispatchKind(kind, rho, sigma);
+}
+
+void HullSlot(Interval& target, const Interval& other) noexcept {
+    target = Interval(std::min(target.lo, other.lo), std::max(target.hi, other.hi));
+}
+
+void HullWithPlatformPoint(XcEvaluationBounds& target,
+                           const XcEvaluationBounds& platform) noexcept {
+    HullSlot(target.energyDensity, platform.energyDensity);
+    HullSlot(target.vRho, platform.vRho);
+    HullSlot(target.vSigma, platform.vSigma);
+    HullSlot(target.fRhoRho, platform.fRhoRho);
+    HullSlot(target.fRhoSigma, platform.fRhoSigma);
+    HullSlot(target.fSigmaSigma, platform.fSigmaSigma);
+}
+
+[[nodiscard]] XcEvaluationBoxBounds WithProvenance(const XcEvaluationBounds& bounds,
+                                                   XcTranscendentalBackend backend) noexcept {
+    XcEvaluationBoxBounds out{};
+    static_cast<XcEvaluationBounds&>(out) = bounds;
+    out.provenance = XcEvaluationProvenance{XcIntervalTierVersion(), backend,
+                                            XcTranscendentalBackendVersion(backend)};
+    return out;
+}
+
+[[nodiscard]] Result<XcEvaluationBoxBounds> EvaluationBoundsBoxDispatch(
+    ProgramKind kind, const Interval& rho, const Interval& sigma,
+    XcTranscendentalBackend backend) noexcept {
+    if (backend == XcTranscendentalBackend::kPlatformLibm)
+    {
+        const Result<XcEvaluationBounds> bounds = EvaluationBoundsDispatch(kind, rho, sigma);
+        if (!bounds)
+        {
+            return std::unexpected(bounds.error());
+        }
+        return WithProvenance(*bounds, backend);
+    }
+#ifdef EXCGRID_WITH_MPFR
+    if (backend == XcTranscendentalBackend::kDirectedMpfr)
+    {
+        const numeric::CertifiedInterval directedRho(rho.lo, rho.hi);
+        const numeric::CertifiedInterval directedSigma(sigma.lo, sigma.hi);
+        const Result<XcEvaluationBounds> bounds =
+            EvaluationBoundsDispatchKind(kind, directedRho, directedSigma);
+        if (!bounds)
+        {
+            return std::unexpected(bounds.error());
+        }
+        XcEvaluationBounds hulled = *bounds;
+        if (rho.lo == rho.hi && sigma.lo == sigma.hi)
+        {
+            const Result<XcEvaluationBounds> platform =
+                EvaluationBoundsDispatch(kind, rho, sigma);
+            if (platform)
+            {
+                HullWithPlatformPoint(hulled, *platform);
+            }
+        }
+        return WithProvenance(hulled, backend);
+    }
+#endif
+    return std::unexpected(ErrorCode::kMathBackendUnavailable);
 }
 
 } // namespace
 
 std::string_view XcIntervalTierVersion() noexcept {
     return "excgrid-interval-tier-2";
+}
+
+bool XcTranscendentalBackendAvailable(XcTranscendentalBackend backend) noexcept {
+    switch (backend)
+    {
+    case XcTranscendentalBackend::kPlatformLibm:
+        return true;
+    case XcTranscendentalBackend::kDirectedMpfr:
+#ifdef EXCGRID_WITH_MPFR
+        return numeric::directed_mpfr::Available();
+#else
+        return false;
+#endif
+    }
+    return false;
+}
+
+std::string_view XcTranscendentalBackendVersion(XcTranscendentalBackend backend) noexcept {
+    switch (backend)
+    {
+    case XcTranscendentalBackend::kPlatformLibm:
+        return "platform-libm";
+    case XcTranscendentalBackend::kDirectedMpfr:
+#ifdef EXCGRID_WITH_MPFR
+        return numeric::directed_mpfr::Version();
+#else
+        return {};
+#endif
+    }
+    return {};
 }
 
 Result<RemainderBound> XcRemainderLowerBound(std::string_view functional, double rho,
@@ -1104,6 +1215,13 @@ Result<XcEvaluationBounds> XcPointEvaluationBounds(std::string_view functional, 
 Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(std::string_view functional,
                                                     numeric::Interval rho,
                                                     numeric::Interval sigma) noexcept {
+    return XcEvaluationBoundsBox(functional, rho, sigma,
+                                 XcTranscendentalBackend::kPlatformLibm);
+}
+
+Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
+    std::string_view functional, numeric::Interval rho, numeric::Interval sigma,
+    XcTranscendentalBackend backend) noexcept {
     if (!rho.IsFinite() || !sigma.IsFinite() || !(rho.lo <= rho.hi) ||
         !(sigma.lo <= sigma.hi) || !(rho.lo > 0.0) || !(sigma.lo >= 0.0))
     {
@@ -1118,7 +1236,11 @@ Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(std::string_view functional,
         }
         return std::unexpected(ErrorCode::kUnsupported);
     }
-    return EvaluationBoundsDispatch(kind, rho, sigma);
+    if (!XcTranscendentalBackendAvailable(backend))
+    {
+        return std::unexpected(ErrorCode::kMathBackendUnavailable);
+    }
+    return EvaluationBoundsBoxDispatch(kind, rho, sigma, backend);
 }
 
 } // namespace excgrid

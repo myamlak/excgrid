@@ -194,26 +194,90 @@ struct XcEvaluationBounds {
 [[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBounds> XcPointEvaluationBounds(
     std::string_view functional, double rho, double sigma) noexcept;
 
-/// Box-form name for XcEvaluationBounds: the same six enclosures, evaluated
-/// over a nonzero-width input box rather than at a point.
+/// Transcendental backend used by the box evaluation API.
 /// \ingroup excgrid-kernel
-using XcEvaluationBoxBounds = XcEvaluationBounds;
+enum class XcTranscendentalBackend : std::uint8_t {
+    /// Host libm widened by the documented ULP allowances (8 ulps for exp,
+    /// log, log1p, expm1, atan and real pow; 2 ulps for sqrt).  This is a
+    /// platform contract: it is certified only for a host whose libm meets
+    /// those allowances.
+    kPlatformLibm = 0,
+    /// MPFR directed rounding for every transcendental operation, independent
+    /// of the host libm.  Available when excgrid was built with
+    /// EXCGRID_WITH_MPFR; otherwise requests return kMathBackendUnavailable.
+    kDirectedMpfr = 1,
+};
 
-/// Box evaluation bounds over an input box in (rho, sigma).
+/// Provenance recorded with a box evaluation result.
+/// \ingroup excgrid-kernel
+struct XcEvaluationProvenance {
+    std::string_view intervalProgramVersion; ///< Interval tier version string.
+    XcTranscendentalBackend transcendentalBackend =
+        XcTranscendentalBackend::kPlatformLibm; ///< Backend used by the evaluation.
+    std::string_view transcendentalBackendVersion; ///< Backend version, empty when unavailable.
+};
+
+/// Box evaluation bounds: the six point-evaluation enclosures evaluated over
+/// a nonzero-width input box, with the provenance needed to record the
+/// interval-program version and transcendental backend.
+/// \ingroup excgrid-kernel
+struct XcEvaluationBoxBounds : XcEvaluationBounds {
+    XcEvaluationProvenance provenance; ///< Interval-program and backend provenance.
+};
+
+/// Reports whether a transcendental backend is available in this build.
+/// \param backend The requested backend.
+/// \returns True when the backend can be used; false for an unavailable or
+/// unknown backend.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT bool XcTranscendentalBackendAvailable(
+    XcTranscendentalBackend backend) noexcept;
+
+/// Version string of a transcendental backend.
+/// \param backend The requested backend.
+/// \returns A static version string (for example "platform-libm" or
+/// "mpfr-<version>-directed"), or an empty view when the backend is unknown or
+/// unavailable.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT std::string_view XcTranscendentalBackendVersion(
+    XcTranscendentalBackend backend) noexcept;
+
+/// Box evaluation bounds over an input box in (rho, sigma), using the
+/// platform-libm transcendental backend.
 /// Both intervals must be finite and ordered, with rho.lo > 0 and
 /// sigma.lo >= 0; a box reaching or crossing zero density, a negative sigma
 /// or a non-finite result returns kInvalidArgument.  The six returned
 /// intervals enclose the energy density, its first derivatives and its second
-/// derivatives throughout every point of the input box, using the same
-/// outward-rounded interval programs and shipped closed-shell names as
-/// XcPointEvaluationBounds; other known registry names return kUnsupported
-/// and unknown names kUnknownFunctional.
+/// derivatives throughout every point of the input box, using the generated
+/// interval programs and Taylor2 derivative machinery and the shipped
+/// closed-shell names as XcPointEvaluationBounds; other known registry names
+/// return kUnsupported and unknown names kUnknownFunctional.  The returned
+/// provenance records the interval-program version and the platform-libm
+/// backend; low-density or otherwise unresolved points are refused, never
+/// clamped or silently dropped.  This overload uses the platform-libm
+/// contract; a caller that needs a platform-independent transcendental
+/// certificate must use the overload selecting kDirectedMpfr.
 /// \param functional The shipped closed-shell functional name.
 /// \param rho The closed-shell density interval (strictly positive).
 /// \param sigma The |grad rho|^2 interval (non-negative).
-/// \returns The six finite box enclosures, or a named refusal.
+/// \returns The six finite box enclosures with provenance, or a named refusal.
 /// \ingroup excgrid-kernel
 [[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
     std::string_view functional, numeric::Interval rho, numeric::Interval sigma) noexcept;
+
+/// Box evaluation bounds over an input box in (rho, sigma) with an explicit
+/// transcendental backend.
+/// The input domain, supported names and refusal conditions are those of the
+/// three-argument overload.  A backend that is unknown or unavailable in this
+/// build returns kMathBackendUnavailable.
+/// \param functional The shipped closed-shell functional name.
+/// \param rho The closed-shell density interval (strictly positive).
+/// \param sigma The |grad rho|^2 interval (non-negative).
+/// \param backend The transcendental backend to use.
+/// \returns The six finite box enclosures with provenance, or a named refusal.
+/// \ingroup excgrid-kernel
+[[nodiscard]] EXCGRID_XC_EXPORT Result<XcEvaluationBoxBounds> XcEvaluationBoundsBox(
+    std::string_view functional, numeric::Interval rho, numeric::Interval sigma,
+    XcTranscendentalBackend backend) noexcept;
 
 } // namespace excgrid
