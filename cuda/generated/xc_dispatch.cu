@@ -100,54 +100,56 @@ EXCGRID_HD XcKernelValue EvaluateFunctionalDevice(int id, double rhoA, double rh
         break;
     case 25: // cam_b3lyp: host-only, no device arm
         break;
-    case 26: // pbe0
+    case 26: // lc_blyp: host-only, no device arm
+        break;
+    case 27: // pbe0
         value += 0.75 * kernels::PbeExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::PbeCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 27: // b3pw91
+    case 28: // b3pw91
         value += 0.08 * kernels::SlaterExchange(rhoA, rhoB);
         value += 0.72 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 0.19 * kernels::Vwn5Correlation(rhoA, rhoB);
         value += 0.81 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 28: // mpw1pw91
+    case 29: // mpw1pw91
         value += 0.75 * kernels::MPw91Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::Pw91Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 29: // bhandhlyp
+    case 30: // bhandhlyp
         value += 0.5 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 1.0 * kernels::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 30: // b3p86
+    case 31: // b3p86
         value += 0.08 * kernels::SlaterExchange(rhoA, rhoB);
         value += 0.72 * kernels::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         value += 0.19 * kernels::Vwn5Correlation(rhoA, rhoB);
         value += 0.81 * kernels::P86Correlation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
         break;
-    case 31: // tau_x
+    case 32: // tau_x
         value += 1.0 * kernels::TauXExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 32: // tpss_x
+    case 33: // tpss_x
         value += 1.0 * kernels::TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 33: // tpss_c
+    case 34: // tpss_c
         value += 1.0 * kernels::TpssCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 34: // tpss
+    case 35: // tpss
         value += 1.0 * kernels::TpssExchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         value += 1.0 * kernels::TpssCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB);
         break;
-    case 35: // r2scan_x: host-only, no device arm
+    case 36: // r2scan_x: host-only, no device arm
         break;
-    case 36: // r2scan_c: host-only, no device arm
+    case 37: // r2scan_c: host-only, no device arm
         break;
-    case 37: // r2scan: host-only, no device arm
+    case 38: // r2scan: host-only, no device arm
         break;
-    case 38: // scan_x: host-only, no device arm
+    case 39: // scan_x: host-only, no device arm
         break;
-    case 39: // scan_c: host-only, no device arm
+    case 40: // scan_c: host-only, no device arm
         break;
-    case 40: // scan: host-only, no device arm
+    case 41: // scan: host-only, no device arm
         break;
     default:
         break;
@@ -516,7 +518,9 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
     }
     case 25: // cam_b3lyp: host-only, no device arm
         break;
-    case 26: { // pbe0
+    case 26: // lc_blyp: host-only, no device arm
+        break;
+    case 27: { // pbe0
         double sum[15] = {};
 
         {
@@ -540,7 +544,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 27: { // b3pw91
+    case 28: { // b3pw91
         double sum[15] = {};
 
         {
@@ -580,7 +584,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 28: { // mpw1pw91
+    case 29: { // mpw1pw91
         double sum[15] = {};
 
         {
@@ -604,7 +608,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 29: { // bhandhlyp
+    case 30: { // bhandhlyp
         double sum[15] = {};
 
         {
@@ -628,7 +632,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 30: { // b3p86
+    case 31: { // b3p86
         double sum[15] = {};
 
         {
@@ -668,7 +672,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 31: { // tau_x
+    case 32: { // tau_x
         double part[28] = {};
         kernels::TauXExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -676,7 +680,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 32: { // tpss_x
+    case 33: { // tpss_x
         double part[28] = {};
         kernels::TpssExchangeSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -684,7 +688,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 33: { // tpss_c
+    case 34: { // tpss_c
         double part[28] = {};
         kernels::TpssCorrelationSecondDerivatives(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB, part);
         for (int k = 0; k < 28; ++k) {
@@ -692,7 +696,7 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 34: { // tpss
+    case 35: { // tpss
         double sum[28] = {};
 
         {
@@ -716,17 +720,17 @@ EXCGRID_HD void EvaluateFunctionalSecondDerivativesDevice(
         }
         break;
     }
-    case 35: // r2scan_x: host-only, no device arm
+    case 36: // r2scan_x: host-only, no device arm
         break;
-    case 36: // r2scan_c: host-only, no device arm
+    case 37: // r2scan_c: host-only, no device arm
         break;
-    case 37: // r2scan: host-only, no device arm
+    case 38: // r2scan: host-only, no device arm
         break;
-    case 38: // scan_x: host-only, no device arm
+    case 39: // scan_x: host-only, no device arm
         break;
-    case 39: // scan_c: host-only, no device arm
+    case 40: // scan_c: host-only, no device arm
         break;
-    case 40: // scan: host-only, no device arm
+    case 41: // scan: host-only, no device arm
         break;
     default:
         break;
