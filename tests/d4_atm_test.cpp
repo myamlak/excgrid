@@ -15,11 +15,10 @@
 #include "excgrid/d4.hpp"
 #include "fixtures/dispersion_fixtures.hpp"
 
-#include <gtest/gtest.h>
-
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
 
@@ -77,10 +76,11 @@ TEST(D4AtmTest, TheThreeBodyTermReproducesTheReferenceOnTheArgonTrimers) {
 
     // dftd4 4.3.1, PBE, atm=False and atm=True.
     const Reference references[] = {
-        {"ar3_equilateral", -1.2202898851661015e-03, -1.2179762429258274e-03,
+        {"ar3_equilateral",
+         -1.2202898851661015e-03,
+         -1.2179762429258274e-03,
          2.3136422402740813e-06},
-        {"ar3_linear", -8.2203211557434132e-04, -8.2431528001536186e-04,
-         -2.2831644410205385e-06},
+        {"ar3_linear", -8.2203211557434132e-04, -8.2431528001536186e-04, -2.2831644410205385e-06},
     };
 
     const auto parameters = excgrid::D4Preset("pbe");
@@ -91,29 +91,28 @@ TEST(D4AtmTest, TheThreeBodyTermReproducesTheReferenceOnTheArgonTrimers) {
         const excgrid::Geometry geometry = Fixture(reference.fixture);
         ASSERT_FALSE(geometry.atoms.empty()) << reference.fixture;
 
-        const auto threeBody = excgrid::D4Evaluate(
-            geometry, *parameters, excgrid::D4Request{0, true, 0.0});
+        const auto threeBody =
+            excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, true, 0.0});
         ASSERT_TRUE(threeBody.has_value()) << reference.fixture;
 
-        std::printf("atm %-16s three-body %.15e (reference %.15e)\n", reference.fixture,
-                    threeBody->threeBodyEnergy, reference.threeBody);
+        std::printf("atm %-16s three-body %.15e (reference %.15e)\n",
+                    reference.fixture,
+                    threeBody->threeBodyEnergy,
+                    reference.threeBody);
 
         // The argon C6 coefficients carry no reference-weight freedom: the
         // three-body term agrees with the reference to its own rounding.
-        EXPECT_NEAR(threeBody->threeBodyEnergy, reference.threeBody, 1e-12)
-            << reference.fixture;
+        EXPECT_NEAR(threeBody->threeBodyEnergy, reference.threeBody, 1e-12) << reference.fixture;
         EXPECT_NEAR(threeBody->twoBodyEnergy, reference.twoBody, 1e-12) << reference.fixture;
-        EXPECT_DOUBLE_EQ(threeBody->energy,
-                         threeBody->twoBodyEnergy + threeBody->threeBodyEnergy)
+        EXPECT_DOUBLE_EQ(threeBody->energy, threeBody->twoBodyEnergy + threeBody->threeBodyEnergy)
             << reference.fixture;
 
         // The ATM-off control: without the three-body term the total misses the
         // reference by the term's own size, so the reference exercises ATM.
-        EXPECT_GT(std::abs(reference.total - threeBody->twoBodyEnergy), 1e-6)
-            << reference.fixture;
+        EXPECT_GT(std::abs(reference.total - threeBody->twoBodyEnergy), 1e-6) << reference.fixture;
 
-        const auto without = excgrid::D4Evaluate(
-            geometry, *parameters, excgrid::D4Request{0, false, 0.0});
+        const auto without =
+            excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, false, 0.0});
         ASSERT_TRUE(without.has_value()) << reference.fixture;
         EXPECT_EQ(without->threeBodyEnergy, 0.0) << reference.fixture;
         EXPECT_DOUBLE_EQ(without->energy, threeBody->twoBodyEnergy) << reference.fixture;
@@ -126,10 +125,10 @@ TEST(D4AtmTest, TheThreeBodyCutoffIsFortyBohr) {
 
     // The reference program's default three-body cutoff, reproduced: a triple
     // is summed when every pair distance is below 40 Bohr.
-    const auto inside = excgrid::D4Evaluate(LinearArgon(39.9), *parameters,
-                                            excgrid::D4Request{0, true, 0.0});
-    const auto outside = excgrid::D4Evaluate(LinearArgon(40.1), *parameters,
-                                             excgrid::D4Request{0, true, 0.0});
+    const auto inside =
+        excgrid::D4Evaluate(LinearArgon(39.9), *parameters, excgrid::D4Request{0, true, 0.0});
+    const auto outside =
+        excgrid::D4Evaluate(LinearArgon(40.1), *parameters, excgrid::D4Request{0, true, 0.0});
     ASSERT_TRUE(inside.has_value());
     ASSERT_TRUE(outside.has_value());
 
@@ -144,10 +143,10 @@ TEST(D4AtmTest, TheEnergyIsEvaluatedAtTheRequestedTotalCharge) {
     const auto parameters = excgrid::D4Preset("pbe");
     ASSERT_TRUE(parameters.has_value());
 
-    const auto neutral = excgrid::D4Evaluate(geometry, *parameters,
-                                             excgrid::D4Request{0, true, 0.0});
-    const auto cation = excgrid::D4Evaluate(geometry, *parameters,
-                                            excgrid::D4Request{0, true, 1.0});
+    const auto neutral =
+        excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, true, 0.0});
+    const auto cation =
+        excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, true, 1.0});
     ASSERT_TRUE(neutral.has_value());
     ASSERT_TRUE(cation.has_value());
 
@@ -156,9 +155,10 @@ TEST(D4AtmTest, TheEnergyIsEvaluatedAtTheRequestedTotalCharge) {
     EXPECT_NE(cation->energy, neutral->energy);
 
     // dftd4 4.3.1 at charge +1: two-body -1.9957180770658776e-04, three-body
-    // +8.5637420830890487e-10. With the Q-658 model corrections the residuals
+    // +8.5637420830890487e-10. With the corrected model the residuals
     // are 1.4e-9 and 2.7e-17; the bars sit just above the measured values.
-    std::printf("charged h3o+ two-body %.15e three-body %.15e\n", cation->twoBodyEnergy,
+    std::printf("charged h3o+ two-body %.15e three-body %.15e\n",
+                cation->twoBodyEnergy,
                 cation->threeBodyEnergy);
     EXPECT_NEAR(cation->twoBodyEnergy, -1.9957180770658776e-04, 1e-8);
     EXPECT_NEAR(cation->threeBodyEnergy, 8.5637420830890487e-10, 1e-12);
@@ -188,13 +188,14 @@ TEST(D4AtmTest, TheHeavyElementsUseTheEffectiveNuclearCharge) {
         const excgrid::Geometry geometry = Fixture(reference.fixture);
         ASSERT_FALSE(geometry.atoms.empty()) << reference.fixture;
 
-        const auto result = excgrid::D4Evaluate(geometry, *parameters,
-                                                excgrid::D4Request{0, false, 0.0});
+        const auto result =
+            excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, false, 0.0});
         ASSERT_TRUE(result.has_value()) << reference.fixture;
-        std::printf("heavy %-5s two-body %.15e (reference %.15e)\n", reference.fixture,
-                    result->twoBodyEnergy, reference.twoBody);
-        EXPECT_NEAR(result->twoBodyEnergy, reference.twoBody, reference.bar)
-            << reference.fixture;
+        std::printf("heavy %-5s two-body %.15e (reference %.15e)\n",
+                    reference.fixture,
+                    result->twoBodyEnergy,
+                    reference.twoBody);
+        EXPECT_NEAR(result->twoBodyEnergy, reference.twoBody, reference.bar) << reference.fixture;
     }
 }
 
@@ -205,15 +206,14 @@ TEST(D4AtmTest, TheChargeModelMatchesTheReferenceAtTheXT1Bar) {
     const auto parameters = excgrid::D4Preset("pbe");
     ASSERT_TRUE(parameters.has_value());
 
-    const auto result = excgrid::D4Evaluate(geometry, *parameters,
-                                            excgrid::D4Request{0, true, 0.0});
+    const auto result =
+        excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{0, true, 0.0});
     ASSERT_TRUE(result.has_value());
 
     // dftd4 4.3.1 water/PBE: q_O = -0.5971582974583955 e. The 2.0e-4 offset
     // this test used to record was the missing soft charge-CN cap; with the
-    // cap (Q-658) the residual is 5.5e-14, and the bar is X-T1.
-    std::printf("water q_O %.15e (reference %.15e)\n", result->charges[0],
-                -0.5971582974583955);
+    // cap the residual is 5.5e-14, and the bar is X-T1.
+    std::printf("water q_O %.15e (reference %.15e)\n", result->charges[0], -0.5971582974583955);
     EXPECT_NEAR(result->charges[0], -0.5971582974583955, 1e-8);
 }
 
@@ -225,24 +225,22 @@ TEST(D4AtmTest, TheDerivativeOrdersAreSeparatedByName) {
     ASSERT_TRUE(parameters.has_value());
 
     // Order 1 is served: the analytic coordinate gradient.
-    const auto gradient = excgrid::D4Evaluate(geometry, *parameters,
-                                              excgrid::D4Request{1, true, 0.0});
+    const auto gradient =
+        excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{1, true, 0.0});
     ASSERT_TRUE(gradient.has_value());
     EXPECT_EQ(gradient->gradient.size(), geometry.atoms.size());
     EXPECT_TRUE(gradient->hessian.empty());
 
     // Order 2 is served: the analytic coordinate Hessian.
-    const auto hessian = excgrid::D4Evaluate(geometry, *parameters,
-                                             excgrid::D4Request{2, true, 0.0});
+    const auto hessian =
+        excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{2, true, 0.0});
     ASSERT_TRUE(hessian.has_value());
     const std::size_t dimension = 3 * geometry.atoms.size();
     EXPECT_EQ(hessian->hessian.size(), dimension * dimension);
 
     // An order outside the documented range is an argument error.
-    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{3, true, 0.0})
-                  .error(),
+    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{3, true, 0.0}).error(),
               excgrid::ErrorCode::kInvalidArgument);
-    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{-1, true, 0.0})
-                  .error(),
+    EXPECT_EQ(excgrid::D4Evaluate(geometry, *parameters, excgrid::D4Request{-1, true, 0.0}).error(),
               excgrid::ErrorCode::kInvalidArgument);
 }

@@ -1,4 +1,4 @@
-// The D4 Hessian's term-drop controls (Q-611 §B.4): every block the plan
+// The D4 Hessian's term-drop controls: every block the plan
 // names is load-bearing on a fixture where its contribution is visible, and
 // turning it off moves the Hessian while leaving the energy and gradient exact.
 
@@ -6,11 +6,10 @@
 #include "excgrid/internal/d4_hessian_terms.hpp"
 #include "fixtures/dispersion_fixtures.hpp"
 
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
 
@@ -55,7 +54,10 @@ struct Case {
 };
 
 const Case kCases[] = {
-    {"h2o", 0.0}, {"benzene", 0.0}, {"acetate-", -1.0}, {"h3o+", 1.0},
+    {"h2o", 0.0},
+    {"benzene", 0.0},
+    {"acetate-", -1.0},
+    {"h3o+", 1.0},
     {"ar3_equilateral", 0.0},
 };
 
@@ -144,17 +146,15 @@ TEST(D4HessianTermsTest, EveryNamedBlockIsLoadBearing) {
             return difference;
         };
 
-        const double atm = dropped("three-body C6 curvature",
-                                   [](auto& terms) { terms.threeBodyCoefficientCurvature = false; });
-        const double twoBody = dropped("two-body variable coupling", [](auto& terms) {
-            terms.variableCoupling = false;
+        const double atm = dropped("three-body C6 curvature", [](auto& terms) {
+            terms.threeBodyCoefficientCurvature = false;
         });
-        const double charge = dropped("charge second derivative", [](auto& terms) {
-            terms.chargeSecondDerivative = false;
-        });
-        const double coordination = dropped("coordination curvature", [](auto& terms) {
-            terms.coordinationCurvature = false;
-        });
+        const double twoBody = dropped("two-body variable coupling",
+                                       [](auto& terms) { terms.variableCoupling = false; });
+        const double charge = dropped("charge second derivative",
+                                      [](auto& terms) { terms.chargeSecondDerivative = false; });
+        const double coordination = dropped(
+            "coordination curvature", [](auto& terms) { terms.coordinationCurvature = false; });
         const double frozen = dropped("frozen coefficients", [](auto& terms) {
             terms.variableCoupling = false;
             terms.threeBodyCoefficientCurvature = false;

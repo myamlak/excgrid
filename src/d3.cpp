@@ -1,11 +1,14 @@
 #include "d3_tables.inc"
 #include "excgrid/dispersion.hpp"
 #include "excgrid/internal/dispersion_counts.hpp"
+#include "geometry_validation.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <string_view>
 #include <type_traits>
 #include <variant>
-#include <string_view>
 
 namespace excgrid {
 
@@ -29,8 +32,9 @@ double R0Pair(std::size_t a, std::size_t b) {
 // The CN-interpolated C6 of one element pair and its first and second
 // derivatives with respect to the two coordination numbers:
 // L_ij = exp(k3 [(cn_i - CN_a)^2 + (cn_j - CN_b)^2]) over the pair's reference
-// states, with the exponents shifted by their minimum so the sum cannot
-// underflow (the shift cancels in the ratio and in every derivative).
+// states. The exponents are shifted by the largest one, so the largest term is
+// 1 and neither the sum nor its square can underflow or overflow. The shift
+// cancels in the ratio and in every derivative.
 struct C6Pair {
     double c6 = 0.0;
     double dC6dCnA = 0.0;
@@ -53,7 +57,7 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
         return result;
     }
 
-    double minimum = 1e300;
+    double largest = -std::numeric_limits<double>::infinity();
 
     for (int i = 0; i < countA; ++i)
     {
@@ -66,11 +70,11 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
 
             const double da = d3tables::kRefCnFlat[a * d3tables::kMaxRef + i] - cnA;
             const double db = d3tables::kRefCnFlat[b * d3tables::kMaxRef + j] - cnB;
-            minimum = std::min(minimum, k3 * (da * da + db * db));
+            largest = std::max(largest, k3 * (da * da + db * db));
         }
     }
 
-    if (minimum > 1e299)
+    if (!std::isfinite(largest))
     {
         return result;
     }
@@ -104,7 +108,7 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
             const double da = cnI - cnA;
             const double db = cnJ - cnB;
             const double dist = da * da + db * db;
-            const double l = std::exp(k3 * dist - minimum);
+            const double l = std::exp(k3 * dist - largest);
             // dL/dCN_a = L * (-2 k3 (cn_i - CN_a)); likewise for b.
             const double dlDa = l * (-2.0 * k3 * da);
             const double dlDb = l * (-2.0 * k3 * db);
@@ -141,9 +145,9 @@ C6Pair C6Of(std::size_t a, std::size_t b, double cnA, double cnB) {
         (cD2SumAA * sum - cSum * d2SumAA) / sumSquared - 2.0 * result.dC6dCnA * dSumA / sum;
     result.d2C6dCnBB =
         (cD2SumBB * sum - cSum * d2SumBB) / sumSquared - 2.0 * result.dC6dCnB * dSumB / sum;
-    result.d2C6dCnAB = (cD2SumAB * sum + cDSumA * dSumB - cDSumB * dSumA - cSum * d2SumAB)
-                           / sumSquared
-                       - 2.0 * result.dC6dCnA * dSumB / sum;
+    result.d2C6dCnAB =
+        (cD2SumAB * sum + cDSumA * dSumB - cDSumB * dSumA - cSum * d2SumAB) / sumSquared -
+        2.0 * result.dC6dCnA * dSumB / sum;
     return result;
 }
 
@@ -154,8 +158,7 @@ struct Coordination {
     std::vector<std::vector<double>> d2CnDr2; // [a][b] = d^2 CN_a / d r_ab^2.
 };
 
-Coordination CoordinationNumbers(const Geometry& geometry,
-                                 double r2Cutoff = kDistanceThreshold) {
+Coordination CoordinationNumbers(const Geometry& geometry, double r2Cutoff = kDistanceThreshold) {
     const std::size_t n = geometry.atoms.size();
 
     Coordination result;
@@ -195,21 +198,32 @@ Coordination CoordinationNumbers(const Geometry& geometry,
             // dg/dr = -s g^2 h / r^2.
             result.dCnDr[a][b] = -s * g * g * h / r2;
             // d^2 g/dr^2 = (s g^2 h / r^3) [2 - (s/r)(1 - 2 g h)].
-            result.d2CnDr2[a][b] = (s * g * g * h / (r2 * r))
-                                   * (2.0 - (s / r) * (1.0 - 2.0 * g * h));
+            result.d2CnDr2[a][b] =
+                (s * g * g * h / (r2 * r)) * (2.0 - (s / r) * (1.0 - 2.0 * g * h));
         }
     }
 
     return result;
 }
 
-Result<D3Result> Evaluate(const Geometry& geometry, const LegacyD3Parameters& p,
+Result<D3Result> Evaluate(const Geometry& geometry,
+                          const LegacyD3Parameters& p,
                           D3Damping damping,
                           internal::DispersionOperationCounts* operations = nullptr,
                           double r2Cutoff = kDistanceThreshold) {
     if (!D3DampingMatches(p, damping))
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    if (!(r2Cutoff > 0.0))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    if (const Result<void> positions = internal::ValidatePositions(geometry); !positions)
+    {
+        return std::unexpected(positions.error());
     }
 
     const std::size_t n = geometry.atoms.size();
@@ -285,8 +299,8 @@ Result<D3Result> Evaluate(const Geometry& geometry, const LegacyD3Parameters& p,
                     6.0 * p.alpha8 * std::pow(u8, p.alpha8 - 1.0) * p.rs8 * r0 * damp8 * damp8 / r2;
             } else
             {
-                const double f = p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb])
-                                 + p.a2;
+                const double f =
+                    p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb]) + p.a2;
                 const double f6 = std::pow(f, 6.0);
                 const double f8 = f6 * f * f;
                 const double denominator6 = r6 + f6;
@@ -387,7 +401,8 @@ Result<D3Result> Evaluate(const Geometry& geometry, const LegacyD3Parameters& p,
 //   E_Rv  d^2E/dR dCN,  E_vv  d^2E/dCN dCN,
 //   the CN gradient J = dCN/dR, the CN second derivative sum, and the two
 //   matrix products.
-Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Parameters& p,
+Result<D3Result> EvaluateHessian(const Geometry& geometry,
+                                 const LegacyD3Parameters& p,
                                  D3Damping damping,
                                  internal::DispersionOperationCounts* operations = nullptr,
                                  double r2Cutoff = kDistanceThreshold) {
@@ -444,7 +459,8 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
 
             for (int k = 0; k < 3; ++k)
             {
-                const double unit = (geometry.atoms[a].position[k] - geometry.atoms[b].position[k]) / r;
+                const double unit =
+                    (geometry.atoms[a].position[k] - geometry.atoms[b].position[k]) / r;
                 jump[a * dim + 3 * b + k] -= slope * unit;
                 jump[a * dim + 3 * a + k] += slope * unit;
             }
@@ -510,14 +526,14 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
 
                 const double power6 = std::pow(u6, p.alpha6);
                 const double power8 = std::pow(u8, p.alpha8);
-                d2Damp6dr2 = 6.0 * p.alpha6 * power6 * damp6 * damp6 / r2
-                             * (12.0 * p.alpha6 * power6 * damp6 - p.alpha6 - 1.0);
-                d2Damp8dr2 = 6.0 * p.alpha8 * power8 * damp8 * damp8 / r2
-                             * (12.0 * p.alpha8 * power8 * damp8 - p.alpha8 - 1.0);
+                d2Damp6dr2 = 6.0 * p.alpha6 * power6 * damp6 * damp6 / r2 *
+                             (12.0 * p.alpha6 * power6 * damp6 - p.alpha6 - 1.0);
+                d2Damp8dr2 = 6.0 * p.alpha8 * power8 * damp8 * damp8 / r2 *
+                             (12.0 * p.alpha8 * power8 * damp8 - p.alpha8 - 1.0);
             } else
             {
-                const double f = p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb])
-                                 + p.a2;
+                const double f =
+                    p.a1 * std::sqrt(3.0 * d3tables::kR2R4[za] * d3tables::kR2R4[zb]) + p.a2;
                 const double f6 = std::pow(f, 6.0);
                 const double f8 = f6 * f * f;
                 const double denominator6 = r6 + f6;
@@ -526,10 +542,10 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
                 damp8 = r8 / denominator8;
                 dDamp6dr = 6.0 * f6 * (r6 / r) / (denominator6 * denominator6);
                 dDamp8dr = 8.0 * f8 * (r8 / r) / (denominator8 * denominator8);
-                d2Damp6dr2 = 6.0 * f6 * (r6 / r2) * (5.0 * f6 - 7.0 * r6)
-                             / (denominator6 * denominator6 * denominator6);
-                d2Damp8dr2 = 8.0 * f8 * (r8 / r2) * (7.0 * f8 - 9.0 * r8)
-                             / (denominator8 * denominator8 * denominator8);
+                d2Damp6dr2 = 6.0 * f6 * (r6 / r2) * (5.0 * f6 - 7.0 * r6) /
+                             (denominator6 * denominator6 * denominator6);
+                d2Damp8dr2 = 8.0 * f8 * (r8 / r2) * (7.0 * f8 - 9.0 * r8) /
+                             (denominator8 * denominator8 * denominator8);
             }
 
             const C6Pair c6 = C6Of(za, zb, coord.cn[a], coord.cn[b]);
@@ -537,14 +553,13 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
             const double c8 = 3.0 * c6.c6 * r2r4;
 
             // The pair's f' = dE/dr and f'' = d^2E/dr^2 at fixed C6.
-            const double gScalar = p.s6 * c6.c6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r))
-                                   + p.s8 * c8 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
+            const double gScalar = p.s6 * c6.c6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r)) +
+                                   p.s8 * c8 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
             const double dGScalar =
-                p.s6 * c6.c6
-                    * (d2Damp6dr2 / r6 - 12.0 * dDamp6dr / (r6 * r) + 42.0 * damp6 / (r6 * r2))
-                + p.s8 * c8
-                      * (d2Damp8dr2 / r8 - 16.0 * dDamp8dr / (r8 * r)
-                         + 72.0 * damp8 / (r8 * r2));
+                p.s6 * c6.c6 *
+                    (d2Damp6dr2 / r6 - 12.0 * dDamp6dr / (r6 * r) + 42.0 * damp6 / (r6 * r2)) +
+                p.s8 * c8 *
+                    (d2Damp8dr2 / r8 - 16.0 * dDamp8dr / (r8 * r) + 72.0 * damp8 / (r8 * r2));
             const double derivative = -gScalar;
             const double secondDerivative = -dGScalar;
 
@@ -558,21 +573,22 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
             {
                 for (int j = 0; j < 3; ++j)
                 {
-                    block[i][j] = secondDerivative * unitRow[i] * unitRow[j]
-                                  + (i == j ? derivative / r : 0.0)
-                                  - (derivative / r) * unitRow[i] * unitRow[j];
+                    block[i][j] = secondDerivative * unitRow[i] * unitRow[j] +
+                                  (i == j ? derivative / r : 0.0) -
+                                  (derivative / r) * unitRow[i] * unitRow[j];
                 }
             }
 
-            const auto addBlock = [&hessian, dim](std::size_t row, std::size_t column,
+            const auto addBlock = [&hessian, dim](std::size_t row,
+                                                  std::size_t column,
                                                   const std::array<std::array<double, 3>, 3>& value,
                                                   double sign) {
                 for (int i = 0; i < 3; ++i)
                 {
                     for (int j = 0; j < 3; ++j)
                     {
-                        hessian[(3 * row + static_cast<std::size_t>(i)) * dim
-                                + 3 * column + static_cast<std::size_t>(j)] += sign * value[i][j];
+                        hessian[(3 * row + static_cast<std::size_t>(i)) * dim + 3 * column +
+                                static_cast<std::size_t>(j)] += sign * value[i][j];
                     }
                 }
             };
@@ -584,8 +600,8 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
 
             // E_Rv: d^2E/dR dCN.
             const double gCoefficient =
-                p.s6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r))
-                + p.s8 * 3.0 * r2r4 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
+                p.s6 * (dDamp6dr / r6 - 6.0 * damp6 / (r6 * r)) +
+                p.s8 * 3.0 * r2r4 * (dDamp8dr / r8 - 8.0 * damp8 / (r8 * r));
             const double dGa = c6.dC6dCnA * gCoefficient;
             const double dGb = c6.dC6dCnB * gCoefficient;
 
@@ -606,10 +622,10 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
             cnCn[b * n + a] += -kCoefficient * c6.d2C6dCnAB;
 
             // The CN chain's gradient adjoint, for the CN second-derivative sum.
-            dEdCn[a] -= p.s6 * c6.dC6dCnA * damp6 / r6
-                        + p.s8 * 3.0 * r2r4 * c6.dC6dCnA * damp8 / r8;
-            dEdCn[b] -= p.s6 * c6.dC6dCnB * damp6 / r6
-                        + p.s8 * 3.0 * r2r4 * c6.dC6dCnB * damp8 / r8;
+            dEdCn[a] -=
+                p.s6 * c6.dC6dCnA * damp6 / r6 + p.s8 * 3.0 * r2r4 * c6.dC6dCnA * damp8 / r8;
+            dEdCn[b] -=
+                p.s6 * c6.dC6dCnB * damp6 / r6 + p.s8 * 3.0 * r2r4 * c6.dC6dCnB * damp8 / r8;
         }
     }
 
@@ -649,10 +665,9 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
             {
                 for (int j = 0; j < 3; ++j)
                 {
-                    block[i][j] = dEdCn[a]
-                                  * (second * unitRow[i] * unitRow[j]
-                                     + (i == j ? first / r : 0.0)
-                                     - (first / r) * unitRow[i] * unitRow[j]);
+                    block[i][j] =
+                        dEdCn[a] * (second * unitRow[i] * unitRow[j] + (i == j ? first / r : 0.0) -
+                                    (first / r) * unitRow[i] * unitRow[j]);
                 }
             }
 
@@ -660,14 +675,14 @@ Result<D3Result> EvaluateHessian(const Geometry& geometry, const LegacyD3Paramet
             {
                 for (int j = 0; j < 3; ++j)
                 {
-                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim
-                            + 3 * a + static_cast<std::size_t>(j)] += block[i][j];
-                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim
-                            + 3 * b + static_cast<std::size_t>(j)] += block[i][j];
-                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim
-                            + 3 * b + static_cast<std::size_t>(j)] -= block[i][j];
-                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim
-                            + 3 * a + static_cast<std::size_t>(j)] -= block[i][j];
+                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim + 3 * a +
+                            static_cast<std::size_t>(j)] += block[i][j];
+                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim + 3 * b +
+                            static_cast<std::size_t>(j)] += block[i][j];
+                    hessian[(3 * a + static_cast<std::size_t>(i)) * dim + 3 * b +
+                            static_cast<std::size_t>(j)] -= block[i][j];
+                    hessian[(3 * b + static_cast<std::size_t>(i)) * dim + 3 * a +
+                            static_cast<std::size_t>(j)] -= block[i][j];
                 }
             }
         }
@@ -739,8 +754,8 @@ bool D3DampingMatches(const LegacyD3Parameters& parameters, D3Damping damping) n
     case D3Damping::kZero:
         return parameters.a1 == 0.0 && parameters.a2 == 0.0;
     case D3Damping::kBeckeJohnson:
-        return parameters.rs6 == 1.0 && parameters.alpha6 == 14.0 && parameters.rs8 == 1.0
-               && parameters.alpha8 == 16.0;
+        return parameters.rs6 == 1.0 && parameters.alpha6 == 14.0 && parameters.rs8 == 1.0 &&
+               parameters.alpha8 == 16.0;
     }
 
     return false;
@@ -849,8 +864,7 @@ LegacyD3Parameters AsLegacyD3Parameters(const D3ParameterSet& parameters) noexce
                 legacy.alpha6 = typed.alpha6;
                 legacy.rs8 = typed.rs8;
                 legacy.alpha8 = typed.alpha8;
-            }
-            else
+            } else
             {
                 legacy.s6 = typed.s6;
                 legacy.s8 = typed.s8;
@@ -873,33 +887,40 @@ Result<D3ParameterSet> MakeD3ParameterSet(const LegacyD3Parameters& parameters,
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
 
-        return D3ZeroDampingParameters{parameters.s6, parameters.s8, parameters.rs6,
-                                       parameters.alpha6, parameters.rs8, parameters.alpha8};
+        return D3ZeroDampingParameters{parameters.s6,
+                                       parameters.s8,
+                                       parameters.rs6,
+                                       parameters.alpha6,
+                                       parameters.rs8,
+                                       parameters.alpha8};
 
     case D3Damping::kBeckeJohnson:
-        if (parameters.rs6 != 1.0 || parameters.alpha6 != 14.0 || parameters.rs8 != 1.0
-            || parameters.alpha8 != 16.0)
+        if (parameters.rs6 != 1.0 || parameters.alpha6 != 14.0 || parameters.rs8 != 1.0 ||
+            parameters.alpha8 != 16.0)
         {
             return std::unexpected(ErrorCode::kInvalidArgument);
         }
 
-        return D3BeckeJohnsonParameters{parameters.s6, parameters.s8, parameters.a1,
-                                        parameters.a2};
+        return D3BeckeJohnsonParameters{parameters.s6, parameters.s8, parameters.a1, parameters.a2};
     }
 
     return std::unexpected(ErrorCode::kInvalidArgument);
 }
 
 Result<D3Result> D3EvaluateWithCounts(const Geometry& geometry,
-                                      const LegacyD3Parameters& parameters, D3Damping damping,
+                                      const LegacyD3Parameters& parameters,
+                                      D3Damping damping,
                                       const D3Request& request,
                                       internal::DispersionOperationCounts* operations);
 
-Result<D3Result> D3Evaluate(const Geometry& geometry, const D3ParameterSet& parameters,
+Result<D3Result> D3Evaluate(const Geometry& geometry,
+                            const D3ParameterSet& parameters,
                             const D3Request& request) {
     const bool zero = std::holds_alternative<D3ZeroDampingParameters>(parameters);
-    return D3Evaluate(geometry, AsLegacyD3Parameters(parameters),
-                      zero ? D3Damping::kZero : D3Damping::kBeckeJohnson, request);
+    return D3Evaluate(geometry,
+                      AsLegacyD3Parameters(parameters),
+                      zero ? D3Damping::kZero : D3Damping::kBeckeJohnson,
+                      request);
 }
 
 Result<D3Result> internal::D3EvaluateCounted(const Geometry& geometry,
@@ -907,13 +928,16 @@ Result<D3Result> internal::D3EvaluateCounted(const Geometry& geometry,
                                              const D3Request& request,
                                              internal::DispersionOperationCounts& counts) {
     const bool zero = std::holds_alternative<D3ZeroDampingParameters>(parameters);
-    return D3EvaluateWithCounts(geometry, AsLegacyD3Parameters(parameters),
-                                zero ? D3Damping::kZero : D3Damping::kBeckeJohnson, request,
+    return D3EvaluateWithCounts(geometry,
+                                AsLegacyD3Parameters(parameters),
+                                zero ? D3Damping::kZero : D3Damping::kBeckeJohnson,
+                                request,
                                 &counts);
 }
 
 Result<D3Result> D3EvaluateWithCounts(const Geometry& geometry,
-                                      const LegacyD3Parameters& parameters, D3Damping damping,
+                                      const LegacyD3Parameters& parameters,
+                                      D3Damping damping,
                                       const D3Request& request,
                                       internal::DispersionOperationCounts* operations) {
     if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
@@ -923,15 +947,17 @@ Result<D3Result> D3EvaluateWithCounts(const Geometry& geometry,
 
     if (request.derivativeOrder == 2)
     {
-        return EvaluateHessian(geometry, parameters, damping, operations,
-                               request.pairCutoffSquaredBohr);
+        return EvaluateHessian(
+            geometry, parameters, damping, operations, request.pairCutoffSquaredBohr);
     }
 
     return Evaluate(geometry, parameters, damping, operations, request.pairCutoffSquaredBohr);
 }
 
-Result<D3Result> D3Evaluate(const Geometry& geometry, const LegacyD3Parameters& parameters,
-                            D3Damping damping, const D3Request& request) {
+Result<D3Result> D3Evaluate(const Geometry& geometry,
+                            const LegacyD3Parameters& parameters,
+                            D3Damping damping,
+                            const D3Request& request) {
     return D3EvaluateWithCounts(geometry, parameters, damping, request, nullptr);
 }
 
