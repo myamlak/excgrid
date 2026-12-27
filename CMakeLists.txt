@@ -4,6 +4,10 @@ cmake_minimum_required(VERSION 3.25)
 
 project(excgrid VERSION 1.0.0 LANGUAGES CXX)
 
+if (MSVC)
+    add_compile_options(/bigobj)
+endif()
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(GenerateExportHeader)
@@ -123,7 +127,11 @@ endif()
 # A debug build never inlines completely, because the compiler needs too much memory for it.
 set(EXCGRID_PLAIN_INLINE
     "$<$<OR:$<CONFIG:Debug>,$<NOT:$<BOOL:${EXCGRID_FORCE_INLINE}>>>:EXCGRID_VECTOR_PLAIN_INLINE>")
-target_compile_definitions(excgrid-xc PRIVATE "${EXCGRID_PLAIN_INLINE}")
+if (MSVC)
+    target_compile_definitions(excgrid-xc PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+else()
+    target_compile_definitions(excgrid-xc PRIVATE "${EXCGRID_PLAIN_INLINE}")
+endif()
 set_source_files_properties(src/evaluators_baseline.cpp PROPERTIES
     COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 
@@ -433,6 +441,7 @@ if (EXCGRID_BUILD_MEASURE)
 
     if (EXCGRID_BUILD_CUDA)
         add_executable(excgrid-device-speed measure/device_speed.cpp)
+        target_include_directories(excgrid-device-speed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
         target_link_libraries(excgrid-device-speed PRIVATE excgrid excgrid-xc-device CUDA::cudart)
     endif()
 endif()
@@ -517,6 +526,9 @@ if (EXCGRID_BUILD_TESTS)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(excgrid-tests PRIVATE "${EXCGRID_PLAIN_INLINE}")
+    if (MSVC)
+        target_compile_definitions(excgrid-tests PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+    endif()
     if (EXCGRID_BUILD_CUDA)
         # The kCudaNotBuilt checks are CPU-build assertions; a CUDA build's
         # suite must instead see the backend answer (kSuccess or kNoDevice).
@@ -528,7 +540,9 @@ if (EXCGRID_BUILD_TESTS)
 
     if (EXCGRID_BUILD_CUDA)
         add_executable(excgrid-cuda-tests cuda/tests/device_test.cpp)
-        target_include_directories(excgrid-cuda-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_include_directories(excgrid-cuda-tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
         target_link_libraries(excgrid-cuda-tests PRIVATE
             excgrid excgrid-xc-device CUDA::cudart gtest gtest_main)
         # Without a GPU the tests report that they were skipped.
