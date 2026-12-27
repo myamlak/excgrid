@@ -1,14 +1,6 @@
-# The verification-job pins (CI Python 3.12, linux leg; the committed
-# bytes only reproduce against these - verified against the live PyPI
-# index 2026-09-08).  pyscf wraps Libxc and is the point-check oracle
-# (pylibxc is deliberately not used: the package is no longer published
-# on PyPI; pyscf has no Windows wheels upstream, so the verification
-# step runs on the CI's linux leg only - see tools/verify_pyscf.py).
+# Python 3.12 packages for the comparisons in tools/verify_*.py. pyscf contains Libxc and
+# has no Windows version.
 pyscf==2.14.0
 numpy==2.5.3
-
-# The SymPy second-derivative cross-check (tools/verify_second_derivatives_sympy.py):
-# fixed in the plan (Q-653) so the symbolic results reproduce; mpmath is the
-# 40-digit evaluation backend and is pinned alongside it.
 sympy==1.14.0
 mpmath==1.3.0

@@ -81,8 +81,8 @@ linked into the library, or present at build or run time, and nothing of
 either is redistributed here, so no distribution obligation attaches and
 neither appears in the table above.  They are named because the test
 tooling names them, because CI installs them, and because a deliberate,
-cited difference from Libxc's values is documented for two kernels
-(`pw91_c` and `p86`, `docs/kernel-api.md`).
+cited difference from Libxc's values is documented for one kernel
+(`pw91_c`, `docs/functionals.md`).
 
 This is the oracle's whole role: it is how the kernels are *checked*, not
 what they are *derived from*.  Every shipped kernel is implemented from the
@@ -219,8 +219,7 @@ from the reference coordination numbers in `src/d4_reference.inc` and
 numbers.  **They are not fitted values**: a fit of the whole family against
 the published two-body energy of the caffeine fixture would reach that energy
 and is not taken; the shipped counts reach a ratio of 1.0000000173 (1.7e-8
-relative) to the published caffeine value
-(`docs/records/dispersion-oracle-records-0.23.0.md`).
+relative) to the published caffeine value.
 
 One further number of the model is the second global of its charge-scaling
 function, the factor its element-specific chemical hardnesses are multiplied
