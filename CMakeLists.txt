@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.38.0 LANGUAGES CXX)
+project(excgrid VERSION 0.39.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -84,6 +84,7 @@ excgrid_component(xc
     src/kernels_registry.cpp
     src/meta_gga_reference.cpp
     src/xc_remainder.cpp
+    src/xc_spin_remainder.cpp
     generated/becke88_exchange.cpp
     generated/lyp_correlation.cpp
     generated/mpw91_exchange.cpp
@@ -460,6 +461,10 @@ if (EXCGRID_TOP_LEVEL)
     target_link_libraries(excgrid-xc-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-remainder-probe PRIVATE cxx_std_23)
 
+    add_executable(excgrid-xc-spin-remainder-probe tools/xc_spin_remainder_probe.cpp)
+    target_link_libraries(excgrid-xc-spin-remainder-probe PRIVATE excgrid)
+    target_compile_features(excgrid-xc-spin-remainder-probe PRIVATE cxx_std_23)
+
     add_executable(excgrid-dispersion-counts tools/dispersion_operation_counts.cpp)
     target_link_libraries(excgrid-dispersion-counts PRIVATE excgrid)
     target_compile_features(excgrid-dispersion-counts PRIVATE cxx_std_23)
@@ -547,7 +552,9 @@ if (EXCGRID_BUILD_TESTS)
         tests/third_derivative_test.cpp
         tests/tpss_test.cpp
         tests/scan_test.cpp
-        tests/xc_remainder_test.cpp)
+        tests/xc_remainder_test.cpp
+        tests/xc_spin_interval_test.cpp
+        tests/xc_spin_remainder_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
     target_include_directories(excgrid-tests PRIVATE

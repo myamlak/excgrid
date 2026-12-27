@@ -1,0 +1,18 @@
+// excgrid interval-tier source: spin-polarised PBE correlation energy-density programs.
+// Emitted by the TierInterval pass as generated/spin_pbe_correlation.hpp.
+
+<?
+    Builtin'Precision'Set(20);
+
+    Use("excgrid_defs.ys");
+    Use("excgrid_interval_defs.ys");
+    Use("excgrid_interval_spin_defs.ys");
+    Use("excgrid_generate.ys");
+    Use("excgrid_interval_generate.ys");
+    Use("excgrid_interval_spin_generate.ys");
+
+    ExIntervalSpinPreamble();
+    ExIntervalSpinGgaFunction("PbeCorrelationEnergySpin", X'IntSpinPbeCorrelation(rhoA, rhoB, gammaGrad));
+    ExIntervalDensityGammaFunction("PbeCorrelationOneSpin", X'IntSpinPbeCorrelationOne(rho, gammaGrad));
+    ExIntervalEpilogue();
+?>

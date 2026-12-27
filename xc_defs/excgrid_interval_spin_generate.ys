@@ -1,0 +1,72 @@
+// Spin-polarised interval-tier generator extensions.  Loaded after
+// excgrid_interval_generate.ys; the closed-shell printer and emitters are
+// unchanged.
+
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "ExpM1") <--
+    ConcatStrings("numeric::expm1(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "SpinGuard") <--
+    "numeric::spin_guard<Num>()";
+120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "SpinTiny") <--
+    "numeric::spin_tiny<Num>()";
+
+Function("ExIntervalSpinPreamble", {})
+[
+    WriteString("// Auto-generated file, do not modify" : Nl());
+    WriteString("// Templated spin-polarised energy-density programs for the interval tier," : Nl());
+    WriteString("// emitted by the TierInterval pass from the monomialized energy expressions." : Nl());
+    WriteString("#pragma once" : Nl());
+    WriteString(Nl());
+    WriteString("#include \"excgrid/interval/taylor1.hpp\"" : Nl());
+    WriteString("#include \"excgrid/interval/taylor2.hpp\"" : Nl());
+    WriteString(Nl());
+    WriteString("namespace excgrid::generated {" : Nl());
+    WriteString(Nl());
+];
+
+Function("ExIntervalSpinLdaFunction", {fname, e})
+[
+    Local(eexpr, ecsl, d);
+    {eexpr, ecsl} := CSE(e);
+    WriteString("/// " : fname : " energy density over any interval-tier number type." : Nl());
+    WriteString("template <class Num>" : Nl());
+    WriteString("[[nodiscard]] inline Num " : fname : "(const Num& rhoA, const Num& rhoB) noexcept {" : Nl());
+    ForEach(d, ecsl) [
+        WriteString("    const Num " : String(d[1]) : " = " : ExIntervalForm(d[2]) : ";" : Nl());
+    ];
+    WriteString("    return " : ExIntervalForm(eexpr) : ";" : Nl());
+    WriteString("}" : Nl());
+    WriteString(Nl());
+];
+
+Function("ExIntervalSpinGgaFunction", {fname, e})
+[
+    Local(eexpr, ecsl, d);
+    {eexpr, ecsl} := CSE(e);
+    WriteString("/// " : fname : " energy density over any interval-tier number type." : Nl());
+    WriteString("template <class Num>" : Nl());
+    WriteString("[[nodiscard]] inline Num " : fname : "(const Num& rhoA, const Num& rhoB, const Num& gammaGrad) noexcept {" : Nl());
+    ForEach(d, ecsl) [
+        WriteString("    const Num " : String(d[1]) : " = " : ExIntervalForm(d[2]) : ";" : Nl());
+    ];
+    WriteString("    return " : ExIntervalForm(eexpr) : ";" : Nl());
+    WriteString("}" : Nl());
+    WriteString(Nl());
+];
+
+Function("ExIntervalDensityGammaFunction", {fname, e})
+[
+    Local(eexpr, ecsl, d);
+    {eexpr, ecsl} := CSE(e);
+    WriteString("/// " : fname : " energy density over any interval-tier number type." : Nl());
+    WriteString("template <class Num>" : Nl());
+    WriteString("[[nodiscard]] inline Num " : fname : "(const Num& rho, const Num& gammaGrad) noexcept {" : Nl());
+    ForEach(d, ecsl) [
+        WriteString("    const Num " : String(d[1]) : " = " : ExIntervalForm(d[2]) : ";" : Nl());
+    ];
+    WriteString("    return " : ExIntervalForm(eexpr) : ";" : Nl());
+    WriteString("}" : Nl());
+    WriteString(Nl());
+];

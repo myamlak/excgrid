@@ -75,6 +75,8 @@ ROOT = Path(__file__).resolve().parent.parent
 INTERVAL_FUNCTIONALS = [
     ("pbe_interval.ey", "pbe_energy.hpp"),
     ("lda_interval.ey", "lda_energy.hpp"),
+    ("spin_lda_interval.ey", "spin_lda_energy.hpp"),
+    ("spin_pbe_correlation.ey", "spin_pbe_correlation.hpp"),
 ]
 DEFS_DIR = ROOT / "xc_defs"
 GENERATED_DIR = ROOT / "generated"
