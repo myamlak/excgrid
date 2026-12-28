@@ -14,7 +14,8 @@ namespace excgrid::generated {
 /// SlaterExchangeEnergySpin energy density over any interval-tier number type.
 template <class Num>
 [[nodiscard]] inline Num SlaterExchangeEnergySpin(const Num& rhoA, const Num& rhoB) noexcept {
-    return (-0.930525736349100025 * (numeric::powr(rhoA, 4, 3) + numeric::powr(rhoB, 4, 3)));
+    return (-0.930525736349100025 *
+            (numeric::powr(Num(rhoA), 4, 3) + numeric::powr(Num(rhoB), 4, 3)));
 }
 
 /// Vwn5CorrelationEnergySpin energy density over any interval-tier number type.
@@ -24,13 +25,13 @@ template <class Num>
     const Num C60 = rhoA + rhoB;
     const Num C61 = rhoB / rhoA;
     const Num C62 = numeric::spin_guard<Num>();
-    const Num C63 = numeric::sqrt(0.223816694236e2);
-    const Num C64 = numeric::sqrt(0.378469910464e2);
-    const Num C65 = numeric::sqrt(0.507386806551e2);
+    const Num C63 = numeric::sqrt(Num(0.223816694236e2));
+    const Num C64 = numeric::sqrt(Num(0.378469910464e2));
+    const Num C65 = numeric::sqrt(Num(0.507386806551e2));
     const Num C66 = C61 + 1.;
     const Num C67 = 1. - C61;
     const Num C68 = 1. - C62;
-    const Num C69 = numeric::powr(C60, 1, 6);
+    const Num C69 = numeric::powr(Num(C60), 1, 6);
     const Num C70 = 0.10498 * C69;
     const Num C71 = 1.13107 * C69;
     const Num C72 = 3.72744 * C69;
@@ -43,14 +44,14 @@ template <class Num>
     const Num C79 = C71 / 0.7876233178997432505284;
     const Num C80 = C72 / 0.7876233178997432505284;
     const Num C81 = C73 / 0.7876233178997432505284;
-    const Num C82 = numeric::powr(C77, 2, 1);
+    const Num C82 = numeric::powr(Num(C77), 2, 1);
     const Num C83 = 12.9352 * C82;
     const Num C84 = 13.0045 * C82;
     const Num C85 = 18.0578 * C82;
     const Num C86 = C79 + 2.;
     const Num C87 = C80 + 2.;
     const Num C88 = C81 + 2.;
-    const Num C89 = numeric::log1p(C78);
+    const Num C89 = numeric::log1p(Num(C78));
     const Num C90 = 0.7876233178997432505284 * C86;
     const Num C91 = 0.7876233178997432505284 * C87;
     const Num C92 = 0.7876233178997432505284 * C88;
@@ -61,13 +62,13 @@ template <class Num>
     const Num C97 = C74 / C92;
     const Num C98 = C75 / C91;
     const Num C99 = C76 / C90;
-    const Num C100 = numeric::log1p(C94);
-    const Num C101 = numeric::log1p(C95);
-    const Num C102 = numeric::log1p(C96);
+    const Num C100 = numeric::log1p(Num(C94));
+    const Num C101 = numeric::log1p(Num(C95));
+    const Num C102 = numeric::log1p(Num(C96));
     const Num C103 = C93 - C101;
-    const Num C104 = numeric::atan(C97);
-    const Num C105 = numeric::atan(C98);
-    const Num C106 = numeric::atan(C99);
+    const Num C104 = numeric::atan(Num(C97));
+    const Num C105 = numeric::atan(Num(C98));
+    const Num C106 = numeric::atan(Num(C99));
     const Num C107 = 7.03496 * C105;
     const Num C108 = 7.45488 * C105;
     const Num C109 = C107 / C64;
@@ -83,21 +84,22 @@ template <class Num>
             (-0.16886863940389628574e-1 *
                  ((2.26214 * C106 / C65 - C100) -
                   -0.005382083488 *
-                      ((2. * numeric::log1p(0.0047584 * C69 / 0.7876233178997432505284) - C100) +
+                      ((2. * numeric::log1p(Num(0.0047584 * C69 / 0.7876233178997432505284)) -
+                        C100) +
                        2.2431064 * C106 / C65) /
                       12.99914055888256) *
-                 (numeric::powr(C67, 2, 1) / numeric::powr(C66, 2, 1) + 1.) * (C67 / C66 + 1.) *
-                 C59 / (1.70992093416136561755 * C60) +
+                 (numeric::powr(Num(C67), 2, 1) / numeric::powr(Num(C66), 2, 1) + 1.) *
+                 (C67 / C66 + 1.) * C59 / (1.70992093416136561755 * C60) +
              (0.01554535 *
                   ((0.1412084e2 * C104 / C63 - C102) -
                    -2.2946365 *
-                       ((2. * numeric::log1p(0.325 * C69 / 0.7876233178997432505284) - C102) +
+                       ((2. * numeric::log1p(Num(0.325 * C69 / 0.7876233178997432505284)) - C102) +
                         0.1282084e2 * C104 / C63) /
                        15.8687885) -
               C116) *
-                 numeric::powr(C67, 4, 1) / numeric::powr(C66, 4, 1)) *
-                ((numeric::powr(C68 + 2. * C62 / C66, 4, 3) +
-                  numeric::powr(C68 + C62 * C59 / C60, 4, 3)) -
+                 numeric::powr(Num(C67), 4, 1) / numeric::powr(Num(C66), 4, 1)) *
+                ((numeric::powr(Num(C68 + 2. * C62 / C66), 4, 3) +
+                  numeric::powr(Num(C68 + C62 * C59 / C60), 4, 3)) -
                  2.) /
                 0.51984209978974632953);
 }
@@ -107,10 +109,10 @@ template <class Num>
 [[nodiscard]] inline Num Vwn3CorrelationEnergySpin(const Num& rhoA, const Num& rhoB) noexcept {
     const Num C118 = rhoA + rhoB;
     const Num C119 = numeric::spin_guard<Num>();
-    const Num C120 = numeric::sqrt(0.00002016e2);
-    const Num C121 = numeric::sqrt(0.0137284639e2);
+    const Num C120 = numeric::sqrt(Num(0.00002016e2));
+    const Num C121 = numeric::sqrt(Num(0.0137284639e2));
     const Num C122 = 1. - C119;
-    const Num C123 = numeric::powr(C118, 1, 6);
+    const Num C123 = numeric::powr(Num(C118), 1, 6);
     const Num C124 = 0.409286 * C123;
     const Num C125 = 13.072 * C123;
     const Num C126 = 20.1231 * C123;
@@ -120,12 +122,12 @@ template <class Num>
     const Num C130 = C124 / 0.7876233178997432505284;
     const Num C131 = C125 / 0.7876233178997432505284;
     const Num C132 = C126 / 0.7876233178997432505284;
-    const Num C133 = numeric::powr(C129, 2, 1);
+    const Num C133 = numeric::powr(Num(C129), 2, 1);
     const Num C134 = 42.7198 * C133;
     const Num C135 = 101.578 * C133;
     const Num C136 = C131 + 2.;
     const Num C137 = C132 + 2.;
-    const Num C138 = numeric::log1p(C130);
+    const Num C138 = numeric::log1p(Num(C130));
     const Num C139 = 0.7876233178997432505284 * C136;
     const Num C140 = 0.7876233178997432505284 * C137;
     const Num C141 = 2. * C138;
@@ -133,11 +135,11 @@ template <class Num>
     const Num C143 = C132 + C135;
     const Num C144 = C127 / C139;
     const Num C145 = C128 / C140;
-    const Num C146 = numeric::log1p(C142);
-    const Num C147 = numeric::log1p(C143);
+    const Num C146 = numeric::log1p(Num(C142));
+    const Num C147 = numeric::log1p(Num(C143));
     const Num C148 = C141 - C146;
-    const Num C149 = numeric::atan(C144);
-    const Num C150 = numeric::atan(C145);
+    const Num C149 = numeric::atan(Num(C144));
+    const Num C150 = numeric::atan(Num(C145));
     const Num C151 = 0.24506856e2 * C149;
     const Num C152 = 0.26144e2 * C149;
     const Num C153 = C151 / C120;
@@ -148,19 +150,18 @@ template <class Num>
     const Num C158 = C157 / 37.537128437796;
     const Num C159 = C156 - C158;
     const Num C160 = 0.0310907 * C159;
-    return C118 *
-           (C160 +
-            (0.01554535 *
-                 ((0.402462e2 * C150 / C121 - C147) -
-                  -0.149573794914e2 *
-                      ((2. * numeric::log1p(0.743294 * C123 / 0.7876233178997432505284) - C147) +
-                       0.37273024e2 * C150 / C121) /
-                      0.87173106479036e2) -
-             C160) *
-                ((numeric::powr(C122 + 2. * C119 / (rhoB / rhoA + 1.), 4, 3) +
-                  numeric::powr(C122 + C119 * 2. * rhoB / C118, 4, 3)) -
-                 2.) /
-                0.51984209978974632953);
+    return C118 * (C160 + (0.01554535 * ((0.402462e2 * C150 / C121 - C147) -
+                                         -0.149573794914e2 *
+                                             ((2. * numeric::log1p(Num(0.743294 * C123 /
+                                                                       0.7876233178997432505284)) -
+                                               C147) +
+                                              0.37273024e2 * C150 / C121) /
+                                             0.87173106479036e2) -
+                           C160) *
+                              ((numeric::powr(Num(C122 + 2. * C119 / (rhoB / rhoA + 1.)), 4, 3) +
+                                numeric::powr(Num(C122 + C119 * 2. * rhoB / C118), 4, 3)) -
+                               2.) /
+                              0.51984209978974632953);
 }
 
 /// Pw92CorrelationEnergySpin energy density over any interval-tier number type.
@@ -175,7 +176,7 @@ template <class Num>
     const Num C168 = C164 + 1.;
     const Num C169 = 1. - C164;
     const Num C170 = 1. - C165;
-    const Num C171 = numeric::powr(C163, 1, 6);
+    const Num C171 = numeric::powr(Num(C163), 1, 6);
     const Num C172 = 0.88026 * C171;
     const Num C173 = 1.6382 * C171;
     const Num C174 = 3.3662 * C171;
@@ -187,9 +188,9 @@ template <class Num>
     const Num C180 = C172 / 0.7876233178997432505284;
     const Num C181 = C173 / 0.7876233178997432505284;
     const Num C182 = C174 / 0.7876233178997432505284;
-    const Num C183 = numeric::powr(C177, 2, 1);
-    const Num C184 = numeric::powr(C177, 3, 1);
-    const Num C185 = numeric::powr(C177, 4, 1);
+    const Num C183 = numeric::powr(Num(C177), 2, 1);
+    const Num C184 = numeric::powr(Num(C177), 3, 1);
+    const Num C185 = numeric::powr(Num(C177), 4, 1);
     const Num C186 = 3.5876 * C183;
     const Num C187 = 3.6231 * C183;
     const Num C188 = 6.1977 * C183;
@@ -197,8 +198,8 @@ template <class Num>
     const Num C190 = 10.357 * C184;
     const Num C191 = 14.1189 * C184;
     const Num C192 = C183 + 0.2137;
-    const Num C193 = numeric::powr(C178, 4, 3);
-    const Num C194 = numeric::powr(C179, 4, 3);
+    const Num C193 = numeric::powr(Num(C178), 4, 3);
+    const Num C194 = numeric::powr(Num(C179), 4, 3);
     const Num C195 = C192 * C183;
     const Num C196 = C189 + C186;
     const Num C197 = C190 + C187;
@@ -216,18 +217,19 @@ template <class Num>
     const Num C209 = 0.062182 * C204;
     const Num C210 = C185 * C204;
     const Num C211 = C185 / C209;
-    const Num C212 = numeric::log1p(C211);
+    const Num C212 = numeric::log1p(Num(C211));
     const Num C213 = C212 * C209;
     const Num C214 = C195 * C213;
     const Num C215 = C214 / C210;
-    return C163 *
-           (((numeric::powr(C169, 2, 1) / numeric::powr(C168, 2, 1) + 1.) * (C169 / C168 + 1.) *
-                 C162 * C203 * (C183 + 0.11125) * C183 * numeric::log1p(C185 / C208) * C208 /
-                 (C185 * C205 * 0.88888888888888888888 * C163) -
-             C215) +
-            (C215 - (C183 + 0.20548) * C183 * numeric::log1p(C185 / C207) * C207 / (C185 * C206)) *
-                C203 * numeric::powr(C169, 4, 1) /
-                (0.51984209978974632953 * numeric::powr(C168, 4, 1)));
+    return C163 * (((numeric::powr(Num(C169), 2, 1) / numeric::powr(Num(C168), 2, 1) + 1.) *
+                        (C169 / C168 + 1.) * C162 * C203 * (C183 + 0.11125) * C183 *
+                        numeric::log1p(Num(C185 / C208)) * C208 /
+                        (C185 * C205 * 0.88888888888888888888 * C163) -
+                    C215) +
+                   (C215 - (C183 + 0.20548) * C183 * numeric::log1p(Num(C185 / C207)) * C207 /
+                               (C185 * C206)) *
+                       C203 * numeric::powr(Num(C169), 4, 1) /
+                       (0.51984209978974632953 * numeric::powr(Num(C168), 4, 1)));
 }
 
 /// SvwnEnergySpin energy density over any interval-tier number type.
@@ -237,13 +239,13 @@ template <class Num>
     const Num C218 = rhoA + rhoB;
     const Num C219 = rhoB / rhoA;
     const Num C220 = numeric::spin_guard<Num>();
-    const Num C221 = numeric::sqrt(0.223816694236e2);
-    const Num C222 = numeric::sqrt(0.378469910464e2);
-    const Num C223 = numeric::sqrt(0.507386806551e2);
+    const Num C221 = numeric::sqrt(Num(0.223816694236e2));
+    const Num C222 = numeric::sqrt(Num(0.378469910464e2));
+    const Num C223 = numeric::sqrt(Num(0.507386806551e2));
     const Num C224 = C219 + 1.;
     const Num C225 = 1. - C219;
     const Num C226 = 1. - C220;
-    const Num C227 = numeric::powr(C218, 1, 6);
+    const Num C227 = numeric::powr(Num(C218), 1, 6);
     const Num C228 = 0.10498 * C227;
     const Num C229 = 1.13107 * C227;
     const Num C230 = 3.72744 * C227;
@@ -256,14 +258,14 @@ template <class Num>
     const Num C237 = C229 / 0.7876233178997432505284;
     const Num C238 = C230 / 0.7876233178997432505284;
     const Num C239 = C231 / 0.7876233178997432505284;
-    const Num C240 = numeric::powr(C235, 2, 1);
+    const Num C240 = numeric::powr(Num(C235), 2, 1);
     const Num C241 = 12.9352 * C240;
     const Num C242 = 13.0045 * C240;
     const Num C243 = 18.0578 * C240;
     const Num C244 = C237 + 2.;
     const Num C245 = C238 + 2.;
     const Num C246 = C239 + 2.;
-    const Num C247 = numeric::log1p(C236);
+    const Num C247 = numeric::log1p(Num(C236));
     const Num C248 = 0.7876233178997432505284 * C244;
     const Num C249 = 0.7876233178997432505284 * C245;
     const Num C250 = 0.7876233178997432505284 * C246;
@@ -274,13 +276,13 @@ template <class Num>
     const Num C255 = C232 / C250;
     const Num C256 = C233 / C249;
     const Num C257 = C234 / C248;
-    const Num C258 = numeric::log1p(C252);
-    const Num C259 = numeric::log1p(C253);
-    const Num C260 = numeric::log1p(C254);
+    const Num C258 = numeric::log1p(Num(C252));
+    const Num C259 = numeric::log1p(Num(C253));
+    const Num C260 = numeric::log1p(Num(C254));
     const Num C261 = C251 - C259;
-    const Num C262 = numeric::atan(C255);
-    const Num C263 = numeric::atan(C256);
-    const Num C264 = numeric::atan(C257);
+    const Num C262 = numeric::atan(Num(C255));
+    const Num C263 = numeric::atan(Num(C256));
+    const Num C264 = numeric::atan(Num(C257));
     const Num C265 = 7.03496 * C263;
     const Num C266 = 7.45488 * C263;
     const Num C267 = C265 / C222;
@@ -296,25 +298,26 @@ template <class Num>
                 (-0.16886863940389628574e-1 *
                      ((2.26214 * C264 / C223 - C258) -
                       -0.005382083488 *
-                          ((2. * numeric::log1p(0.0047584 * C227 / 0.7876233178997432505284) -
+                          ((2. * numeric::log1p(Num(0.0047584 * C227 / 0.7876233178997432505284)) -
                             C258) +
                            2.2431064 * C264 / C223) /
                           12.99914055888256) *
-                     (numeric::powr(C225, 2, 1) / numeric::powr(C224, 2, 1) + 1.) *
+                     (numeric::powr(Num(C225), 2, 1) / numeric::powr(Num(C224), 2, 1) + 1.) *
                      (C225 / C224 + 1.) * C217 / (1.70992093416136561755 * C218) +
                  (0.01554535 *
                       ((0.1412084e2 * C262 / C221 - C260) -
                        -2.2946365 *
-                           ((2. * numeric::log1p(0.325 * C227 / 0.7876233178997432505284) - C260) +
+                           ((2. * numeric::log1p(Num(0.325 * C227 / 0.7876233178997432505284)) -
+                             C260) +
                             0.1282084e2 * C262 / C221) /
                            15.8687885) -
                   C274) *
-                     numeric::powr(C225, 4, 1) / numeric::powr(C224, 4, 1)) *
-                    ((numeric::powr(C226 + 2. * C220 / C224, 4, 3) +
-                      numeric::powr(C226 + C220 * C217 / C218, 4, 3)) -
+                     numeric::powr(Num(C225), 4, 1) / numeric::powr(Num(C224), 4, 1)) *
+                    ((numeric::powr(Num(C226 + 2. * C220 / C224), 4, 3) +
+                      numeric::powr(Num(C226 + C220 * C217 / C218), 4, 3)) -
                      2.) /
                     0.51984209978974632953) -
-           0.930525736349100025 * (numeric::powr(rhoA, 4, 3) + numeric::powr(rhoB, 4, 3));
+           0.930525736349100025 * (numeric::powr(Num(rhoA), 4, 3) + numeric::powr(Num(rhoB), 4, 3));
 }
 
 /// Spw92EnergySpin energy density over any interval-tier number type.
@@ -329,7 +332,7 @@ template <class Num>
     const Num C282 = C278 + 1.;
     const Num C283 = 1. - C278;
     const Num C284 = 1. - C279;
-    const Num C285 = numeric::powr(C277, 1, 6);
+    const Num C285 = numeric::powr(Num(C277), 1, 6);
     const Num C286 = 0.88026 * C285;
     const Num C287 = 1.6382 * C285;
     const Num C288 = 3.3662 * C285;
@@ -341,9 +344,9 @@ template <class Num>
     const Num C294 = C286 / 0.7876233178997432505284;
     const Num C295 = C287 / 0.7876233178997432505284;
     const Num C296 = C288 / 0.7876233178997432505284;
-    const Num C297 = numeric::powr(C291, 2, 1);
-    const Num C298 = numeric::powr(C291, 3, 1);
-    const Num C299 = numeric::powr(C291, 4, 1);
+    const Num C297 = numeric::powr(Num(C291), 2, 1);
+    const Num C298 = numeric::powr(Num(C291), 3, 1);
+    const Num C299 = numeric::powr(Num(C291), 4, 1);
     const Num C300 = 3.5876 * C297;
     const Num C301 = 3.6231 * C297;
     const Num C302 = 6.1977 * C297;
@@ -351,8 +354,8 @@ template <class Num>
     const Num C304 = 10.357 * C298;
     const Num C305 = 14.1189 * C298;
     const Num C306 = C297 + 0.2137;
-    const Num C307 = numeric::powr(C292, 4, 3);
-    const Num C308 = numeric::powr(C293, 4, 3);
+    const Num C307 = numeric::powr(Num(C292), 4, 3);
+    const Num C308 = numeric::powr(Num(C293), 4, 3);
     const Num C309 = C306 * C297;
     const Num C310 = C303 + C300;
     const Num C311 = C304 + C301;
@@ -370,135 +373,137 @@ template <class Num>
     const Num C323 = 0.062182 * C318;
     const Num C324 = C299 * C318;
     const Num C325 = C299 / C323;
-    const Num C326 = numeric::log1p(C325);
+    const Num C326 = numeric::log1p(Num(C325));
     const Num C327 = C326 * C323;
     const Num C328 = C309 * C327;
     const Num C329 = C328 / C324;
-    return C277 *
-               (((numeric::powr(C283, 2, 1) / numeric::powr(C282, 2, 1) + 1.) * (C283 / C282 + 1.) *
-                     C276 * C317 * (C297 + 0.11125) * C297 * numeric::log1p(C299 / C322) * C322 /
-                     (C299 * C319 * 0.88888888888888888888 * C277) -
-                 C329) +
-                (C329 -
-                 (C297 + 0.20548) * C297 * numeric::log1p(C299 / C321) * C321 / (C299 * C320)) *
-                    C317 * numeric::powr(C283, 4, 1) /
-                    (0.51984209978974632953 * numeric::powr(C282, 4, 1))) -
-           0.930525736349100025 * (numeric::powr(rhoA, 4, 3) + numeric::powr(rhoB, 4, 3));
+    return C277 * (((numeric::powr(Num(C283), 2, 1) / numeric::powr(Num(C282), 2, 1) + 1.) *
+                        (C283 / C282 + 1.) * C276 * C317 * (C297 + 0.11125) * C297 *
+                        numeric::log1p(Num(C299 / C322)) * C322 /
+                        (C299 * C319 * 0.88888888888888888888 * C277) -
+                    C329) +
+                   (C329 - (C297 + 0.20548) * C297 * numeric::log1p(Num(C299 / C321)) * C321 /
+                               (C299 * C320)) *
+                       C317 * numeric::powr(Num(C283), 4, 1) /
+                       (0.51984209978974632953 * numeric::powr(Num(C282), 4, 1))) -
+           0.930525736349100025 * (numeric::powr(Num(rhoA), 4, 3) + numeric::powr(Num(rhoB), 4, 3));
 }
 
 /// SlaterExchangeOneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num SlaterExchangeOneSpin(const Num& rho) noexcept {
-    return (-0.930525736349100025 * numeric::powr(rho, 4, 3));
+    return (-0.930525736349100025 * numeric::powr(Num(rho), 4, 3));
 }
 
 /// Vwn5CorrelationOneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num Vwn5CorrelationOneSpin(const Num& rho) noexcept {
-    const Num C332 = numeric::powr(rho, 1, 6);
-    const Num C333 = numeric::sqrt(0.223816694236e2);
+    const Num C332 = numeric::powr(Num(rho), 1, 6);
+    const Num C333 = numeric::sqrt(Num(0.223816694236e2));
     const Num C334 = 7.06042 * C332;
     const Num C335 = C333 * C332;
     const Num C336 = C332 / 0.7876233178997432505284;
     const Num C337 = C334 / 0.7876233178997432505284;
-    const Num C338 = numeric::powr(C336, 2, 1);
+    const Num C338 = numeric::powr(Num(C336), 2, 1);
     const Num C339 = 18.0578 * C338;
     const Num C340 = C337 + 2.;
     const Num C341 = 0.7876233178997432505284 * C340;
     const Num C342 = C337 + C339;
     const Num C343 = C335 / C341;
-    const Num C344 = numeric::log1p(C342);
-    const Num C345 = numeric::atan(C343);
+    const Num C344 = numeric::log1p(Num(C342));
+    const Num C345 = numeric::atan(Num(C343));
     return rho * 0.01554535 *
            ((0.1412084e2 * C345 / C333 - C344) -
             -2.2946365 *
-                ((2. * numeric::log1p(0.325 * C332 / 0.7876233178997432505284) - C344) +
+                ((2. * numeric::log1p(Num(0.325 * C332 / 0.7876233178997432505284)) - C344) +
                  0.1282084e2 * C345 / C333) /
                 15.8687885);
 }
 
 /// Vwn3CorrelationOneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num Vwn3CorrelationOneSpin(const Num& rho) noexcept {
-    const Num C347 = numeric::powr(rho, 1, 6);
-    const Num C348 = numeric::sqrt(0.0137284639e2);
+    const Num C347 = numeric::powr(Num(rho), 1, 6);
+    const Num C348 = numeric::sqrt(Num(0.0137284639e2));
     const Num C349 = 20.1231 * C347;
     const Num C350 = C348 * C347;
     const Num C351 = C347 / 0.7876233178997432505284;
     const Num C352 = C349 / 0.7876233178997432505284;
-    const Num C353 = numeric::powr(C351, 2, 1);
+    const Num C353 = numeric::powr(Num(C351), 2, 1);
     const Num C354 = 101.578 * C353;
     const Num C355 = C352 + 2.;
     const Num C356 = 0.7876233178997432505284 * C355;
     const Num C357 = C352 + C354;
     const Num C358 = C350 / C356;
-    const Num C359 = numeric::log1p(C357);
-    const Num C360 = numeric::atan(C358);
+    const Num C359 = numeric::log1p(Num(C357));
+    const Num C360 = numeric::atan(Num(C358));
     return rho * 0.01554535 *
            ((0.402462e2 * C360 / C348 - C359) -
             -0.149573794914e2 *
-                ((2. * numeric::log1p(0.743294 * C347 / 0.7876233178997432505284) - C359) +
+                ((2. * numeric::log1p(Num(0.743294 * C347 / 0.7876233178997432505284)) - C359) +
                  0.37273024e2 * C360 / C348) /
                 0.87173106479036e2);
 }
 
 /// Pw92CorrelationOneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num Pw92CorrelationOneSpin(const Num& rho) noexcept {
-    const Num C362 = numeric::powr(rho, 1, 6);
+    const Num C362 = numeric::powr(Num(rho), 1, 6);
     const Num C363 = 3.3662 * C362;
     const Num C364 = C362 / 0.7876233178997432505284;
     const Num C365 = C363 / 0.7876233178997432505284;
-    const Num C366 = numeric::powr(C364, 2, 1);
-    const Num C367 = numeric::powr(C364, 3, 1);
-    const Num C368 = numeric::powr(C364, 4, 1);
+    const Num C366 = numeric::powr(Num(C364), 2, 1);
+    const Num C367 = numeric::powr(Num(C364), 3, 1);
+    const Num C368 = numeric::powr(Num(C364), 4, 1);
     const Num C369 = 6.1977 * C366;
     const Num C370 = 14.1189 * C367;
     const Num C371 = C370 + C369;
     const Num C372 = C371 + C365;
     const Num C373 = C372 + 0.62517;
     const Num C374 = 0.03109 * C373;
-    return (-rho * (C366 + 0.20548) * C366 * numeric::log1p(C368 / C374) * C374 / (C368 * C373));
+    return (-rho * (C366 + 0.20548) * C366 * numeric::log1p(Num(C368 / C374)) * C374 /
+            (C368 * C373));
 }
 
 /// SvwnOneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num SvwnOneSpin(const Num& rho) noexcept {
-    const Num C376 = numeric::powr(rho, 1, 6);
-    const Num C377 = numeric::sqrt(0.223816694236e2);
+    const Num C376 = numeric::powr(Num(rho), 1, 6);
+    const Num C377 = numeric::sqrt(Num(0.223816694236e2));
     const Num C378 = 7.06042 * C376;
     const Num C379 = C377 * C376;
     const Num C380 = C376 / 0.7876233178997432505284;
     const Num C381 = C378 / 0.7876233178997432505284;
-    const Num C382 = numeric::powr(C380, 2, 1);
+    const Num C382 = numeric::powr(Num(C380), 2, 1);
     const Num C383 = 18.0578 * C382;
     const Num C384 = C381 + 2.;
     const Num C385 = 0.7876233178997432505284 * C384;
     const Num C386 = C381 + C383;
     const Num C387 = C379 / C385;
-    const Num C388 = numeric::log1p(C386);
-    const Num C389 = numeric::atan(C387);
+    const Num C388 = numeric::log1p(Num(C386));
+    const Num C389 = numeric::atan(Num(C387));
     return rho * 0.01554535 *
                ((0.1412084e2 * C389 / C377 - C388) -
                 -2.2946365 *
-                    ((2. * numeric::log1p(0.325 * C376 / 0.7876233178997432505284) - C388) +
+                    ((2. * numeric::log1p(Num(0.325 * C376 / 0.7876233178997432505284)) - C388) +
                      0.1282084e2 * C389 / C377) /
                     15.8687885) -
-           0.930525736349100025 * numeric::powr(rho, 4, 3);
+           0.930525736349100025 * numeric::powr(Num(rho), 4, 3);
 }
 
 /// Spw92OneSpin energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num Spw92OneSpin(const Num& rho) noexcept {
-    const Num C391 = numeric::powr(rho, 1, 6);
+    const Num C391 = numeric::powr(Num(rho), 1, 6);
     const Num C392 = 3.3662 * C391;
     const Num C393 = C391 / 0.7876233178997432505284;
     const Num C394 = C392 / 0.7876233178997432505284;
-    const Num C395 = numeric::powr(C393, 2, 1);
-    const Num C396 = numeric::powr(C393, 3, 1);
-    const Num C397 = numeric::powr(C393, 4, 1);
+    const Num C395 = numeric::powr(Num(C393), 2, 1);
+    const Num C396 = numeric::powr(Num(C393), 3, 1);
+    const Num C397 = numeric::powr(Num(C393), 4, 1);
     const Num C398 = 6.1977 * C395;
     const Num C399 = 14.1189 * C396;
     const Num C400 = C399 + C398;
     const Num C401 = C400 + C394;
     const Num C402 = C401 + 0.62517;
     const Num C403 = 0.03109 * C402;
-    return (-rho * (C395 + 0.20548) * C395 * numeric::log1p(C397 / C403) * C403 / (C397 * C402) +
-            0.930525736349100025 * numeric::powr(rho, 4, 3));
+    return (-rho * (C395 + 0.20548) * C395 * numeric::log1p(Num(C397 / C403)) * C403 /
+                (C397 * C402) +
+            0.930525736349100025 * numeric::powr(Num(rho), 4, 3));
 }
 
 } // namespace excgrid::generated

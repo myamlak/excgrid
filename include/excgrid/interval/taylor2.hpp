@@ -14,6 +14,8 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <type_traits>
 
 namespace excgrid::numeric {
@@ -353,37 +355,134 @@ template <class T, int N>
     std::array<T, static_cast<std::size_t>(N + 1)> derivatives{};
     derivatives[0] = PowValue(u, exponent);
     double coefficient = 1.0;
-    // Each power is taken directly: u^e * (1 / u)^k would be far too wide on an
-    // interval that nears zero.
-    for (int k = 1; k <= N; ++k)
+    bool positiveBase = false;
+    if constexpr (std::same_as<T, Interval>)
     {
-        coefficient *= exponent - static_cast<double>(k - 1);
-        derivatives[static_cast<std::size_t>(k)] =
-            coefficient == 0.0 ? T(0.0)
-                               : T(coefficient) * PowValue(u, exponent - static_cast<double>(k));
+        positiveBase = u.lo > 0.0;
+    } else
+    {
+        positiveBase = u > 0.0;
+    }
+    if (positiveBase)
+    {
+        const T inv = PowValue(u, -1.0);
+        T power = derivatives[0] * inv;
+        for (int k = 1; k <= N; ++k)
+        {
+            coefficient *= exponent - static_cast<double>(k - 1);
+            derivatives[static_cast<std::size_t>(k)] =
+                coefficient == 0.0 ? T(0.0) : T(coefficient) * power;
+            power = power * inv;
+        }
+    } else
+    {
+        // Each power is taken directly: u^e * (1 / u)^k would be far too wide on an
+        // interval that nears zero.
+        for (int k = 1; k <= N; ++k)
+        {
+            coefficient *= exponent - static_cast<double>(k - 1);
+            derivatives[static_cast<std::size_t>(k)] =
+                coefficient == 0.0 ? T(0.0)
+                                   : T(coefficient) *
+                                         PowValue(u, exponent - static_cast<double>(k));
+        }
     }
     return ComposeUnary(x, derivatives);
 }
 
+namespace detail {
+
+// Compute p - k*q without signed-overflow undefined behaviour. k is a
+// non-negative Taylor derivative order and the result is exact when true.
+inline bool CheckedSubMul(std::int64_t p, std::int64_t k, std::int64_t q,
+                          std::int64_t& out) noexcept {
+    if (k < 0)
+    {
+        return false;
+    }
+    if (k != 0 && ((q > 0 && q > std::numeric_limits<std::int64_t>::max() / k) ||
+                   (q < 0 && q < std::numeric_limits<std::int64_t>::min() / k)))
+    {
+        return false;
+    }
+    const std::int64_t product = k * q;
+    if ((product > 0 && p < std::numeric_limits<std::int64_t>::min() + product) ||
+        (product < 0 && p > std::numeric_limits<std::int64_t>::max() + product))
+    {
+        return false;
+    }
+    out = p - product;
+    return true;
+}
+
+} // namespace detail
+
 template <int N>
 [[nodiscard]] inline Taylor2<Interval, N> PowTaylorRational(const Taylor2<Interval, N>& x,
-                                                            int numerator,
-                                                            int denominator) noexcept {
+                                                            std::int64_t numerator,
+                                                            std::int64_t denominator) noexcept {
     if (denominator == 0)
     {
+        if (detail::ActiveBackend())
+        {
+            detail::MarkOutOfDomain();
+        }
         return Taylor2<Interval, N>(Interval(std::numeric_limits<double>::quiet_NaN()));
     }
-    if (denominator < 0)
+    std::int64_t p = numerator;
+    std::int64_t q = denominator;
+    if (q < 0)
     {
-        numerator = -numerator;
-        denominator = -denominator;
+        if (q == std::numeric_limits<std::int64_t>::min() ||
+            p == std::numeric_limits<std::int64_t>::min())
+        {
+            if (detail::ActiveBackend())
+            {
+                detail::MarkOutOfDomain();
+            }
+            return Taylor2<Interval, N>(Interval(std::numeric_limits<double>::quiet_NaN()));
+        }
+        p = -p;
+        q = -q;
     }
-    if (denominator == 1)
+    if (detail::ActiveBackend())
     {
-        return PowTaylor(x, static_cast<double>(numerator));
+        const Interval u = x.c[0];
+        const auto invalidTaylor = [] {
+            const double nan = std::numeric_limits<double>::quiet_NaN();
+            return Taylor2<Interval, N>(Interval(nan, nan));
+        };
+        if (!(u.lo > 0.0) || !u.IsFinite())
+        {
+            detail::MarkOutOfDomain();
+            return invalidTaylor();
+        }
+        std::array<Interval, static_cast<std::size_t>(N + 1)> derivatives{};
+        derivatives[0] = numeric::powr(u, p, q);
+        Interval falling(1.0);
+        for (int k = 1; k <= N; ++k)
+        {
+            std::int64_t factorNumerator = 0;
+            std::int64_t powerNumerator = 0;
+            if (!detail::CheckedSubMul(p, static_cast<std::int64_t>(k - 1), q,
+                                       factorNumerator) ||
+                !detail::CheckedSubMul(p, static_cast<std::int64_t>(k), q, powerNumerator))
+            {
+                detail::MarkOutOfDomain();
+                return invalidTaylor();
+            }
+            falling = falling * numeric::RationalInterval(factorNumerator, q);
+            derivatives[static_cast<std::size_t>(k)] =
+                falling * numeric::powr(u, powerNumerator, q);
+        }
+        return ComposeUnary(x, derivatives);
+    }
+    if (q == 1)
+    {
+        return PowTaylor(x, static_cast<double>(p));
     }
     const Interval u = x.c[0];
-    const Interval exponent = detail::RationalExponent(numerator, denominator);
+    const Interval exponent = detail::RationalExponent(p, q);
     std::array<Interval, static_cast<std::size_t>(N + 1)> derivatives{};
     derivatives[0] = detail::EncloseRealPower(u, exponent.lo, exponent.hi);
     Interval falling(1.0);
@@ -397,17 +496,23 @@ template <int N>
     return ComposeUnary(x, derivatives);
 }
 
-template <class T, int N> [[nodiscard]] inline Taylor2<T, N> sqrt(const Taylor2<T, N>& x) noexcept {
-    return PowTaylor(x, 0.5);
+template <class T, int N>
+[[nodiscard]] inline Taylor2<T, N> sqrt(const Taylor2<T, N>& x) noexcept {
+    if constexpr (std::same_as<T, Interval>)
+    {
+        return PowTaylorRational(x, 1, 2);
+    } else
+    {
+        return PowTaylor(x, 0.5);
+    }
 }
 
 template <class T, int N>
-[[nodiscard]] inline Taylor2<T, N> powr(const Taylor2<T, N>& x,
-                                        int numerator,
-                                        int denominator) noexcept {
+[[nodiscard]] inline Taylor2<T, N> powr(const Taylor2<T, N>& x, std::int64_t numerator,
+                                        std::int64_t denominator) noexcept {
     if constexpr (std::same_as<T, Interval>)
     {
-        return PowTaylorRational<N>(x, numerator, denominator);
+        return PowTaylorRational(x, numerator, denominator);
     } else
     {
         return PowTaylor(x, static_cast<double>(numerator) / static_cast<double>(denominator));

@@ -69,6 +69,7 @@ A first build takes about a minute on four cores.
 | `EXCGRID_FORCE_INLINE` | `ON` | `OFF` makes the library compile faster and the functionals slower; debug builds behave as with `OFF` |
 | `EXCGRID_WERROR` | `ON` in the project itself, `OFF` inside another | Treat compiler warnings as errors |
 | `EXCGRID_ALL_FUNCTIONALS` | `ON` | `OFF` compiles only the [common functionals](functionals.md#composition), in about a tenth of the time |
+| `EXCGRID_ENABLE_MPFR_CERTIFIED_MATH` | `OFF` | Build the directed MPFR backend for strict XC box bounds; links system MPFR and GMP, and without it a strict box request returns `kMathBackendUnverified` |
 | `EXCGRID_BUILD_CUDA` | `OFF` | Build the CUDA part, see [CUDA](gpu.md) |
 | `EXCGRID_CUDA_ARCHITECTURES` | none | The architectures of the GPUs, for example `75` |
 

@@ -24,6 +24,11 @@ enum class ErrorCode {
     kSpinEdgeA, ///< The open-shell spin edge was reached in channel A (xc.remainder.spin-edge.A).
     kSpinEdgeB, ///< The open-shell spin edge was reached in channel B (xc.remainder.spin-edge.B).
     kDeviceFailure, ///< No GPU, no CUDA in this build, or an error reported by CUDA.
+    kInvalidBox, ///< An input box in (rho, sigma) is non-finite, reversed or malformed.
+    kOutOfDomain, ///< An input box or intermediate value leaves the positive density domain.
+    kNonFiniteResult, ///< An evaluation produced a non-finite intermediate or result.
+    kMathBackendUnverified, ///< The strict transcendental backend or arithmetic contract is
+                             ///< unverified.
 };
 
 /// The library's result type.

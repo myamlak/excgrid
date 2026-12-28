@@ -40,6 +40,26 @@ ERRORS = ("Error in file", "Error reading file", "File not found", "bad argument
 # What a complete header contains.
 SHAPE = (r"^namespace excgrid", r"^template <class Num>", r"^\[\[nodiscard\]\] inline Num \w+\(")
 
+#: Generated interval-tier calls must pass their argument through Num(...) so a
+#: scalar literal cannot select the scalar double overload and bypass the
+#: interval or certified backend.
+INTERVAL_CALL = re.compile(r"numeric::(?:sqrt|log|log1p|exp|expm1|atan|powr)\(\s*")
+
+
+def inspect_interval_wrappers(text, header_name):
+    """Reasons a TierInterval header bypasses the templated number type."""
+    problems = []
+    for match in INTERVAL_CALL.finditer(text):
+        if not text.startswith("Num(", match.end()):
+            snippet = text[match.start():match.start() + 80].splitlines()[0]
+            problems.append(f"unwrapped interval call: {snippet!r}")
+    if header_name in ("lda_energy.hpp", "spin_lda_energy.hpp"):
+        for expected in ("numeric::sqrt(Num(0.378469910464e2))",
+                         "numeric::sqrt(Num(0.00002016e2))"):
+            if expected not in text:
+                problems.append(f"missing expected generated wrapper {expected}")
+    return problems
+
 
 def find_program(given, vendored, name):
     if given:
@@ -57,7 +77,7 @@ def find_program(given, vendored, name):
     return found
 
 
-def generate(source, yacas, clang_format):
+def generate(source, header_name, yacas, clang_format):
     """The formatted text of one header."""
     library = subprocess.run([yacas, "-d"], check=True, capture_output=True, text=True).stdout.strip()
     # Yacas does not accept backslashes in a path.
@@ -71,6 +91,11 @@ def generate(source, yacas, clang_format):
     if run.returncode != 0 or found or not is_complete:
         reason = "\n".join(found[:3]) or run.stderr[-400:] or run.stdout[-400:]
         raise SystemExit(f"{source.name}: Yacas failed:\n{reason}")
+
+    problems = inspect_interval_wrappers(run.stdout, header_name)
+    if problems:
+        raise SystemExit(f"{source.name}: generated interval header has unwrapped calls:\n"
+                         + "\n".join(problems[:5]))
 
     return subprocess.run([clang_format, f"--style=file:{ROOT / '.clang-format'}",
                            "--assume-filename=header.hpp"],
@@ -90,7 +115,7 @@ def main():
     is_same = True
 
     for name, source in HEADERS.items():
-        text = generate(DEFINITIONS / source, yacas, clang_format)
+        text = generate(DEFINITIONS / source, name, yacas, clang_format)
         path = GENERATED / name
 
         if not arguments.check:

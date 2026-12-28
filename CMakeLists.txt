@@ -33,6 +33,14 @@ option(EXCGRID_FORCE_INLINE
 # Off inside another project, whose compiler may be newer than those tested here.
 option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ${EXCGRID_TOP_LEVEL})
 
+# Optional directed-rounding MPFR backend used by strict XC box evaluation.
+# Off by default: the library keeps its standard-library-only baseline and a
+# strict box request returns kMathBackendUnverified.  When enabled, the build
+# links the system MPFR/GMP libraries and the directed backend is used by
+# XcEvaluationBoundsBox by default.
+option(EXCGRID_ENABLE_MPFR_CERTIFIED_MATH
+    "Enable the directed-rounding MPFR backend used by certified XC boxes" OFF)
+
 # Three component libraries behind one umbrella.  excgrid::excgrid keeps its
 # old meaning: linking it brings all three, so existing consumers do not change.
 #
@@ -95,6 +103,7 @@ excgrid_component(xc
     src/kernel.cpp
     src/instruction_set.cpp
     src/kernels_registry.cpp
+    src/certified_math_mpfr.cpp
     src/xc_remainder.cpp
     src/xc_spin_remainder.cpp)
 
@@ -155,6 +164,18 @@ endif()
 excgrid_component(dispersion
     src/d3.cpp
     src/d4.cpp)
+
+if (EXCGRID_ENABLE_MPFR_CERTIFIED_MATH)
+    find_path(EXCGRID_MPFR_INCLUDE_DIR NAMES mpfr.h REQUIRED)
+    find_library(EXCGRID_MPFR_LIBRARY NAMES mpfr REQUIRED)
+    find_library(EXCGRID_GMP_LIBRARY NAMES gmp REQUIRED)
+    target_include_directories(excgrid-xc PRIVATE "${EXCGRID_MPFR_INCLUDE_DIR}")
+    target_link_libraries(excgrid-xc PRIVATE "${EXCGRID_MPFR_LIBRARY}"
+        "${EXCGRID_GMP_LIBRARY}")
+    target_compile_definitions(excgrid-xc PUBLIC EXCGRID_HAS_MPFR=1)
+else()
+    target_compile_definitions(excgrid-xc PUBLIC EXCGRID_HAS_MPFR=0)
+endif()
 
 # Internal D4 convention selection for measurement builds.  Not installed and
 # not part of the consumer surface: "papers" rebuilds the dispersion component
@@ -373,6 +394,19 @@ excgrid_set_fp_contract_off(excgrid-xc)
 excgrid_set_fp_contract_off(excgrid-xc-device)
 excgrid_set_fp_contract_off(excgrid-dispersion)
 
+# The interval evaluator and its MPFR adapter rely on strict binary64
+# round-to-nearest and gradual-underflow behaviour.  Keep the existing target
+# contraction pin and prohibit fast-math/rounding-assumption optimizations for
+# these two translation units on GCC and Clang; MSVC requests /fp:strict for
+# them.  The runtime IEEE contract gate lives in xc_remainder.cpp.
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(src/xc_remainder.cpp src/certified_math_mpfr.cpp
+        PROPERTIES COMPILE_OPTIONS "-fno-fast-math;-frounding-math")
+elseif (MSVC)
+    set_source_files_properties(src/xc_remainder.cpp src/certified_math_mpfr.cpp
+        PROPERTIES COMPILE_OPTIONS "/fp:strict")
+endif()
+
 add_library(excgrid INTERFACE)
 add_library(excgrid::excgrid ALIAS excgrid)
 target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
@@ -567,11 +601,14 @@ if (EXCGRID_BUILD_TESTS)
         tests/third_derivative_test.cpp
         tests/tpss_test.cpp
         tests/scan_test.cpp
+        tests/xc_math_backend_test.cpp
         tests/xc_remainder_test.cpp
         tests/xc_spin_interval_test.cpp
         tests/xc_spin_remainder_test.cpp)
     target_include_directories(excgrid-tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/measure)
+    target_compile_definitions(excgrid-tests PRIVATE
+        EXCGRID_GENERATED_DIR="${CMAKE_CURRENT_SOURCE_DIR}/generated")
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     excgrid_set_fp_contract_off(excgrid-tests)

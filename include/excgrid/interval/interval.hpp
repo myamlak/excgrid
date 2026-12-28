@@ -5,6 +5,8 @@
 // widened by std::nextafter; no rounding-mode control is required, so the
 // type is valid on device translation units too.
 
+#include "excgrid/interval/certified_math.hpp"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -53,6 +55,42 @@ namespace detail {
 
 [[nodiscard]] constexpr Interval Undefined() noexcept {
     return Interval(std::numeric_limits<double>::quiet_NaN());
+}
+
+/// Alias for Undefined() used when a strict or malformed operation fails closed.
+[[nodiscard]] constexpr Interval InvalidInterval() noexcept {
+    return Undefined();
+}
+
+/// Enclose a monotone unary operation through the active strict backend.
+[[nodiscard]] inline Interval UnaryInterval(UnaryOp op, const Interval& a,
+                                            bool domainOk) noexcept {
+    const auto* backend = ActiveBackend();
+    if (!domainOk)
+    {
+        MarkOutOfDomain();
+        return InvalidInterval();
+    }
+    if (!backend)
+    {
+        return InvalidInterval();
+    }
+    double lowLower = 0.0;
+    double lowUpper = 0.0;
+    double highLower = 0.0;
+    double highUpper = 0.0;
+    if (!backend->unaryBounds(op, a.lo, lowLower, lowUpper) ||
+        !backend->unaryBounds(op, a.hi, highLower, highUpper))
+    {
+        MarkNonFinite();
+        return InvalidInterval();
+    }
+    const Interval out(lowLower, highUpper);
+    if (!out.IsFinite())
+    {
+        MarkNonFinite();
+    }
+    return out;
 }
 
 // Outward rounding by adjacent IEEE doubles; equivalent to std::nextafter
@@ -204,7 +242,8 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 }
 
 // Encloses the real quotient numerator / denominator.
-[[nodiscard]] inline Interval RationalExponent(int numerator, int denominator) noexcept {
+[[nodiscard]] inline Interval RationalExponent(std::int64_t numerator,
+                                               std::int64_t denominator) noexcept {
     const double quotient = static_cast<double>(numerator) / static_cast<double>(denominator);
     return {RoundDown(quotient), RoundUp(quotient)};
 }
@@ -233,9 +272,21 @@ inline double RoundUp(double value, int steps = 1) noexcept {
         {
             if (a.IsNaN() || b.IsNaN())
             {
+                if (detail::gActiveMathState != nullptr)
+                {
+                    detail::MarkNonFinite();
+                }
                 return detail::Undefined();
             }
-            product = 0.0; // 0 * inf is 0 in the product set
+            // Inside an evaluation scope an indeterminate endpoint product is
+            // sticky poison; outside it retain the legacy interval convention
+            // that zero times an infinite endpoint lies in the product set.
+            if (detail::gActiveMathState != nullptr)
+            {
+                detail::MarkNonFinite();
+                return detail::InvalidInterval();
+            }
+            product = 0.0;
         }
         low = std::min(low, product);
         high = std::max(high, product);
@@ -246,10 +297,18 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 [[nodiscard]] inline Interval Reciprocal(const Interval& a) noexcept {
     if (a.IsNaN())
     {
+        if (detail::gActiveMathState != nullptr)
+        {
+            detail::MarkNonFinite();
+        }
         return detail::Undefined();
     }
     if (a.lo <= 0.0 && a.hi >= 0.0)
     {
+        if (detail::ActiveBackend())
+        {
+            detail::MarkOutOfDomain();
+        }
         return {-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()};
     }
     return {detail::RoundDown(1.0 / a.hi), detail::RoundUp(1.0 / a.lo)};
@@ -274,6 +333,10 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 [[nodiscard]] inline Interval PowInt(const Interval& a, int exponent) noexcept {
     if (a.IsNaN())
     {
+        if (detail::gActiveMathState != nullptr)
+        {
+            detail::MarkNonFinite();
+        }
         return detail::Undefined();
     }
     if (exponent == 0)
@@ -282,6 +345,10 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     }
     if (exponent < 0)
     {
+        if (a.lo <= 0.0 && a.hi >= 0.0 && detail::ActiveBackend())
+        {
+            detail::MarkOutOfDomain();
+        }
         const int positive = exponent == std::numeric_limits<int>::min()
                                  ? std::numeric_limits<int>::max()
                                  : -exponent;
@@ -295,35 +362,30 @@ inline double RoundUp(double value, int steps = 1) noexcept {
                 return {magnitude > 0.0 ? 0.0 : std::numeric_limits<double>::infinity(),
                         std::numeric_limits<double>::infinity()};
             }
-            const double upperPower =
-                detail::RoundUp(std::pow(magnitude, static_cast<double>(positive)), 8);
-            const double low =
-                std::isfinite(upperPower) ? detail::RoundDown(1.0 / upperPower, 2) : 0.0;
+            const Interval upperPower = PowInt(Interval(magnitude), positive);
+            const double low = std::isfinite(upperPower.hi)
+                                   ? detail::RoundDown(1.0 / upperPower.hi, 2)
+                                   : 0.0;
             return {low, std::numeric_limits<double>::infinity()};
         }
         return Reciprocal(PowInt(a, positive));
     }
-    if (exponent == 1)
+    unsigned int remaining = static_cast<unsigned int>(exponent);
+    Interval base = a;
+    Interval result(1.0);
+    while (remaining != 0U)
     {
-        return a;
-    }
-    if (exponent == 2)
-    {
-        return Square(a);
-    }
-    const double first = std::pow(a.lo, static_cast<double>(exponent));
-    const double second = std::pow(a.hi, static_cast<double>(exponent));
-    double low = std::min(first, second);
-    const double high = std::max(first, second);
-    if (exponent % 2 == 0)
-    {
-        if (a.lo <= 0.0 && a.hi >= 0.0)
+        if ((remaining & 1U) != 0U)
         {
-            low = 0.0;
+            result = result * base;
         }
-        return {std::max(0.0, detail::RoundDown(low, 8)), detail::RoundUp(high, 8)};
+        remaining >>= 1U;
+        if (remaining != 0U)
+        {
+            base = Square(base);
+        }
     }
-    return {detail::RoundDown(low, 8), detail::RoundUp(high, 8)};
+    return result;
 }
 
 /// Power with an integer exponent (including negative and zero).
@@ -338,9 +400,28 @@ inline double RoundUp(double value, int steps = 1) noexcept {
     {
         return {1.0, 1.0};
     }
-    if (exponent == std::floor(exponent) && std::abs(exponent) < 1024.0)
+    if (std::floor(exponent) == exponent && std::abs(exponent) < 1024.0)
     {
         return PowInt(a, static_cast<int>(exponent));
+    }
+    if (const auto* backend = detail::ActiveBackend())
+    {
+        if (!(a.lo > 0.0) || !a.IsFinite())
+        {
+            detail::MarkOutOfDomain();
+            return detail::InvalidInterval();
+        }
+        double l0 = 0.0;
+        double u0 = 0.0;
+        double l1 = 0.0;
+        double u1 = 0.0;
+        if (!backend->realPowerBounds(a.lo, exponent, l0, u0) ||
+            !backend->realPowerBounds(a.hi, exponent, l1, u1))
+        {
+            detail::MarkNonFinite();
+            return detail::InvalidInterval();
+        }
+        return {std::min(l0, l1), std::max(u0, u1)};
     }
     return detail::EncloseRealPower(a, exponent, exponent);
 }
@@ -350,21 +431,37 @@ inline double RoundUp(double value, int steps = 1) noexcept {
 }
 
 [[nodiscard]] inline Interval log(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kLog, a, a.lo > 0.0);
+    }
     return {detail::RoundDown(std::log(a.lo), 8), detail::RoundUp(std::log(a.hi), 8)};
 }
 
 /// The part of the argument below -1 is rounding or a wide enclosure and is left
 /// out: log1p has no value there.
 [[nodiscard]] inline Interval log1p(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kLog1p, a, a.lo > -1.0);
+    }
     const double low = a.lo < -1.0 && a.hi >= -1.0 ? -1.0 : a.lo;
     return {detail::RoundDown(std::log1p(low), 8), detail::RoundUp(std::log1p(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval exp(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kExp, a, a.IsFinite());
+    }
     return {detail::RoundDown(std::exp(a.lo), 8), detail::RoundUp(std::exp(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval expm1(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kExpm1, a, a.IsFinite());
+    }
     return {detail::RoundDown(std::expm1(a.lo), 8), detail::RoundUp(std::expm1(a.hi), 8)};
 }
 
@@ -386,10 +483,18 @@ template <class Num> [[nodiscard]] inline Num spin_guard() noexcept {
 }
 
 [[nodiscard]] inline Interval atan(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kAtan, a, a.IsFinite());
+    }
     return {detail::RoundDown(std::atan(a.lo), 8), detail::RoundUp(std::atan(a.hi), 8)};
 }
 
 [[nodiscard]] inline Interval sqrt(const Interval& a) noexcept {
+    if (detail::ActiveBackend())
+    {
+        return detail::UnaryInterval(detail::UnaryOp::kSqrt, a, a.lo >= 0.0);
+    }
     return {detail::RoundDown(std::sqrt(std::max(a.lo, 0.0)), 2),
             detail::RoundUp(std::sqrt(std::max(a.hi, 0.0)), 2)};
 }
@@ -444,21 +549,89 @@ template <class Num> [[nodiscard]] inline Num spin_guard() noexcept {
     return std::pow(value, static_cast<double>(numerator) / static_cast<double>(denominator));
 }
 
-[[nodiscard]] inline Interval powr(const Interval& value, int numerator, int denominator) noexcept {
+/// Enclose an exact rational constant as an interval.
+[[nodiscard]] inline Interval RationalInterval(std::int64_t numerator,
+                                               std::int64_t denominator) noexcept {
     if (denominator == 0)
     {
-        return detail::Undefined();
+        if (detail::ActiveBackend())
+        {
+            detail::MarkOutOfDomain();
+        }
+        return detail::InvalidInterval();
     }
-    if (denominator < 0)
+    if (const auto* backend = detail::ActiveBackend())
     {
-        numerator = -numerator;
-        denominator = -denominator;
+        double lo = 0.0;
+        double hi = 0.0;
+        if (!backend->rationalBounds(numerator, denominator, lo, hi))
+        {
+            detail::MarkNonFinite();
+            return detail::InvalidInterval();
+        }
+        return {lo, hi};
     }
-    if (denominator == 1)
+    return Interval(static_cast<double>(numerator) / static_cast<double>(denominator));
+}
+
+[[nodiscard]] inline Interval powr(const Interval& value, std::int64_t numerator,
+                                   std::int64_t denominator) noexcept {
+    if (denominator == 0)
     {
-        return PowInt(value, numerator);
+        if (detail::ActiveBackend())
+        {
+            detail::MarkOutOfDomain();
+        }
+        return detail::InvalidInterval();
     }
-    const Interval exponent = detail::RationalExponent(numerator, denominator);
+    std::int64_t p = numerator;
+    std::int64_t q = denominator;
+    if (q < 0)
+    {
+        if (q == std::numeric_limits<std::int64_t>::min() ||
+            p == std::numeric_limits<std::int64_t>::min())
+        {
+            if (detail::ActiveBackend())
+            {
+                detail::MarkOutOfDomain();
+            }
+            return detail::InvalidInterval();
+        }
+        p = -p;
+        q = -q;
+    }
+    if (const auto* backend = detail::ActiveBackend())
+    {
+        if (!(value.lo > 0.0) || !value.IsFinite())
+        {
+            detail::MarkOutOfDomain();
+            return detail::InvalidInterval();
+        }
+        if (p == 0)
+        {
+            return Interval(1.0);
+        }
+        double l0 = 0.0;
+        double u0 = 0.0;
+        double l1 = 0.0;
+        double u1 = 0.0;
+        if (!backend->rationalPowerBounds(value.lo, p, q, l0, u0) ||
+            !backend->rationalPowerBounds(value.hi, p, q, l1, u1))
+        {
+            detail::MarkNonFinite();
+            return detail::InvalidInterval();
+        }
+        return {std::min(l0, l1), std::max(u0, u1)};
+    }
+    if (q == 1)
+    {
+        return PowInt(value, static_cast<int>(p));
+    }
+    if (p == 0)
+    {
+        return Interval(1.0);
+    }
+    const Interval exponent = detail::RationalExponent(p, q);
     return detail::EncloseRealPower(value, exponent.lo, exponent.hi);
 }
 

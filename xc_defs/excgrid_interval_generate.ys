@@ -23,11 +23,13 @@ Function("ExIntervalFormBracketIf", {pred, string})
 
 // Rational powers of a single node become the interval tier's powr primitive.
 110 # ExIntervalForm(_x ^ (_a / _b), _p) <--
-    ConcatStrings("numeric::powr(", ExIntervalForm(x, 0), ", ",
+    ConcatStrings("numeric::powr(Num(", ExIntervalForm(x, 0), "), ",
                   String(a), ", ", String(b), ")");
-// Any other power is not part of the interval program grammar.
-110 # ExIntervalForm(_x ^ _y, _p) <--
-    ConcatStrings("numeric::powr(", ExIntervalForm(x, 0), ", ",
+// Only integer scalar exponents reach the catch-all power rule; a variable or
+// non-integer exponent has no rule and fails regeneration instead of being
+// silently rounded to an integer.
+110 # ExIntervalForm(_x ^ y_IsInteger, _p) <--
+    ConcatStrings("numeric::powr(Num(", ExIntervalForm(x, 0), "), ",
                   ExIntervalForm(y, ExIntervalFormMaxPrec()), ", 1)");
 
 100 # ExIntervalForm(_x + _y, _p) <--
@@ -58,27 +60,27 @@ Function("ExIntervalFormBracketIf", {pred, string})
 
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 3 And Type(expr) = "IPowr") <--
-    ConcatStrings("numeric::powr(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ", ",
+    ConcatStrings("numeric::powr(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "), ",
                   ExIntervalForm(Listify(expr)[3], ExIntervalFormMaxPrec()), ", ",
                   ExIntervalForm(Listify(expr)[4], ExIntervalFormMaxPrec()), ")");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "Sqrt") <--
-    ConcatStrings("numeric::sqrt(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::sqrt(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "Ln") <--
-    ConcatStrings("numeric::log(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::log(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "Log1p") <--
-    ConcatStrings("numeric::log1p(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::log1p(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "ExpM1") <--
-    ConcatStrings("numeric::expm1(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::expm1(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "Exp") <--
-    ConcatStrings("numeric::exp(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::exp(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "ArcTan") <--
-    ConcatStrings("numeric::atan(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+    ConcatStrings("numeric::atan(Num(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), "))");
 
 Function("ExIntervalPreamble", {})
 [

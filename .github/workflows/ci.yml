@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: x86-64 gcc Release, build_type: Release, cxx: g++, oracle: true, functionals: 'ON'}
+          - {name: x86-64 gcc Release, build_type: Release, cxx: g++, oracle: true, mpfr: 1, functionals: 'ON'}
           - {name: x86-64 gcc Debug, build_type: Debug, cxx: g++}
           - {name: x86-64 clang Release, build_type: Release, cxx: clang++-21}
           - {name: x86-64 clang Debug, build_type: Debug, cxx: clang++-21}
@@ -47,7 +47,17 @@ jobs:
         if: matrix.oracle
         with:
           python-version: '3.12'
+      - name: Install MPFR (directed backend leg)
+        if: matrix.mpfr == 1
+        run: sudo apt-get update && sudo apt-get install -y libmpfr-dev
+      - name: Configure (with directed MPFR backend)
+        if: matrix.mpfr == 1
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DEXCGRID_ALL_FUNCTIONALS=${{ matrix.functionals || env.ALL_FUNCTIONALS }}
+          -DEXCGRID_ENABLE_MPFR_CERTIFIED_MATH=ON
       - name: Configure
+        if: matrix.mpfr != 1
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           -DEXCGRID_ALL_FUNCTIONALS=${{ matrix.functionals || env.ALL_FUNCTIONALS }}
