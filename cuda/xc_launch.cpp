@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -81,6 +82,11 @@ bool Launch(
     if (index < internal::kCommonCount)
     {
         return LaunchCommon(functional, isPolarized, order, request, stream);
+    }
+
+    if (index >= std::size(internal::kRecipes))
+    {
+        return false;
     }
 
     const internal::Recipe& recipe = internal::kRecipes[index].recipe;
