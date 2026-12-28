@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 from pyscf.dft import libxc as pyscf_libxc
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 
 # The one zero-gradient rule still open: all three vsigma slots die with sigmaAa + 2 sigmaAb + sigmaBb.
@@ -229,6 +231,7 @@ def main():
               f"(build the excgrid-kernel-probe target first)")
         return 2
 
+    print_oracle_citations()
     points = sample_points()
     stats = {slot: {"compared": 0, "skipped": 0, "worst": 0.0, "where": ""}
              for slot in SLOTS}

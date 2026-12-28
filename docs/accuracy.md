@@ -19,6 +19,15 @@ excgrid is compared with independent sources whenever it changes, and its roundi
 `pw91_c` differs from Libxc on purpose, because Libxc uses another published variant.
 [Functionals](functionals.md#composition) explains this.
 
+## Citations for the oracles
+
+Libxc and PySCF are independent comparison oracles, never linked into excgrid. When using these results, cite both projects as their pages request:
+
+- S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques, *Recent developments in Libxc — A comprehensive library of functionals for density functional theory*, SoftwareX 7, 1–5 (2018), <https://doi.org/10.1016/j.softx.2017.11.002>. For the reporting of functionals and benchmarks: L. Lehtola and M. A. L. Marques, *Reproducibility of density functional approximations: how new functionals should be reported*, J. Chem. Phys. 159, 114116 (2023), <https://doi.org/10.1063/5.0167763>. Libxc release 7.0.0 (2025) was used in the comparisons: <https://gitlab.com/libxc/libxc>.
+- Q. Sun et al., *The Python simulations of chemistry framework: 10 years of an open-source quantum chemistry project*, J. Chem. Phys. 165, 102502 (2026), <https://doi.org/10.1063/5.0337441>; Q. Sun et al., *Recent developments in the PySCF program package*, J. Chem. Phys. 153, 024109 (2020), <https://doi.org/10.1063/5.0006074>; Q. Sun et al., *PySCF: the Python-based simulations of chemistry framework*, WIREs Comput. Mol. Sci. 8, e1340 (2018), <https://doi.org/10.1002/wcms.1340>. PySCF 2.14.0 was used in the comparisons; the projects' citation pages are <https://libxc.gitlab.io/> and <https://pyscf.org/about.html#how-to-cite>.
+
+The verification programs print the same citations into their logs.
+
 ## Rounding errors
 
 The table has the largest rounding errors at 10,000 random points: densities between 10⁻¹⁰ and 10³ electrons per cubic bohr, reduced

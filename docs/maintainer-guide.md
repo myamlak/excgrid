@@ -26,7 +26,8 @@ Only these files get the compiler options of an instruction set.
 3. **Accuracy.** Run `excgrid-accuracy <name>`. Rewrite the formula if an error is much larger than those of similar functionals,
    then add the errors to `measure/published_errors.inc`, and to the table in [Accuracy](accuracy.md#rounding-errors).
 4. **Comparison.** Add the name to the lists in `tools/verify_pyscf.py` and `tools/verify_third_derivatives.py` if Libxc has the
-   functional. Write in the pull request what confirms it if Libxc does not have it.
+   functional. Write in the pull request what confirms it if Libxc does not have it. The comparison programs print the
+   Libxc and PySCF citations listed in [Accuracy](accuracy.md#citations-for-the-oracles), so every log carries them.
 5. **Tests and pages.** Add the name to the list in `tests/registry_test.cpp`, and the functional to the tables in the
    [README](../README.md) and [Functionals](functionals.md).
 

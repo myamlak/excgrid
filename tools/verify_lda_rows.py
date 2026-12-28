@@ -31,6 +31,7 @@ from pyscf import gto
 from pyscf.dft.gen_grid import Grids
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from oracle_citations import print_oracle_citations
 from verify_xc_remainder import (PROBE_OPTIONS, S_GUARD, exact_r3_lda,
                                  lda_double_energy, run_probe)
 
@@ -381,6 +382,7 @@ def run_row(probe, name, atom, basis, mol_index, basis_index, jobs):
 
 
 def main():
+    print_oracle_citations()
     parser = argparse.ArgumentParser(description="closed-shell SVWN LDA rows through the probe")
     parser.add_argument("--probe", default=str(Path(__file__).resolve().parent.parent / "build" /
                                               "excgrid-xc-remainder-probe"))
