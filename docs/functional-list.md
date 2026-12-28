@@ -4,7 +4,9 @@
 with `-DEXCGRID_ALL_FUNCTIONALS=OFF` does not contain them.
 
 The formulas were written from the publications, and the results agree with Libxc 7.1.2. Two functionals can have the same name in
-the literature and different numbers, so the second column names the functional of Libxc that was compared.
+the literature and different numbers, so the second column names the functional of Libxc that was compared. Each row cites the
+publication or the composition it implements; the Libxc and PySCF oracles and their citations are in
+[accuracy.md](accuracy.md#citations-for-the-oracles).
 
 The suffixes `_x` and `_c` mean exchange and correlation. A name without a suffix is complete, except for the part in the column
 "Exact exchange": the fraction of exact exchange, that of the long range with the interaction erf(ωr)/r, and the parameters of the nonlocal
@@ -358,8 +360,8 @@ fraction that the exchange was fitted with.
 | `b3lyp_mcm2` | `hyb_gga_xc_b3lyp_mcm2` | 0.2228 | [M. T. Caldeira and R. Custodio, J. Mol. Model. 25, 62 (2019)](https://doi.org/10.1007/s00894-019-3952-4) |
 | `b3lyp_vwn3` | `hyb_gga_xc_b3lyp` | 0.2 | [P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch, J. Phys. Chem. 98, 11623 (1994)](https://doi.org/10.1021/j100096a001) |
 | `b3lyps` | `hyb_gga_xc_b3lyps` | 0.15 | [M. Reiher, O. Salomon, and B. A. Hess, Theor. Chem. Acc. 107, 48-55 (2001)](https://doi.org/10.1007/s00214-001-0300-3) |
-| `b3p86_nwchem` | `hyb_gga_xc_b3p86_nwchem` | 0.2 | Defined through NWChem implementation. |
-| `b3p86_vwn3` | `hyb_gga_xc_b3p86` | 0.2 | Defined through Gaussian implementation. |
+| `b3p86_nwchem` | `hyb_gga_xc_b3p86_nwchem` | 0.2 | [A. D. Becke, J. Chem. Phys. 98, 5648 (1993)](https://doi.org/10.1063/1.464913); [E. Aprà et al., J. Chem. Phys. 152, 184102 (2020)](https://doi.org/10.1063/5.0004997) (NWChem implementation). |
+| `b3p86_vwn3` | `hyb_gga_xc_b3p86` | 0.2 | [A. D. Becke, J. Chem. Phys. 98, 5648 (1993)](https://doi.org/10.1063/1.464913); [S. H. Vosko, L. Wilk, and M. Nusair, Can. J. Phys. 58, 1200 (1980)](https://doi.org/10.1139/p80-159) (Gaussian VWN3 convention). |
 | `b5050lyp` | `hyb_gga_xc_b5050lyp` | 0.5 | [Y. Shao, M. Head-Gordon, and A. I. Krylov, J. Chem. Phys. 118, 4807-4818 (2003)](https://doi.org/10.1063/1.1545679) |
 | `b86b95` | `hyb_mgga_xc_b86b95` | 0.28 | [A. D. Becke, J. Chem. Phys. 104, 1040 (1996)](https://doi.org/10.1063/1.470829) |
 | `b88b95` | `hyb_mgga_xc_b88b95` | 0.28 | [A. D. Becke, J. Chem. Phys. 104, 1040 (1996)](https://doi.org/10.1063/1.470829) |
