@@ -1,7 +1,10 @@
 // Values of Libxc 7.1.2 for the functionals of excgrid/vector/catalogue_more.inc at the
 // Libxc citation: S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,
 // SoftwareX 7, 1-5 (2018), doi:10.1016/j.softx.2017.11.002; L. Lehtola and M. A. L. Marques,
-// J. Chem. Phys. 159, 114116 (2023), doi:10.1063/5.0167763. Values obtained through PySCF.
+// J. Chem. Phys. 159, 114116 (2023), doi:10.1063/5.0167763.
+// Values obtained through PySCF: Q. Sun et al., J. Chem. Phys. 165, 102502 (2026),
+// doi:10.1063/5.0337441; Q. Sun et al., J. Chem. Phys. 153, 024109 (2020), doi:10.1063/5.0006074;
+// Q. Sun et al., WIREs Comput. Mol. Sci. 8, e1340 (2018), doi:10.1002/wcms.1340.
 // points of tests/libxc_values_test.cpp: the energy density and its derivatives by rhoA,
 // rhoB, sigmaAa, sigmaAb, sigmaBb, tauA and tauB. Missing numbers are zero.
 // Written by tools/gen_libxc_values.py.
@@ -1909,7 +1912,7 @@
    {-1.409774211798748, -0.3438837225178594, -0.3438837225178594, -0.0006141977579253067,
    0, -0.0006141977579253067, -0.04792910000048119, -0.04792910000048119}}}},
 {"pw6b95",
- {{{-0.2570860022120238, -0.6285551352925686, -0.582100453411681, -0.00538111658647783,
+ {{{-0.2570860022120238, -0.6285551352925686, -0.582100453411681, -0.005381116586477844,
    0, -0.003814917496237087, -0.01291590155474669, -0.01434654954988885},
    {-0.006673963195722157, -0.2610347311504258, -0.2450853474491704, -0.04383692918710436,
    0, 0.1650087790878139, -0.05430477687108667, -0.06265108062681879},

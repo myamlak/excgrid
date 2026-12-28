@@ -1,6 +1,9 @@
 // The functionals of catalogue_more.inc against values of Libxc: S. Lehtola,
 // C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques, SoftwareX 7, 1-5 (2018), doi:10.1016/j.softx.2017.11.002;
 // L. Lehtola and M. A. L. Marques, J. Chem. Phys. 159, 114116 (2023), doi:10.1063/5.0167763.
+// Values obtained through PySCF: Q. Sun et al., J. Chem. Phys. 165, 102502 (2026), doi:10.1063/5.0337441;
+// Q. Sun et al., J. Chem. Phys. 153, 024109 (2020), doi:10.1063/5.0006074; Q. Sun et al.,
+// WIREs Comput. Mol. Sci. 8, e1340 (2018), doi:10.1002/wcms.1340.
 
 #include "common_names.hpp"
 #include "excgrid/arrays.hpp"
