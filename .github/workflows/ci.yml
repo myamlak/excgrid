@@ -114,6 +114,8 @@ jobs:
 
   macos:
     name: macos ${{ matrix.runner }}
+    # macOS runners are scarce; run this lane on main pushes and manual runs, not on PRs.
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
