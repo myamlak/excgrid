@@ -376,6 +376,25 @@ TEST(SecondDerivativeTest, TheMatrixIsTheDerivativeOfTheKernelsOwnFirstDerivativ
     }
 }
 
+// The functionals beyond the common ones use the same templates; their finite
+// differences must agree with the analytic second derivatives over all 452 names.
+TEST(SecondDerivativeTest, TheFurtherFunctionalsMatricesAreDerivativesOfTheirFirstDerivatives) {
+    const auto supplied = GenericValues();
+    const auto names = excgrid::FunctionalNames().subspan(excgrid::measure::kCommonCount);
+
+    for (const std::string_view name : names)
+    {
+        const excgrid::XcFunctional* functional =
+            excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
+        ASSERT_NE(functional, nullptr) << name;
+
+        const TierPoint point = MakePoint(functional->RequiredMask(), supplied);
+        EXPECT_EQ(point.active, functional->RequiredMask().ActiveCount()) << name;
+
+        CheckTierAgainstFiniteDifference(*functional, point, name);
+    }
+}
+
 // At a zero gradient every entry must be finite, and equal to the limit where there is one.
 // The curvature by sigma of these five has no finite limit: x^3.72 in mpw91_x and sqrt(gamma)
 // in p86. There the functionals return the large, finite value at the smallest gradient.
