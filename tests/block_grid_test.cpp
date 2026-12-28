@@ -173,8 +173,7 @@ TEST(BlockGridTest, RejectsInvalidInputsAcrossAllBuildAndProviderOverloads) {
     }
     const excgrid::AngularRuleView rule{rulePoints, ruleWeights};
 
-    const std::array<excgrid::GridLevelDefinition, 1> definitions = {
-        {2, 8, 14, "small"}};
+    const std::array<excgrid::GridLevelDefinition, 1> definitions = {{2, 8, 14, "small"}};
     const std::array<excgrid::AtomGridLevel, 1> oneAssignments = {{{0, 2}}};
     const GridLevelSet oneLevels{definitions, oneAssignments};
     const std::array<excgrid::AtomGridLevel, 2> linearAssignments = {{{0, 2}, {1, 2}}};
@@ -185,32 +184,30 @@ TEST(BlockGridTest, RejectsInvalidInputsAcrossAllBuildAndProviderOverloads) {
         EXPECT_TRUE(BlockGrid::Create(geometry, valid, rule).has_value());
         EXPECT_TRUE(BlockGrid::Create(geometry, valid, levels).has_value());
         EXPECT_TRUE(BlockGrid::Create(geometry, valid, rule, levels).has_value());
-        EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(geometry, valid,
-                                                          DerivativeOrder::kFirst)
+        EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(geometry, valid, DerivativeOrder::kFirst)
                         .has_value());
-        EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(geometry, valid, levels,
-                                                          DerivativeOrder::kFirst)
-                        .has_value());
+        EXPECT_TRUE(
+            excgrid::CreateGridDerivativeProvider(geometry, valid, levels, DerivativeOrder::kFirst)
+                .has_value());
     };
     expectValid(one, oneLevels);
     expectValid(linear, linearLevels);
 
-    const auto expectRefused = [&](const Geometry& geometry, const GridParams& params,
+    const auto expectRefused = [&](const Geometry& geometry,
+                                   const GridParams& params,
                                    const GridLevelSet& levels) {
         EXPECT_EQ(BlockGrid::Create(geometry, params).error(), ErrorCode::kInvalidArgument);
-        EXPECT_EQ(BlockGrid::Create(geometry, params, rule).error(),
-                  ErrorCode::kInvalidArgument);
-        EXPECT_EQ(BlockGrid::Create(geometry, params, levels).error(),
-                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(BlockGrid::Create(geometry, params, rule).error(), ErrorCode::kInvalidArgument);
+        EXPECT_EQ(BlockGrid::Create(geometry, params, levels).error(), ErrorCode::kInvalidArgument);
         EXPECT_EQ(BlockGrid::Create(geometry, params, rule, levels).error(),
                   ErrorCode::kInvalidArgument);
         EXPECT_EQ(excgrid::CreateGridDerivativeProvider(geometry, params, DerivativeOrder::kFirst)
                       .error(),
                   ErrorCode::kInvalidArgument);
-        EXPECT_EQ(excgrid::CreateGridDerivativeProvider(geometry, params, levels,
-                                                        DerivativeOrder::kFirst)
-                      .error(),
-                  ErrorCode::kInvalidArgument);
+        EXPECT_EQ(
+            excgrid::CreateGridDerivativeProvider(geometry, params, levels, DerivativeOrder::kFirst)
+                .error(),
+            ErrorCode::kInvalidArgument);
     };
 
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -278,17 +275,14 @@ TEST(BlockGridTest, AllM4LevelSetIgnoresUnusedMhlParameters) {
     const std::array<excgrid::AtomGridLevel, 1> assignments = {{{0, 2}}};
     const GridLevelSet m4Levels{m4Definitions, assignments};
     EXPECT_TRUE(BlockGrid::Create(one, badMhl, m4Levels).has_value());
-    EXPECT_TRUE(excgrid::CreateGridDerivativeProvider(one, badMhl, m4Levels,
-                                                      DerivativeOrder::kFirst)
-                    .has_value());
+    EXPECT_TRUE(
+        excgrid::CreateGridDerivativeProvider(one, badMhl, m4Levels, DerivativeOrder::kFirst)
+            .has_value());
 
-    const std::array<excgrid::GridLevelDefinition, 1> mhlDefinitions = {
-        {2, 8, 14, "mhl"}};
+    const std::array<excgrid::GridLevelDefinition, 1> mhlDefinitions = {{2, 8, 14, "mhl"}};
     const GridLevelSet mhlLevels{mhlDefinitions, assignments};
-    EXPECT_EQ(BlockGrid::Create(one, badMhl, mhlLevels).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(excgrid::CreateGridDerivativeProvider(one, badMhl, mhlLevels,
-                                                    DerivativeOrder::kFirst)
+    EXPECT_EQ(BlockGrid::Create(one, badMhl, mhlLevels).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(excgrid::CreateGridDerivativeProvider(one, badMhl, mhlLevels, DerivativeOrder::kFirst)
                   .error(),
               ErrorCode::kInvalidArgument);
 }
@@ -340,15 +334,13 @@ TEST(BlockGridTest, ValidateAngularRuleChecksDomainWithoutRenormalising) {
                   ErrorCode::kInvalidArgument);
     }
     {
-        const std::array<std::array<double, 3>, 2> negativePoints = {{{1.0, 0.0, 0.0},
-                                                                      {0.0, 1.0, 0.0}}};
-        const std::array<double, 2> negativeWeights = {
-            4.0 * std::numbers::pi + 1.0, -1.0};
+        const std::array<std::array<double, 3>, 2> negativePoints = {
+            {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}}};
+        const std::array<double, 2> negativeWeights = {4.0 * std::numbers::pi + 1.0, -1.0};
         const AngularRuleView rule{negativePoints, negativeWeights};
         EXPECT_TRUE(excgrid::ValidateAngularRule(rule).has_value());
     }
-    EXPECT_EQ(excgrid::ValidateAngularRule(valid, nan).error(),
-              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(excgrid::ValidateAngularRule(valid, nan).error(), ErrorCode::kInvalidArgument);
 }
 
 TEST(BlockGridTest, CreateFromBlocksKeepsCallerOrderAndRejectsMalformedBlocks) {
@@ -382,6 +374,76 @@ TEST(BlockGridTest, CreateFromBlocksKeepsCallerOrderAndRejectsMalformedBlocks) {
     auto bad = excgrid::BlockGrid::CreateFromBlocks({malformed});
     ASSERT_FALSE(bad.has_value());
     EXPECT_EQ(bad.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+TEST(BlockGridTest, AnImportedGridSaysSo) {
+    excgrid::Block block;
+    block.pointCount = 1;
+    block.points = {{{0.0, 0.0, 0.0}}};
+    block.weights = {1.0};
+    block.atomIndex = {0};
+
+    const auto imported = excgrid::BlockGrid::CreateFromBlocks({block});
+    ASSERT_TRUE(imported.has_value());
+    EXPECT_TRUE(imported->BuildRecord().imported);
+
+    const auto built = excgrid::BlockGrid::Create({{{1, {0.0, 0.0, 0.0}}}});
+    ASSERT_TRUE(built.has_value());
+    EXPECT_FALSE(built->BuildRecord().imported);
+}
+
+TEST(BlockGridTest, TwoAtomsAtOnePlaceAndAnEmptyResultAreRefused) {
+    const excgrid::Geometry coincident{{{1, {0.0, 0.0, 1.0}}, {8, {0.0, 0.0, 1.0}}}};
+    const auto grid = excgrid::BlockGrid::Create(coincident);
+    ASSERT_FALSE(grid.has_value());
+    EXPECT_EQ(grid.error(), excgrid::ErrorCode::kInvalidArgument);
+
+    excgrid::GridParams params;
+    params.trimWeight = 1e30;
+    const auto empty = excgrid::BlockGrid::Create({{{1, {0.0, 0.0, 0.0}}}}, params);
+    ASSERT_FALSE(empty.has_value());
+    EXPECT_EQ(empty.error(), excgrid::ErrorCode::kInvalidArgument);
+}
+
+// The default partition counts the electrons of a methane-like density, a sum of one
+// normalised Slater function per atom, about a hundred times better than the old one.
+TEST(BlockGridTest, TheDefaultPartitionIntegratesAMoleculeAccurately) {
+    const double h = 1.1865; // 2.055 Bohr along each C-H bond.
+    const excgrid::Geometry methane{{{6, {0.0, 0.0, 0.0}},
+                                     {1, {h, h, h}},
+                                     {1, {-h, -h, h}},
+                                     {1, {-h, h, -h}},
+                                     {1, {h, -h, -h}}}};
+    const auto countError = [&methane](excgrid::PartitionKind partition) {
+        excgrid::GridParams params;
+        params.partition = partition;
+        const auto grid = excgrid::BlockGrid::Create(methane, params);
+        double count = 0.0;
+
+        for (const excgrid::Block& block : grid.value().Blocks())
+        {
+            for (std::size_t i = 0; i < block.pointCount; ++i)
+            {
+                for (const excgrid::Atom& atom : methane.atoms)
+                {
+                    const double dx = block.points[i][0] - atom.position[0];
+                    const double dy = block.points[i][1] - atom.position[1];
+                    const double dz = block.points[i][2] - atom.position[2];
+                    const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    const double zeta = atom.atomicNumber == 6 ? 3.2 : 2.4;
+                    count += block.weights[i] * zeta * zeta * zeta / (8.0 * std::numbers::pi) *
+                             std::exp(-zeta * r);
+                }
+            }
+        }
+
+        return std::abs(count - 5.0);
+    };
+
+    EXPECT_EQ(excgrid::GridParams{}.partition, excgrid::PartitionKind::kDistanceSsf);
+    const double accurate = countError(excgrid::PartitionKind::kDistanceSsf);
+    EXPECT_LT(accurate, 2e-5);
+    EXPECT_LT(10.0 * accurate, countError(excgrid::PartitionKind::kRadiusSumSsf));
 }
 
 } // namespace

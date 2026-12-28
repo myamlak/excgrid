@@ -19,7 +19,7 @@ import sys
 import numpy as np
 from pyscf.dft import libxc as pyscf_libxc
 
-BAR_EXC = 2e-6
+BAR_EXC = 1e-11
 CONTROL_FACTOR = 100.0
 
 POINTS = [

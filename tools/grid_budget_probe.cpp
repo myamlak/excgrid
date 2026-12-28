@@ -52,8 +52,8 @@ std::array<double, 3> Rotate(const std::array<double, 3>& p) {
     constexpr double beta = 50.0 * std::numbers::pi / 180.0;
     const double y = p[1] * std::cos(alpha) - p[2] * std::sin(alpha);
     const double z = p[1] * std::sin(alpha) + p[2] * std::cos(alpha);
-    return {p[0] * std::cos(beta) - y * std::sin(beta), p[0] * std::sin(beta) + y * std::cos(beta),
-            z};
+    return {
+        p[0] * std::cos(beta) - y * std::sin(beta), p[0] * std::sin(beta) + y * std::cos(beta), z};
 }
 
 void AddAtom(excgrid::Geometry& geometry, int z, std::array<double, 3> position) {
@@ -187,7 +187,9 @@ double Evaluate(const TestFunction& function, const std::array<double, 3>& point
 
         if (term.harmonic != 0)
         {
-            shape = Harmonic(term.harmonic, point[0] - term.frame[0], point[1] - term.frame[1],
+            shape = Harmonic(term.harmonic,
+                             point[0] - term.frame[0],
+                             point[1] - term.frame[1],
                              point[2] - term.frame[2]);
         }
 
@@ -230,11 +232,15 @@ std::vector<TestFunction> Suite(const excgrid::Geometry& geometry) {
         for (std::size_t z = 0; z < kZetas.size(); ++z)
         {
             TestFunction function;
-            std::snprintf(function.name, kMaxName, "%s%zu_%s",
-                          ElementSymbol(geometry.atoms[a].atomicNumber), a, kZetaNames[z]);
+            std::snprintf(function.name,
+                          kMaxName,
+                          "%s%zu_%s",
+                          ElementSymbol(geometry.atoms[a].atomicNumber),
+                          a,
+                          kZetaNames[z]);
             function.truth = 1.0;
-            function.terms.push_back({kZetas[z], 1.0, geometry.atoms[a].position,
-                                      geometry.atoms[a].position, 0});
+            function.terms.push_back(
+                {kZetas[z], 1.0, geometry.atoms[a].position, geometry.atoms[a].position, 0});
             suite.push_back(function);
         }
     }
@@ -244,33 +250,33 @@ std::vector<TestFunction> Suite(const excgrid::Geometry& geometry) {
         TestFunction positive;
         std::snprintf(positive.name, kMaxName, "mixture_positive");
         positive.truth = 1.0;
-        positive.terms.push_back({10.0, 0.7, geometry.atoms[0].position,
-                                  geometry.atoms[0].position, 0});
-        positive.terms.push_back({0.1, 0.3, geometry.atoms[1].position,
-                                  geometry.atoms[1].position, 0});
+        positive.terms.push_back(
+            {10.0, 0.7, geometry.atoms[0].position, geometry.atoms[0].position, 0});
+        positive.terms.push_back(
+            {0.1, 0.3, geometry.atoms[1].position, geometry.atoms[1].position, 0});
         suite.push_back(positive);
 
         TestFunction signedMixture;
         std::snprintf(signedMixture.name, kMaxName, "mixture_signed");
         signedMixture.truth = 0.6;
-        signedMixture.terms.push_back({1.0, 0.8, geometry.atoms[0].position,
-                                       geometry.atoms[0].position, 0});
         signedMixture.terms.push_back(
-            {1.0, -0.2, geometry.atoms[atomCount - 1].position,
-             geometry.atoms[atomCount - 1].position, 0});
+            {1.0, 0.8, geometry.atoms[0].position, geometry.atoms[0].position, 0});
+        signedMixture.terms.push_back({1.0,
+                                       -0.2,
+                                       geometry.atoms[atomCount - 1].position,
+                                       geometry.atoms[atomCount - 1].position,
+                                       0});
         suite.push_back(signedMixture);
     }
 
     // The harmonic frame is the last atom for multi-atom fixtures and a fixed
     // off-axis point for a single atom; in both cases the stress integrals
     // carry a non-zero constant term.
-    const std::array<double, 3> frame =
-        atomCount >= 2 ? geometry.atoms[atomCount - 1].position
-                       : std::array<double, 3>{0.9, 0.3, 0.4};
+    const std::array<double, 3> frame = atomCount >= 2 ? geometry.atoms[atomCount - 1].position
+                                                       : std::array<double, 3>{0.9, 0.3, 0.4};
 
-    for (const auto& [harmonic, name] : {std::pair{2, "stress_Y20"},
-                                         std::pair{3, "stress_Y22"},
-                                         std::pair{4, "stress_Y21"}})
+    for (const auto& [harmonic, name] :
+         {std::pair{2, "stress_Y20"}, std::pair{3, "stress_Y22"}, std::pair{4, "stress_Y21"}})
     {
         TestFunction function;
         std::snprintf(function.name, kMaxName, "%s", name);
@@ -288,12 +294,13 @@ std::vector<TestFunction> Suite(const excgrid::Geometry& geometry) {
         narrow.truth = 1.0;
         narrow.narrow = true;
         const std::array<double, 3> center =
-            atomCount >= 2
-                ? std::array<double, 3>{
-                      0.5 * (geometry.atoms[0].position[0] + geometry.atoms[1].position[0]),
-                      0.5 * (geometry.atoms[0].position[1] + geometry.atoms[1].position[1]),
-                      0.5 * (geometry.atoms[0].position[2] + geometry.atoms[1].position[2])}
-                : std::array<double, 3>{0.0, 0.0, 0.9};
+            atomCount >= 2 ? std::array<double, 3>{0.5 * (geometry.atoms[0].position[0] +
+                                                          geometry.atoms[1].position[0]),
+                                                   0.5 * (geometry.atoms[0].position[1] +
+                                                          geometry.atoms[1].position[1]),
+                                                   0.5 * (geometry.atoms[0].position[2] +
+                                                          geometry.atoms[1].position[2])}
+                           : std::array<double, 3>{0.0, 0.0, 0.9};
         narrow.terms.push_back({50.0, 1.0, center, center, 0});
         suite.push_back(narrow);
     }
@@ -395,26 +402,36 @@ int main(int argc, char** argv) {
                 if (suite[i].narrow)
                 {
                     legacyNarrow = legacyError[i];
-                }
-                else if (legacyError[i] > legacySmooth)
+                } else if (legacyError[i] > legacySmooth)
                 {
                     legacySmooth = legacyError[i];
                     legacySmoothAt = i;
                 }
             }
 
-            std::printf("\n=== %s (%zu atoms, %zu functions; level 1: %zu points)\n", fixture.name,
-                        geometry.atoms.size(), suite.size(), legacy->TotalPointCount());
-            std::printf("level 1 truth error: smooth %.3e (%s), narrow %.3e\n", legacySmooth,
-                        suite[legacySmoothAt].name, legacyNarrow);
-            std::printf("%9s %9s %12s %20s %12s %12s %12s %8s\n", "candidate", "points",
-                        "smoothErr", "worst", "narrowErr", "moveRel", "moveAbs", "worse");
+            std::printf("\n=== %s (%zu atoms, %zu functions; level 1: %zu points)\n",
+                        fixture.name,
+                        geometry.atoms.size(),
+                        suite.size(),
+                        legacy->TotalPointCount());
+            std::printf("level 1 truth error: smooth %.3e (%s), narrow %.3e\n",
+                        legacySmooth,
+                        suite[legacySmoothAt].name,
+                        legacyNarrow);
+            std::printf("%9s %9s %12s %20s %12s %12s %12s %8s\n",
+                        "candidate",
+                        "points",
+                        "smoothErr",
+                        "worst",
+                        "narrowErr",
+                        "moveRel",
+                        "moveAbs",
+                        "worse");
 
             for (const Candidate& candidate : kCandidates)
             {
-                excgrid::GridLevelDefinition definition{excgrid::GridLevelId{2},
-                                                        candidate.radial, candidate.angular,
-                                                        "candidate"};
+                excgrid::GridLevelDefinition definition{
+                    excgrid::GridLevelId{2}, candidate.radial, candidate.angular, "candidate"};
                 std::vector<excgrid::AtomGridLevel> assignments;
                 const excgrid::GridLevelSet levels = AllAt(definition, geometry, assignments);
                 const auto grid =
@@ -465,8 +482,16 @@ int main(int argc, char** argv) {
                 }
 
                 std::printf("%4zux%-4zu %9zu %12.3e %20s %12.3e %12.3e %12.3e %5zu/%-2zu\n",
-                            candidate.radial, candidate.angular, grid->TotalPointCount(), smooth,
-                            suite[smoothAt].name, narrow, move, moveAbs, worse, smoothCount);
+                            candidate.radial,
+                            candidate.angular,
+                            grid->TotalPointCount(),
+                            smooth,
+                            suite[smoothAt].name,
+                            narrow,
+                            move,
+                            moveAbs,
+                            worse,
+                            smoothCount);
             }
 
             // The mixed case: atom 0 at the fine level, every other atom at
@@ -500,7 +525,9 @@ int main(int argc, char** argv) {
                     }
 
                     std::printf("mixed (atom 0 fine): %zu points, moveRel %.3e, moveAbs %.3e\n",
-                                grid->TotalPointCount(), move, moveAbs);
+                                grid->TotalPointCount(),
+                                move,
+                                moveAbs);
                     std::printf("  atom-wise retained:");
                     for (const excgrid::AtomGridRecord& atom : grid->BuildRecord().atoms)
                     {
@@ -517,7 +544,7 @@ int main(int argc, char** argv) {
     if (mode == "--pruned")
     {
         // The version-2 measurement: fine-pruned against fine on every fixture,
-        // plus the pre-registered over-pruned control (the valence region at 194).
+        // plus the over-pruned control (the valence region at 194).
         constexpr std::array<excgrid::AngularRegion, 15> kOverPrunedSchedule = {{
             {0.25, 50, excgrid::kPruningRowHydrogenHelium},
             {0.5, 86, excgrid::kPruningRowHydrogenHelium},
@@ -537,9 +564,17 @@ int main(int argc, char** argv) {
         }};
         excgrid::GridLevelDefinition overPruned{3, 90, 350, "over-pruned", kOverPrunedSchedule};
 
-        std::printf("%-14s %10s %10s %10s %8s %12s %12s %12s %12s %10s\n", "fixture",
-                    "legacy", "fine", "pruned", "reduct%", "fineSmooth", "prunedSmooth",
-                    "fineNarrow", "prunedNarrow", "worseFine");
+        std::printf("%-14s %10s %10s %10s %8s %12s %12s %12s %12s %10s\n",
+                    "fixture",
+                    "legacy",
+                    "fine",
+                    "pruned",
+                    "reduct%",
+                    "fineSmooth",
+                    "prunedSmooth",
+                    "fineNarrow",
+                    "prunedNarrow",
+                    "worseFine");
 
         for (const Fixture& fixture : fixtures)
         {
@@ -548,12 +583,16 @@ int main(int argc, char** argv) {
             const auto legacy = excgrid::BlockGrid::Create(geometry);
             std::vector<excgrid::AtomGridLevel> assignments;
             const auto fine = excgrid::BlockGrid::Create(
-                geometry, excgrid::GridParams{},
+                geometry,
+                excgrid::GridParams{},
                 AllAt(excgrid::kFineGridLevelDefinition, geometry, assignments));
-            const excgrid::GridLevelDefinition prunedDefinition = excgrid::kFinePrunedGridLevelDefinition;
+            const excgrid::GridLevelDefinition prunedDefinition =
+                excgrid::kFinePrunedGridLevelDefinition;
             std::vector<excgrid::AtomGridLevel> prunedAssignments;
-            const auto pruned = excgrid::BlockGrid::Create(
-                geometry, excgrid::GridParams{}, AllAt(prunedDefinition, geometry, prunedAssignments));
+            const auto pruned =
+                excgrid::BlockGrid::Create(geometry,
+                                           excgrid::GridParams{},
+                                           AllAt(prunedDefinition, geometry, prunedAssignments));
 
             if (!legacy || !fine || !pruned)
             {
@@ -568,7 +607,8 @@ int main(int argc, char** argv) {
             for (const TestFunction& function : suite)
             {
                 const double fineError = RelativeError(Integral(*fine, function), function.truth);
-                const double prunedError = RelativeError(Integral(*pruned, function), function.truth);
+                const double prunedError =
+                    RelativeError(Integral(*pruned, function), function.truth);
 
                 if (function.narrow)
                 {
@@ -593,9 +633,17 @@ int main(int argc, char** argv) {
                 100.0 * (1.0 - static_cast<double>(pruned->TotalPointCount()) /
                                    static_cast<double>(fine->TotalPointCount()));
             std::printf("%-14s %10zu %10zu %10zu %8.1f %17.12e %17.12e %12.6e %12.6e %10zu %s\n",
-                        fixture.name, legacy->TotalPointCount(), fine->TotalPointCount(),
-                        pruned->TotalPointCount(), reduction, fineSmooth, prunedSmooth, fineNarrow,
-                        prunedNarrow, worse, worstPrunedName);
+                        fixture.name,
+                        legacy->TotalPointCount(),
+                        fine->TotalPointCount(),
+                        pruned->TotalPointCount(),
+                        reduction,
+                        fineSmooth,
+                        prunedSmooth,
+                        fineNarrow,
+                        prunedNarrow,
+                        worse,
+                        worstPrunedName);
 
             std::vector<excgrid::AtomGridLevel> overAssignments;
             const auto over = excgrid::BlockGrid::Create(
@@ -612,15 +660,16 @@ int main(int argc, char** argv) {
                     if (function.narrow)
                     {
                         overNarrow = error;
-                    }
-                    else
+                    } else
                     {
                         overSmooth = std::max(overSmooth, error);
                     }
                 }
 
                 std::printf("  over-pruned (valence 194): %zu points, smooth %.3e, narrow %.3e\n",
-                            over->TotalPointCount(), overSmooth, overNarrow);
+                            over->TotalPointCount(),
+                            overSmooth,
+                            overNarrow);
             }
         }
 
@@ -632,15 +681,17 @@ int main(int argc, char** argv) {
             const auto waterGrid =
                 definition.id == excgrid::kLegacyGridLevel
                     ? excgrid::BlockGrid::Create(fixtures[0].geometry)
-                    : excgrid::BlockGrid::Create(fixtures[0].geometry, excgrid::GridParams{},
-                                                 AllAt(definition, fixtures[0].geometry,
-                                                       waterAssignments));
+                    : excgrid::BlockGrid::Create(
+                          fixtures[0].geometry,
+                          excgrid::GridParams{},
+                          AllAt(definition, fixtures[0].geometry, waterAssignments));
             const auto rotatedGrid =
                 definition.id == excgrid::kLegacyGridLevel
                     ? excgrid::BlockGrid::Create(fixtures[1].geometry)
-                    : excgrid::BlockGrid::Create(fixtures[1].geometry, excgrid::GridParams{},
-                                                 AllAt(definition, fixtures[1].geometry,
-                                                       rotatedAssignments));
+                    : excgrid::BlockGrid::Create(
+                          fixtures[1].geometry,
+                          excgrid::GridParams{},
+                          AllAt(definition, fixtures[1].geometry, rotatedAssignments));
 
             if (!waterGrid || !rotatedGrid)
             {
@@ -673,13 +724,13 @@ int main(int argc, char** argv) {
                 }
                 const double left = Integral(*waterGrid, waterSuite[f]);
                 const double right = Integral(*rotatedGrid, rotatedSuite[f]);
-                const double difference = std::abs(left - right) / std::max(std::abs(waterSuite[f].truth), 1.0);
+                const double difference =
+                    std::abs(left - right) / std::max(std::abs(waterSuite[f].truth), 1.0);
 
                 if (waterSuite[f].narrow)
                 {
                     narrow = difference;
-                }
-                else
+                } else
                 {
                     smooth = std::max(smooth, difference);
                 }
@@ -719,8 +770,8 @@ int main(int argc, char** argv) {
             argc > 2 ? static_cast<std::size_t>(std::strtoul(argv[2], nullptr, 10)) : 200;
         // One candidate function by function against the legacy level and a
         // finer grid, so the record can cite where a delta sits.
-        excgrid::GridLevelDefinition fineDefinition{excgrid::GridLevelId{3}, fineRadial, 434,
-                                                    "fine"};
+        excgrid::GridLevelDefinition fineDefinition{
+            excgrid::GridLevelId{3}, fineRadial, 434, "fine"};
         std::vector<excgrid::AtomGridLevel> fineAssignments;
         const excgrid::GridLevelSet fineLevels = AllAt(fineDefinition, geometry, fineAssignments);
         const auto fine = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, fineLevels);
@@ -734,7 +785,8 @@ int main(int argc, char** argv) {
         excgrid::GridLevelDefinition candidate{excgrid::GridLevelId{2}, 90, 350, "candidate"};
         std::vector<excgrid::AtomGridLevel> assignments;
         const excgrid::GridLevelSet candidateLevels = AllAt(candidate, geometry, assignments);
-        const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, candidateLevels);
+        const auto grid =
+            excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, candidateLevels);
 
         if (!grid)
         {
@@ -743,8 +795,14 @@ int main(int argc, char** argv) {
         }
 
         std::printf("\ndiagnostic: candidate 90 x 350, reference fine %zu x 434\n", fineRadial);
-        std::printf("%-18s %12s %12s %12s %12s %12s %12s\n", "function", "I_1", "I_2", "I_fine",
-                    "|I_2-I_1|", "target", "|I_1-I_fine|");
+        std::printf("%-18s %12s %12s %12s %12s %12s %12s\n",
+                    "function",
+                    "I_1",
+                    "I_2",
+                    "I_fine",
+                    "|I_2-I_1|",
+                    "target",
+                    "|I_1-I_fine|");
 
         for (std::size_t i = 0; i < suite.size(); ++i)
         {
@@ -752,8 +810,13 @@ int main(int argc, char** argv) {
             const double fineValue = Integral(*fine, suite[i]);
             const double delta = std::abs(candidateValue - reference[i]);
             const double target = std::max(1e-12, 1e-8 * std::abs(reference[i]));
-            std::printf("%-18s %12.5e %12.5e %12.5e %12.3e %12.3e %12.3e\n", suite[i].name,
-                        reference[i], candidateValue, fineValue, delta, target,
+            std::printf("%-18s %12.5e %12.5e %12.5e %12.3e %12.3e %12.3e\n",
+                        suite[i].name,
+                        reference[i],
+                        candidateValue,
+                        fineValue,
+                        delta,
+                        target,
                         std::abs(reference[i] - fineValue));
         }
 
@@ -763,13 +826,18 @@ int main(int argc, char** argv) {
     // The protocol scan: Delta against level 1 at the initial target.
     std::printf("excgrid grid budget probe (fixed integrand suite, %zu functions)\n", suite.size());
     std::printf("legacy level 1: %zu points\n", legacy->TotalPointCount());
-    std::printf("%6s %8s %10s %14s %22s %6s\n", "radial", "angular", "points", "worst delta",
-                "worst function", "pass");
+    std::printf("%6s %8s %10s %14s %22s %6s\n",
+                "radial",
+                "angular",
+                "points",
+                "worst delta",
+                "worst function",
+                "pass");
 
     for (const Candidate& candidate : kCandidates)
     {
-        excgrid::GridLevelDefinition definition{excgrid::GridLevelId{2}, candidate.radial,
-                                                candidate.angular, "candidate"};
+        excgrid::GridLevelDefinition definition{
+            excgrid::GridLevelId{2}, candidate.radial, candidate.angular, "candidate"};
         std::vector<excgrid::AtomGridLevel> assignments;
         const excgrid::GridLevelSet levels = AllAt(definition, geometry, assignments);
         const auto grid = excgrid::BlockGrid::Create(geometry, excgrid::GridParams{}, levels);
@@ -800,8 +868,13 @@ int main(int argc, char** argv) {
             pass = pass && ratio <= 1.0;
         }
 
-        std::printf("%6zu %8zu %10zu %14.3e %22s %6s\n", candidate.radial, candidate.angular,
-                    grid->TotalPointCount(), worst, worstName, pass ? "yes" : "no");
+        std::printf("%6zu %8zu %10zu %14.3e %22s %6s\n",
+                    candidate.radial,
+                    candidate.angular,
+                    grid->TotalPointCount(),
+                    worst,
+                    worstName,
+                    pass ? "yes" : "no");
     }
 
     return 0;

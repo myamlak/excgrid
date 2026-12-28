@@ -1,14 +1,14 @@
 
 #include "excgrid/kernel.hpp"
-#include "excgrid/kernels.hpp"
+#include "kernel_functions.hpp"
 
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string_view>
-#include <gtest/gtest.h>
 
 namespace {
 
@@ -87,23 +87,21 @@ TEST(KernelTest, CheckedPointDomainSeparatesCapabilityAndDomain) {
 
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double inf = std::numeric_limits<double>::infinity();
-    const std::array<PointInputs, 8> invalid = {
-        makePoint(-0.1, 0.2, 1.0, 0.0, 1.0),
-        makePoint(0.4, -0.2, 1.0, 0.0, 1.0),
-        makePoint(0.4, 0.2, -1.0, 0.0, 1.0),
-        makePoint(0.4, 0.2, 1.0, 0.0, -1.0),
-        makePoint(0.4, 0.2, 1.0, 2.0, 1.0),
-        makePoint(nan, 0.2, 1.0, 0.0, 1.0),
-        makePoint(0.4, 0.2, inf, 0.0, 1.0),
-        makePoint(0.4, 0.2, 1.0, nan, 1.0)};
+    const std::array<PointInputs, 8> invalid = {makePoint(-0.1, 0.2, 1.0, 0.0, 1.0),
+                                                makePoint(0.4, -0.2, 1.0, 0.0, 1.0),
+                                                makePoint(0.4, 0.2, -1.0, 0.0, 1.0),
+                                                makePoint(0.4, 0.2, 1.0, 0.0, -1.0),
+                                                makePoint(0.4, 0.2, 1.0, 2.0, 1.0),
+                                                makePoint(nan, 0.2, 1.0, 0.0, 1.0),
+                                                makePoint(0.4, 0.2, inf, 0.0, 1.0),
+                                                makePoint(0.4, 0.2, 1.0, nan, 1.0)};
     for (const PointInputs& inputs : invalid)
     {
         EXPECT_EQ(excgrid::ValidatePointDomain(inputs, pbe->RequiredMask()),
                   KernelStatus::kRefusedOutOfDomain);
         PointResult untouched;
         untouched.exc = 1234.5;
-        EXPECT_EQ(pbe->EvaluatePointChecked(inputs, untouched),
-                  KernelStatus::kRefusedOutOfDomain);
+        EXPECT_EQ(pbe->EvaluatePointChecked(inputs, untouched), KernelStatus::kRefusedOutOfDomain);
         EXPECT_DOUBLE_EQ(untouched.exc, 1234.5);
     }
 
@@ -241,7 +239,6 @@ TEST(KernelTest, VxcIntegratesToExc) {
     }
 }
 
-
 /// One GGA kernel plus the name it ships under - a failure message has to say
 /// which kernel, and the registry name is the name a consumer would use.
 struct NamedGgaKernel {
@@ -296,9 +293,9 @@ double AsinhShapedVsigmaAtZeroGradient(std::string_view name, double rho) {
     }
     if (name == "pw91_x")
     {
-        // F = 1 + (0.2743 - 0.1508) s^2 + O(s^4); dE/dsigma -> -kCx rho^(4/3) (0.2743 - 0.1508) / radial^2.
-        const double radial =
-            std::pow(3.0 * kPi * kPi, 1.0 / 3.0) * std::pow(2.0 * rho, 4.0 / 3.0);
+        // F = 1 + (0.2743 - 0.1508) s^2 + O(s^4); dE/dsigma -> -kCx rho^(4/3) (0.2743 - 0.1508) /
+        // radial^2.
+        const double radial = std::pow(3.0 * kPi * kPi, 1.0 / 3.0) * std::pow(2.0 * rho, 4.0 / 3.0);
 
         return -kCx * std::pow(rho, 4.0 / 3.0) * (0.2743 - 0.1508) / (radial * radial);
     }
@@ -414,7 +411,8 @@ TEST(KernelTest, ZeroGradientVsigmaExchangeReturnsTheLimit) {
 }
 
 TEST(KernelTest, ZeroGradientVsigmaNaNBoundaryIsTheExactZero) {
-    // The defect's boundary is bit-exact zero, not smallness: the smallest subnormal is already finite.
+    // The defect's boundary is bit-exact zero, not smallness: the smallest subnormal is already
+    // finite.
     const double rhoA = 0.4;
     const double rhoB = 0.4;
     // 2^-1074, the smallest positive subnormal.
@@ -427,8 +425,8 @@ TEST(KernelTest, ZeroGradientVsigmaNaNBoundaryIsTheExactZero) {
             .vsigmaAa));
 
     const excgrid::XcKernelValue split = excgrid::PbeExchange(rhoA, rhoB, 0.0, 0.03, 0.05);
-    const excgrid::XcKernelValue splitLimit = excgrid::PbeExchange(
-        rhoA, rhoB, kSmallestSubnormal, 0.03, 0.05);
+    const excgrid::XcKernelValue splitLimit =
+        excgrid::PbeExchange(rhoA, rhoB, kSmallestSubnormal, 0.03, 0.05);
 
     EXPECT_TRUE(std::isfinite(split.vsigmaAa));
     EXPECT_TRUE(std::isfinite(split.vsigmaBb));
@@ -469,16 +467,17 @@ TEST(KernelTest, ZeroGradientCorrelationVsigmaAnswersAtTheZeroTotal) {
         EXPECT_TRUE(std::isfinite(smallTotal.vsigmaBb)) << entry.name;
     }
 
-    // Negative totals are unreachable physically; checked only to bound the test.
+    // A total below zero can only come from rounding; it counts as a zero gradient.
     const excgrid::XcKernelValue negative =
         excgrid::PbeCorrelation(rhoA, rhoB, 0.001, -0.002, 0.001);
 
     EXPECT_LT(TotalSigma(0.001, -0.002, 0.001), 0.0);
-    EXPECT_TRUE(std::isnan(negative.exc));
+    EXPECT_EQ(negative.exc, excgrid::PbeCorrelation(rhoA, rhoB, 0.0, 0.0, 0.0).exc);
 }
 
 TEST(KernelTest, ZeroGradientVsigmaLimitMatchesClosedForm) {
-    // dE/dsigma|0 = -(1/2)(3/4)(3/pi)^(1/3) 2^(4/3) mu / (4 * 2^(2/3) (3 pi^2)^(2/3) rho^(4/3)); kappa cancels.
+    // dE/dsigma|0 = -(1/2)(3/4)(3/pi)^(1/3) 2^(4/3) mu / (4 * 2^(2/3) (3 pi^2)^(2/3) rho^(4/3));
+    // kappa cancels.
     const double rho = 0.4;
     // 2^-1074, the smallest positive subnormal.
     constexpr double kSmallestSubnormal = 4.9406564584124654e-324;
@@ -522,7 +521,8 @@ TEST(KernelTest, ZeroGradientVsigmaLimitMatchesClosedForm) {
 }
 
 TEST(KernelTest, ZeroSpinDensityIsAClosedCornerToo) {
-    // Fully spin-polarized densities reach (rhoB = 0, sigmaBb = 0) at every point; the exact vrhoB there is 0.
+    // Fully spin-polarized densities reach (rhoB = 0, sigmaBb = 0) at every point; the exact vrhoB
+    // there is 0.
     constexpr double kSmallestSubnormal = 4.9406564584124654e-324;
     const double rhoA = 0.4;
     const double sigmaAa = 0.05;
@@ -542,7 +542,8 @@ TEST(KernelTest, ZeroSpinDensityIsAClosedCornerToo) {
             << entry.name;
     }
 
-    // Empty channel: the beta term carries rhoB^(4/3) = 0, and the guard keeps the radical's 0/0 out.
+    // Empty channel: the beta term carries rhoB^(4/3) = 0, and the guard keeps the radical's 0/0
+    // out.
     for (const NamedGgaKernel& entry : kAsinhShapedKernels)
     {
         const excgrid::XcKernelValue polarized = entry.kernel(rhoA, 0.0, sigmaAa, 0.0, 0.0);
@@ -605,7 +606,8 @@ TEST(KernelTest, ZeroSpinDensityIsSymmetricInTheTwoSpins) {
 }
 
 TEST(KernelTest, ZeroGradientVsigmaAtExactZeroIsTheAcceptanceTarget) {
-    // numerator = -rhoA * 3 * c99 * 1.4119203048213739; denominator = 1.608 * c101 * 2 * c102 * (mu s^2 / kappa + 1)^2 * 4 pi.
+    // numerator = -rhoA * 3 * c99 * 1.4119203048213739; denominator = 1.608 * c101 * 2 * c102 * (mu
+    // s^2 / kappa + 1)^2 * 4 pi.
     constexpr double kSmallestSubnormal = 4.9406564584124654e-324;
     const double rhoA = 0.4;
     const double sigmaAa = 0.0;
@@ -627,9 +629,9 @@ TEST(KernelTest, ZeroGradientVsigmaAtExactZeroIsTheAcceptanceTarget) {
     EXPECT_NE(reducedNumerator, 0.0);
 
     const double cornerValue = excgrid::PbeExchange(rhoA, rhoA, 0.0, 0.0, 0.0).vsigmaAa;
-    const double shippedLimit = excgrid::PbeExchange(rhoA, rhoA, kSmallestSubnormal,
-                                                     kSmallestSubnormal, kSmallestSubnormal)
-                                    .vsigmaAa;
+    const double shippedLimit =
+        excgrid::PbeExchange(rhoA, rhoA, kSmallestSubnormal, kSmallestSubnormal, kSmallestSubnormal)
+            .vsigmaAa;
 
     EXPECT_TRUE(std::isfinite(cornerValue));
     EXPECT_LT(cornerValue, 0.0);
@@ -638,6 +640,139 @@ TEST(KernelTest, ZeroGradientVsigmaAtExactZeroIsTheAcceptanceTarget) {
 
     // The generator regroups the constants: up to 7 ulp, hence 1e-13 relative.
     EXPECT_NEAR(cornerValue, reducedLimit, 1e-13 * std::abs(reducedLimit));
+}
+
+// The two spin gradients cancel at the bond midpoint of a broken-symmetry solution.
+// Rounding then decides the sign of the computed total, which must not matter.
+TEST(KernelTest, CancellingSpinGradientsGiveFiniteValues) {
+    const double eps = std::numeric_limits<double>::epsilon();
+    const std::array<double, 5> factors = {0.0, 2.0 * eps, 8.0 * eps, 40.0 * eps, -2.0 * eps};
+
+    for (const std::string_view name : excgrid::FunctionalNames())
+    {
+        const auto functional = excgrid::ResolveFunctional(name, {true});
+        ASSERT_TRUE(functional.has_value()) << name;
+
+        for (const double rho : {1e-6, 1e-2, 0.3})
+        {
+            const double sigma = 0.3 * std::pow(rho, 8.0 / 3.0);
+
+            for (const double factor : factors)
+            {
+                excgrid::PointInputs inputs;
+                inputs.Set(excgrid::Component::RhoA, rho);
+                inputs.Set(excgrid::Component::RhoB, rho);
+                inputs.Set(excgrid::Component::SigmaAa, sigma);
+                inputs.Set(excgrid::Component::SigmaAb, -sigma * (1.0 + factor));
+                inputs.Set(excgrid::Component::SigmaBb, sigma);
+                inputs.Set(excgrid::Component::TauA, sigma / (4.0 * rho));
+                inputs.Set(excgrid::Component::TauB, sigma / (4.0 * rho));
+
+                excgrid::PointResult result;
+                ASSERT_EQ((*functional)->EvaluatePointChecked(inputs, result),
+                          excgrid::KernelStatus::kOk)
+                    << name;
+                EXPECT_TRUE(std::isfinite(result.exc)) << name << ' ' << rho << ' ' << factor;
+
+                for (const double derivative : result.first)
+                {
+                    EXPECT_TRUE(std::isfinite(derivative)) << name << ' ' << rho << ' ' << factor;
+                }
+            }
+        }
+    }
+}
+
+// Far from the molecule the products of the gradient components underflow, and the
+// computed invariants no longer satisfy the Cauchy-Schwarz inequality exactly.
+TEST(KernelTest, TheDomainCheckAcceptsUnderflowingGradients) {
+    excgrid::PointInputs inputs;
+    inputs.Set(excgrid::Component::RhoA, 1e-160);
+    inputs.Set(excgrid::Component::RhoB, 1e-161);
+
+    for (const double size : {1e-154, 1e-158, 1e-161, 1e-162})
+    {
+        const std::array<double, 3> a = {0.31 * size, 0.62 * size, 0.93 * size};
+        const std::array<double, 3> b = {0.27 * size, 0.54 * size, 0.81 * size};
+        const auto dot = [](const std::array<double, 3>& u, const std::array<double, 3>& v) {
+            return u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        };
+        inputs.Set(excgrid::Component::SigmaAa, dot(a, a));
+        inputs.Set(excgrid::Component::SigmaAb, dot(a, b));
+        inputs.Set(excgrid::Component::SigmaBb, dot(b, b));
+        EXPECT_EQ(excgrid::ValidatePointDomain(inputs, inputs.mask), excgrid::KernelStatus::kOk)
+            << size;
+    }
+}
+
+TEST(KernelTest, RoundingErrorsAreMovedIntoTheDomain) {
+    const auto makePoint = [](double rhoA, double rhoB, double aa, double ab, double bb) {
+        excgrid::PointInputs inputs;
+        inputs.Set(excgrid::Component::RhoA, rhoA);
+        inputs.Set(excgrid::Component::RhoB, rhoB);
+        inputs.Set(excgrid::Component::SigmaAa, aa);
+        inputs.Set(excgrid::Component::SigmaAb, ab);
+        inputs.Set(excgrid::Component::SigmaBb, bb);
+        return inputs;
+    };
+
+    excgrid::PointInputs negative = makePoint(0.3, -1e-18, 0.1, 1e-20, 1e-38);
+    ASSERT_EQ(excgrid::RoundPointIntoDomain(negative), excgrid::KernelStatus::kOk);
+    EXPECT_EQ(negative.Get(excgrid::Component::RhoA), 0.3);
+    EXPECT_EQ(negative.Get(excgrid::Component::RhoB), 0.0);
+    EXPECT_EQ(negative.Get(excgrid::Component::SigmaAb), 0.0);
+    EXPECT_EQ(negative.Get(excgrid::Component::SigmaBb), 0.0);
+
+    excgrid::PointInputs steep = makePoint(0.3, 0.2, 0.1, 0.1 * (1.0 + 1e-12), 0.1);
+    ASSERT_EQ(excgrid::RoundPointIntoDomain(steep), excgrid::KernelStatus::kOk);
+    EXPECT_NEAR(steep.Get(excgrid::Component::SigmaAb), 0.1, 1e-16);
+    EXPECT_EQ(excgrid::ValidatePointDomain(steep, steep.mask), excgrid::KernelStatus::kOk);
+
+    const excgrid::PointInputs regular = makePoint(0.3, 0.2, 0.1, 0.05, 0.1);
+    excgrid::PointInputs unchanged = regular;
+    ASSERT_EQ(excgrid::RoundPointIntoDomain(unchanged), excgrid::KernelStatus::kOk);
+    EXPECT_EQ(unchanged.values, regular.values);
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    for (const excgrid::PointInputs& wrong : {makePoint(0.3, -1e-6, 0.1, 0.0, 0.1),
+                                              makePoint(0.3, 0.2, 0.1, 0.2, 0.1),
+                                              makePoint(nan, 0.2, 0.1, 0.0, 0.1),
+                                              makePoint(0.3, 0.2, 0.1, nan, 0.1)})
+    {
+        excgrid::PointInputs inputs = wrong;
+        EXPECT_EQ(excgrid::RoundPointIntoDomain(inputs),
+                  excgrid::KernelStatus::kRefusedOutOfDomain);
+    }
+}
+
+// The mixed density-gradient derivative has a finite limit at a zero gradient, also
+// where the density itself is very small.
+TEST(KernelTest, TheSecondTierIsFiniteAtAZeroGradientAndASmallDensity) {
+    for (const std::string_view name : {"becke88", "pw91_x", "b3lyp", "cam_b3lyp", "pw91"})
+    {
+        const auto functional = excgrid::ResolveFunctional(name, {true});
+        ASSERT_TRUE(functional.has_value()) << name;
+
+        for (const double rho : {1e-6, 1e-9, 1e-11})
+        {
+            excgrid::PointInputs inputs;
+            inputs.Set(excgrid::Component::RhoA, rho);
+            inputs.Set(excgrid::Component::RhoB, rho);
+            inputs.Set(excgrid::Component::SigmaAa, 0.0);
+            inputs.Set(excgrid::Component::SigmaAb, 0.0);
+            inputs.Set(excgrid::Component::SigmaBb, 0.0);
+
+            excgrid::PointResult result;
+            excgrid::PointSecondDerivativeMatrix matrix;
+            ASSERT_EQ((*functional)->EvaluatePointMaterialising(inputs, result, matrix),
+                      excgrid::KernelStatus::kOk);
+
+            // The components are rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb; entry 2 is
+            // the pair (rhoA, sigmaAa).
+            EXPECT_TRUE(std::isfinite(matrix.upper[2])) << name << ' ' << rho;
+        }
+    }
 }
 
 } // namespace

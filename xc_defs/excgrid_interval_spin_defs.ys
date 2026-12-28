@@ -114,7 +114,7 @@ X'IntSpinVwn3FullyPolarized(rho) :=
 
 X'IntSpinPbeCorrelation(rhoA, rhoB, gammaGrad) := [
     Local(rho, z, z2, z4, oneMinusZ4, Fz, Ac, EcP, EcF, eps, phi, phi3, gammaP,
-          beta, denom, t2, q, b, x, r, arg, den);
+          beta, denom, t2, q, b, x, r);
     rho := rhoA + rhoB;
     z := X'IntSpinZ(rhoA, rhoB);
     z2 := z * z;
@@ -129,33 +129,29 @@ X'IntSpinPbeCorrelation(rhoA, rhoB, gammaGrad) := [
     phi3 := phi * phi * phi;
     gammaP := X'IntGamma;
     beta := 0.06672455060314922;
-    denom := phi * X'IntKs * IPowr(rho, 7, 6) + SpinTiny(0);
+    denom := phi * X'IntKs * IPowr(rho, 7, 6);
     t2 := 0.25 * gammaGrad / (denom * denom);
     q := -eps / (gammaP * phi3);
     b := ExpM1(q);
     x := (beta / gammaP) * t2;
     r := x / b;
-    arg := 1. / (1. + b) - 1. + r + r * r;
-    den := 1. + r + r * r;
-    rho * gammaP * phi3 * (Log1p(arg) - Ln(den));
+    rho * gammaP * phi3 * Log1p(ExpM1(-q) / (1. + r + IPowr(r, 2, 1)));
 ];
 
 X'IntSpinPbeCorrelationOne(rho, gammaGrad) := [
-    Local(EcF, phi, phi3, gammaP, beta, denom, t2, q, b, x, r, arg, den);
+    Local(EcF, phi, phi3, gammaP, beta, denom, t2, q, b, x, r);
     EcF := X'IntSpinGc(0.01554535, 0.20548, 14.1189, 6.1977, 3.3662, 0.62517, rho);
     phi := X'IntSpinPhiF;
     phi3 := phi * phi * phi;
     gammaP := X'IntGamma;
     beta := 0.06672455060314922;
-    denom := phi * X'IntKs * IPowr(rho, 7, 6) + SpinTiny(0);
+    denom := phi * X'IntKs * IPowr(rho, 7, 6);
     t2 := 0.25 * gammaGrad / (denom * denom);
     q := -EcF / (gammaP * phi3);
     b := ExpM1(q);
     x := (beta / gammaP) * t2;
     r := x / b;
-    arg := 1. / (1. + b) - 1. + r + r * r;
-    den := 1. + r + r * r;
-    rho * gammaP * phi3 * (Log1p(arg) - Ln(den));
+    rho * gammaP * phi3 * Log1p(ExpM1(-q) / (1. + r + IPowr(r, 2, 1)));
 ];
 
 X'IntSpinSvwnOne(rho) :=

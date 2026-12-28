@@ -2,7 +2,11 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 0.39.0 LANGUAGES CXX)
+project(excgrid VERSION 1.0.0 LANGUAGES CXX)
+
+if (MSVC)
+    add_compile_options(/bigobj)
+endif()
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -19,8 +23,15 @@ endif()
 option(EXCGRID_BUILD_TESTS "Build the excgrid test suite (gtest, FetchContent)"
     ${EXCGRID_TOP_LEVEL})
 
-# ON by default: a gate that is off until someone opts in is not a gate.
-option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ON)
+option(EXCGRID_BUILD_EXAMPLES "Build the programs in examples/" ${EXCGRID_TOP_LEVEL})
+
+option(EXCGRID_BUILD_MEASURE "Build the programs that measure accuracy and speed" ${EXCGRID_TOP_LEVEL})
+
+option(EXCGRID_FORCE_INLINE
+    "Inline the functionals completely. OFF compiles faster and makes the functionals slower" ON)
+
+# Off inside another project, whose compiler may be newer than those tested here.
+option(EXCGRID_WERROR "Treat warnings in excgrid's own code as errors" ${EXCGRID_TOP_LEVEL})
 
 # Three component libraries behind one umbrella.  excgrid::excgrid keeps its
 # old meaning: linking it brings all three, so existing consumers do not change.
@@ -76,38 +87,53 @@ excgrid_component(grid
     src/block_grid.cpp
     src/grid_derivatives.cpp
     src/grid_derivs.cpp
+    src/grid_symmetry.cpp
     src/radial_grid.cpp)
 
 excgrid_component(xc
     src/components.cpp
     src/kernel.cpp
+    src/evaluators_baseline.cpp
+    src/instruction_set.cpp
     src/kernels_registry.cpp
-    src/meta_gga_reference.cpp
     src/xc_remainder.cpp
-    src/xc_spin_remainder.cpp
-    generated/becke88_exchange.cpp
-    generated/lyp_correlation.cpp
-    generated/mpw91_exchange.cpp
-    generated/p86_correlation.cpp
-    generated/pbe_correlation.cpp
-    generated/pbe_exchange.cpp
-    generated/pbesol_exchange.cpp
-    generated/pw91_correlation.cpp
-    generated/pw91_exchange.cpp
-    generated/pw92_correlation.cpp
-    generated/revpbe_exchange.cpp
-    generated/rpbe_exchange.cpp
-    generated/slater_exchange.cpp
-    generated/sr_becke88_exchange_w033.cpp
-    generated/tau_x.cpp
-    generated/tpss_correlation.cpp
-    generated/tpss_exchange.cpp
-    generated/r2scan_correlation.cpp
-    generated/r2scan_exchange.cpp
-    generated/scan_correlation.cpp
-    generated/scan_exchange.cpp
-    generated/vwn3_correlation.cpp
-    generated/vwn5_correlation.cpp)
+    src/xc_spin_remainder.cpp)
+
+# The functionals are compiled once per instruction set, and the library chooses at run
+# time. Only these files get the options of an instruction set. Contraction of a
+# multiplication and an addition is off, so that all of them return the same bits.
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles("
+#if !defined(__x86_64__) && (!defined(_M_X64) || defined(_M_ARM64EC))
+#  error
+#endif
+int main() {}
+" EXCGRID_IS_X86_64)
+if (EXCGRID_IS_X86_64)
+    target_sources(excgrid-xc PRIVATE src/evaluators_avx2.cpp src/evaluators_avx512.cpp)
+    target_compile_definitions(excgrid-xc PRIVATE EXCGRID_HAS_AVX_EVALUATORS)
+    if (MSVC)
+        set_source_files_properties(src/evaluators_avx2.cpp PROPERTIES
+            COMPILE_OPTIONS "/arch:AVX2;/fp:precise")
+        set_source_files_properties(src/evaluators_avx512.cpp PROPERTIES
+            COMPILE_OPTIONS "/arch:AVX512;/fp:precise")
+    else()
+        set_source_files_properties(src/evaluators_avx2.cpp PROPERTIES
+            COMPILE_OPTIONS "-mavx2;-ffp-contract=off")
+        set_source_files_properties(src/evaluators_avx512.cpp PROPERTIES
+            COMPILE_OPTIONS "-mavx512f;-ffp-contract=off")
+    endif()
+endif()
+# A debug build never inlines completely, because the compiler needs too much memory for it.
+set(EXCGRID_PLAIN_INLINE
+    "$<$<OR:$<CONFIG:Debug>,$<NOT:$<BOOL:${EXCGRID_FORCE_INLINE}>>>:EXCGRID_VECTOR_PLAIN_INLINE>")
+if (MSVC)
+    target_compile_definitions(excgrid-xc PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+else()
+    target_compile_definitions(excgrid-xc PRIVATE "${EXCGRID_PLAIN_INLINE}")
+endif()
+set_source_files_properties(src/evaluators_baseline.cpp PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 
 excgrid_component(dispersion
     src/d3.cpp
@@ -185,48 +211,24 @@ add_library(excgrid-xc-device
 if (EXCGRID_BUILD_CUDA)
     target_sources(excgrid-xc-device PRIVATE
         cuda/xc_launch.cpp
-        cuda/xc_kernel.cu
-        cuda/generated/xc_dispatch.cu
-        cuda/generated/becke88_exchange.cu
-        cuda/generated/lyp_correlation.cu
-        cuda/generated/mpw91_exchange.cu
-        cuda/generated/p86_correlation.cu
-        cuda/generated/pbe_correlation.cu
-        cuda/generated/pbe_exchange.cu
-        cuda/generated/pbesol_exchange.cu
-        cuda/generated/pw91_correlation.cu
-        cuda/generated/pw91_exchange.cu
-        cuda/generated/pw92_correlation.cu
-        cuda/generated/revpbe_exchange.cu
-        cuda/generated/rpbe_exchange.cu
-        cuda/generated/slater_exchange.cu
-        cuda/generated/sr_becke88_exchange_w033.cu
-        cuda/generated/tau_x.cu
-        cuda/generated/tpss_correlation.cu
-        cuda/generated/tpss_exchange.cu
-        cuda/generated/r2scan_correlation.cu
-        cuda/generated/r2scan_exchange.cu
-        cuda/generated/scan_correlation.cu
-        cuda/generated/scan_exchange.cu
-        cuda/generated/vwn3_correlation.cu
-        cuda/generated/vwn5_correlation.cu)
+        cuda/functionals_order1.cu
+        cuda/functionals_order2.cu
+        cuda/functionals_order3.cu
+        cuda/partition_kernel.cu
+        cuda/partition_launch.cpp)
     # NVCC 13.3 does not accept -std=c++23 with the VS 2026 host compiler
     # (the flag is silently dropped and inline variables then fail), so the
     # CUDA translation units are pinned to C++20 - the minimum the pinned
     # pair supports.  The advertised minimum NVCC/host pair is published with
     # the release record; expanding it needs compiler evidence.
-    # The point kernel calls the dispatch, which calls the generated kernels:
-    # device functions crossing translation units need separable compilation
-    # and the device link step it adds (no device function pointers are used).
     set_target_properties(excgrid-xc-device PROPERTIES
         CUDA_STANDARD 20
         CUDA_STANDARD_REQUIRED YES
-        CUDA_SEPARABLE_COMPILATION ON
         CUDA_ARCHITECTURES "${EXCGRID_CUDA_ARCHITECTURES}")
     target_compile_options(excgrid-xc-device PRIVATE
-        $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+        "$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr;--fmad=false>")
     target_include_directories(excgrid-xc-device PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(excgrid-xc-device PRIVATE CUDA::cudart)
 endif()
 if (NOT EXCGRID_BUILD_CUDA)
@@ -289,18 +291,10 @@ else()
     endif()
 endif()
 
-# Contraction off on the numerical targets, per target: the numeric-contract
-# harness (tools/numeric_contract.cpp plus its comparison script) is the
-# acceptance gate for this policy.  On MSVC the explicit default /fp:precise
-# is used: it emits no contraction (verified by disassembly: vmulsd+vaddsd
-# under /arch:AVX2, against vfmadd213sd under /fp:contract), and /fp:strict
-# was measured to cost up to 2.05x per-call on the hybrid recipes for no
-# additional contraction guarantee (owner decision 2026-12-03; see the
-# numeric-contract record).
+# Without contraction of multiplications and additions the results have the same bits for
+# every instruction set. /fp:precise of Visual C++ does not contract.
 function(excgrid_set_fp_contract_off target)
-    # Unsafe floating-point flags from a parent project would defeat the
-    # per-target contraction pin and the Boys fast-exponential assumptions.
-    # Refuse them for every first-party configure, whatever the build type.
+    # The interval arithmetic and the elementary functions are wrong with these flags.
     set(_excgrid_unsafe_fp_flags
         "-ffast-math"
         "-Ofast"
@@ -337,15 +331,17 @@ function(excgrid_set_fp_contract_off target)
     # value contains them, with a warning in every consumer configure.  The
     # mechanism behind the state is the option beside it and the build record.
     if(MSVC)
-        target_compile_options(${target} PRIVATE /fp:precise)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/fp:precise>)
         target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        target_compile_options(${target} PRIVATE -ffp-contract=off)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
         target_compile_definitions(${target} PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
     endif()
 endfunction()
 
+excgrid_set_fp_contract_off(excgrid-grid)
 excgrid_set_fp_contract_off(excgrid-xc)
+excgrid_set_fp_contract_off(excgrid-xc-device)
 excgrid_set_fp_contract_off(excgrid-dispersion)
 
 add_library(excgrid INTERFACE)
@@ -353,13 +349,22 @@ add_library(excgrid::excgrid ALIAS excgrid)
 target_link_libraries(excgrid INTERFACE excgrid-grid excgrid-xc excgrid-dispersion)
 set_target_properties(excgrid PROPERTIES EXPORT_NAME excgrid)
 
-# One package, five imported targets: excgrid::grid, excgrid::xc,
-# excgrid::dispersion, the optional-backend excgrid::xc-device and the
+# The functionals as templates: an include path and nothing to link.
+add_library(excgrid-headers INTERFACE)
+add_library(excgrid::headers ALIAS excgrid-headers)
+set_target_properties(excgrid-headers PROPERTIES EXPORT_NAME headers)
+target_compile_features(excgrid-headers INTERFACE cxx_std_20)
+target_include_directories(excgrid-headers INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+# One package, six imported targets: excgrid::headers, excgrid::grid,
+# excgrid::xc, excgrid::dispersion, the optional-backend excgrid::xc-device and the
 # compatibility umbrella excgrid::excgrid.  All components are always
 # installed; a component list in find_package selects what the caller
 # requires, not a partial installation.
 install(TARGETS
-    excgrid-grid excgrid-xc excgrid-dispersion excgrid-xc-device excgrid
+    excgrid-grid excgrid-xc excgrid-dispersion excgrid-xc-device excgrid-headers excgrid
     EXPORT excgridTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -368,7 +373,7 @@ install(TARGETS
 
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-    FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h")
+    FILES_MATCHING PATTERN "*.hpp" PATTERN "*.inc" PATTERN "*.h")
 
 install(EXPORT excgridTargets
     FILE excgridTargets.cmake
@@ -395,97 +400,58 @@ install(FILES
     "${PROJECT_BINARY_DIR}/excgridConfigVersion.cmake"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/excgrid")
 
-# The device parity harness: a local acceptance tool, run on a real GPU; it is
-# never part of the CPU build or of CI without a GPU.  It gates against the
-# committed measured bounds (cuda/tests/parity_bounds.txt, generated by
-# tools/gen_cuda_parity_bounds.py from the recorded measurement).
-if (EXCGRID_BUILD_CUDA AND EXCGRID_TOP_LEVEL)
-    add_executable(excgrid-cuda-parity cuda/tests/parity.cpp)
-    target_link_libraries(excgrid-cuda-parity PRIVATE excgrid-xc-device)
-    target_include_directories(excgrid-cuda-parity PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
-    target_compile_features(excgrid-cuda-parity PRIVATE cxx_std_23)
-    target_compile_definitions(excgrid-cuda-parity PRIVATE
-        EXCGRID_CUDA_PARITY_BOUNDS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/cuda/tests/parity_bounds.txt")
-
-    # The planted host-only-call control: a CTest that compiles a positive
-    # control and a planted negative with the device target's flags, and fails
-    # unless the planted build fails with the expected host/device diagnostic
-    # and the expected diagnostic alone.  It runs wherever a CUDA build is
-    # configured, including the GPU-less compile-only CI job.
-    enable_testing()
-    find_package(Python3 COMPONENTS Interpreter QUIET)
-    if (Python3_Interpreter_FOUND)
-        # One argument: the architectures may be a semicolon list.
-        string(REPLACE ";" "," EXCGRID_NEGATIVE_ARCH_ARG "${EXCGRID_CUDA_ARCHITECTURES}")
-        add_test(NAME cuda-negative-control
-            COMMAND ${Python3_EXECUTABLE}
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_cuda_negative_control.py
-                --nvcc ${CMAKE_CUDA_COMPILER}
-                --work-dir ${CMAKE_CURRENT_BINARY_DIR}/negative-tests
-                --arch ${EXCGRID_NEGATIVE_ARCH_ARG}
-                --include ${CMAKE_CURRENT_SOURCE_DIR}/include
-                --include ${PROJECT_BINARY_DIR}/generated/include
-                --include ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
-        set_tests_properties(cuda-negative-control PROPERTIES
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    else()
-        message(STATUS
-            "Python3 not found: the negative host-only-call control is not registered")
-    endif()
-endif()
-
-# The kernel probe CLI the verification scripts drive (top-level builds only).
+# The programs that the scripts in tools/ call.
 if (EXCGRID_TOP_LEVEL)
     add_executable(excgrid-kernel-probe tools/kernel_probe.cpp)
     target_link_libraries(excgrid-kernel-probe PRIVATE excgrid)
     target_compile_features(excgrid-kernel-probe PRIVATE cxx_std_23)
-
-    add_executable(excgrid-scale-record tools/scale_record.cpp)
-    target_link_libraries(excgrid-scale-record PRIVATE excgrid)
-    target_compile_features(excgrid-scale-record PRIVATE cxx_std_23)
-
-    add_executable(excgrid-batch-bench tools/batch_bench.cpp)
-    target_link_libraries(excgrid-batch-bench PRIVATE excgrid)
-    target_compile_features(excgrid-batch-bench PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-kernel-probe)
 
     add_executable(excgrid-grid-budget tools/grid_budget_probe.cpp)
     target_link_libraries(excgrid-grid-budget PRIVATE excgrid)
     target_compile_features(excgrid-grid-budget PRIVATE cxx_std_23)
-
-    add_executable(excgrid-grid-sparse-memory tools/grid_sparse_memory_probe.cpp)
-    target_link_libraries(excgrid-grid-sparse-memory PRIVATE excgrid)
-    target_compile_features(excgrid-grid-sparse-memory PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-grid-budget)
 
     add_executable(excgrid-xc-remainder-probe tools/xc_remainder_probe.cpp)
     target_link_libraries(excgrid-xc-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-remainder-probe PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-xc-remainder-probe)
 
     add_executable(excgrid-xc-spin-remainder-probe tools/xc_spin_remainder_probe.cpp)
     target_link_libraries(excgrid-xc-spin-remainder-probe PRIVATE excgrid)
     target_compile_features(excgrid-xc-spin-remainder-probe PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-xc-spin-remainder-probe)
 
     add_executable(excgrid-dispersion-counts tools/dispersion_operation_counts.cpp)
     target_link_libraries(excgrid-dispersion-counts PRIVATE excgrid)
     target_compile_features(excgrid-dispersion-counts PRIVATE cxx_std_23)
+    excgrid_set_fp_contract_off(excgrid-dispersion-counts)
 
     # The D4 convention-variant energies driver behind the 0.26.1 record.
     add_executable(excgrid-d4-variant-energies tools/d4_variant_energies.cpp)
     target_link_libraries(excgrid-d4-variant-energies PRIVATE excgrid)
     target_compile_features(excgrid-d4-variant-energies PRIVATE cxx_std_23)
-    # The state string the record quotes is the one the libraries are built
-    # with, so the tool reports the same policy its counted code follows.
-    excgrid_set_fp_contract_off(excgrid-dispersion-counts)
+    excgrid_set_fp_contract_off(excgrid-d4-variant-energies)
 
-    add_executable(excgrid-numeric-contract tools/numeric_contract.cpp)
-    target_link_libraries(excgrid-numeric-contract PRIVATE excgrid)
-    target_compile_features(excgrid-numeric-contract PRIVATE cxx_std_23)
-    target_compile_definitions(excgrid-numeric-contract PRIVATE EXCGRID_FP_CONTRACT_STATE="off")
+endif()
 
-    # The condition probe behind the CUDA parity record's named exceptions.
-    add_executable(excgrid-cuda-condition-probe tools/cuda_condition_probe.cpp)
-    target_link_libraries(excgrid-cuda-condition-probe PRIVATE excgrid)
-    target_compile_features(excgrid-cuda-condition-probe PRIVATE cxx_std_23)
+# The measuring programs, described in docs/measuring.md.
+if (EXCGRID_BUILD_MEASURE)
+    add_executable(excgrid-accuracy measure/accuracy.cpp)
+    target_link_libraries(excgrid-accuracy PRIVATE excgrid)
+    target_compile_definitions(excgrid-accuracy PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+    excgrid_set_fp_contract_off(excgrid-accuracy)
+
+    add_executable(excgrid-speed measure/speed.cpp)
+    target_link_libraries(excgrid-speed PRIVATE excgrid)
+    excgrid_set_fp_contract_off(excgrid-speed)
+
+    if (EXCGRID_BUILD_CUDA)
+        add_executable(excgrid-device-speed measure/device_speed.cpp)
+        target_include_directories(excgrid-device-speed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
+        target_link_libraries(excgrid-device-speed PRIVATE excgrid excgrid-xc-device CUDA::cudart)
+        excgrid_set_fp_contract_off(excgrid-device-speed)
+    endif()
 endif()
 
 # The zero-warning Doxygen gate: WARN_AS_ERROR YES, EXTRACT_ALL NO.
@@ -496,6 +462,14 @@ if (DOXYGEN_FOUND)
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         COMMENT "excgrid API reference (zero-warning gate)"
         VERBATIM)
+endif()
+
+if (EXCGRID_BUILD_EXAMPLES)
+    foreach (example dispersion exchange_energy many_points own_functional)
+        add_executable(excgrid-example-${example} examples/${example}.cpp)
+        target_link_libraries(excgrid-example-${example} PRIVATE excgrid)
+        excgrid_set_fp_contract_off(excgrid-example-${example})
+    endforeach()
 endif()
 
 if (EXCGRID_BUILD_TESTS)
@@ -513,13 +487,12 @@ if (EXCGRID_BUILD_TESTS)
 
     add_executable(excgrid-tests
         tests/angular_grid_test.cpp
-        tests/asinh_over_x_test.cpp
+        tests/arrays_test.cpp
         tests/batch_test.cpp
         tests/block_grid_partition_test.cpp
         tests/block_grid_test.cpp
         tests/contract_test.cpp
         tests/cuda_batch_test.cpp
-        tests/cuda_dispatch_test.cpp
         tests/d3_bj_test.cpp
         tests/d3_damping_test.cpp
         tests/d3_oracle_test.cpp
@@ -541,12 +514,15 @@ if (EXCGRID_BUILD_TESTS)
         tests/grid_budget_test.cpp
         tests/grid_derivatives_test.cpp
         tests/grid_level_test.cpp
+        tests/grid_symmetry_test.cpp
         tests/grid_derivs_test.cpp
+        tests/interval_enclosure_test.cpp
         tests/kernel_test.cpp
+        tests/meta_gga_reference.cpp
         tests/meta_gga_reference_test.cpp
+        tests/partition_function_test.cpp
         tests/radial_grid_test.cpp
         tests/registry_test.cpp
-        tests/data/generated/sr_b88_omega0_test.cpp
         tests/sr_b88_test.cpp
         tests/second_derivative_test.cpp
         tests/third_derivative_test.cpp
@@ -557,62 +533,36 @@ if (EXCGRID_BUILD_TESTS)
         tests/xc_spin_remainder_test.cpp)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
-    target_include_directories(excgrid-tests PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/cuda/generated)
+    target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    excgrid_set_fp_contract_off(excgrid-tests)
+    target_compile_definitions(excgrid-tests PRIVATE "${EXCGRID_PLAIN_INLINE}")
+    if (MSVC)
+        target_compile_definitions(excgrid-tests PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+    endif()
     if (EXCGRID_BUILD_CUDA)
         # The kCudaNotBuilt checks are CPU-build assertions; a CUDA build's
         # suite must instead see the backend answer (kSuccess or kNoDevice).
         target_compile_definitions(excgrid-tests PRIVATE EXCGRID_TEST_HAS_CUDA_BACKEND=1)
-        # The device-resident parity test allocates and copies its own buffers.
         target_link_libraries(excgrid-tests PRIVATE CUDA::cudart)
     endif()
-    if (NOT EXCGRID_BUILD_CUDA)
-        # The device dispatch and the generated device kernels compile as plain
-        # C++ with the qualifier empty, so the host test pins the table against
-        # the registry with the same generated expressions the device runs.
-        set(device_generated_sources
-            cuda/generated/xc_dispatch.cu
-            cuda/generated/becke88_exchange.cu
-            cuda/generated/lyp_correlation.cu
-            cuda/generated/mpw91_exchange.cu
-            cuda/generated/p86_correlation.cu
-            cuda/generated/pbe_correlation.cu
-            cuda/generated/pbe_exchange.cu
-            cuda/generated/pbesol_exchange.cu
-            cuda/generated/pw91_correlation.cu
-            cuda/generated/pw91_exchange.cu
-            cuda/generated/pw92_correlation.cu
-            cuda/generated/revpbe_exchange.cu
-            cuda/generated/rpbe_exchange.cu
-            cuda/generated/slater_exchange.cu
-            cuda/generated/sr_becke88_exchange_w033.cu
-            cuda/generated/tau_x.cu
-            cuda/generated/tpss_correlation.cu
-            cuda/generated/tpss_exchange.cu
-            cuda/generated/r2scan_correlation.cu
-            cuda/generated/r2scan_exchange.cu
-            cuda/generated/scan_correlation.cu
-            cuda/generated/scan_exchange.cu
-            cuda/generated/vwn3_correlation.cu
-            cuda/generated/vwn5_correlation.cu)
-        set_source_files_properties(${device_generated_sources} PROPERTIES LANGUAGE CXX)
-        # The dispatch pin test compares these device kernels against the
-        # library's own, so they must follow the host numerical policy
-        # (contraction off); arm64's default FMA contraction would otherwise
-        # move an ill-conditioned second-derivative entry beyond the pin rule.
-        # The policy is set per source, not on the target: a target-wide
-        # contraction flag changes unrelated tests' own arithmetic (the grid
-        # partition reference trips its 1e-12 tolerance on contracted builds).
-        if (MSVC)
-            set_source_files_properties(${device_generated_sources} PROPERTIES
-                COMPILE_OPTIONS "/fp:precise")
-        else()
-            set_source_files_properties(${device_generated_sources} PROPERTIES
-                COMPILE_OPTIONS "-ffp-contract=off")
-        endif()
-        target_sources(excgrid-tests PRIVATE ${device_generated_sources})
-    endif()
-
     include(GoogleTest)
     gtest_discover_tests(excgrid-tests)
+
+    if (EXCGRID_BUILD_CUDA)
+        add_executable(excgrid-cuda-tests cuda/tests/device_test.cpp)
+        target_include_directories(excgrid-cuda-tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
+        target_link_libraries(excgrid-cuda-tests PRIVATE
+            excgrid excgrid-xc-device CUDA::cudart gtest gtest_main)
+        excgrid_set_fp_contract_off(excgrid-cuda-tests)
+        # Without a GPU the tests report that they were skipped.
+        gtest_discover_tests(excgrid-cuda-tests DISCOVERY_MODE PRE_TEST)
+    endif()
+
+    if (EXCGRID_BUILD_MEASURE)
+        # Compares the rounding errors of every functional with the published ones.
+        add_test(NAME excgrid-accuracy COMMAND excgrid-accuracy --check)
+        set_tests_properties(excgrid-accuracy PROPERTIES TIMEOUT 900)
+    endif()
 endif()

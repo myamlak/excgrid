@@ -24,7 +24,8 @@ excgrid::Geometry Chain(std::size_t atomCount) {
     return geometry;
 }
 
-// Four species with different Slater radii: the radius table, the heteroatom adjustment and the fallback.
+// Four species with different Slater radii: the radius table, the heteroatom adjustment and the
+// fallback.
 excgrid::Geometry MixedSpecies() {
     excgrid::Geometry geometry;
     geometry.atoms.push_back({6, {0.0, 0.0, 0.0}});
@@ -208,8 +209,8 @@ double ReferenceDistanceOwnerWeight(const std::array<double, 3>& point,
             const double mu = pairDistance > 0.0 ? (distance[a] - distance[b]) / pairDistance : 0.0;
             const double denominator = 4.0 * std::sqrt(radius[a] * radius[b]);
             const double k = denominator > 0.0
-                                  ? std::clamp((radius[b] - radius[a]) / denominator, -0.5, 0.5)
-                                  : 0.0;
+                                 ? std::clamp((radius[b] - radius[a]) / denominator, -0.5, 0.5)
+                                 : 0.0;
             const double nu = mu + k * (1.0 - mu * mu);
             weight *= Switch(nu);
 
@@ -320,10 +321,12 @@ std::vector<Fixture> MakeFixtures() {
     excgrid::GridParams engine;
     engine.radialPoints = 30;
     engine.angularPoints = 50;
+    engine.partition = excgrid::PartitionKind::kRadiusSumSsf;
 
     excgrid::GridParams coarse;
     coarse.radialPoints = 20;
     coarse.angularPoints = 26;
+    coarse.partition = excgrid::PartitionKind::kRadiusSumSsf;
 
     excgrid::Geometry pair;
     pair.atoms.push_back({1, {0.0, 0.0, -0.7}});
@@ -402,7 +405,6 @@ TEST(BlockGridPartitionTest, OwnerWeightMatchesThePairwiseReference) {
     EXPECT_GT(nonzero, 20000u);
 }
 
-
 TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) {
     struct Case {
         excgrid::Geometry geometry;
@@ -433,8 +435,8 @@ TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) 
         ASSERT_EQ(grid->BuildRecord().radialMap, excgrid::RadialMap::kMurrayHandyLaming);
         ASSERT_GT(grid->TotalPointCount(), 0u);
 
-        auto radial = excgrid::RadialGrid::Create(params.radialPoints, params.alpha,
-                                                  params.radialExponent);
+        auto radial =
+            excgrid::RadialGrid::Create(params.radialPoints, params.alpha, params.radialExponent);
         auto angular = excgrid::AngularGrid::Create(params.angularPoints);
         ASSERT_TRUE(radial.has_value());
         ASSERT_TRUE(angular.has_value());
@@ -449,9 +451,8 @@ TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) 
                 const double quadrature =
                     QuadratureWeight(block, index, entry.geometry, *radial, *angular);
                 const double extracted = block.weights[index] / quadrature;
-                const double reference =
-                    ReferenceDistanceOwnerWeight(block.points[index], entry.geometry,
-                                                 block.atomIndex[index]);
+                const double reference = ReferenceDistanceOwnerWeight(
+                    block.points[index], entry.geometry, block.atomIndex[index]);
                 const double scale = std::max(std::abs(reference), 1e-300);
                 const double gap = std::abs(extracted - reference) / scale;
                 largestGap = std::max(largestGap, gap);

@@ -49,7 +49,7 @@ enum class DerivativeOrder {
 struct DerivativeScratch {
     std::size_t atomCount = 0; ///< N: atoms in the geometry.
     DerivativeOrder order = DerivativeOrder::kFirst; ///< Which orders to build.
-    PartitionKind partition = PartitionKind::kRadiusSumSsf; ///< The partition differentiated.
+    PartitionKind partition = PartitionKind::kDistanceSsf; ///< The partition differentiated.
 
     std::vector<double> radius; ///< N: Bragg-Slater radius per atom, Bohr.
     std::vector<double> distance; ///< N: |point - atom|.
@@ -87,10 +87,10 @@ struct DerivativeScratch {
 
     /// The scratch's footprint per point, in doubles, excluding the O(N^2)
     /// output the caller owns.  \p partition and \p order select the formula;
-    /// the defaults are the radius-sum first-order pass.
+    /// the defaults are the distance partition and the first-order pass.
     [[nodiscard]] static std::size_t PerPointDoubles(
         std::size_t atomCount,
-        PartitionKind partition = PartitionKind::kRadiusSumSsf,
+        PartitionKind partition = PartitionKind::kDistanceSsf,
         DerivativeOrder order = DerivativeOrder::kFirst) noexcept;
 };
 
@@ -103,7 +103,7 @@ struct DerivativeScratch {
 [[nodiscard]] Result<DerivativeScratch> MakeDerivativeScratch(
     const Geometry& geometry,
     DerivativeOrder order,
-    PartitionKind partition = PartitionKind::kRadiusSumSsf);
+    PartitionKind partition = PartitionKind::kDistanceSsf);
 
 /// One point's weight and its derivatives with respect to the nuclear
 /// coordinates.

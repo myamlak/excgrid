@@ -681,27 +681,7 @@ TEST(TpssTest, TheZeroGradientCornerIsFiniteAndContinuous) {
     }
 }
 
-// The hazard the guard removes, measured on the sibling that lacks it: the
-// tree's zero-gradient test pins p86's sigma-sigma curvature as divergent
-// (gamma * exp(-a sqrt(gamma)) has a -3a/(4 sqrt(gamma)) curvature).  The same
-// corner on TPSS must be finite.
-TEST(TpssTest, TheUnguardedSiblingStillShowsTheZeroGradientHazard) {
-    const XcFunctional* p86 = Find("p86");
-    ASSERT_NE(p86, nullptr);
-
-    PointResult result;
-    PointSecondDerivativeMatrix matrix;
-    ASSERT_EQ(p86->EvaluatePointMaterialising(GgaInputs(0.31, 0.22, 0.0, 0.0, 0.0), result, matrix),
-              excgrid::KernelStatus::kOk);
-
-    bool p86Hole = false;
-    for (const double entry : matrix.upper)
-    {
-        p86Hole = p86Hole || !std::isfinite(entry);
-    }
-    EXPECT_TRUE(p86Hole) << "p86 no longer diverges at a zero gradient: the guard's broken case "
-                            "has moved and this test's premise is gone";
-
+TEST(TpssTest, SecondDerivativesAreFiniteAtAZeroGradient) {
     const Point tpss = {0.31, 0.22, 0.0, 0.0, 0.0, TauUniform(0.31), TauUniform(0.22)};
     const PointSecondDerivativeMatrix guarded = Tier("tpss_c", tpss);
     for (std::size_t entry = 0; entry < guarded.upper.size(); ++entry)

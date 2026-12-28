@@ -74,7 +74,7 @@ TEST(IntervalPrimitive, ExpM1Taylor2SeriesMatchesExponentialDerivatives) {
     }
 }
 
-TEST(IntervalPrimitive, SpinGuardAndSpinTinyEncloseBothConventions) {
+TEST(IntervalPrimitive, SpinGuardEnclosesTheLiteralAndTheExactNumber) {
     const double compiledGuard = 1.0 - 1e-16;
     EXPECT_EQ(excgrid::numeric::spin_guard<double>(), compiledGuard);
     const Interval guard = excgrid::numeric::spin_guard<Interval>();
@@ -83,15 +83,6 @@ TEST(IntervalPrimitive, SpinGuardAndSpinTinyEncloseBothConventions) {
     const long double exactGuard = 1.0L - 1e-16L;
     EXPECT_LE(static_cast<long double>(guard.lo), exactGuard);
     EXPECT_GE(static_cast<long double>(guard.hi), exactGuard);
-
-    const double compiledTiny = 1e-16;
-    EXPECT_EQ(excgrid::numeric::spin_tiny<double>(), compiledTiny);
-    const Interval tiny = excgrid::numeric::spin_tiny<Interval>();
-    EXPECT_TRUE(tiny.IsFinite());
-    EXPECT_GT(tiny.lo, 0.0);
-    const long double exactTiny = 1e-16L;
-    EXPECT_LE(static_cast<long double>(tiny.lo), exactTiny);
-    EXPECT_GE(static_cast<long double>(tiny.hi), exactTiny);
 }
 
 TEST(XcSpinPrograms, LdaFixturesMatchHighPrecisionTable) {

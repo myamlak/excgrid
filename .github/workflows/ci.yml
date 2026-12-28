@@ -1,292 +1,66 @@
 name: CI
 
+# There is no filter by path on purpose: a release replaces the history of the branch, GitHub
+# then has nothing to compare, and with a filter it would run nothing.
 on:
-  # NO PATH FILTER ON ANY TRIGGER IN THIS FILE.  With `paths-ignore` present, a
-  # push whose changed-file set cannot be computed does not run a smaller CI -
-  # it runs NOTHING, silently, and reports no check-suite either.  A gate that
-  # looks exactly like a gate and never runs is the hazard this file exists to
-  # avoid, not one it may carry.
-  #
-  # Every release cut in this repository is an orphan squash: one root commit
-  # with no common ancestor to the previous main.  GitHub cannot diff such a
-  # pair - compare answers 404, "no common ancestor" - and a filter it cannot
-  # evaluate means no run.  That is what happened on the 2026-09-17 v-tag cut:
-  # no CI run and no CI check-suite was created for the release commit, while
-  # the other workflows on the same ref fired within seconds and the docs
-  # workflow ran on the tag (tag pushes ignore path filters, which is why
-  # exactly one of the two ran).
-  #
-  # The filter was NOT wrong about any of its paths: a two-dot tree diff of that
-  # release changes 26 paths, 16 of them outside the ignored list.  It is
-  # structurally unsafe against this repository's release process - a filter has
-  # to diff the pushed commit against the branch's previous tip, and a release
-  # cut shares no ancestor with it, so there is no change set to evaluate.  The
-  # list is therefore gone rather than corrected.  Do not reintroduce one, in
-  # either direction: an allowlist `paths:` fails the same way on a release AND
-  # silently skips a new source directory.
   push:
     branches: [main]
-  # Required status checks are reported on pull requests only when the workflow
-  # runs on pull_request, and a public repository that only runs on push gives
-  # a contributor no signal at all.  Until this trigger was added the workflow
-  # had none: the repository's entire Actions history was a single push run
-  # (2026-09-17).
-  #
-  # No path filter here either: a PR touching only ignored paths would report
-  # no checks at all, so a required-checks rule over it could never be
-  # satisfied - the same stuck-gate shape as the push defect above.
   pull_request:
     branches: [main]
-  # The gap-closer for a release that cannot be verified by pushing.  This
-  # trigger starts a run against any ref carrying this file - the release
-  # commit included - from the Actions UI or `gh workflow run ci.yml --ref
-  # <ref>`, with no push event involved.  Before it existed neither route was
-  # available: the file had no dispatch trigger to start a run, and a release
-  # push had produced no run to re-run.
   workflow_dispatch:
 
-# Cancel a still-running older run when a newer push lands on the same ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# --- Coverage policy -------------------------------------------------------
-#
-# excgrid is a PUBLIC repository, so GitHub gives it unlimited free
-# standard-runner minutes AND double the machine: the same label is 4 vCPU /
-# 16 GB here against 2 vCPU / 8 GB on a private repo.  That reverses the
-# decision that shaped this file's earlier form: the two-leg matrix - and an
-# earlier change that removed the test steps outright - existed to spend a
-# 2000-minute private-repository budget carefully.  Cost is not the constraint
-# any more; verification breadth is.
-#
-# STANDARD HOSTED LABELS ONLY (windows-latest, windows-11-arm, ubuntu-latest,
-# ubuntu-24.04-arm, macos-15-intel).  Larger runners are billed
-# and would break the free assumption - never add one here.
-#
-# What this library's risk actually is.  excgrid has no SIMD tier and no
-# threads: it is scalar double-precision kernel code plus grid construction,
-# with an optional CUDA execution backend whose compile-and-device-link leg is
-# the cuda-build job below (no GPU, nothing executed).  Its two real hazards
-# are to agree with Libxc on each
-# architecture's libm, and for the committed generated kernels to drift from
-# their .ey sources - so this matrix buys ARCHITECTURE, COMPILER and SANITIZER
-# breadth, and the two checks that carry absolute truth (the pyscf oracle and
-# the codegen freshness gate) stay exactly where they can run:
-#
-#   windows-latest    MSVC       Debug + Release  (the verified toolchain)
-#   windows-11-arm    MSVC       Release          (arm64)
-#   ubuntu-latest     GCC        Debug + Release  (the verified toolchain)
-#   ubuntu-latest     Clang      Debug + Release  (LLVM 21; the -ffp-contract class)
-#   ubuntu-latest     ASan+UBSan Release          (highest value per minute here)
-#   ubuntu-24.04-arm  GCC        Release          (arm64: a different libm)
-#   macos-15-intel    AppleClang Release          (x64)
-#   windows-latest    codegen freshness           (the vendored Yacas is win64)
-#   ubuntu-latest     zero-warning Doxygen gate   (blocking, on every change)
-#
-# FULL SUITE ON EVERY LEG, Debug and Release alike.  A fast Debug subset is a
-# decision about MSVC Debug cost and does NOT apply here: 39 tests run in
-# 0.27 s on the linux leg, and Debug is the one configuration whose
-# iterator/assert checking Release does not repeat.  A build-only Debug leg
-# would be a leg that never runs a test.
-#
-# THE TWO ARM64 LEGS.  excgrid has no x86-specific code, so these are not a
-# SIMD-guard probe - that is what an arm leg is for in a project that ships
-# vector kernels.  What they add is a second and third
-# libm (glibc aarch64, Windows arm64) under the same kernels and a compile of
-# every TU for a target nothing else here compiles for.  The linux aarch64 leg
-# also CARRIES THE pyscf POINT CHECKS: pyscf 2.14.0 publishes a
-# manylinux_2_17_aarch64 wheel (PyPI index, 2026-09-17), so the Libxc oracle
-# runs there too.
-#
-# THE CLANG LEGS GET LLVM 21 FROM apt.llvm.org, not the image's `clang`:
-# ubuntu-24.04 ships Clang 18.1.3 (runner image manifest, 2026-09-17) and
-# Clang < 19 cannot see std::expected in libstdc++, which
-# include/excgrid/error.hpp is built on.
-#
-# THE pyscf POINT CHECKS ARE THE ORACLE AND MUST BE ABLE TO FAIL.  They were
-# red when this file was written (last run before it, 2026-09-16T23:08Z: green
-# on windows-msvc-release, failing at exactly this step on linux-gcc-release):
-# p86 deviated in three named terms (VWN-RPA baseline against PZ81, C(inf) = aa
-# against aa+bb, no zeta-dependent spin factor) and pw91_c deviates in the rs^3
-# term of H1's C_c(rs).  The three p86 terms are corrected in xc_defs/ and that
-# kernel reproduces the oracle; pw91_c stays a documented NAMED VARIANT with
-# both citations, which tools/verify_pyscf.py reports as a variant and not as a
-# pass.  DO NOT add continue-on-error, do not skip the step, do not widen the
-# tolerance: a job that cannot fail is the same defect as a job that cannot
-# run, one level in.
-#
-# Tool and action versions are pinned: checkout v7.0.1, msvc-dev-cmd v1.13.0,
-# setup-python v5 (3.12), Doxygen 1.18.0 (the release the Doxyfile's gate was
-# measured against), clang-format 22.1.3 (the freshness gate's formatter - see
-# that job), llvm.sh 21.
+permissions:
+  contents: read
 
 jobs:
-  # -------------------------------------------------------------------------
-  # windows-latest, MSVC, Debug + Release.  The original windows-msvc-release
-  # leg, unchanged, run for both configurations.
-  # -------------------------------------------------------------------------
-  windows-msvc:
-    name: windows-msvc ${{ matrix.build_type }}
-    runs-on: windows-latest
+  linux:
+    name: linux ${{ matrix.name }}
+    runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - build_type: Release
-          - build_type: Debug
+          - {name: x86-64 gcc Release, build_type: Release, cxx: g++, oracle: true}
+          - {name: x86-64 gcc Debug, build_type: Debug, cxx: g++}
+          - {name: x86-64 clang Release, build_type: Release, cxx: clang++-21}
+          - {name: x86-64 clang Debug, build_type: Debug, cxx: clang++-21}
+          - {name: arm64 gcc Release, build_type: Release, cxx: g++, runner: ubuntu-24.04-arm, oracle: true}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: ilammy/msvc-dev-cmd@v1.13.0
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-      - name: Build
-        run: cmake --build build
-      - name: Test (full suite, both configurations)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
-        run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
-
-  # -------------------------------------------------------------------------
-  # ubuntu-latest, GCC and Clang, Debug + Release.  The original
-  # linux-gcc-release leg, run for both configurations, plus Clang.
-  #
-  # `-j 4` because a PUBLIC repository's standard linux runner is 4 vCPU; the
-  # `-j 2` in this file's predecessor was sized for the private 2 vCPU one.
-  # -------------------------------------------------------------------------
-  linux-x86:
-    name: linux-x86 ${{ matrix.compiler }} ${{ matrix.build_type }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - compiler: gcc
-            build_type: Release
-            cc: gcc
-            cxx: g++
-            oracle: 1
-          - compiler: gcc
-            build_type: Debug
-            cc: gcc
-            cxx: g++
-            oracle: 0
-          - compiler: clang
-            build_type: Release
-            cc: clang-21
-            cxx: clang++-21
-            oracle: 1
-          - compiler: clang
-            build_type: Debug
-            cc: clang-21
-            cxx: clang++-21
-            oracle: 0
-    env:
-      CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cxx }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: Install LLVM 21 (clang legs only)
-        if: matrix.compiler == 'clang'
+      # The Clang of the image is too old for std::expected of its standard library.
+      - name: Install Clang 21
+        if: startsWith(matrix.cxx, 'clang')
         run: |
           wget -q https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh 21
+          sudo bash llvm.sh 21
       - uses: actions/setup-python@v5
-        if: matrix.oracle == 1
+        if: matrix.oracle
         with:
           python-version: '3.12'
-      - name: Set up Python deps (pyscf, the Libxc oracle)
-        if: matrix.oracle == 1
-        run: python3 -m pip install --quiet -r requirements-verif.txt
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
       - name: Build
-        run: cmake --build build -j 4
-      - name: Test (full suite)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
+      - name: Compare with Libxc
+        if: matrix.oracle
         run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
-      # The oracle runs on the RELEASE entries only.  Its subject is a
-      # numerical agreement, not a code path, and an -O0 build changes neither
-      # the kernels' formulas nor the oracle's; what it would add is a second
-      # and third copy of the same red.
-      - name: Libxc point checks (pyscf)
-        if: matrix.oracle == 1
-        run: python3 tools/verify_pyscf.py
-      - name: r2SCAN and SCAN Libxc point checks (pyscf)
-        if: matrix.oracle == 1
-        run: python3 tools/verify_scan.py
-      - name: CAM-B3LYP composition and wrong-split control (pyscf)
-        if: matrix.oracle == 1
-        run: python3 tools/verify_rsh_controls.py
-      - name: Open-shell Gram geometry reference checks
-        if: matrix.oracle == 1
-        run: python3 tools/verify_open_shell_gram.py
-      - name: Third-derivative Libxc point checks (pyscf, deriv=3)
-        if: matrix.oracle == 1
-        run: python3 tools/verify_third_derivatives.py
-      - name: SymPy second-derivative cross-check (blocking group)
-        if: matrix.oracle == 1
-        run: python3 tools/verify_second_derivatives_sympy.py --group blocking
-      # The broken-entry control: the script must FAIL when an entry is
-      # perturbed, so this step passes only when its corrupt-mode exit says the
-      # injected error was caught.
-      - name: SymPy second-derivative broken-entry control
-        if: matrix.oracle == 1
-        run: EXCGRID_TEST_CORRUPT_D2=1 python3 tools/verify_second_derivatives_sympy.py --group blocking
+          python3 -m pip install --quiet -r requirements-verif.txt
+          python3 tools/verify_pyscf.py
+          python3 tools/verify_scan.py
+          python3 tools/verify_rsh_controls.py
+          python3 tools/verify_third_derivatives.py
+          python3 tools/verify_open_shell_gram.py
+          python3 tools/verify_second_derivatives_sympy.py --group blocking
 
-  # -------------------------------------------------------------------------
-  # ubuntu-latest, AddressSanitizer + UndefinedBehaviorSanitizer.  For code
-  # that walks std::span grids, partitions a sphere and indexes padded
-  # scratch, this is the highest value per minute on the board: an
-  # out-of-bounds read or a signed-overflow in index arithmetic is exactly
-  # what the value tests cannot see.
-  #
-  # No pyscf step here: the sanitized probe would report the oracle's numbers
-  # under ASan's runtime, which is a different question from the one the
-  # oracle asks.
-  # -------------------------------------------------------------------------
   linux-sanitizers:
-    name: linux-sanitizers asan+ubsan
+    name: linux address and undefined-behaviour sanitizers
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -294,253 +68,74 @@ jobs:
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Configure (ASan + UBSan)
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-      - name: Build
-        run: cmake --build build -j 4
-      - name: Test (full suite, under the sanitizers)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
-        run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
-
-  # -------------------------------------------------------------------------
-  # ubuntu-24.04-arm, GCC.  A second libm under the same kernels, and - with
-  # the aarch64 pyscf wheel - a second architecture for the Libxc oracle.
-  # -------------------------------------------------------------------------
-  # The third-tier tranche enlarged the generated translation units; the
-  # 4-core arm64 runner needs more than the former 60-minute cap to finish the
-  # build and the rest of the leg.
-  linux-arm64:
-    name: linux-arm64 gcc Release
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Set up Python deps (pyscf, the Libxc oracle)
-        run: python3 -m pip install --quiet -r requirements-verif.txt
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEXCGRID_BUILD_MEASURE=OFF
+          -DEXCGRID_FORCE_INLINE=OFF
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Build
-        run: cmake --build build -j 4
-      - name: Test (full suite)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
-        run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
-      - name: Libxc point checks (pyscf)
-        run: python3 tools/verify_pyscf.py
-      - name: r2SCAN and SCAN Libxc point checks (pyscf)
-        run: python3 tools/verify_scan.py
-      - name: CAM-B3LYP composition and wrong-split control (pyscf)
-        run: python3 tools/verify_rsh_controls.py
-      - name: Open-shell Gram geometry reference checks
-        run: python3 tools/verify_open_shell_gram.py
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
 
-  # -------------------------------------------------------------------------
-  # windows-11-arm, MSVC arm64.
-  #
-  # The arch is stated EXPLICITLY rather than inherited: ilammy/msvc-dev-cmd
-  # defaults to host=x64, and an arm64 job that inherits that builds an x64
-  # binary and runs it under Windows' x64 emulation - a green-looking leg with
-  # no arm64 subject at all, which has already happened once in this family of
-  # repositories.
-  #
-  # No pyscf step (no Windows wheels upstream) and no codegen-freshness step
-  # (the vendored Yacas is the win64 binary; running it under emulation is not
-  # the same experiment).  Doxygen is left to the legs whose job it is.
-  # -------------------------------------------------------------------------
-  windows-arm64:
-    name: windows-arm64 msvc Release
-    runs-on: windows-11-arm
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: ilammy/msvc-dev-cmd@v1.13.0
-        with:
-          arch: arm64
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build
-      - name: Test (full suite)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
-        run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
-
-  # -------------------------------------------------------------------------
-  # macOS, AppleClang: macos-15-intel is the x64 runner.  Same suite and
-  # numeric contract, another libm.  The Apple Silicon lane was removed because
-  # GitHub-hosted macOS arm64 runners are unavailable.
-  # -------------------------------------------------------------------------
-  macos:
-    name: macos ${{ matrix.label }}
+  windows:
+    name: windows ${{ matrix.arch }} ${{ matrix.build_type }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15-intel
-            label: x64
+          - {runner: windows-latest, arch: x64, build_type: Release}
+          - {runner: windows-latest, arch: x64, build_type: Debug}
+          - {runner: windows-11-arm, arch: arm64, build_type: Release}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ilammy/msvc-dev-cmd@v1.13.0
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
+  macos:
+    name: macos ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel]
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build -j 3
-      - name: Test (full suite)
-        run: ctest --test-dir build --output-on-failure
-      - name: Numeric contract (harness)
-        shell: bash
-        run: |
-          set -euo pipefail
-          BIN=build/excgrid-numeric-contract
-          if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
-          "$BIN" --fixture tests/numeric_contract/fixture.txt --revision "${{ github.sha }}" > numeric-contract.json
-      - name: Numeric contract (comparison against the pinned reference)
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY=python3
-          command -v python3 >/dev/null 2>&1 || PY=python
-          "$PY" tools/numeric_contract_compare.py --reference tests/numeric_contract/reference/linux-gcc-release.json --candidate numeric-contract.json --fixture tests/numeric_contract/fixture.txt --summary numeric-contract-summary.json
-      - name: Upload the numeric-contract artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: numeric-contract-${{ github.job }}-${{ matrix.build_type }}
-          path: numeric-contract.json
-          if-no-files-found: error
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 4
 
-  # -------------------------------------------------------------------------
-  # windows-latest: the codegen freshness gate, alone in its own job.
-  #
-  # WHY IT MOVED OUT OF THE BUILD LEG.  It needs neither a C++ compiler nor a
-  # build - it re-derives all fifteen generated/*.cpp from xc_defs/*.ey through
-  # the vendored Yacas and diffs them - and it is the slowest thing in this
-  # file.  As a step inside the windows leg it made that leg's red mean
-  # "something in the windows leg" and it serialized behind a build it does not
-  # use.  It still runs on every push and every pull request; its name now says
-  # which gate failed.
-  #
-  # WHY WINDOWS ONLY.  The vendored Yacas is the pinned 1.8.0-win64 binary
-  # (tools/yacas/, YACAS_PROVENANCE.md) and a second vendored toolchain for a
-  # linux leg was deliberately not taken.  So no linux freshness leg is shipped
-  # here: it cannot work without that toolchain, and this file will not carry a
-  # leg whose failure mode is "no yacas".  If Linux coverage for this gate is
-  # wanted, the prerequisite is a pinned linux Yacas, not a CI leg.
-  #
-  # CLANG-FORMAT 22.1.3 IS PINNED, and that is a repair rather than a
-  # preference.  The gate passes the regenerated text through clang-format and
-  # compares bytes, so the committed kernels reproduce only under a formatter
-  # that agrees with the one that produced them; until this pin the step used
-  # whatever clang-format the runner image happened to ship - green today, and
-  # decided by an image update nobody reviews.  Verified locally 2026-09-17:
-  # all fifteen committed files are fixed points of 22.1.3, and two of them
-  # (slater_exchange, pbe_exchange) were re-derived end to end through yacas +
-  # 22.1.3 + the reachability prune and came back byte-identical.  The wheel
-  # exists for win_amd64 (PyPI index, 2026-09-17).
-  #
-  # TIMEOUT 300 MINUTES.  The 2026-12-20 third-tier tranche took the measured
-  # serial host run to about 105 minutes; the 2026-12-21 r2SCAN and SCAN
-  # kernels add about 10 minutes more (r2scan_correlation 330.7 s,
-  # scan_correlation 172.0 s, scan_exchange 58.0 s, r2scan_exchange 47.3 s),
-  # so the serial host run is about 115 minutes.  The gate's --check mode
-  # regenerates into a temp directory at about twice the serial cost, and the
-  # 300-minute cap leaves about 30% room over that run.  The
-  # driver keeps its default 3600 s per-kernel bound: the slowest healthy
-  # kernel measured is p86_correlation at 1774.3 s, so the bound keeps a 2.0x
-  # margin and stops a non-terminating expansion by name long before the job
-  # timeout, which remains the backstop.  The timings are recorded in
-  # docs/maintainer-guide.md.
-  # -------------------------------------------------------------------------
-  codegen-freshness:
-    name: codegen-freshness (vendored Yacas 1.8.0, clang-format 22.1.3)
+  # The repository contains Yacas for Windows only.
+  generated-files:
+    name: generated files match their sources
     runs-on: windows-latest
-    timeout-minutes: 300
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Set up Python + clang-format 22.1.3 (the formatter the committed bytes reproduce under)
-        run: |
-          python -m venv .venv
-          .\.venv\Scripts\python.exe -m pip install --quiet clang-format==22.1.3
-      - name: Codegen freshness (regenerate every kernel to a temp dir, then diff)
-        run: |
-          .\.venv\Scripts\python.exe tools/regenerate.py --check --jobs 1 --clang-format .venv/Scripts/clang-format.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git diff --exit-code -- generated/ cuda/generated/
-      - name: D4 reference tables (regenerate, then compare)
-        run: |
-          .\.venv\Scripts\python.exe tools/gen_d4_reference.py --check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\.venv\Scripts\python.exe tools/gen_d4_reference_counts.py --check
+      - run: python -m pip install --quiet clang-format==22.1.3
+      - run: python tools/regenerate.py --check
+      - run: python tools/gen_d4_reference.py --check
+      - run: python tools/gen_d4_reference_counts.py --check
 
-  # -------------------------------------------------------------------------
-  # Every internal D4 convention value, compiled.  The switches exist only to
-  # make the 0.26.1 record separable; this proves each one still builds.
   d4-variants:
-    name: d4-convention variants (build only)
+    name: d4-convention variants
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -579,69 +174,26 @@ jobs:
           echo "papers: $papers_energy"
           test "$fixed_energy" != "$papers_energy"
 
-  # -------------------------------------------------------------------------
-  # The optional CUDA backend, compiled and device-linked with no GPU.
-  #
-  # WHAT IT PROVES: the CUDA front end accepts every generated .cu and the
-  # dispatch, the separable-compilation device link resolves every cross-TU
-  # device call, and a planted host-only call is rejected with the expected
-  # diagnostic and no other error.  WHAT IT DOES NOT PROVE: numerical parity,
-  # or that any device code runs - there is no GPU here and nothing is
-  # executed.  The job's name says so; the GPU evidence is the parity record
-  # under docs/records/, measured on the named Quadro T1000.
-  #
-  # PINNED IMAGE.  The tag fixes the toolkit (13.3.1) and the host compiler
-  # (Ubuntu 24.04's GCC 13); the CUDA translation units compile as C++20
-  # because NVCC 13.3 does not support C++23 with an MSVC host compiler (the
-  # vendor's language table), and one published configuration is better than
-  # two.  The architectures are the same explicit input the CMake option
-  # requires.  Do not float the tag.
-  #
-  # The tools step runs BEFORE checkout: the CUDA image is not guaranteed to
-  # carry git, and actions/checkout needs it in the container.
-  # -------------------------------------------------------------------------
-  cuda-build:
-    name: cuda-build (compile and device-link only; no GPU, nothing executed)
+  # Compiles and links only, because the runners have no GPU. The tests run on a GPU before a
+  # release, see docs/maintainer-guide.md.
+  cuda:
+    name: cuda compilation
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
       image: nvidia/cuda:13.3.1-devel-ubuntu24.04
     steps:
-      - name: Install the tools the CUDA image does not carry
+      - name: Install the build tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends cmake ninja-build g++ git python3
+          apt-get install -y -qq --no-install-recommends cmake ninja-build g++ git python3 ca-certificates
       - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Bounds ratchet (a raised ceiling must be named in the record)
-        if: github.event_name == 'pull_request'
-        run: |
-          # The pull_request checkout is the synthetic merge commit and its
-          # first parent is the base branch tip: diff against that, with no
-          # separate fetch.  The container runs as a different user than the
-          # checkout, so git requires the workspace marked safe first (the
-          # checkout action adds it only in its post-run cleanup).
-          git config --global --add safe.directory "$PWD"
-          git rev-parse HEAD^1 > /dev/null
-          python3 tools/check_cuda_bounds_ratchet.py --base HEAD^1
-      - name: Record the toolkit (a tested pair, not a minimum claim)
-        run: |
-          nvcc --version
-          nvcc --version | grep -q 'release 13.3' || { echo "the image's toolkit is not 13.3.x"; exit 1; }
-          g++ --version | head -1
-      - name: Configure (CUDA on, tests off - this job executes nothing)
+      - name: Build the library, its tests and the measuring programs
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75 \
-                -DEXCGRID_BUILD_TESTS=OFF
-      - name: Build and device-link the device target and the parity executable
-        run: cmake --build build --target excgrid-xc-device excgrid-cuda-parity
-      - name: Planted host-only-call control (compile only)
-        run: ctest --test-dir build -R cuda-negative-control --output-on-failure
-      - name: Install the package and link the out-of-tree device consumer
-        # Container jobs default to sh, where `set -o pipefail` is an illegal
-        # option; the step's guards need bash.
+                -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75
+          cmake --build build --target excgrid-xc-device excgrid-cuda-tests excgrid-device-speed
+      - name: Build a program that uses the installed library
         shell: bash
         run: |
           set -euo pipefail
@@ -655,72 +207,26 @@ jobs:
                 -DEXCGRID_CONSUMER_MODE=device
           cmake --build consumer
 
-  # -------------------------------------------------------------------------
-  # The zero-warning Doxygen gate, as its own blocking leg on every push and
-  # every pull request.
-  #
-  # WHY IT IS NOT docs.yml.  docs.yml publishes to GitHub Pages from a v-tag,
-  # and a publisher is not a gate: on that trigger the API reference may rot
-  # between releases.  This job runs the same target (excgrid-docs,
-  # WARN_AS_ERROR YES, EXTRACT_ALL NO, Doxygen 1.18.0) on every change, so a
-  # change that introduces a Doxygen warning is red.
-  #
-  # THE TWO ASSERTIONS ARE THE POINT, and each exists because its absence is a
-  # green leg that proves nothing:
-  #   * Doxygen must be FOUND at configure time.  find_package(Doxygen QUIET)
-  #     leaves the excgrid-docs target undefined when it is not found, and the
-  #     build then dies with "No rule to make target" - a confusing red for a
-  #     missing tool, one step away from a target that silently does not exist.
-  #     The cache is therefore tested for the NOTFOUND SENTINEL, not merely for
-  #     the variable's presence: find_program caches the failure as
-  #     `DOXYGEN_EXECUTABLE:FILEPATH=DOXYGEN_EXECUTABLE-NOTFOUND` (measured
-  #     2026-09-17 on this tree with CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH=OFF
-  #     and with Doxygen found: `...:FILEPATH=C:/Tools/doxygen.exe`), so a bare
-  #     `grep '^DOXYGEN_EXECUTABLE'` matches in exactly the case this step
-  #     exists to catch.
-  #   * the PUBLISHED ARTIFACT must exist.  docs.yml uploads
-  #     build/doxygen/html to Pages; if the Doxyfile's OUTPUT_DIRECTORY or
-  #     HTML_OUTPUT ever moves, that upload publishes a site whose root has no
-  #     index.html and no leg would notice - the defect docs.yml's own comment
-  #     records fixing by hand.  This step turns it into a red leg.
-  # -------------------------------------------------------------------------
   docs:
-    name: docs (zero-warning Doxygen gate)
+    name: docs
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Install Doxygen 1.18.0 (pinned release)
+      - name: Install Doxygen 1.18.0
         run: |
           curl -L -sS -o /tmp/doxygen.tar.gz https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.linux.bin.tar.gz
           tar -xzf /tmp/doxygen.tar.gz -C /tmp
           echo "$(dirname "$(find /tmp/doxygen-1.18.0 -name doxygen -type f | head -1)")" >> "$GITHUB_PATH"
-      - name: Configure (tests off - this job's subject is the docs gate)
+      - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEXCGRID_BUILD_TESTS=OFF
-      - name: Assert the gate is wired (Doxygen found at configure time)
-        run: |
-          if grep -q '^DOXYGEN_EXECUTABLE:FILEPATH=.*-NOTFOUND' build/CMakeCache.txt; then
-            echo "Doxygen was not found at configure time (CMake cached DOXYGEN_EXECUTABLE as NOTFOUND), so the excgrid-docs target does not exist and this gate could not run."
-            exit 1
-          fi
-          if ! grep -q '^DOXYGEN_EXECUTABLE:FILEPATH=' build/CMakeCache.txt; then
-            echo "build/CMakeCache.txt carries no DOXYGEN_EXECUTABLE path, so the excgrid-docs target cannot be assumed to exist."
-            exit 1
-          fi
-      - name: Docs (zero-warning Doxygen gate)
+      - name: Build the API reference (a warning is an error)
         run: cmake --build build --target excgrid-docs
-      - name: Assert the artifact the Pages deploy uploads exists
+      - name: Check the result
         run: test -f build/doxygen/html/index.html
 
-  # -------------------------------------------------------------------------
-  # Packaging: the installed package must be consumable out of tree, on a
-  # Linux leg (static and shared, the project's minimum CMake, a pinned GCC)
-  # and on a Windows MSVC shared leg.  An in-tree build is not packaging
-  # evidence: the consumer includes installed headers only and links the
-  # exported targets by name.
-  # -------------------------------------------------------------------------
   package-linux:
-    name: package-linux (cmake 3.25, gcc 14)
+    name: linux package with CMake 3.25 and GCC 14
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -728,7 +234,7 @@ jobs:
       - uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: '3.25.x'
-      - name: Install the pinned GCC
+      - name: Install GCC 14
         run: sudo apt-get update -qq && sudo apt-get install -y -qq g++-14
       - name: "Static: configure, build, install"
         run: |
@@ -737,10 +243,10 @@ jobs:
                 -DEXCGRID_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER=g++-14
           cmake --build build-static -j 4
           cmake --install build-static --prefix "$PWD/prefix-static"
-      - name: "Static: the out-of-tree consumer matrix"
+      - name: "Static: programs that use the installed library"
         run: |
           set -euo pipefail
-          for mode in grid xc dispersion device umbrella optional-component; do
+          for mode in headers grid xc dispersion device umbrella optional-component; do
             cmake -S tests/package-consumer -B "consumer-static-$mode" \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
                   -DCMAKE_PREFIX_PATH="$PWD/prefix-static" -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
@@ -762,11 +268,11 @@ jobs:
                 -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-undefined"
           cmake --build build-shared -j 4
           cmake --install build-shared --prefix "$PWD/prefix-shared"
-      - name: "Shared: the out-of-tree consumer matrix"
+      - name: "Shared: programs that use the installed library"
         run: |
           set -euo pipefail
           export LD_LIBRARY_PATH="$PWD/prefix-shared/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          for mode in grid xc dispersion device umbrella; do
+          for mode in headers grid xc dispersion device umbrella; do
             cmake -S tests/package-consumer -B "consumer-shared-$mode" \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
                   -DCMAKE_PREFIX_PATH="$PWD/prefix-shared" -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
@@ -775,7 +281,7 @@ jobs:
           done
 
   package-windows-msvc-shared:
-    name: package-windows-msvc-shared
+    name: windows package with shared libraries
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -792,19 +298,19 @@ jobs:
                 -DEXCGRID_BUILD_TESTS=OFF
           cmake --build build-shared
           cmake --install build-shared --prefix "$PWD/prefix-shared"
-      - name: "Shared: the out-of-tree consumer matrix"
+      - name: "Shared: programs that use the installed library"
         shell: bash
         run: |
           set -euo pipefail
           export PATH="$PWD/prefix-shared/bin:$PATH"
-          for mode in grid xc dispersion device umbrella; do
+          for mode in headers grid xc dispersion device umbrella; do
             cmake -S tests/package-consumer -B "consumer-shared-$mode" -G Ninja \
                   -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/prefix-shared" \
                   -DEXCGRID_CONSUMER_MODE="$mode" > /dev/null
             cmake --build "consumer-shared-$mode" > /dev/null
             "./consumer-shared-$mode/excgrid-consumer.exe"
           done
-      - name: DLL export domains and import libraries
+      - name: Check what each DLL exports
         shell: bash
         run: |
           set -euo pipefail

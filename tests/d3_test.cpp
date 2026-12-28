@@ -1,8 +1,10 @@
 
 #include "excgrid/dispersion.hpp"
 
+#include <array>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <limits>
 
 namespace {
 
@@ -21,15 +23,16 @@ excgrid::Geometry ScaledWaterGeometry(double scale) {
 
     for (excgrid::Atom& atom : geometry.atoms)
     {
-        atom.position = {atom.position[0] * scale, atom.position[1] * scale,
-                         atom.position[2] * scale};
+        atom.position = {
+            atom.position[0] * scale, atom.position[1] * scale, atom.position[2] * scale};
     }
 
     return geometry;
 }
 
 TEST(D3Test, EnergyIsNegativeAndDecays) {
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
 
     auto near = excgrid::GrimmeD3Energy(WaterGeometry(), p);
     ASSERT_TRUE(near.has_value());
@@ -44,7 +47,8 @@ TEST(D3Test, EnergyIsNegativeAndDecays) {
 }
 
 TEST(D3Test, GradientMatchesFiniteDifference) {
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("pbe").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("pbe").value());
     const excgrid::Geometry geometry = WaterGeometry();
     const double h = 1e-4;
 
@@ -75,7 +79,8 @@ TEST(D3Test, GradientMatchesFiniteDifference) {
 }
 
 TEST(D3Test, TranslationInvariance) {
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     excgrid::Geometry shifted = WaterGeometry();
 
     for (excgrid::Atom& atom : shifted.atoms)
@@ -92,7 +97,8 @@ TEST(D3Test, TranslationInvariance) {
 }
 
 TEST(D3Test, GradientSumsToZero) {
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     auto result = excgrid::GrimmeD3(WaterGeometry(), p);
 
     ASSERT_TRUE(result.has_value());
@@ -110,7 +116,8 @@ TEST(D3Test, GradientSumsToZero) {
 
 TEST(D3Test, ReferenceEnergyB3lypWater) {
     // dftd3 V3.2 Rev 1, `dftd3 water.coord -zero -func b3-lyp`: Edisp = -0.00000634 au.
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     auto energy = excgrid::GrimmeD3Energy(WaterGeometry(), p);
 
     ASSERT_TRUE(energy.has_value());
@@ -140,7 +147,8 @@ TEST(D3Test, PresetsResolve) {
 }
 
 TEST(D3Test, RejectsOutOfTableElement) {
-    const excgrid::LegacyD3Parameters p = excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
+    const excgrid::LegacyD3Parameters p =
+        excgrid::AsLegacyD3Parameters(excgrid::D3Preset("b3lyp").value());
     excgrid::Geometry geometry;
     geometry.atoms.push_back({95, {0.0, 0.0, 0.0}});
     geometry.atoms.push_back({1, {1.4, 0.0, 0.0}});
@@ -149,6 +157,72 @@ TEST(D3Test, RejectsOutOfTableElement) {
 
     EXPECT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), excgrid::ErrorCode::kUnsupported);
+}
+
+// The weights of the reference states are exponentials of large numbers for these
+// elements and coordination numbers; the derivatives must not overflow.
+TEST(D3Test, DerivativesAreFiniteForEveryElement) {
+    for (const excgrid::D3Damping damping :
+         {excgrid::D3Damping::kZero, excgrid::D3Damping::kBeckeJohnson})
+    {
+        const auto parameters = excgrid::D3Preset("pbe", damping);
+        ASSERT_TRUE(parameters.has_value());
+
+        for (int z = 1; z <= 94; ++z)
+        {
+            const excgrid::Geometry pair{{{z, {0.0, 0.0, 0.0}}, {8, {0.0, 0.0, 3.5}}}};
+            const auto result = excgrid::D3Evaluate(pair, *parameters, {2});
+            ASSERT_TRUE(result.has_value()) << z;
+
+            for (const auto& atom : result->gradient)
+            {
+                for (const double value : atom)
+                {
+                    EXPECT_TRUE(std::isfinite(value)) << z;
+                }
+            }
+
+            for (const double value : result->hessian)
+            {
+                EXPECT_TRUE(std::isfinite(value)) << z;
+            }
+        }
+    }
+}
+
+TEST(D3Test, ChromiumGradientMatchesFiniteDifference) {
+    const auto parameters = excgrid::D3Preset("pbe", excgrid::D3Damping::kBeckeJohnson);
+    ASSERT_TRUE(parameters.has_value());
+    const auto at = [&parameters](double distance, int order) {
+        return excgrid::D3Evaluate(
+            {{{24, {0.0, 0.0, 0.0}}, {8, {0.0, 0.0, distance}}}}, *parameters, {order});
+    };
+    constexpr double step = 1e-3;
+    const double difference =
+        (at(3.5 + step, 0)->energy - at(3.5 - step, 0)->energy) / (2.0 * step);
+    EXPECT_NEAR(at(3.5, 1)->gradient[1][2], difference, 1e-9);
+}
+
+TEST(D3Test, UnusablePositionsAndCutoffsAreRefused) {
+    const auto parameters = excgrid::D3Preset("pbe", excgrid::D3Damping::kBeckeJohnson);
+    ASSERT_TRUE(parameters.has_value());
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    for (const std::array<double, 3> position :
+         {std::array<double, 3>{0.0, 0.0, 0.0}, std::array<double, 3>{0.0, nan, 1.0}})
+    {
+        const auto result =
+            excgrid::D3Evaluate({{{8, {0.0, 0.0, 0.0}}, {8, position}}}, *parameters, {});
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), excgrid::ErrorCode::kInvalidArgument);
+    }
+
+    const excgrid::Geometry pair{{{8, {0.0, 0.0, 0.0}}, {8, {0.0, 0.0, 6.0}}}};
+
+    for (const double cutoff : {-1.0, 0.0, nan})
+    {
+        EXPECT_FALSE(excgrid::D3Evaluate(pair, *parameters, {0, cutoff}).has_value());
+    }
 }
 
 } // namespace

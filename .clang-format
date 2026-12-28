@@ -1,15 +1,7 @@
 # clang-format config for excgrid (requires clang-format >= 15).
 # Base: LLVM, modernized: 4-space indent, 100 columns, no bin-packing.
 #
-# This file is NOT cosmetic and NOT optional. The committed generated
-# kernels (generated/*.cpp) are clang-format output: tools/regenerate.py
-# pipes every Yacas expansion through the formatter before writing it, and
-# the CI freshness gate (regenerate.py --check) diffs the result against
-# the committed bytes. The committed bytes were produced under THIS
-# config. Without it in the tree, clang-format falls back to the LLVM
-# defaults (2-space indent, 80 columns, right pointers) and every one of
-# the fifteen kernels reports as drift - the gate goes red for a reason
-# that has nothing to do with the kernels.
+# The headers in generated/ are formatted with it and compared by CI: use version 22.1.3.
 #
 # Standard: stays at c++20. clang-format rejects c++23 as an unknown
 # enumerated scalar, and the value is part of what the committed bytes

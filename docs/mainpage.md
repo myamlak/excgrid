@@ -1,19 +1,19 @@
 # excgrid
 
-The excgrid library provides molecular block grids (Murray-Handy-Laming radial,
-Lebedev-Laikov angular and Becke/SSF partition) with the geometric derivatives
-of their points and weights; per-point LDA, GGA, hybrid and meta-GGA XC kernels
-(energy density, first derivatives, a second-derivative tier for every
-functional, and a third-derivative tier for every functional except the
-kinetic-energy meta-GGA entries, generated from the committed `xc_defs/*.ey`
-sources); interval-arithmetic remainder bounds for closed-shell LDA and
-PBE-family functionals; and Grimme D3 and D4 dispersion with analytic
-gradients.  The README is the usage guide, the component table and schema name
-what a kernel reads, and the public API contract is `docs/kernel-api.md`.
+Integration grids, exchange-correlation functionals and dispersion corrections for density functional theory.
+The [repository](https://github.com/myamlak/excgrid) has the introduction and the guides; these pages describe every class and
+function.
+
+- Grids: excgrid::BlockGrid, excgrid::GridParams, excgrid::CreateGridDerivativeProvider
+- Functionals: excgrid::ResolveFunctional, excgrid::EvaluateClosedShellArrays, excgrid::EvaluateOpenShellArrays
+- Functionals as templates: excgrid::vector::EvaluateClosedShell
+- Dispersion: excgrid::D3Evaluate, excgrid::D4Evaluate
+- Guaranteed bounds: excgrid::XcPointEvaluationBounds, excgrid::XcRemainderLowerBound
+- CUDA: excgrid::cuda::EvaluateClosedShellArrays, excgrid::cuda::ApplyPartition
 
 ## References
 
-The formulas and data the kernels implement:
+The formulas and data:
 
 - Slater exchange: J. C. Slater, *A simplification of the Hartree-Fock
   method*, Phys. Rev. 81 (1951) 385.
@@ -86,3 +86,8 @@ The formulas and data the kernels implement:
   and accurate ab initio parametrization of density functional dispersion
   correction (DFT-D) for the 94 elements H-Pu*, J. Chem. Phys. 132 (2010)
   154104.
+- Radii of the partition: O. Treutler, R. Ahlrichs, *Efficient molecular numerical integration schemes*, J. Chem. Phys. 102
+  (1995) 346.
+- D3(BJ) damping: S. Grimme, S. Ehrlich, L. Goerigk, J. Comput. Chem. 32 (2011) 1456.
+- D4 dispersion: E. Caldeweyher et al., *A generally applicable atomic-charge dependent London dispersion correction*,
+  J. Chem. Phys. 150 (2019) 154122.

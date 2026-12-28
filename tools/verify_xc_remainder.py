@@ -30,7 +30,7 @@ Run from the tree root:
     python tools/verify_xc_remainder.py --rows v1,water,diffuse
 
 The default enclosure is the path-conditioned `Taylor1` route
-(`excgrid-interval-tier-2`); `--method 0` selects the legacy centred bivariate
+(`excgrid-interval-tier-3`); `--method 0` selects the legacy centred bivariate
 route as a comparison baseline, and `--segments/--max-segments` select the
 path-jet partition.  `--diffuse-legacy` also runs the legacy route on each
 diffuse fixture and classifies its refused points by density geometry.

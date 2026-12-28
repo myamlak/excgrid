@@ -1,6 +1,8 @@
 // The D4 dispersion parameter surface: Caldeweyher et al., J. Chem. Phys. 150
 // (2019) 154122, and its Supplementary Material.
 
+#include "excgrid/d4.hpp"
+
 #include "d3_tables.inc"
 #include "d4_cn_tables.inc"
 #include "d4_conventions.hpp"
@@ -10,10 +12,10 @@
 #include "d4_reference_counts.inc"
 #include "d4_reference_variants.inc"
 #include "d4_tables.inc"
-#include "excgrid/d4.hpp"
-#include "excgrid/internal/dispersion_counts.hpp"
 #include "excgrid/internal/d4_hessian_terms.hpp"
 #include "excgrid/internal/d4_scale.hpp"
+#include "excgrid/internal/dispersion_counts.hpp"
+#include "geometry_validation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -273,8 +275,8 @@ double ChargeWidth(double radiusA, double radiusB) {
 // The charge model's coordination number: equation 6 without the
 // electronegativity-difference factor.
 double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
-    const double radiusA = d4tables::kCnElementTable[geometry.atoms[a].atomicNumber - 1]
-                               .covalentRadiusD3;
+    const double radiusA =
+        d4tables::kCnElementTable[geometry.atoms[a].atomicNumber - 1].covalentRadiusD3;
     double total = 0.0;
 
     for (std::size_t b = 0; b < geometry.atoms.size(); ++b)
@@ -284,8 +286,8 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
             continue;
         }
 
-        const double radiusB = d4tables::kCnElementTable[geometry.atoms[b].atomicNumber - 1]
-                                   .covalentRadiusD3;
+        const double radiusB =
+            d4tables::kCnElementTable[geometry.atoms[b].atomicNumber - 1].covalentRadiusD3;
         const double dx = geometry.atoms[a].position[0] - geometry.atoms[b].position[0];
         const double dy = geometry.atoms[a].position[1] - geometry.atoms[b].position[1];
         const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
@@ -311,16 +313,13 @@ double ChargeCoordinationNumber(const Geometry& geometry, std::size_t a) {
 constexpr double kChargeCnMax = 8.0;
 
 double ChargeCoordinationCut(double coordination) {
-    return d4internal::kLegacyCap
-               ? coordination
-               : std::log1p(std::exp(kChargeCnMax))
-                     - std::log1p(std::exp(kChargeCnMax - coordination));
+    return d4internal::kLegacyCap ? coordination
+                                  : std::log1p(std::exp(kChargeCnMax)) -
+                                        std::log1p(std::exp(kChargeCnMax - coordination));
 }
 
 double ChargeCoordinationCutSlope(double coordination) {
-    return d4internal::kLegacyCap
-               ? 1.0
-               : 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
+    return d4internal::kLegacyCap ? 1.0 : 1.0 / (1.0 + std::exp(coordination - kChargeCnMax));
 }
 
 double ChargeCoordinationCutCurvature(double coordination) {
@@ -344,7 +343,9 @@ struct EeqState {
 
 // The Cholesky factor of a symmetric matrix (row-major, the lower triangle is
 // read); false when a pivot is not positive, which is the fallback trigger.
-bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lower, std::size_t n,
+bool CholeskyFactor(const std::vector<double>& matrix,
+                    std::vector<double>& lower,
+                    std::size_t n,
                     internal::DispersionOperationCounts* operations = nullptr) {
     if (operations != nullptr)
     {
@@ -383,7 +384,9 @@ bool CholeskyFactor(const std::vector<double>& matrix, std::vector<double>& lowe
 }
 
 // Solves L L^T x = b in place.
-void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std::size_t n,
+void CholeskySolve(const std::vector<double>& lower,
+                   std::vector<double>& b,
+                   std::size_t n,
                    internal::DispersionOperationCounts* operations = nullptr) {
     if (operations != nullptr)
     {
@@ -419,8 +422,9 @@ void CholeskySolve(const std::vector<double>& lower, std::vector<double>& b, std
 // The EEQ system of equation 5: one factorisation of the symmetric positive
 // definite kernel, the constraint block eliminated against two solves.  The
 // factor and y are kept for the derivative chain.
-Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
-                         internal::DispersionOperationCounts* operations = nullptr) {
+Result<EeqState> SolveEeq(const Geometry& geometry,
+                          double totalCharge,
+                          internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
     EeqState state;
     state.size = n;
@@ -448,8 +452,8 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
             {
                 // The zero-separation limit: erf(gamma r)/r -> 2 gamma / sqrt(pi).
                 const double width = ChargeWidth(elementA.radius, elementA.radius);
-                state.kernel[a * n + a] = elementA.hardness
-                                          + 2.0 * width / std::sqrt(std::numbers::pi);
+                state.kernel[a * n + a] =
+                    elementA.hardness + 2.0 * width / std::sqrt(std::numbers::pi);
                 continue;
             }
 
@@ -458,17 +462,14 @@ Result<EeqState> SolveEeq(const Geometry& geometry, double totalCharge,
             const double dz = geometry.atoms[a].position[2] - geometry.atoms[b].position[2];
             const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
 
-            state.kernel[a * n + b] = r > 0.0
-                                          ? std::erf(ChargeWidth(elementA.radius, elementB.radius)
-                                                     * r)
-                                                / r
-                                          : 0.0;
+            state.kernel[a * n + b] =
+                r > 0.0 ? std::erf(ChargeWidth(elementA.radius, elementB.radius) * r) / r : 0.0;
         }
 
         state.coordination[a] = ChargeCoordinationNumber(geometry, a);
         state.rhs[a] =
-            -(elementA.electronegativity
-              - elementA.coordinationScale * std::sqrt(ChargeCoordinationCut(state.coordination[a])));
+            -(elementA.electronegativity -
+              elementA.coordinationScale * std::sqrt(ChargeCoordinationCut(state.coordination[a])));
     }
 
     state.ones.assign(n, 1.0);
@@ -579,7 +580,7 @@ std::span<const d4tables::ElementReference> ElementReferences(int atomicNumber) 
 
 // The Gaussian counts of every reference state: the release rule, or the
 // pre-0.26.0 binning a measurement build selects.
-constexpr const std::array<int, 261> &GaussianCounts() {
+constexpr const std::array<int, 261>& GaussianCounts() {
     return d4internal::kLegacyCounts ? d4tables::kLegacyReferenceGaussianCount
                                      : d4tables::kReferenceGaussianCount;
 }
@@ -595,7 +596,8 @@ struct ReferenceWeighting {
 };
 
 Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
-    double coordinationNumber, std::span<const double> referenceCoordinationNumbers,
+    double coordinationNumber,
+    std::span<const double> referenceCoordinationNumbers,
     std::span<const int> gaussianCounts) {
     const std::size_t count = referenceCoordinationNumbers.size();
 
@@ -644,14 +646,13 @@ Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
             const double shifted = std::exp(-(exponent - minimum));
             result.weights[k] += shifted;
             // d/dCN exp(-beta j (CN - CN_k)^2) = -2 beta j (CN - CN_k) exp(...).
-            result.derivatives[k] +=
-                -2.0 * kReferenceWeightingBeta * order * difference * shifted;
+            result.derivatives[k] += -2.0 * kReferenceWeightingBeta * order * difference * shifted;
             // d^2/dCN^2 = (4 beta^2 j^2 (CN - CN_k)^2 - 2 beta j) exp(...).
             result.secondDerivatives[k] +=
-                (4.0 * kReferenceWeightingBeta * kReferenceWeightingBeta * order * order
-                     * difference * difference
-                 - 2.0 * kReferenceWeightingBeta * order)
-                * shifted;
+                (4.0 * kReferenceWeightingBeta * kReferenceWeightingBeta * order * order *
+                     difference * difference -
+                 2.0 * kReferenceWeightingBeta * order) *
+                shifted;
         }
 
         total += result.weights[k];
@@ -669,12 +670,11 @@ Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
         // W_k = w_k / S, so dW_k = (w'_k - W_k S') / S, and
         // d^2W_k = (w''_k - 2 W'_k S' - W_k S'') / S.
         const double normalized = result.weights[k] / total;
-        const double derivative =
-            (result.derivatives[k] - normalized * totalDerivative) / total;
+        const double derivative = (result.derivatives[k] - normalized * totalDerivative) / total;
         result.secondDerivatives[k] =
-            (result.secondDerivatives[k] - 2.0 * derivative * totalDerivative
-             - normalized * totalSecondDerivative)
-            / total;
+            (result.secondDerivatives[k] - 2.0 * derivative * totalDerivative -
+             normalized * totalSecondDerivative) /
+            total;
         result.derivatives[k] = derivative;
         result.weights[k] = normalized;
     }
@@ -684,7 +684,8 @@ Result<ReferenceWeighting> ReferenceWeightsWithDerivatives(
 
 // The charge-scaling derivative with respect to the atomic charge at fixed
 // reference charge: zeta'(q) = zeta * (-beta exp(u)) * steepness * z_ref / z^2.
-Result<double> ChargeScalingDerivative(int atomicNumber, double effectiveCharge,
+Result<double> ChargeScalingDerivative(int atomicNumber,
+                                       double effectiveCharge,
                                        double referenceEffectiveCharge) {
     if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
@@ -702,14 +703,15 @@ Result<double> ChargeScalingDerivative(int atomicNumber, double effectiveCharge,
     const double u = steepness * (1.0 - ratio);
     const double scaling = std::exp(kChargeScalingBeta * (1.0 - std::exp(u)));
 
-    return scaling * (-kChargeScalingBeta * std::exp(u)) * steepness
-            * referenceEffectiveCharge / (effectiveCharge * effectiveCharge);
+    return scaling * (-kChargeScalingBeta * std::exp(u)) * steepness * referenceEffectiveCharge /
+           (effectiveCharge * effectiveCharge);
 }
 
 // The charge-scaling second derivative with respect to the atomic charge:
 // zeta'' = zeta (g^2 + g'), with g = zeta'/zeta and
 // g' = -beta steepness z_ref exp(u) [steepness z_ref / z^4 - 2 / z^3].
-Result<double> ChargeScalingSecondDerivative(int atomicNumber, double effectiveCharge,
+Result<double> ChargeScalingSecondDerivative(int atomicNumber,
+                                             double effectiveCharge,
                                              double referenceEffectiveCharge) {
     if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
@@ -728,12 +730,12 @@ Result<double> ChargeScalingSecondDerivative(int atomicNumber, double effectiveC
     const double exponential = std::exp(u);
     const double scaling = std::exp(kChargeScalingBeta * (1.0 - exponential));
     const double square = effectiveCharge * effectiveCharge;
-    const double g = -kChargeScalingBeta * exponential * steepness * referenceEffectiveCharge
-                     / square;
-    const double gDerivative =
-        -kChargeScalingBeta * steepness * referenceEffectiveCharge * exponential
-        * (steepness * referenceEffectiveCharge / (square * square)
-           - 2.0 / (square * effectiveCharge));
+    const double g =
+        -kChargeScalingBeta * exponential * steepness * referenceEffectiveCharge / square;
+    const double gDerivative = -kChargeScalingBeta * steepness * referenceEffectiveCharge *
+                               exponential *
+                               (steepness * referenceEffectiveCharge / (square * square) -
+                                2.0 / (square * effectiveCharge));
 
     return scaling * (g * g + gDerivative);
 }
@@ -752,7 +754,8 @@ struct AtomPolarizabilityState {
     std::vector<double> d2AlphaDq2; ///< d^2 alpha / d q^2, one per frequency.
 };
 
-Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, std::size_t a,
+Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry,
+                                                     std::size_t a,
                                                      double coordinationNumber,
                                                      double partialCharge,
                                                      std::span<const int> counts,
@@ -761,8 +764,7 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
     const int atomicNumber = geometry.atoms[a].atomicNumber;
     const std::size_t index = static_cast<std::size_t>(atomicNumber - 1);
     const std::size_t base = static_cast<std::size_t>(d4tables::kReferenceOffset[index]);
-    const std::span<const d4tables::ElementReference> references =
-        ElementReferences(atomicNumber);
+    const std::span<const d4tables::ElementReference> references = ElementReferences(atomicNumber);
 
     std::vector<double> referenceCn(references.size(), 0.0);
     std::vector<int> referenceCounts(references.size(), 0);
@@ -775,8 +777,8 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
         referenceCounts[k] = counts[base + k];
     }
 
-    auto weighting = ReferenceWeightsWithDerivatives(coordinationNumber, referenceCn,
-                                                     referenceCounts);
+    auto weighting =
+        ReferenceWeightsWithDerivatives(coordinationNumber, referenceCn, referenceCounts);
 
     if (!weighting.has_value())
     {
@@ -814,18 +816,16 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
     {
         const double weight = weighting->weights[k];
         const double weightDerivative = weighting->derivatives[k];
-        const double weightSecondDerivative = withSecondDerivatives
-                                                  ? weighting->secondDerivatives[k]
-                                                  : 0.0;
+        const double weightSecondDerivative =
+            withSecondDerivatives ? weighting->secondDerivatives[k] : 0.0;
 
         if (weight == 0.0 && weightDerivative == 0.0 && weightSecondDerivative == 0.0)
         {
             continue;
         }
 
-        const double referenceChargeValue = d4internal::kLegacyPrecision
-                                                ? d4tables::kLegacyCharge[base + k]
-                                                : references[k].charge;
+        const double referenceChargeValue =
+            d4internal::kLegacyPrecision ? d4tables::kLegacyCharge[base + k] : references[k].charge;
         const auto referenceCharge = D4EffectiveNuclearCharge(atomicNumber, referenceChargeValue);
 
         if (!referenceCharge.has_value())
@@ -844,8 +844,8 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
 
         if (withDerivatives)
         {
-            auto derivative = ChargeScalingDerivative(atomicNumber, *effectiveCharge,
-                                                      *referenceCharge);
+            auto derivative =
+                ChargeScalingDerivative(atomicNumber, *effectiveCharge, *referenceCharge);
 
             if (!derivative.has_value())
             {
@@ -859,8 +859,8 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
 
         if (withSecondDerivatives)
         {
-            auto derivative = ChargeScalingSecondDerivative(atomicNumber, *effectiveCharge,
-                                                            *referenceCharge);
+            auto derivative =
+                ChargeScalingSecondDerivative(atomicNumber, *effectiveCharge, *referenceCharge);
 
             if (!derivative.has_value())
             {
@@ -873,20 +873,17 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
         // The reference carries its whole molecule's polarizability; take back the
         // x-element atoms' share, each in its own reference system.
         double neighbours = 0.0;
-        const int xElement = d4internal::kChemicalXElement
-                                 ? d4tables::kChemicalXElement[base + k]
-                                 : references[k].xElement;
+        const int xElement = d4internal::kChemicalXElement ? d4tables::kChemicalXElement[base + k]
+                                                           : references[k].xElement;
 
-        if (xElement != 0 && references[k].xCount != 0.0
-            && references[k].xScale != 0.0)
+        if (xElement != 0 && references[k].xCount != 0.0 && references[k].xScale != 0.0)
         {
-            const double xReferenceChargeValue =
-                d4internal::kLegacyReferenceCharge ? d4tables::kLegacyReferenceCharge[base + k]
-                                                   : references[k].xReferenceCharge;
-            const auto neighbourCharge =
-                D4EffectiveNuclearCharge(xElement, references[k].xCharge);
-            const auto neighbourReferenceCharge = D4EffectiveNuclearCharge(
-                xElement, xReferenceChargeValue);
+            const double xReferenceChargeValue = d4internal::kLegacyReferenceCharge
+                                                     ? d4tables::kLegacyReferenceCharge[base + k]
+                                                     : references[k].xReferenceCharge;
+            const auto neighbourCharge = D4EffectiveNuclearCharge(xElement, references[k].xCharge);
+            const auto neighbourReferenceCharge =
+                D4EffectiveNuclearCharge(xElement, xReferenceChargeValue);
 
             if (!neighbourCharge.has_value())
             {
@@ -898,8 +895,8 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
                 return std::unexpected(neighbourReferenceCharge.error());
             }
 
-            auto neighbourScaling = D4ChargeScaling(xElement, *neighbourCharge,
-                                                    *neighbourReferenceCharge);
+            auto neighbourScaling =
+                D4ChargeScaling(xElement, *neighbourCharge, *neighbourReferenceCharge);
 
             if (!neighbourScaling.has_value())
             {
@@ -916,10 +913,9 @@ Result<AtomPolarizabilityState> AtomPolarizabilities(const Geometry& geometry, s
             // proportional to the clipped value, so it is zero on the
             // clipped side exactly as the reference's own derivative is.  A
             // measurement build can drop the clip to isolate it.
-            const double reduced = (references[k].alpha[j] - neighbours * references[k].xAlpha[j])
-                                   * references[k].scale;
-            const double atomAlpha =
-                d4internal::kLegacyZeroClip ? reduced : std::max(reduced, 0.0);
+            const double reduced = (references[k].alpha[j] - neighbours * references[k].xAlpha[j]) *
+                                   references[k].scale;
+            const double atomAlpha = d4internal::kLegacyZeroClip ? reduced : std::max(reduced, 0.0);
             result.alpha[j] += atomAlpha * (*scaling) * weight;
 
             if (withDerivatives)
@@ -974,10 +970,14 @@ struct TwoBodyEvaluation {
 // The two-body dispersion energy: equations 18 to 21 over the unordered pairs, once each.
 // The pair list is the energy's own: a consumer of the coefficients and the energy
 // cannot disagree about which pairs the energy sums.
-Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Parameters& parameters,
-                                          std::span<const int> counts, double totalCharge,
-                                          bool withDerivatives, bool withSecondDerivatives,
-                                        internal::DispersionOperationCounts* operations = nullptr) {
+Result<TwoBodyEvaluation> EvaluateTwoBody(
+    const Geometry& geometry,
+    const D4Parameters& parameters,
+    std::span<const int> counts,
+    double totalCharge,
+    bool withDerivatives,
+    bool withSecondDerivatives,
+    internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
 
     for (const Atom& atom : geometry.atoms)
@@ -1047,8 +1047,12 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
     for (std::size_t a = 0; a < n; ++a)
     {
-        auto atomAlpha = AtomPolarizabilities(geometry, a, result.coordinationNumbers[a],
-                                              result.charges[a], counts, withDerivatives,
+        auto atomAlpha = AtomPolarizabilities(geometry,
+                                              a,
+                                              result.coordinationNumbers[a],
+                                              result.charges[a],
+                                              counts,
+                                              withDerivatives,
                                               withSecondDerivatives);
 
         if (!atomAlpha.has_value())
@@ -1060,8 +1064,13 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
         // The three-body term's own coefficients: the same weighting with the
         // partial charge held at zero, as the reference program evaluates it.
-        auto zeroAlpha = AtomPolarizabilities(geometry, a, result.coordinationNumbers[a], 0.0,
-                                              counts, withDerivatives, withSecondDerivatives);
+        auto zeroAlpha = AtomPolarizabilities(geometry,
+                                              a,
+                                              result.coordinationNumbers[a],
+                                              0.0,
+                                              counts,
+                                              withDerivatives,
+                                              withSecondDerivatives);
 
         if (!zeroAlpha.has_value())
         {
@@ -1161,8 +1170,7 @@ Result<TwoBodyEvaluation> EvaluateTwoBody(const Geometry& geometry, const D4Para
 
             result.pairs.push_back(D4TwoBodyPair{a, b, *c6, c8, damped});
 
-            energy += parameters.s6 * (*c6) / (r6 + damped6)
-                      + parameters.s8 * c8 / (r8 + damped8);
+            energy += parameters.s6 * (*c6) / (r6 + damped6) + parameters.s8 * c8 / (r8 + damped8);
 
             if (operations != nullptr)
             {
@@ -1198,9 +1206,17 @@ struct TripleContribution {
 };
 
 // One triple's term, or false when the cutoff or a missing pair excludes it.
-bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc, double c6ca,
-                   double radiusAb, double radiusBc, double radiusCa,
-                   const D4Parameters& parameters, double cutoffBohr,
+bool ComputeTriple(double rab,
+                   double rbc,
+                   double rca,
+                   double c6ab,
+                   double c6bc,
+                   double c6ca,
+                   double radiusAb,
+                   double radiusBc,
+                   double radiusCa,
+                   const D4Parameters& parameters,
+                   double cutoffBohr,
                    TripleContribution& out) {
     if (!(rab < cutoffBohr) || !(rbc < cutoffBohr) || !(rca < cutoffBohr))
     {
@@ -1223,10 +1239,10 @@ bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc,
 
     // (3 cos a cos b cos c + 1) / (rab rbc rca)^3, written in the three
     // squared distances.
-    const double geometric =
-        0.375 * (squaredAB + squaredBC - squaredCA) * (squaredAB - squaredBC + squaredCA)
-            * (-squaredAB + squaredBC + squaredCA) / product5
-        + 1.0 / product3;
+    const double geometric = 0.375 * (squaredAB + squaredBC - squaredCA) *
+                                 (squaredAB - squaredBC + squaredCA) *
+                                 (-squaredAB + squaredBC + squaredCA) / product5 +
+                             1.0 / product3;
 
     const double c9 = std::sqrt(c6ab * c6bc * c6ca);
     const double radii = radiusAb * radiusBc * radiusCa;
@@ -1251,7 +1267,8 @@ bool ComputeTriple(double rab, double rbc, double rca, double c6ab, double c6bc,
 // geometric factor written in squared distances so no angle is computed. The
 // pair coefficients are the two-body pass's own, so the three-body term rides
 // the same coordination-number and charge chain.
-double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
+double ThreeBodyEnergy(const Geometry& geometry,
+                       const D4Parameters& parameters,
                        const std::vector<D4TwoBodyPair>& pairs,
                        const std::vector<double>& threeBodyC6,
                        internal::DispersionOperationCounts* operations = nullptr,
@@ -1308,11 +1325,18 @@ double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
 
                 TripleContribution term;
 
-                if (ComputeTriple(distance[a * n + b], distance[b * n + c],
-                                  distance[c * n + a], c6[a * n + b], c6[b * n + c],
-                                  c6[c * n + a], dampingRadius[a * n + b],
-                                  dampingRadius[b * n + c], dampingRadius[c * n + a],
-                                  parameters, cutoffBohr, term))
+                if (ComputeTriple(distance[a * n + b],
+                                  distance[b * n + c],
+                                  distance[c * n + a],
+                                  c6[a * n + b],
+                                  c6[b * n + c],
+                                  c6[c * n + a],
+                                  dampingRadius[a * n + b],
+                                  dampingRadius[b * n + c],
+                                  dampingRadius[c * n + a],
+                                  parameters,
+                                  cutoffBohr,
+                                  term))
                 {
                     energy += term.energy;
 
@@ -1322,9 +1346,7 @@ double ThreeBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
                         operations->d4AtmTripletAccumulations += 1;
                     }
                 } else if (operations != nullptr)
-                {
-                    operations->tripleCutoffRejects += 1;
-                }
+                { operations->tripleCutoffRejects += 1; }
             }
         }
     }
@@ -1370,12 +1392,11 @@ TripleDistanceDerivatives TripleDerivatives(const TripleContribution& term,
         // Written from t, not from 1/f: f can be far below unity and 1/f^2 would
         // overflow a derivative that is itself small.
         const double dampingDenominator = 1.0 + 6.0 * term.dampingExponent;
-        const double dampingDerivative =
-            6.0 * term.dampingExponent * (parameters.alp / 3.0)
-            / (distance * dampingDenominator * dampingDenominator);
+        const double dampingDerivative = 6.0 * term.dampingExponent * (parameters.alp / 3.0) /
+                                         (distance * dampingDenominator * dampingDenominator);
 
-        return parameters.s9 * term.c9
-               * (term.damping * dGeometricDDistance + term.geometric * dampingDerivative);
+        return parameters.s9 * term.c9 *
+               (term.damping * dGeometricDDistance + term.geometric * dampingDerivative);
     };
 
     TripleDistanceDerivatives derivatives;
@@ -1410,9 +1431,8 @@ double WeightCoordinationDerivative(int elementA, int elementB, double distance)
     const double argument = -kCnSteepness * (distance / radii - 1.0);
 
     return ElectronegativityFactor(first.paulingElectronegativity,
-                                   second.paulingElectronegativity)
-           * (-kCnSteepness / radii) / std::sqrt(std::numbers::pi)
-           * std::exp(-argument * argument);
+                                   second.paulingElectronegativity) *
+           (-kCnSteepness / radii) / std::sqrt(std::numbers::pi) * std::exp(-argument * argument);
 }
 
 // d n_a / d r_ab of the EEQ counting function (without the factor).
@@ -1422,8 +1442,7 @@ double ChargeCoordinationDerivative(int elementA, int elementB, double distance)
     const double radii = first.covalentRadiusD3 + second.covalentRadiusD3;
     const double argument = -kCnSteepness * (distance / radii - 1.0);
 
-    return (-kCnSteepness / radii) / std::sqrt(std::numbers::pi)
-           * std::exp(-argument * argument);
+    return (-kCnSteepness / radii) / std::sqrt(std::numbers::pi) * std::exp(-argument * argument);
 }
 
 // d A_ab / d r_ab of the charge kernel's off-diagonal element.
@@ -1432,10 +1451,9 @@ double KernelDistanceDerivative(int elementA, int elementB, double distance) {
     const d4tables::EeqElement& second = d4tables::kEeqElementTable[elementB - 1];
     const double gamma = ChargeWidth(first.radius, second.radius);
 
-    return (2.0 * gamma / std::sqrt(std::numbers::pi)) * std::exp(-gamma * gamma * distance
-                                                                  * distance)
-               / distance
-           - std::erf(gamma * distance) / (distance * distance);
+    return (2.0 * gamma / std::sqrt(std::numbers::pi)) *
+               std::exp(-gamma * gamma * distance * distance) / distance -
+           std::erf(gamma * distance) / (distance * distance);
 }
 
 // d^2 CN_a / d r_ab^2 of the weight counting function (the electronegativity
@@ -1448,9 +1466,9 @@ double WeightCoordinationSecondDerivative(int elementA, int elementB, double dis
     const double argument = -kCnSteepness * (distance / radii - 1.0);
 
     return ElectronegativityFactor(first.paulingElectronegativity,
-                                   second.paulingElectronegativity)
-           * (-2.0 * kCnSteepness * kCnSteepness * argument)
-           / (radii * radii * std::sqrt(std::numbers::pi)) * std::exp(-argument * argument);
+                                   second.paulingElectronegativity) *
+           (-2.0 * kCnSteepness * kCnSteepness * argument) /
+           (radii * radii * std::sqrt(std::numbers::pi)) * std::exp(-argument * argument);
 }
 
 // d^2 n_a / d r_ab^2 of the EEQ counting function (without the factor).
@@ -1460,8 +1478,8 @@ double ChargeCoordinationSecondDerivative(int elementA, int elementB, double dis
     const double radii = first.covalentRadiusD3 + second.covalentRadiusD3;
     const double argument = -kCnSteepness * (distance / radii - 1.0);
 
-    return (-2.0 * kCnSteepness * kCnSteepness * argument)
-           / (radii * radii * std::sqrt(std::numbers::pi)) * std::exp(-argument * argument);
+    return (-2.0 * kCnSteepness * kCnSteepness * argument) /
+           (radii * radii * std::sqrt(std::numbers::pi)) * std::exp(-argument * argument);
 }
 
 // d^2 A_ab / d r_ab^2 of the charge kernel's off-diagonal element:
@@ -1474,9 +1492,9 @@ double KernelDistanceSecondDerivative(int elementA, int elementB, double distanc
     const double exponential = std::exp(-gamma * gamma * distance * distance);
     const double root = std::sqrt(std::numbers::pi);
 
-    return -(4.0 * gamma * gamma * gamma / root) * exponential
-           - (4.0 * gamma / (root * distance * distance)) * exponential
-           + 2.0 * std::erf(gamma * distance) / (distance * distance * distance);
+    return -(4.0 * gamma * gamma * gamma / root) * exponential -
+           (4.0 * gamma / (root * distance * distance)) * exponential +
+           2.0 * std::erf(gamma * distance) / (distance * distance * distance);
 }
 
 // One triple's energy second derivatives with respect to its three pair
@@ -1492,8 +1510,8 @@ struct TripleDistanceSecondDerivatives {
 TripleDistanceSecondDerivatives TripleSecondDerivatives(const TripleContribution& term,
                                                         const D4Parameters& parameters) {
     const double distance[3] = {term.rab, term.rbc, term.rca};
-    const double squared[3] = {distance[0] * distance[0], distance[1] * distance[1],
-                               distance[2] * distance[2]};
+    const double squared[3] = {
+        distance[0] * distance[0], distance[1] * distance[1], distance[2] * distance[2]};
     const double product = distance[0] * distance[1] * distance[2];
     const double side[3] = {squared[0] + squared[1] - squared[2],
                             squared[0] - squared[1] + squared[2],
@@ -1518,39 +1536,34 @@ TripleDistanceSecondDerivatives TripleSecondDerivatives(const TripleContribution
     for (int i = 0; i < 3; ++i)
     {
         const double numeratorFirst = 2.0 * distance[i] * gradient[i];
-        geometricFirst[i] = 0.375
-                                * (numeratorFirst * power5
-                                   - 5.0 * numerator * power5 / distance[i])
-                            - 3.0 * power3 / distance[i];
+        geometricFirst[i] =
+            0.375 * (numeratorFirst * power5 - 5.0 * numerator * power5 / distance[i]) -
+            3.0 * power3 / distance[i];
     }
 
     for (int i = 0; i < 3; ++i)
     {
         for (int j = 0; j < 3; ++j)
         {
-            const double numeratorSecond =
-                2.0 * (i == j ? gradient[i] : 0.0)
-                + 4.0 * distance[i] * distance[j] * curvature[i][j];
-            const double power5Second = 25.0 * power5 / (distance[i] * distance[j])
-                                        + (i == j ? 5.0 * power5 / (distance[i] * distance[i])
-                                                  : 0.0);
-            const double power3Second = 9.0 * power3 / (distance[i] * distance[j])
-                                        + (i == j ? 3.0 * power3 / (distance[i] * distance[i])
-                                                  : 0.0);
+            const double numeratorSecond = 2.0 * (i == j ? gradient[i] : 0.0) +
+                                           4.0 * distance[i] * distance[j] * curvature[i][j];
+            const double power5Second = 25.0 * power5 / (distance[i] * distance[j]) +
+                                        (i == j ? 5.0 * power5 / (distance[i] * distance[i]) : 0.0);
+            const double power3Second = 9.0 * power3 / (distance[i] * distance[j]) +
+                                        (i == j ? 3.0 * power3 / (distance[i] * distance[i]) : 0.0);
 
             geometricSecond[i][j] =
-                0.375
-                    * (numeratorSecond * power5
-                       - 5.0 * power5 * (2.0 * distance[i] * gradient[i]) / distance[j]
-                       - 5.0 * power5 * (2.0 * distance[j] * gradient[j]) / distance[i]
-                       + numerator * power5Second)
-                + power3Second;
+                0.375 * (numeratorSecond * power5 -
+                         5.0 * power5 * (2.0 * distance[i] * gradient[i]) / distance[j] -
+                         5.0 * power5 * (2.0 * distance[j] * gradient[j]) / distance[i] +
+                         numerator * power5Second) +
+                power3Second;
         }
     }
 
     const double exponent = parameters.alp / 3.0;
-    const double dampingScalar = 6.0 * exponent * term.dampingExponent * term.damping
-                                 * term.damping;
+    const double dampingScalar =
+        6.0 * exponent * term.dampingExponent * term.damping * term.damping;
     double dampingFirst[3] = {};
     double dampingSecond[3][3] = {};
 
@@ -1564,8 +1577,8 @@ TripleDistanceSecondDerivatives TripleSecondDerivatives(const TripleContribution
         for (int j = 0; j < 3; ++j)
         {
             dampingSecond[i][j] =
-                dampingScalar * (12.0 * exponent * term.dampingExponent * term.damping - exponent)
-                / (distance[i] * distance[j]);
+                dampingScalar * (12.0 * exponent * term.dampingExponent * term.damping - exponent) /
+                (distance[i] * distance[j]);
 
             if (i == j)
             {
@@ -1582,11 +1595,9 @@ TripleDistanceSecondDerivatives TripleSecondDerivatives(const TripleContribution
         for (int j = 0; j < 3; ++j)
         {
             result.value[i][j] =
-                scale
-                * (dampingSecond[i][j] * term.geometric
-                   + dampingFirst[i] * geometricFirst[j]
-                   + dampingFirst[j] * geometricFirst[i]
-                   + term.damping * geometricSecond[i][j]);
+                scale *
+                (dampingSecond[i][j] * term.geometric + dampingFirst[i] * geometricFirst[j] +
+                 dampingFirst[j] * geometricFirst[i] + term.damping * geometricSecond[i][j]);
         }
     }
 
@@ -1614,20 +1625,20 @@ struct PairVariableDerivatives {
 };
 
 PairVariableDerivatives PairC6Derivatives(
-    const TwoBodyEvaluation& evaluation, const D4TwoBodyPair& pair,
-    const std::array<double, kD4FrequencyPointCount>& trapezium, bool withSecondDerivatives,
+    const TwoBodyEvaluation& evaluation,
+    const D4TwoBodyPair& pair,
+    const std::array<double, kD4FrequencyPointCount>& trapezium,
+    bool withSecondDerivatives,
     bool zeroCharge = false) {
     PairVariableDerivatives result;
     const auto& alpha = zeroCharge ? evaluation.zeroChargeAlpha : evaluation.alpha;
-    const auto& dAlphaDcn =
-        zeroCharge ? evaluation.zeroChargeDAlphaDcn : evaluation.dAlphaDcn;
+    const auto& dAlphaDcn = zeroCharge ? evaluation.zeroChargeDAlphaDcn : evaluation.dAlphaDcn;
     const auto& dAlphaDq = zeroCharge ? evaluation.zeroChargeDAlphaDq : evaluation.dAlphaDq;
     const auto& d2AlphaDcn2 =
         zeroCharge ? evaluation.zeroChargeD2AlphaDcn2 : evaluation.d2AlphaDcn2;
     const auto& d2AlphaDcnDq =
         zeroCharge ? evaluation.zeroChargeD2AlphaDcnDq : evaluation.d2AlphaDcnDq;
-    const auto& d2AlphaDq2 =
-        zeroCharge ? evaluation.zeroChargeD2AlphaDq2 : evaluation.d2AlphaDq2;
+    const auto& d2AlphaDq2 = zeroCharge ? evaluation.zeroChargeD2AlphaDq2 : evaluation.d2AlphaDq2;
 
     for (std::size_t j = 0; j < d4tables::kFrequencies; ++j)
     {
@@ -1699,7 +1710,8 @@ struct D4Core {
 
 constexpr std::size_t kNoPair = std::numeric_limits<std::size_t>::max();
 
-D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
+D4Core BuildD4Core(const Geometry& geometry,
+                   const D4Parameters& parameters,
                    const TwoBodyEvaluation& evaluation) {
     const std::size_t n = geometry.atoms.size();
     const std::array<double, kD4FrequencyPointCount> trapezium = TrapeziumWeights();
@@ -1752,11 +1764,9 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
         const double denominator6 = r6 + radius6;
         const double denominator8 = r8 + radius8;
 
-        const double h = parameters.s6 / denominator6
-                         + parameters.s8 * 3.0
-                               * d3tables::kR2R4[geometry.atoms[first].atomicNumber]
-                               * d3tables::kR2R4[geometry.atoms[second].atomicNumber]
-                               / denominator8;
+        const double h = parameters.s6 / denominator6 +
+                         parameters.s8 * 3.0 * d3tables::kR2R4[geometry.atoms[first].atomicNumber] *
+                             d3tables::kR2R4[geometry.atoms[second].atomicNumber] / denominator8;
         core.coefficient[first * n + second] = -h;
         core.coefficient[second * n + first] = -h;
         core.pairIndex[first * n + second] = index;
@@ -1765,26 +1775,25 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
         // dE2/dr of the pair term: 6 s6 C6 r^5 / (r^6 + f^6)^2
         //                       + 8 s8 C8 r^7 / (r^8 + f^8)^2.
         core.pairFirst[first * n + second] =
-            6.0 * parameters.s6 * pair.c6 * (r6 / r) / (denominator6 * denominator6)
-            + 8.0 * parameters.s8 * pair.c8 * (r6 * r) / (denominator8 * denominator8);
+            6.0 * parameters.s6 * pair.c6 * (r6 / r) / (denominator6 * denominator6) +
+            8.0 * parameters.s8 * pair.c8 * (r6 * r) / (denominator8 * denominator8);
 
         // d^2E2/dr^2: 6 s6 C6 (5 r^4 / d6^2 - 12 r^10 / d6^3)
         //           + 8 s8 C8 (7 r^6 / d8^2 - 16 r^14 / d8^3).
         core.pairSecond[first * n + second] =
-            6.0 * parameters.s6 * pair.c6
-                * (5.0 * r2 * r2 / (denominator6 * denominator6)
-                   - 12.0 * r6 * r2 * r2 / (denominator6 * denominator6 * denominator6))
-            + 8.0 * parameters.s8 * pair.c8
-                  * (7.0 * r6 / (denominator8 * denominator8)
-                     - 16.0 * r6 * r6 * r2 / (denominator8 * denominator8 * denominator8));
+            6.0 * parameters.s6 * pair.c6 *
+                (5.0 * r2 * r2 / (denominator6 * denominator6) -
+                 12.0 * r6 * r2 * r2 / (denominator6 * denominator6 * denominator6)) +
+            8.0 * parameters.s8 * pair.c8 *
+                (7.0 * r6 / (denominator8 * denominator8) -
+                 16.0 * r6 * r6 * r2 / (denominator8 * denominator8 * denominator8));
 
         // d^2E2/dr dC6: 6 s6 r^5 / d6^2 + 24 s8 R2R4_a R2R4_b r^7 / d8^2.
         core.pairMixed[first * n + second] =
-            6.0 * parameters.s6 * (r6 / r) / (denominator6 * denominator6)
-            + 24.0 * parameters.s8
-                  * d3tables::kR2R4[geometry.atoms[first].atomicNumber]
-                  * d3tables::kR2R4[geometry.atoms[second].atomicNumber]
-                  * (r6 * r) / (denominator8 * denominator8);
+            6.0 * parameters.s6 * (r6 / r) / (denominator6 * denominator6) +
+            24.0 * parameters.s8 * d3tables::kR2R4[geometry.atoms[first].atomicNumber] *
+                d3tables::kR2R4[geometry.atoms[second].atomicNumber] * (r6 * r) /
+                (denominator8 * denominator8);
 
         core.pairDerivatives[index] = PairC6Derivatives(evaluation, pair, trapezium, false);
     }
@@ -1806,8 +1815,11 @@ D4Core BuildD4Core(const Geometry& geometry, const D4Parameters& parameters,
 // core's stream counters observe a peak of one live record and one pass per
 // counted triple.
 template <typename Consumer>
-void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& parameters,
-                          const TwoBodyEvaluation& evaluation, D4Core& core, bool threeBody,
+void ForEachCountedTriple(const Geometry& geometry,
+                          const D4Parameters& parameters,
+                          const TwoBodyEvaluation& evaluation,
+                          D4Core& core,
+                          bool threeBody,
                           Consumer&& consumer,
                           internal::DispersionOperationCounts* operations = nullptr,
                           double cutoffBohr = kThreeBodyCutoffBohr) {
@@ -1843,11 +1855,18 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
 
                 TripleContribution term;
 
-                if (!ComputeTriple(core.distance[a * n + b], core.distance[b * n + c],
-                                   core.distance[c * n + a], c6[a * n + b], c6[b * n + c],
-                                   c6[c * n + a], dampingRadius[a * n + b],
-                                   dampingRadius[b * n + c], dampingRadius[c * n + a],
-                                   parameters, cutoffBohr, term))
+                if (!ComputeTriple(core.distance[a * n + b],
+                                   core.distance[b * n + c],
+                                   core.distance[c * n + a],
+                                   c6[a * n + b],
+                                   c6[b * n + c],
+                                   c6[c * n + a],
+                                   dampingRadius[a * n + b],
+                                   dampingRadius[b * n + c],
+                                   dampingRadius[c * n + a],
+                                   parameters,
+                                   cutoffBohr,
+                                   term))
                 {
                     if (operations != nullptr)
                     {
@@ -1886,7 +1905,9 @@ void ForEachCountedTriple(const Geometry& geometry, const D4Parameters& paramete
 
 // The triple contributions both orders share: the energy and the C6
 // coefficient adjoints, dE3/dC6_ab = E3_abc / (2 C6_ab) over the third atom.
-void AccumulateTriple(const D4Triple& triple, std::size_t n, D4Core& core,
+void AccumulateTriple(const D4Triple& triple,
+                      std::size_t n,
+                      D4Core& core,
                       double& threeBodyEnergy) {
     threeBodyEnergy += triple.term.energy;
 
@@ -1905,8 +1926,11 @@ void AccumulateTriple(const D4Triple& triple, std::size_t n, D4Core& core,
 }
 
 // One pair's gradient contribution from its radial derivative.
-void AddPairGradient(std::vector<std::array<double, 3>>& gradient, const D4Core& core,
-                     std::size_t n, std::size_t first, std::size_t second,
+void AddPairGradient(std::vector<std::array<double, 3>>& gradient,
+                     const D4Core& core,
+                     std::size_t n,
+                     std::size_t first,
+                     std::size_t second,
                      double derivative) {
     const double r = core.distance[first * n + second];
 
@@ -1932,8 +1956,9 @@ struct D4Adjoints {
     std::vector<double> projected; ///< The projected charge adjoint lambda.
 };
 
-D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& core,
-                            internal::DispersionOperationCounts* operations = nullptr) {
+D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation,
+                           const D4Core& core,
+                           internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = evaluation.eeq.size;
     D4Adjoints adjoints;
     adjoints.coordination.assign(n, 0.0);
@@ -1955,8 +1980,7 @@ D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& co
         // no charge response from the three-body term, so its charge columns
         // do not enter adjoints.charge.
         const double threeBodyValue = core.threeBodyCoefficient[pair.first * n + pair.second];
-        const PairVariableDerivatives& threeBodyDerivatives =
-            core.pairDerivativesThreeBody[index];
+        const PairVariableDerivatives& threeBodyDerivatives = core.pairDerivativesThreeBody[index];
         adjoints.coordination[pair.first] += threeBodyValue * threeBodyDerivatives.cnA;
         adjoints.coordination[pair.second] += threeBodyValue * threeBodyDerivatives.cnB;
     }
@@ -1989,8 +2013,10 @@ D4Adjoints BuildD4Adjoints(const TwoBodyEvaluation& evaluation, const D4Core& co
 // The adjoint chains' gradient contributions: the weight-CN chain and the
 // charge chain, added to the pairs' and triples' fixed-coefficient gradients.
 void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
-                        const Geometry& geometry, const TwoBodyEvaluation& evaluation,
-                        const D4Core& core, const D4Adjoints& adjoints) {
+                        const Geometry& geometry,
+                        const TwoBodyEvaluation& evaluation,
+                        const D4Core& core,
+                        const D4Adjoints& adjoints) {
     const std::size_t n = geometry.atoms.size();
 
     // The weight-CN chain: every atom's adjoint rides every pair direction.
@@ -2008,11 +2034,15 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
                 continue;
             }
 
-            AddPairGradient(gradient, core, n, a, b,
-                            adjoints.coordination[a]
-                                * WeightCoordinationDerivative(geometry.atoms[a].atomicNumber,
-                                                               geometry.atoms[b].atomicNumber,
-                                                               core.distance[a * n + b]));
+            AddPairGradient(gradient,
+                            core,
+                            n,
+                            a,
+                            b,
+                            adjoints.coordination[a] *
+                                WeightCoordinationDerivative(geometry.atoms[a].atomicNumber,
+                                                             geometry.atoms[b].atomicNumber,
+                                                             core.distance[a * n + b]));
         }
     }
 
@@ -2034,10 +2064,9 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
         }
 
         const double coordinationCut = ChargeCoordinationCut(evaluation.eeq.coordination[a]);
-        const double coefficientValue =
-            adjoints.projected[a] * element.coordinationScale
-            * ChargeCoordinationCutSlope(evaluation.eeq.coordination[a])
-            / (2.0 * std::sqrt(coordinationCut));
+        const double coefficientValue = adjoints.projected[a] * element.coordinationScale *
+                                        ChargeCoordinationCutSlope(evaluation.eeq.coordination[a]) /
+                                        (2.0 * std::sqrt(coordinationCut));
 
         for (std::size_t b = 0; b < n; ++b)
         {
@@ -2046,11 +2075,15 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
                 continue;
             }
 
-            AddPairGradient(gradient, core, n, a, b,
-                            coefficientValue
-                                * ChargeCoordinationDerivative(geometry.atoms[a].atomicNumber,
-                                                               geometry.atoms[b].atomicNumber,
-                                                               core.distance[a * n + b]));
+            AddPairGradient(gradient,
+                            core,
+                            n,
+                            a,
+                            b,
+                            coefficientValue *
+                                ChargeCoordinationDerivative(geometry.atoms[a].atomicNumber,
+                                                             geometry.atoms[b].atomicNumber,
+                                                             core.distance[a * n + b]));
         }
     }
 
@@ -2058,19 +2091,22 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = adjoints.projected[a] * evaluation.charges[b]
-                                  + adjoints.projected[b] * evaluation.charges[a];
+            const double weight = adjoints.projected[a] * evaluation.charges[b] +
+                                  adjoints.projected[b] * evaluation.charges[a];
 
             if (weight == 0.0)
             {
                 continue;
             }
 
-            AddPairGradient(gradient, core, n, a, b,
-                            -weight
-                                * KernelDistanceDerivative(geometry.atoms[a].atomicNumber,
-                                                           geometry.atoms[b].atomicNumber,
-                                                           core.distance[a * n + b]));
+            AddPairGradient(gradient,
+                            core,
+                            n,
+                            a,
+                            b,
+                            -weight * KernelDistanceDerivative(geometry.atoms[a].atomicNumber,
+                                                               geometry.atoms[b].atomicNumber,
+                                                               core.distance[a * n + b]));
         }
     }
 }
@@ -2080,12 +2116,13 @@ void AddAdjointGradient(std::vector<std::array<double, 3>>& gradient,
 // coefficients is differentiated, through the weight CN, the EEQ CN and the
 // charges, with the charge response taken by one adjoint solve on the energy
 // pass's kept factor.
-Result<D4Result> EvaluateD4Gradient(const Geometry& geometry, const D4Parameters& parameters,
-                                    std::span<const int> counts, const D4Request& request,
+Result<D4Result> EvaluateD4Gradient(const Geometry& geometry,
+                                    const D4Parameters& parameters,
+                                    std::span<const int> counts,
+                                    const D4Request& request,
                                     internal::DispersionOperationCounts* operations = nullptr) {
     auto evaluation =
-        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, false,
-                         operations);
+        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, false, operations);
 
     if (!evaluation.has_value())
     {
@@ -2106,21 +2143,31 @@ Result<D4Result> EvaluateD4Gradient(const Geometry& geometry, const D4Parameters
 
     for (const D4TwoBodyPair& pair : evaluation->pairs)
     {
-        AddPairGradient(gradient, core, n, pair.first, pair.second,
+        AddPairGradient(gradient,
+                        core,
+                        n,
+                        pair.first,
+                        pair.second,
                         core.pairFirst[pair.first * n + pair.second]);
     }
 
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                         [&](const D4Triple& triple) {
-                             AccumulateTriple(triple, n, core, threeBodyEnergy);
-                             AddPairGradient(gradient, core, n, triple.first, triple.second,
-                                             triple.firstDerivatives.rab);
-                             AddPairGradient(gradient, core, n, triple.second, triple.third,
-                                             triple.firstDerivatives.rbc);
-                             AddPairGradient(gradient, core, n, triple.third, triple.first,
-                                             triple.firstDerivatives.rca);
-                         },
-                         operations, request.threeBodyCutoffBohr);
+    ForEachCountedTriple(
+        geometry,
+        parameters,
+        *evaluation,
+        core,
+        request.threeBody,
+        [&](const D4Triple& triple) {
+            AccumulateTriple(triple, n, core, threeBodyEnergy);
+            AddPairGradient(
+                gradient, core, n, triple.first, triple.second, triple.firstDerivatives.rab);
+            AddPairGradient(
+                gradient, core, n, triple.second, triple.third, triple.firstDerivatives.rbc);
+            AddPairGradient(
+                gradient, core, n, triple.third, triple.first, triple.firstDerivatives.rca);
+        },
+        operations,
+        request.threeBodyCutoffBohr);
 
     const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core, operations);
     AddAdjointGradient(gradient, geometry, *evaluation, core, adjoints);
@@ -2138,14 +2185,16 @@ Result<D4Result> EvaluateD4Gradient(const Geometry& geometry, const D4Parameters
 // One triple's mixed-derivative columns for the E_Rv matrix: each of the
 // triple's three pair directions carries the derivative of C9 in every one
 // of its three C6 coefficients, d^2E3/dr_k dC6_p = (dE3/dr_k) / (2 C6_p).
-void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables,
-                    const D4Core& core, std::vector<double>& mixed) {
-    const std::size_t atoms[3][2] = {{triple.first, triple.second},
-                                     {triple.second, triple.third},
-                                     {triple.third, triple.first}};
+void AddTripleMixed(const D4Triple& triple,
+                    std::size_t n,
+                    std::size_t variables,
+                    const D4Core& core,
+                    std::vector<double>& mixed) {
+    const std::size_t atoms[3][2] = {
+        {triple.first, triple.second}, {triple.second, triple.third}, {triple.third, triple.first}};
     const double c6[3] = {triple.term.c6ab, triple.term.c6bc, triple.term.c6ca};
-    const double first[3] = {triple.firstDerivatives.rab, triple.firstDerivatives.rbc,
-                             triple.firstDerivatives.rca};
+    const double first[3] = {
+        triple.firstDerivatives.rab, triple.firstDerivatives.rbc, triple.firstDerivatives.rca};
     const PairVariableDerivatives* derivatives[3] = {};
     bool complete = true;
 
@@ -2156,8 +2205,7 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
         const std::size_t storedFirst = std::min(atoms[p][0], atoms[p][1]);
         const std::size_t storedSecond = std::max(atoms[p][0], atoms[p][1]);
         const std::size_t pairIndex = core.pairIndex[storedFirst * n + storedSecond];
-        derivatives[p] =
-            pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
+        derivatives[p] = pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
         complete = complete && derivatives[p] != nullptr;
     }
 
@@ -2175,12 +2223,11 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
             // The three-body model takes the coordination-number chain only;
             // its charge columns carry no charge response.
             const double mixedDerivative = first[k] / (2.0 * c6[p]);
-            const double scales[4] = {derivatives[p]->cnA, 0.0,
-                                      derivatives[p]->cnB, 0.0};
+            const double scales[4] = {derivatives[p]->cnA, 0.0, derivatives[p]->cnB, 0.0};
             const std::size_t storedFirst = std::min(atoms[p][0], atoms[p][1]);
             const std::size_t storedSecond = std::max(atoms[p][0], atoms[p][1]);
-            const std::size_t columns[4] = {storedFirst, n + storedFirst, storedSecond,
-                                            n + storedSecond};
+            const std::size_t columns[4] = {
+                storedFirst, n + storedFirst, storedSecond, n + storedSecond};
 
             for (std::size_t variable = 0; variable < 4; ++variable)
             {
@@ -2191,12 +2238,9 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
 
                 for (std::size_t direction = 0; direction < 3; ++direction)
                 {
-                    const double value =
-                        mixedDerivative * scales[variable] * unit[direction];
-                    mixed[(3 * atoms[k][0] + direction) * variables + columns[variable]]
-                        += value;
-                    mixed[(3 * atoms[k][1] + direction) * variables + columns[variable]]
-                        -= value;
+                    const double value = mixedDerivative * scales[variable] * unit[direction];
+                    mixed[(3 * atoms[k][0] + direction) * variables + columns[variable]] += value;
+                    mixed[(3 * atoms[k][1] + direction) * variables + columns[variable]] -= value;
                 }
             }
         }
@@ -2206,12 +2250,13 @@ void AddTripleMixed(const D4Triple& triple, std::size_t n, std::size_t variables
 // One triple's C9 cross derivatives for the E_vv matrix: c_pp = -E3/(4 C6_p^2)
 // and c_pq = E3/(4 C6_p C6_q), each contracted with its pair's C6 variable
 // derivatives.
-void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
-                             std::size_t variables, const D4Core& core,
+void AddTripleVariableSecond(const D4Triple& triple,
+                             std::size_t n,
+                             std::size_t variables,
+                             const D4Core& core,
                              std::vector<double>& vv) {
-    const std::size_t atoms[3][2] = {{triple.first, triple.second},
-                                     {triple.second, triple.third},
-                                     {triple.third, triple.first}};
+    const std::size_t atoms[3][2] = {
+        {triple.first, triple.second}, {triple.second, triple.third}, {triple.third, triple.first}};
     const double c6[3] = {triple.term.c6ab, triple.term.c6bc, triple.term.c6ca};
     std::size_t positions[3][4] = {};
     const PairVariableDerivatives* derivatives[3] = {};
@@ -2227,8 +2272,7 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
         positions[p][2] = storedSecond;
         positions[p][3] = n + storedSecond;
         const std::size_t pairIndex = core.pairIndex[storedFirst * n + storedSecond];
-        derivatives[p] =
-            pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
+        derivatives[p] = pairIndex == kNoPair ? nullptr : &core.pairDerivativesThreeBody[pairIndex];
     }
 
     for (std::size_t p = 0; p < 3; ++p)
@@ -2249,17 +2293,15 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
                 continue;
             }
 
-            const double scale = p == q
-                                     ? -triple.term.energy / (4.0 * c6[p] * c6[p])
-                                     : triple.term.energy / (4.0 * c6[p] * c6[q]);
+            const double scale = p == q ? -triple.term.energy / (4.0 * c6[p] * c6[p])
+                                        : triple.term.energy / (4.0 * c6[p] * c6[q]);
             const double right[4] = {derivatives[q]->cnA, 0.0, derivatives[q]->cnB, 0.0};
 
             for (std::size_t i = 0; i < 4; ++i)
             {
                 for (std::size_t j = 0; j < 4; ++j)
                 {
-                    vv[positions[p][i] * variables + positions[q][j]] +=
-                        scale * left[i] * right[j];
+                    vv[positions[p][i] * variables + positions[q][j]] += scale * left[i] * right[j];
                 }
             }
         }
@@ -2275,14 +2317,15 @@ void AddTripleVariableSecond(const D4Triple& triple, std::size_t n,
 // three-body triples), J = dv/dR the weight-CN and charge Jacobians, and the
 // charge second-derivative sum taken through the saddle-point adjoint
 // identities of the constrained charge solve.
-Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters& parameters,
-                                   std::span<const int> counts, const D4Request& request,
+Result<D4Result> EvaluateD4Hessian(const Geometry& geometry,
+                                   const D4Parameters& parameters,
+                                   std::span<const int> counts,
+                                   const D4Request& request,
                                    const internal::D4HessianTerms& terms,
                                    internal::DispersionOperationCounts* operations = nullptr) {
     const std::size_t n = geometry.atoms.size();
     auto evaluation =
-        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, true,
-                         operations);
+        EvaluateTwoBody(geometry, parameters, counts, request.totalCharge, true, true, operations);
 
     if (!evaluation.has_value())
     {
@@ -2314,21 +2357,31 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
     for (const D4TwoBodyPair& pair : evaluation->pairs)
     {
-        AddPairGradient(gradient, core, n, pair.first, pair.second,
+        AddPairGradient(gradient,
+                        core,
+                        n,
+                        pair.first,
+                        pair.second,
                         core.pairFirst[pair.first * n + pair.second]);
     }
 
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                         [&](const D4Triple& triple) {
-                             AccumulateTriple(triple, n, core, threeBodyEnergy);
-                             AddPairGradient(gradient, core, n, triple.first, triple.second,
-                                             triple.firstDerivatives.rab);
-                             AddPairGradient(gradient, core, n, triple.second, triple.third,
-                                             triple.firstDerivatives.rbc);
-                             AddPairGradient(gradient, core, n, triple.third, triple.first,
-                                             triple.firstDerivatives.rca);
-                         },
-                         operations, request.threeBodyCutoffBohr);
+    ForEachCountedTriple(
+        geometry,
+        parameters,
+        *evaluation,
+        core,
+        request.threeBody,
+        [&](const D4Triple& triple) {
+            AccumulateTriple(triple, n, core, threeBodyEnergy);
+            AddPairGradient(
+                gradient, core, n, triple.first, triple.second, triple.firstDerivatives.rab);
+            AddPairGradient(
+                gradient, core, n, triple.second, triple.third, triple.firstDerivatives.rbc);
+            AddPairGradient(
+                gradient, core, n, triple.third, triple.first, triple.firstDerivatives.rca);
+        },
+        operations,
+        request.threeBodyCutoffBohr);
 
     const D4Adjoints adjoints = BuildD4Adjoints(*evaluation, core, operations);
     AddAdjointGradient(gradient, geometry, *evaluation, core, adjoints);
@@ -2340,23 +2393,22 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
     // A radial block: f'' u u^T + (f'/r) (I - u u^T), the second derivative of
     // a function of one distance in its two Cartesian triples.
-    const auto radialBlock = [](double radial, double tangent,
-                                const std::array<double, 3>& unit) {
+    const auto radialBlock = [](double radial, double tangent, const std::array<double, 3>& unit) {
         std::array<std::array<double, 3>, 3> block{};
 
         for (std::size_t i = 0; i < 3; ++i)
         {
             for (std::size_t j = 0; j < 3; ++j)
             {
-                block[i][j] = (radial - tangent) * unit[i] * unit[j]
-                              + (i == j ? tangent : 0.0);
+                block[i][j] = (radial - tangent) * unit[i] * unit[j] + (i == j ? tangent : 0.0);
             }
         }
 
         return block;
     };
 
-    const auto addPairBlock = [&](std::size_t first, std::size_t second,
+    const auto addPairBlock = [&](std::size_t first,
+                                  std::size_t second,
                                   const std::array<std::array<double, 3>, 3>& block) {
         for (std::size_t i = 0; i < 3; ++i)
         {
@@ -2379,17 +2431,17 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             return 0.0;
         }
 
-        return d4tables::kEeqElementTable[geometry.atoms[atom].atomicNumber - 1]
-                   .coordinationScale
-               * ChargeCoordinationCutSlope(coordination)
-               / (2.0 * std::sqrt(ChargeCoordinationCut(coordination)));
+        return d4tables::kEeqElementTable[geometry.atoms[atom].atomicNumber - 1].coordinationScale *
+               ChargeCoordinationCutSlope(coordination) /
+               (2.0 * std::sqrt(ChargeCoordinationCut(coordination)));
     };
 
     // E_RR: the two-body pairs at fixed C6.
     for (const D4TwoBodyPair& pair : evaluation->pairs)
     {
         const double r = core.distance[pair.first * n + pair.second];
-        addPairBlock(pair.first, pair.second,
+        addPairBlock(pair.first,
+                     pair.second,
                      radialBlock(core.pairSecond[pair.first * n + pair.second],
                                  core.pairFirst[pair.first * n + pair.second] / r,
                                  core.unit[pair.first * n + pair.second]));
@@ -2398,11 +2450,17 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     // E_RR: the three-body triples at fixed C9.  Each triple's 3 x 3 distance
     // second-derivative matrix is mapped onto its three atoms' blocks with the
     // distance gradients and the radii's tangent projectors.
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                         [&](const D4Triple& triple) {
+    ForEachCountedTriple(
+        geometry,
+        parameters,
+        *evaluation,
+        core,
+        request.threeBody,
+        [&](const D4Triple& triple) {
             const TripleDistanceSecondDerivatives second =
                 TripleSecondDerivatives(triple.term, parameters);
-            const double e[3] = {triple.firstDerivatives.rab, triple.firstDerivatives.rbc,
+            const double e[3] = {triple.firstDerivatives.rab,
+                                 triple.firstDerivatives.rbc,
                                  triple.firstDerivatives.rca};
             const std::array<double, 3>& u1 = core.unit[triple.first * n + triple.second];
             const std::array<double, 3>& u2 = core.unit[triple.second * n + triple.third];
@@ -2413,7 +2471,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
             const auto accumulate = [](std::array<std::array<double, 3>, 3>& target,
                                        const std::array<double, 3>& left,
-                                       const std::array<double, 3>& right, double scale) {
+                                       const std::array<double, 3>& right,
+                                       double scale) {
                 for (std::size_t i = 0; i < 3; ++i)
                 {
                     for (std::size_t j = 0; j < 3; ++j)
@@ -2424,14 +2483,14 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             };
 
             const auto accumulateTangent = [](std::array<std::array<double, 3>, 3>& target,
-                                              const std::array<double, 3>& unit, double r,
+                                              const std::array<double, 3>& unit,
+                                              double r,
                                               double scale) {
                 for (std::size_t i = 0; i < 3; ++i)
                 {
                     for (std::size_t j = 0; j < 3; ++j)
                     {
-                        target[i][j] += scale
-                                        * ((i == j ? 1.0 / r : 0.0) - unit[i] * unit[j] / r);
+                        target[i][j] += scale * ((i == j ? 1.0 / r : 0.0) - unit[i] * unit[j] / r);
                     }
                 }
             };
@@ -2482,7 +2541,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             accumulate(blockBC, u2, u3, second.value[1][2]);
             accumulateTangent(blockBC, u2, r2, -e[1]);
 
-            const auto addBlock = [&](std::size_t row, std::size_t column,
+            const auto addBlock = [&](std::size_t row,
+                                      std::size_t column,
                                       const std::array<std::array<double, 3>, 3>& block) {
                 for (std::size_t i = 0; i < 3; ++i)
                 {
@@ -2493,7 +2553,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                 }
             };
 
-            const auto addTransposedBlock = [&](std::size_t row, std::size_t column,
+            const auto addTransposedBlock = [&](std::size_t row,
+                                                std::size_t column,
                                                 const std::array<std::array<double, 3>, 3>& block) {
                 for (std::size_t i = 0; i < 3; ++i)
                 {
@@ -2513,8 +2574,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             addTransposedBlock(triple.third, triple.first, blockAC);
             addBlock(triple.second, triple.third, blockBC);
             addTransposedBlock(triple.third, triple.second, blockBC);
-                         },
-                         operations, request.threeBodyCutoffBohr);
+        },
+        operations,
+        request.threeBodyCutoffBohr);
 
     // E_Rv: d^2E/dR dv at fixed coordinates, from the pairs' mixed derivative
     // d^2E/dr dC6 and their C6 variable derivatives.
@@ -2532,10 +2594,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
         const PairVariableDerivatives& derivatives = core.pairDerivatives[index];
         const std::array<double, 3>& unit = core.unit[pair.first * n + pair.second];
-        const double scales[4] = {derivatives.cnA, derivatives.qA, derivatives.cnB,
-                                  derivatives.qB};
-        const std::size_t columns[4] = {pair.first, n + pair.first, pair.second,
-                                        n + pair.second};
+        const double scales[4] = {derivatives.cnA, derivatives.qA, derivatives.cnB, derivatives.qB};
+        const std::size_t columns[4] = {pair.first, n + pair.first, pair.second, n + pair.second};
 
         for (std::size_t variable = 0; variable < 4; ++variable)
         {
@@ -2556,11 +2616,15 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     // The triples' mixed derivatives: each of the triple's three pair
     // directions carries the derivative of C9 in every one of its three C6
     // coefficients, d^2E3/dr_k dC6_p = (dE3/dr_k) / (2 C6_p).
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                         [&](const D4Triple& triple) {
-                             AddTripleMixed(triple, n, variables, core, mixed);
-                         },
-                         operations, request.threeBodyCutoffBohr);
+    ForEachCountedTriple(
+        geometry,
+        parameters,
+        *evaluation,
+        core,
+        request.threeBody,
+        [&](const D4Triple& triple) { AddTripleMixed(triple, n, variables, core, mixed); },
+        operations,
+        request.threeBodyCutoffBohr);
 
     // J: the internal variables' coordinate Jacobian.  The weight-CN rows are
     // the counting function's pair derivatives; the charge rows are the
@@ -2639,8 +2703,7 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
             for (std::size_t a = 0; a < n; ++a)
             {
-                jump[(n + a) * dimension + column] =
-                    rhs[a] - projection * evaluation->eeq.ones[a];
+                jump[(n + a) * dimension + column] = rhs[a] - projection * evaluation->eeq.ones[a];
             }
         }
     }
@@ -2657,8 +2720,7 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         const double coefficient = core.coefficient[pair.first * n + pair.second];
         const PairVariableDerivatives derivatives =
             PairC6Derivatives(*evaluation, pair, trapezium, true);
-        const std::size_t positions[4] = {pair.first, n + pair.first, pair.second,
-                                          n + pair.second};
+        const std::size_t positions[4] = {pair.first, n + pair.first, pair.second, n + pair.second};
         const double second[4][4] = {
             {derivatives.cnAA, derivatives.cnAqA, derivatives.cnAB, derivatives.cnAqB},
             {derivatives.cnAqA, derivatives.qAqA, derivatives.qAcnB, derivatives.qAqB},
@@ -2696,11 +2758,17 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
     if (terms.threeBodyCoefficientCurvature)
     {
-        ForEachCountedTriple(geometry, parameters, *evaluation, core, request.threeBody,
-                             [&](const D4Triple& triple) {
-                                 AddTripleVariableSecond(triple, n, variables, core, vv);
-                             },
-                         operations, request.threeBodyCutoffBohr);
+        ForEachCountedTriple(
+            geometry,
+            parameters,
+            *evaluation,
+            core,
+            request.threeBody,
+            [&](const D4Triple& triple) {
+                AddTripleVariableSecond(triple, n, variables, core, vv);
+            },
+            operations,
+            request.threeBodyCutoffBohr);
     }
 
     // E_Rv J + (E_Rv J)^T.
@@ -2793,17 +2861,17 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             }
 
             const double r = core.distance[a * n + b];
-            addPairBlock(a, b,
-                         radialBlock(weight
-                                         * WeightCoordinationSecondDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r),
-                                     weight
-                                         * WeightCoordinationDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r)
-                                         / r,
-                                     core.unit[a * n + b]));
+            addPairBlock(
+                a,
+                b,
+                radialBlock(
+                    weight * WeightCoordinationSecondDerivative(
+                                 geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber, r),
+                    weight *
+                        WeightCoordinationDerivative(
+                            geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber, r) /
+                        r,
+                    core.unit[a * n + b]));
         }
     }
 
@@ -2813,9 +2881,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = (adjoints.projected[a] * chargeCoordinationScale(a)
-                                   + adjoints.projected[b] * chargeCoordinationScale(b))
-                                  * chargeSecond;
+            const double weight = (adjoints.projected[a] * chargeCoordinationScale(a) +
+                                   adjoints.projected[b] * chargeCoordinationScale(b)) *
+                                  chargeSecond;
 
             if (weight == 0.0 || !(core.distance[a * n + b] > 0.0))
             {
@@ -2823,17 +2891,17 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             }
 
             const double r = core.distance[a * n + b];
-            addPairBlock(a, b,
-                         radialBlock(weight
-                                         * ChargeCoordinationSecondDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r),
-                                     weight
-                                         * ChargeCoordinationDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r)
-                                         / r,
-                                     core.unit[a * n + b]));
+            addPairBlock(
+                a,
+                b,
+                radialBlock(
+                    weight * ChargeCoordinationSecondDerivative(
+                                 geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber, r),
+                    weight *
+                        ChargeCoordinationDerivative(
+                            geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber, r) /
+                        r,
+                    core.unit[a * n + b]));
         }
     }
 
@@ -2850,9 +2918,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                 continue;
             }
 
-            const double slope = ChargeCoordinationDerivative(
-                geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber,
-                core.distance[a * n + b]);
+            const double slope = ChargeCoordinationDerivative(geometry.atoms[a].atomicNumber,
+                                                              geometry.atoms[b].atomicNumber,
+                                                              core.distance[a * n + b]);
 
             if (slope == 0.0)
             {
@@ -2883,10 +2951,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
         const double cutSlope = ChargeCoordinationCutSlope(coordination);
         const double cutCurvature = ChargeCoordinationCutCurvature(coordination);
         const double curvature =
-            d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale
-            * (cutCurvature / (2.0 * std::sqrt(coordinationCut))
-               - cutSlope * cutSlope
-                     / (4.0 * coordinationCut * std::sqrt(coordinationCut)));
+            d4tables::kEeqElementTable[geometry.atoms[a].atomicNumber - 1].coordinationScale *
+            (cutCurvature / (2.0 * std::sqrt(coordinationCut)) -
+             cutSlope * cutSlope / (4.0 * coordinationCut * std::sqrt(coordinationCut)));
         const double weight = adjoints.projected[a] * curvature * chargeSecond;
 
         for (std::size_t i = 0; i < dimension; ++i)
@@ -2900,8 +2967,7 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
 
             for (std::size_t j = 0; j < dimension; ++j)
             {
-                hessian[i * dimension + j] +=
-                    weight * left * chargeCnGradient[a * dimension + j];
+                hessian[i * dimension + j] += weight * left * chargeCnGradient[a * dimension + j];
             }
         }
     }
@@ -2912,9 +2978,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t b = a + 1; b < n; ++b)
         {
-            const double weight = (adjoints.projected[a] * evaluation->charges[b]
-                                   + adjoints.projected[b] * evaluation->charges[a])
-                                  * chargeSecond;
+            const double weight = (adjoints.projected[a] * evaluation->charges[b] +
+                                   adjoints.projected[b] * evaluation->charges[a]) *
+                                  chargeSecond;
 
             if (weight == 0.0 || !(core.distance[a * n + b] > 0.0))
             {
@@ -2922,17 +2988,18 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             }
 
             const double r = core.distance[a * n + b];
-            addPairBlock(a, b,
-                         radialBlock(-weight
-                                         * KernelDistanceSecondDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r),
-                                     -weight
-                                         * KernelDistanceDerivative(
-                                             geometry.atoms[a].atomicNumber,
-                                             geometry.atoms[b].atomicNumber, r)
-                                         / r,
-                                     core.unit[a * n + b]));
+            addPairBlock(
+                a,
+                b,
+                radialBlock(-weight * KernelDistanceSecondDerivative(geometry.atoms[a].atomicNumber,
+                                                                     geometry.atoms[b].atomicNumber,
+                                                                     r),
+                            -weight *
+                                KernelDistanceDerivative(geometry.atoms[a].atomicNumber,
+                                                         geometry.atoms[b].atomicNumber,
+                                                         r) /
+                                r,
+                            core.unit[a * n + b]));
         }
     }
 
@@ -2948,9 +3015,9 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
                 continue;
             }
 
-            const double slope = KernelDistanceDerivative(
-                geometry.atoms[a].atomicNumber, geometry.atoms[b].atomicNumber,
-                core.distance[a * n + b]);
+            const double slope = KernelDistanceDerivative(geometry.atoms[a].atomicNumber,
+                                                          geometry.atoms[b].atomicNumber,
+                                                          core.distance[a * n + b]);
 
             if (slope == 0.0)
             {
@@ -2962,14 +3029,10 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
             for (std::size_t direction = 0; direction < 3; ++direction)
             {
                 const double value = slope * unit[direction];
-                kernelAdjoint[(3 * a + direction) * n + a] +=
-                    value * adjoints.projected[b];
-                kernelAdjoint[(3 * a + direction) * n + b] +=
-                    value * adjoints.projected[a];
-                kernelAdjoint[(3 * b + direction) * n + a] -=
-                    value * adjoints.projected[b];
-                kernelAdjoint[(3 * b + direction) * n + b] -=
-                    value * adjoints.projected[a];
+                kernelAdjoint[(3 * a + direction) * n + a] += value * adjoints.projected[b];
+                kernelAdjoint[(3 * a + direction) * n + b] += value * adjoints.projected[a];
+                kernelAdjoint[(3 * b + direction) * n + a] -= value * adjoints.projected[b];
+                kernelAdjoint[(3 * b + direction) * n + b] -= value * adjoints.projected[a];
             }
         }
     }
@@ -2998,9 +3061,8 @@ Result<D4Result> EvaluateD4Hessian(const Geometry& geometry, const D4Parameters&
     {
         for (std::size_t j = 0; j < dimension; ++j)
         {
-            hessian[i * dimension + j] -=
-                chargeSecond
-                * (kernelProduct[i * dimension + j] + kernelProduct[j * dimension + i]);
+            hessian[i * dimension + j] -= chargeSecond * (kernelProduct[i * dimension + j] +
+                                                          kernelProduct[j * dimension + i]);
         }
     }
 
@@ -3052,9 +3114,9 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
         {
             for (std::size_t c = b + 1; c < n; ++c)
             {
-                if (distance[a * n + b] < kThreeBodyCutoffBohr
-                    && distance[b * n + c] < kThreeBodyCutoffBohr
-                    && distance[c * n + a] < kThreeBodyCutoffBohr)
+                if (distance[a * n + b] < kThreeBodyCutoffBohr &&
+                    distance[b * n + c] < kThreeBodyCutoffBohr &&
+                    distance[c * n + a] < kThreeBodyCutoffBohr)
                 {
                     ++scale.countedTriples;
                 }
@@ -3066,8 +3128,7 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
     scale.factorisations = 1;
     scale.triangularSolves = derivativeOrder >= 2 ? 1 + 3 * n : 1;
     scale.factorMultiplies = (n + 1) * (n + 1) * (n + 1) / 3;
-    scale.coreBytes =
-        9 * n * n * sizeof(double) + scale.pairs * sizeof(PairVariableDerivatives);
+    scale.coreBytes = 9 * n * n * sizeof(double) + scale.pairs * sizeof(PairVariableDerivatives);
     scale.tripleScratchBytes = 2 * n * n * sizeof(double);
     scale.resultBytes = (derivativeOrder >= 2 ? 9 * n * n : 3 * n) * sizeof(double);
     scale.peakBytes = scale.coreBytes + scale.tripleScratchBytes + scale.resultBytes;
@@ -3075,7 +3136,8 @@ D4CountedScale CountD4Scale(const Geometry& geometry, int derivativeOrder) {
     return scale;
 }
 
-D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters& parameters,
+D4TripleStream CountD4TripleStream(const Geometry& geometry,
+                                   const D4Parameters& parameters,
                                    double totalCharge) {
     D4TripleStream stream;
 
@@ -3086,8 +3148,8 @@ D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters&
 
     // The same two-body evaluation and core the Hessian path builds; the
     // consumer ignores the records, so the counters observe the stream alone.
-    const auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(),
-                                            totalCharge, true, true);
+    const auto evaluation =
+        EvaluateTwoBody(geometry, parameters, GaussianCounts(), totalCharge, true, true);
 
     if (!evaluation.has_value())
     {
@@ -3095,23 +3157,23 @@ D4TripleStream CountD4TripleStream(const Geometry& geometry, const D4Parameters&
     }
 
     D4Core core = BuildD4Core(geometry, parameters, *evaluation);
-    ForEachCountedTriple(geometry, parameters, *evaluation, core, true,
-                         [](const D4Triple&) {});
+    ForEachCountedTriple(geometry, parameters, *evaluation, core, true, [](const D4Triple&) {});
     stream.passes = core.triplePasses;
     stream.peakLiveRecords = core.triplePeakLive;
 
     return stream;
 }
 
-Result<D4Result> D4HessianWithTerms(const Geometry& geometry, const D4Parameters& parameters,
-                                    const D4Request& request, const D4HessianTerms& terms) {
+Result<D4Result> D4HessianWithTerms(const Geometry& geometry,
+                                    const D4Parameters& parameters,
+                                    const D4Request& request,
+                                    const D4HessianTerms& terms) {
     if (request.derivativeOrder != 2)
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
-    return EvaluateD4Hessian(geometry, parameters, GaussianCounts(), request,
-                             terms);
+    return EvaluateD4Hessian(geometry, parameters, GaussianCounts(), request, terms);
 }
 
 } // namespace internal
@@ -3198,8 +3260,8 @@ Result<std::vector<double>> D4CoordinationNumbers(const Geometry& geometry) {
             }
 
             const double radii = elementA.covalentRadiusD3 + elementB.covalentRadiusD3;
-            const double pair = ElectronegativityFactor(
-                elementA.paulingElectronegativity, elementB.paulingElectronegativity);
+            const double pair = ElectronegativityFactor(elementA.paulingElectronegativity,
+                                                        elementB.paulingElectronegativity);
 
             cn[a] += 0.5 * pair * (1.0 + std::erf(-kCnSteepness * (r / radii - 1.0)));
         }
@@ -3241,7 +3303,8 @@ Result<double> D4ChemicalHardness(int atomicNumber) {
     return d4tables::kHardnessTable[atomicNumber - 1];
 }
 
-Result<double> D4ChargeScaling(int atomicNumber, double effectiveNuclearCharge,
+Result<double> D4ChargeScaling(int atomicNumber,
+                               double effectiveNuclearCharge,
                                double referenceEffectiveNuclearCharge) {
     if (atomicNumber < 1 || atomicNumber > kD4MaxParameterAtomicNumber)
     {
@@ -3273,8 +3336,7 @@ std::span<const double> D4FrequencyGrid() {
     return d4tables::kFrequencyGrid;
 }
 
-Result<double> D4CasimirPolderC6(std::span<const double> alphaA,
-                                 std::span<const double> alphaB) {
+Result<double> D4CasimirPolderC6(std::span<const double> alphaA, std::span<const double> alphaB) {
     if (alphaA.size() != d4tables::kFrequencies || alphaB.size() != d4tables::kFrequencies)
     {
         return std::unexpected(ErrorCode::kInvalidArgument);
@@ -3310,8 +3372,7 @@ static_assert(kD4ReferenceStateCount == std::size(d4tables::kElementReference),
               "the published reference count and the table disagree");
 
 Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters) {
-    auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(), 0.0,
-                                      false, false);
+    auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(), 0.0, false, false);
 
     if (!evaluation.has_value())
     {
@@ -3321,7 +3382,8 @@ Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& par
     return evaluation->energy;
 }
 
-Result<double> D4TwoBodyEnergy(const Geometry& geometry, const D4Parameters& parameters,
+Result<double> D4TwoBodyEnergy(const Geometry& geometry,
+                               const D4Parameters& parameters,
                                std::span<const int> gaussianCounts) {
     auto evaluation = EvaluateTwoBody(geometry, parameters, gaussianCounts, 0.0, false, false);
 
@@ -3351,7 +3413,8 @@ Result<std::vector<D4TwoBodyPair>> D4TwoBodyPairs(const Geometry& geometry,
     return std::move(evaluation->pairs);
 }
 
-Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Parameters& parameters,
+Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry,
+                                      const D4Parameters& parameters,
                                       const D4Request& request,
                                       internal::DispersionOperationCounts* operations) {
     if (request.derivativeOrder < 0 || request.derivativeOrder > 2)
@@ -3359,20 +3422,33 @@ Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Paramete
         return std::unexpected(ErrorCode::kInvalidArgument);
     }
 
+    if (request.threeBody && !(request.threeBodyCutoffBohr > 0.0))
+    {
+        return std::unexpected(ErrorCode::kInvalidArgument);
+    }
+
+    if (const Result<void> positions = internal::ValidatePositions(geometry); !positions)
+    {
+        return std::unexpected(positions.error());
+    }
+
     if (request.derivativeOrder == 1)
     {
-        return EvaluateD4Gradient(geometry, parameters, GaussianCounts(),
-                                  request, operations);
+        return EvaluateD4Gradient(geometry, parameters, GaussianCounts(), request, operations);
     }
 
     if (request.derivativeOrder == 2)
     {
-        return EvaluateD4Hessian(geometry, parameters, GaussianCounts(),
-                                 request, internal::D4HessianTerms{}, operations);
+        return EvaluateD4Hessian(geometry,
+                                 parameters,
+                                 GaussianCounts(),
+                                 request,
+                                 internal::D4HessianTerms{},
+                                 operations);
     }
 
-    auto evaluation = EvaluateTwoBody(geometry, parameters, GaussianCounts(),
-                                      request.totalCharge, false, false, operations);
+    auto evaluation = EvaluateTwoBody(
+        geometry, parameters, GaussianCounts(), request.totalCharge, false, false, operations);
 
     if (!evaluation.has_value())
     {
@@ -3381,18 +3457,21 @@ Result<D4Result> D4EvaluateWithCounts(const Geometry& geometry, const D4Paramete
 
     D4Result result;
     result.twoBodyEnergy = evaluation->energy;
-    result.threeBodyEnergy =
-        request.threeBody
-            ? ThreeBodyEnergy(geometry, parameters, evaluation->pairs, evaluation->threeBodyC6,
-                              operations, request.threeBodyCutoffBohr)
-            : 0.0;
+    result.threeBodyEnergy = request.threeBody ? ThreeBodyEnergy(geometry,
+                                                                 parameters,
+                                                                 evaluation->pairs,
+                                                                 evaluation->threeBodyC6,
+                                                                 operations,
+                                                                 request.threeBodyCutoffBohr)
+                                               : 0.0;
     result.energy = result.twoBodyEnergy + result.threeBodyEnergy;
     result.charges = std::move(evaluation->charges);
     result.coordinationNumbers = std::move(evaluation->coordinationNumbers);
     return result;
 }
 
-Result<D4Result> D4Evaluate(const Geometry& geometry, const D4Parameters& parameters,
+Result<D4Result> D4Evaluate(const Geometry& geometry,
+                            const D4Parameters& parameters,
                             const D4Request& request) {
     return D4EvaluateWithCounts(geometry, parameters, request, nullptr);
 }
@@ -3404,7 +3483,8 @@ Result<D4Result> internal::D4EvaluateCounted(const Geometry& geometry,
     return D4EvaluateWithCounts(geometry, parameters, request, &counts);
 }
 
-Result<DispersionModel> DispersionModelFromKey(std::string_view key) {    // The two corrections this library ships.  D3 is the zero-damping
+Result<DispersionModel> DispersionModelFromKey(
+    std::string_view key) { // The two corrections this library ships.  D3 is the zero-damping
     // scheme of GrimmeD3; D4 is the default model of D4Preset.  They are
     // named rather than numbered so that a caller's configuration file
     // reads the way the literature reads.

@@ -7,10 +7,12 @@
 #include "excgrid/xc_remainder.hpp"
 #include "excgrid/xc_spin_remainder.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <gtest/gtest.h>
 #include <limits>
+#include <random>
 #include <string_view>
 
 namespace {
@@ -387,6 +389,94 @@ TEST(XcSpinRemainderApi, SegmentsTopOrderAndZeroGammaAreFinite) {
     ASSERT_TRUE(legacy.has_value());
     EXPECT_EQ(legacy->route, excgrid::kRemainderRouteCentred);
     EXPECT_TRUE(std::isfinite(legacy->lower));
+}
+
+// The remainder of the energy along one path of the box, from its expansion in t.
+template <class Evaluate>
+double PathRemainder(
+    Evaluate evaluate, double rhoA, double rhoB, double gamma, const std::array<double, 4>& step) {
+    using T = Taylor2<double, 2>;
+    const T t = T::Variable(0.0, 0);
+    const auto [rA, rB, x, y] = step;
+    const T path =
+        evaluate(T(rhoA) + T(rA) * t, T(rhoB) + T(rB) * t, T(gamma) + T(x) * t + T(y) * t * t);
+    const T end = evaluate(T(rhoA + rA), T(rhoB + rB), T(gamma + x + y));
+    return end.c[0] - path.c[0] - path.c[T::Index(1, 0)] - path.c[T::Index(2, 0)];
+}
+
+template <class Evaluate>
+void ExpectRemaindersInside(const char* functional, bool gga, Evaluate evaluate) {
+    SCOPED_TRACE(functional);
+    constexpr double kGamma = 0.5;
+    const double gradient = std::sqrt(kGamma);
+    const SpinRemainderDirection direction{0.06, 0.05, 0.03, 0.04, 0.02, 0.03, gradient};
+    std::mt19937_64 random(11);
+    std::uniform_real_distribution<double> uniform(0.0, 1.0);
+    double coarse = 0.0;
+
+    for (const int segments : {4, 8, 32})
+    {
+        RemainderBoundOptions options;
+        options.maxPathSegments = segments;
+        const auto bound = XcSpinRemainderLowerBound(
+            functional, 0.6, 0.4, kGamma, direction, DefaultGuard(), options);
+        ASSERT_TRUE(bound.has_value());
+        ASSERT_EQ(bound->route, excgrid::kRemainderRoutePathJet);
+        EXPECT_LE(bound->segments, segments);
+
+        // Cutting the path into more pieces never makes the bounds wider.
+        const double width = bound->upper - bound->lower;
+        EXPECT_TRUE(segments == 4 || width <= coarse);
+        coarse = width;
+
+        for (int sample = 0; sample < 500; ++sample)
+        {
+            const double b = direction.bA + direction.bB;
+            const double length = b * uniform(random);
+            const double cosine = 2.0 * uniform(random) - 1.0;
+            const std::array<double, 4> step = {
+                -direction.aAminus + (direction.aAminus + direction.aAplus) * uniform(random),
+                -direction.aBminus + (direction.aBminus + direction.aBplus) * uniform(random),
+                gga ? 2.0 * gradient * length * cosine : 0.0,
+                gga ? length * length : 0.0};
+            const double remainder = PathRemainder(evaluate, 0.6, 0.4, kGamma, step);
+            EXPECT_GE(remainder, bound->lower - 1e-15);
+            EXPECT_LE(remainder, bound->upper + 1e-15);
+        }
+    }
+}
+
+TEST(XcSpinRemainderApi, EveryFunctionalStaysInsideItsBounds) {
+    namespace generated = excgrid::generated;
+    ExpectRemaindersInside("slater", false, [](auto a, auto b, auto) {
+        return generated::SlaterExchangeEnergySpin(a, b);
+    });
+    ExpectRemaindersInside("vwn5", false, [](auto a, auto b, auto) {
+        return generated::Vwn5CorrelationEnergySpin(a, b);
+    });
+    ExpectRemaindersInside("vwn3", false, [](auto a, auto b, auto) {
+        return generated::Vwn3CorrelationEnergySpin(a, b);
+    });
+    ExpectRemaindersInside("pw92", false, [](auto a, auto b, auto) {
+        return generated::Pw92CorrelationEnergySpin(a, b);
+    });
+    ExpectRemaindersInside(
+        "svwn", false, [](auto a, auto b, auto) { return generated::SvwnEnergySpin(a, b); });
+    ExpectRemaindersInside(
+        "spw92", false, [](auto a, auto b, auto) { return generated::Spw92EnergySpin(a, b); });
+    ExpectRemaindersInside("pbe_c", true, [](auto a, auto b, auto gamma) {
+        return generated::PbeCorrelationEnergySpin(a, b, gamma);
+    });
+}
+
+TEST(XcSpinRemainderApi, NamesEveryReason) {
+    EXPECT_EQ(XcSpinRemainderReasonName(excgrid::kRemainderReasonNone), "xc.remainder.none");
+    EXPECT_EQ(XcSpinRemainderReasonName(excgrid::kRemainderReasonDensityBoundary),
+              "xc.remainder.density-boundary");
+    EXPECT_EQ(XcSpinRemainderReasonName(excgrid::kRemainderReasonNonFinite),
+              "xc.remainder.non-finite");
+    EXPECT_TRUE(XcSpinRemainderReasonName(200).empty());
+    EXPECT_TRUE(XcSpinEdgeRefusalName(ErrorCode::kUnsupported).empty());
 }
 
 TEST(XcSpinRemainderApi, SpinEdgeGuardCoversMinimumPathDensity) {

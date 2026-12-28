@@ -3,14 +3,8 @@
 // unchanged.
 
 120 # ExIntervalForm(expr_IsFunction, _p) _
-    (NrArgs(expr) = 1 And Type(expr) = "ExpM1") <--
-    ConcatStrings("numeric::expm1(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
-120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "SpinGuard") <--
     "numeric::spin_guard<Num>()";
-120 # ExIntervalForm(expr_IsFunction, _p) _
-    (NrArgs(expr) = 1 And Type(expr) = "SpinTiny") <--
-    "numeric::spin_tiny<Num>()";
 
 Function("ExIntervalSpinPreamble", {})
 [

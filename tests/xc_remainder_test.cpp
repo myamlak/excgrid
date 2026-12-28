@@ -1,29 +1,27 @@
 // The interval-tier XC remainder enclosure: rounding and Taylor arithmetic,
 // the public bound API, coverage refusals, and a small V1 path-integral check.
 
-#include "excgrid/error.hpp"
-#include "excgrid/kernel.hpp"
-#include "excgrid/interval/interval.hpp"
-#include "excgrid/interval/taylor1.hpp"
-#include "excgrid/interval/taylor2.hpp"
-#include "excgrid/xc_remainder.hpp"
-
 #include "../generated/lda_energy.hpp"
 #include "../generated/pbe_energy.hpp"
 #include "data/generated/xc_remainder_diffuse_refused.hpp"
 #include "data/generated/xc_remainder_lda_boundary.hpp"
+#include "excgrid/error.hpp"
+#include "excgrid/interval/interval.hpp"
+#include "excgrid/interval/taylor1.hpp"
+#include "excgrid/interval/taylor2.hpp"
+#include "excgrid/kernel.hpp"
+#include "excgrid/xc_remainder.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <gtest/gtest.h>
 #include <limits>
 #include <numbers>
 #include <random>
 #include <string_view>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 namespace {
 
@@ -41,12 +39,24 @@ using excgrid::numeric::Taylor2;
 
 // A tiny deterministic sample of doubles, including subnormal, zero, signs and infinities.
 std::vector<double> SampleDoubles() {
-    std::vector<double> values = {
-        0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 2.0, -2.0,
-        std::numeric_limits<double>::denorm_min(), -std::numeric_limits<double>::denorm_min(),
-        1e-310, -1e-310, 1e300, -1e300,
-        std::numeric_limits<double>::max(), -std::numeric_limits<double>::max(),
-        std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
+    std::vector<double> values = {0.0,
+                                  -0.0,
+                                  1.0,
+                                  -1.0,
+                                  0.5,
+                                  -0.5,
+                                  2.0,
+                                  -2.0,
+                                  std::numeric_limits<double>::denorm_min(),
+                                  -std::numeric_limits<double>::denorm_min(),
+                                  1e-310,
+                                  -1e-310,
+                                  1e300,
+                                  -1e300,
+                                  std::numeric_limits<double>::max(),
+                                  -std::numeric_limits<double>::max(),
+                                  std::numeric_limits<double>::infinity(),
+                                  -std::numeric_limits<double>::infinity()};
     for (int i = 0; i < 200; ++i)
     {
         const double mantissa = 1.0 + 0.123456789 * static_cast<double>(i);
@@ -60,8 +70,9 @@ std::vector<double> SampleDoubles() {
 double ReferenceRound(double value, int steps, bool up) {
     for (int i = 0; i < steps; ++i)
     {
-        value = std::nextafter(value, up ? std::numeric_limits<double>::infinity()
-                                         : -std::numeric_limits<double>::infinity());
+        value = std::nextafter(value,
+                               up ? std::numeric_limits<double>::infinity()
+                                  : -std::numeric_limits<double>::infinity());
     }
     return value;
 }
@@ -78,10 +89,17 @@ double SvwnDoubleEnergy(double rho, double) {
 }
 
 // h''(t) of h(t) = f(rho + t dr, sigma + 2 t x + t^2 y), by a central difference.
-double PathSecondDerivative(double rho, double sigma, double dr, double x, double y, double t,
+double PathSecondDerivative(double rho,
+                            double sigma,
+                            double dr,
+                            double x,
+                            double y,
+                            double t,
                             EnergyFunction energy = DoubleEnergy) {
-    const double scale = std::max({1.0, std::abs(rho + t * dr), std::abs(sigma + 2.0 * t * x + t * t * y)});
-    const double h = 1e-4 * scale;
+    const double scale =
+        std::max({1.0, std::abs(rho + t * dr), std::abs(sigma + 2.0 * t * x + t * t * y)});
+    // Rounding of the energy gives an error of about 1e-16 / h^2.
+    const double h = 1e-3 * scale;
     auto H = [&](double tt) {
         const double rr = rho + tt * dr;
         const double ss = sigma + 2.0 * tt * x + tt * tt * y;
@@ -91,23 +109,39 @@ double PathSecondDerivative(double rho, double sigma, double dr, double x, doubl
 }
 
 // 12-point Gauss-Legendre on [0, 1].
-double ExactR3(double rho, double sigma, double dr, double x, double y,
-               EnergyFunction energy = DoubleEnergy) {
-    static constexpr std::array<double, 12> kNodes = {
-        0.009219682876640378, 0.0479413718147626, 0.11504866290284765, 0.20634102285669126,
-        0.31608425050090994, 0.43738329574426554, 0.5626167042557344, 0.6839157494990901,
-        0.7936589771433087, 0.8849513370971523, 0.9520586281852375, 0.9907803171233596};
-    static constexpr std::array<double, 12> kWeights = {
-        0.023587668193255706, 0.05346966299765953, 0.08003916427167321, 0.10158371336153287,
-        0.1167462682691773, 0.12457352290670134, 0.12457352290670134, 0.1167462682691773,
-        0.10158371336153287, 0.08003916427167321, 0.05346966299765953, 0.023587668193255706};
+double ExactR3(
+    double rho, double sigma, double dr, double x, double y, EnergyFunction energy = DoubleEnergy) {
+    static constexpr std::array<double, 12> kNodes = {0.009219682876640378,
+                                                      0.0479413718147626,
+                                                      0.11504866290284765,
+                                                      0.20634102285669126,
+                                                      0.31608425050090994,
+                                                      0.43738329574426554,
+                                                      0.5626167042557344,
+                                                      0.6839157494990901,
+                                                      0.7936589771433087,
+                                                      0.8849513370971523,
+                                                      0.9520586281852375,
+                                                      0.9907803171233596};
+    static constexpr std::array<double, 12> kWeights = {0.023587668193255706,
+                                                        0.05346966299765953,
+                                                        0.08003916427167321,
+                                                        0.10158371336153287,
+                                                        0.1167462682691773,
+                                                        0.12457352290670134,
+                                                        0.12457352290670134,
+                                                        0.1167462682691773,
+                                                        0.10158371336153287,
+                                                        0.08003916427167321,
+                                                        0.05346966299765953,
+                                                        0.023587668193255706};
     const double h0 = PathSecondDerivative(rho, sigma, dr, x, y, 0.0, energy);
     double total = 0.0;
     for (std::size_t i = 0; i < kNodes.size(); ++i)
     {
         const double t = kNodes[i];
-        total += kWeights[i] * (1.0 - t) *
-                 (PathSecondDerivative(rho, sigma, dr, x, y, t, energy) - h0);
+        total +=
+            kWeights[i] * (1.0 - t) * (PathSecondDerivative(rho, sigma, dr, x, y, t, energy) - h0);
     }
     return total;
 }
@@ -123,25 +157,26 @@ struct RefJet2 {
     long double frr = 0.0L;
     long double frs = 0.0L;
     long double fss = 0.0L;
+
     static RefJet2 Constant(long double value) {
         return RefJet2{value, 0.0L, 0.0L, 0.0L, 0.0L, 0.0L};
     }
+
     static RefJet2 Rho(long double value) {
         return RefJet2{value, 1.0L, 0.0L, 0.0L, 0.0L, 0.0L};
     }
+
     static RefJet2 Sigma(long double value) {
         return RefJet2{value, 0.0L, 1.0L, 0.0L, 0.0L, 0.0L};
     }
 };
 
 inline RefJet2 operator+(const RefJet2& a, const RefJet2& b) {
-    return {a.f + b.f, a.fr + b.fr, a.fs + b.fs,
-            a.frr + b.frr, a.frs + b.frs, a.fss + b.fss};
+    return {a.f + b.f, a.fr + b.fr, a.fs + b.fs, a.frr + b.frr, a.frs + b.frs, a.fss + b.fss};
 }
 
 inline RefJet2 operator-(const RefJet2& a, const RefJet2& b) {
-    return {a.f - b.f, a.fr - b.fr, a.fs - b.fs,
-            a.frr - b.frr, a.frs - b.frs, a.fss - b.fss};
+    return {a.f - b.f, a.fr - b.fr, a.fs - b.fs, a.frr - b.frr, a.frs - b.frs, a.fss - b.fss};
 }
 
 inline RefJet2 operator-(const RefJet2& a) {
@@ -149,30 +184,34 @@ inline RefJet2 operator-(const RefJet2& a) {
 }
 
 inline RefJet2 operator*(const RefJet2& a, const RefJet2& b) {
-    return {
-        a.f * b.f,
-        a.fr * b.f + a.f * b.fr,
-        a.fs * b.f + a.f * b.fs,
-        a.frr * b.f + 2.0L * a.fr * b.fr + a.f * b.frr,
-        a.frs * b.f + a.fr * b.fs + a.fs * b.fr + a.f * b.frs,
-        a.fss * b.f + 2.0L * a.fs * b.fs + a.f * b.fss};
+    return {a.f * b.f,
+            a.fr * b.f + a.f * b.fr,
+            a.fs * b.f + a.f * b.fs,
+            a.frr * b.f + 2.0L * a.fr * b.fr + a.f * b.frr,
+            a.frs * b.f + a.fr * b.fs + a.fs * b.fr + a.f * b.frs,
+            a.fss * b.f + 2.0L * a.fs * b.fs + a.f * b.fss};
 }
 
 inline RefJet2 operator+(const RefJet2& a, long double b) {
     return a + RefJet2::Constant(b);
 }
+
 inline RefJet2 operator+(long double a, const RefJet2& b) {
     return RefJet2::Constant(a) + b;
 }
+
 inline RefJet2 operator-(const RefJet2& a, long double b) {
     return a - RefJet2::Constant(b);
 }
+
 inline RefJet2 operator-(long double a, const RefJet2& b) {
     return RefJet2::Constant(a) - b;
 }
+
 inline RefJet2 operator*(const RefJet2& a, long double b) {
     return {a.f * b, a.fr * b, a.fs * b, a.frr * b, a.frs * b, a.fss * b};
 }
+
 inline RefJet2 operator*(long double a, const RefJet2& b) {
     return b * a;
 }
@@ -192,14 +231,18 @@ inline RefJet2 RefReciprocal(const RefJet2& a) {
 inline RefJet2 operator/(const RefJet2& a, const RefJet2& b) {
     return a * RefReciprocal(b);
 }
+
 inline RefJet2 operator/(const RefJet2& a, long double b) {
     return a * RefJet2::Constant(1.0L / b);
 }
+
 inline RefJet2 operator/(long double a, const RefJet2& b) {
     return RefJet2::Constant(a) * RefReciprocal(b);
 }
 
-inline RefJet2 RefUnary(const RefJet2& a, long double value, long double first,
+inline RefJet2 RefUnary(const RefJet2& a,
+                        long double value,
+                        long double first,
                         long double second) {
     return {value,
             first * a.fr,
@@ -256,8 +299,8 @@ inline RefJet2 ReferencePbeCorrelation(const RefJet2& rho, const RefJet2& sigma)
     const RefJet2 ec = -2.0L * pa * (1.0L + a1 * rs) * RefLog1p(1.0L / den);
     const RefJet2 aa = (beta / gamma) / (RefExp(-ec / gamma) - 1.0L);
     const RefJet2 at2 = aa * t2;
-    const RefJet2 hh = gamma * RefLog1p((beta / gamma) * t2 * (1.0L + at2) /
-                                        (1.0L + at2 + at2 * at2));
+    const RefJet2 hh =
+        gamma * RefLog1p((beta / gamma) * t2 * (1.0L + at2) / (1.0L + at2 + at2 * at2));
     return rho * (ec + hh);
 }
 
@@ -265,7 +308,9 @@ inline std::array<long double, 6> SlotsOf(const RefJet2& jet) {
     return {jet.f, jet.fr, jet.fs, jet.frr, jet.frs, jet.fss};
 }
 
-inline bool IndependentPointSlots(std::string_view name, long double rho, long double sigma,
+inline bool IndependentPointSlots(std::string_view name,
+                                  long double rho,
+                                  long double sigma,
                                   std::array<long double, 6>& out) {
     if (name == "slater")
     {
@@ -377,7 +422,8 @@ TEST(IntervalArithmetic, EvenIntegerPowersEncloseZero) {
         EXPECT_LE(even.lo, 0.0);
         EXPECT_GE(even.hi, 1.0);
         EXPECT_LT(even.lo, 1.0);
-        const Interval viaValue = excgrid::numeric::PowValue(straddle, static_cast<double>(exponent));
+        const Interval viaValue =
+            excgrid::numeric::PowValue(straddle, static_cast<double>(exponent));
         EXPECT_LE(viaValue.lo, 0.0);
         EXPECT_GE(viaValue.hi, 1.0);
         const Interval shiftedEven = excgrid::numeric::PowInt(shifted, exponent);
@@ -513,11 +559,12 @@ TEST(XcRemainderPrograms, DoubleEnergyMatchesFirstTier) {
             const auto rel = [](double a, double b) {
                 return std::abs(a - b) / std::max({1e-300, std::abs(a), std::abs(b)});
             };
-            worst_pbe = std::max(worst_pbe, rel(excgrid::generated::PbeEnergy(rho, sigma), total.exc));
+            worst_pbe =
+                std::max(worst_pbe, rel(excgrid::generated::PbeEnergy(rho, sigma), total.exc));
             worst_x = std::max(
                 worst_x, rel(excgrid::generated::PbeExchangeEnergy(rho, sigma), exchange.exc));
-            const double corr_abs = std::abs(
-                excgrid::generated::PbeCorrelationEnergy(rho, sigma) - correlation.exc);
+            const double corr_abs =
+                std::abs(excgrid::generated::PbeCorrelationEnergy(rho, sigma) - correlation.exc);
             worst_c_abs = std::max(worst_c_abs, corr_abs);
             if (std::abs(correlation.exc) > 1e-10)
             {
@@ -538,6 +585,7 @@ TEST(XcRemainderPrograms, LdaDoubleEnergyMatchesFirstTier) {
         std::string_view name;
         double (*energy)(double);
     };
+
     const std::array<Entry, 6> entries{{
         {"slater", [](double rho) { return excgrid::generated::SlaterExchangeEnergy(rho); }},
         {"vwn5", [](double rho) { return excgrid::generated::Vwn5CorrelationEnergy(rho); }},
@@ -568,7 +616,8 @@ TEST(XcRemainderPrograms, LdaDoubleEnergyMatchesFirstTier) {
             if (std::abs(result.exc) > 1e-12)
             {
                 worst_rel = std::max(
-                    worst_rel, difference / std::max({1e-300, std::abs(generated), std::abs(result.exc)}));
+                    worst_rel,
+                    difference / std::max({1e-300, std::abs(generated), std::abs(result.exc)}));
             } else
             {
                 worst_abs = std::max(worst_abs, difference);
@@ -580,13 +629,16 @@ TEST(XcRemainderPrograms, LdaDoubleEnergyMatchesFirstTier) {
 }
 
 TEST(XcRemainderApi, VersionAndPointZero) {
-    EXPECT_EQ(XcIntervalTierVersion(), "excgrid-interval-tier-2");
+    EXPECT_EQ(XcIntervalTierVersion(), "excgrid-interval-tier-3");
     const auto bound = XcRemainderLowerBound("pbe", 0.0, 0.0, {0.0, 0.0, 0.0});
     ASSERT_TRUE(bound.has_value());
     EXPECT_DOUBLE_EQ(bound->lower, 0.0);
     EXPECT_EQ(bound->route, excgrid::kRemainderRoutePathJet);
     const auto centred = XcRemainderLowerBound(
-        "pbe", 0.0, 0.0, {0.0, 0.0, 0.0},
+        "pbe",
+        0.0,
+        0.0,
+        {0.0, 0.0, 0.0},
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
     ASSERT_TRUE(centred.has_value());
     EXPECT_EQ(centred->route, excgrid::kRemainderRouteCentred);
@@ -595,8 +647,7 @@ TEST(XcRemainderApi, VersionAndPointZero) {
     EXPECT_EQ(movingDensity->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(movingDensity->reason, excgrid::kRemainderReasonDensityBoundary);
     EXPECT_LE(movingDensity->lower, 0.0);
-    const auto movingGradient =
-        XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, std::sqrt(0.7)});
+    const auto movingGradient = XcRemainderLowerBound("pbe", 0.0, 0.7, {0.0, 1e-3, std::sqrt(0.7)});
     ASSERT_TRUE(movingGradient.has_value());
     EXPECT_EQ(movingGradient->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(movingGradient->reason, excgrid::kRemainderReasonDensityBoundary);
@@ -604,11 +655,9 @@ TEST(XcRemainderApi, VersionAndPointZero) {
 }
 
 TEST(XcRemainderApi, SupportsClosedShellLdaNames) {
-    for (const std::string_view name :
-         {"slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
+    for (const std::string_view name : {"slater", "vwn5", "vwn3", "pw92", "svwn", "spw92"})
     {
-        const auto bound =
-            XcRemainderLowerBound(name, 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
+        const auto bound = XcRemainderLowerBound(name, 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
         ASSERT_TRUE(bound.has_value()) << name;
         EXPECT_LE(bound->lower, 0.0) << name;
         EXPECT_TRUE(std::isfinite(bound->lower)) << name;
@@ -636,39 +685,33 @@ TEST(XcRemainderApi, RefusesUnknownAndUnsupportedFunctionals) {
         XcRemainderLowerBound("b3lyp", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_FALSE(unsupported.has_value());
     EXPECT_EQ(unsupported.error(), ErrorCode::kUnsupported);
-    const auto meta =
-        XcRemainderLowerBound("tpss", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
+    const auto meta = XcRemainderLowerBound("tpss", 0.31, 0.7, {0.02, 0.05, std::sqrt(0.7)});
     ASSERT_FALSE(meta.has_value());
     EXPECT_EQ(meta.error(), ErrorCode::kUnsupported);
 }
 
 TEST(XcRemainderApi, RejectsInvalidInputsAndOptions) {
     const RemainderDirection good{0.02, 0.05, std::sqrt(0.7)};
-    EXPECT_EQ(XcRemainderLowerBound("pbe", -1.0, 0.7, good).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, -0.1, good).error(),
-              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcRemainderLowerBound("pbe", -1.0, 0.7, good).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, -0.1, good).error(), ErrorCode::kInvalidArgument);
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, {-0.1, 0.05, 0.8}).error(),
               ErrorCode::kInvalidArgument);
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, {0.02, 0.05, -0.8}).error(),
               ErrorCode::kInvalidArgument);
-    const RemainderDirection infDirection{std::numeric_limits<double>::infinity(), 0.05,
-                                          std::sqrt(0.7)};
+    const RemainderDirection infDirection{
+        std::numeric_limits<double>::infinity(), 0.05, std::sqrt(0.7)};
     EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, infDirection).error(),
               ErrorCode::kInvalidArgument);
-    for (const RemainderBoundOptions bad : {RemainderBoundOptions{2, 1e-14, 8, 8},
-                                            RemainderBoundOptions{7, 1e-14, 8, 8},
-                                            RemainderBoundOptions{6, -1.0, 8, 8},
-                                            RemainderBoundOptions{6, 1e-14, 0, 8},
-                                            RemainderBoundOptions{6, 1e-14, 8, 33},
-                                            RemainderBoundOptions{
-                                                6, 1e-14, 8, 8, 2, 4, 4},
-                                            RemainderBoundOptions{
-                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 0, 4},
-                                            RemainderBoundOptions{
-                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 2},
-                                            RemainderBoundOptions{
-                                                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 33}})
+    for (const RemainderBoundOptions bad :
+         {RemainderBoundOptions{2, 1e-14, 8, 8},
+          RemainderBoundOptions{7, 1e-14, 8, 8},
+          RemainderBoundOptions{6, -1.0, 8, 8},
+          RemainderBoundOptions{6, 1e-14, 0, 8},
+          RemainderBoundOptions{6, 1e-14, 8, 33},
+          RemainderBoundOptions{6, 1e-14, 8, 8, 2, 4, 4},
+          RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 0, 4},
+          RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 2},
+          RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 33}})
     {
         EXPECT_EQ(XcRemainderLowerBound("pbe", 0.31, 0.7, good, bad).error(),
                   ErrorCode::kInvalidArgument);
@@ -679,8 +722,7 @@ TEST(XcRemainderApi, ReconcilesSigmaAndGradientNorm) {
     const double rho = 0.31;
     const double sigma = 0.7;
     const double norm = std::sqrt(sigma);
-    const RemainderBoundOptions options{
-        6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4};
+    const RemainderBoundOptions options{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4};
     const RemainderDirection tooSmall{0.02, 0.05, 0.5 * norm};
     const RemainderDirection tooLarge{0.02, 0.05, 2.0 * norm};
 
@@ -693,10 +735,10 @@ TEST(XcRemainderApi, ReconcilesSigmaAndGradientNorm) {
 
     const std::array<double, 2> rhos{rho, rho};
     const std::array<double, 2> sigmas{sigma, sigma};
-    const std::array<RemainderDirection, 2> smallBatch{
-        tooSmall, RemainderDirection{0.02, 0.05, norm}};
-    const std::array<RemainderDirection, 2> largeBatch{
-        RemainderDirection{0.02, 0.05, norm}, tooLarge};
+    const std::array<RemainderDirection, 2> smallBatch{tooSmall,
+                                                       RemainderDirection{0.02, 0.05, norm}};
+    const std::array<RemainderDirection, 2> largeBatch{RemainderDirection{0.02, 0.05, norm},
+                                                       tooLarge};
     std::array<RemainderBound, 2> out{};
     const auto batchSmall =
         XcRemainderLowerBoundBatch("pbe", rhos, sigmas, smallBatch, options, out);
@@ -707,12 +749,11 @@ TEST(XcRemainderApi, ReconcilesSigmaAndGradientNorm) {
     ASSERT_FALSE(batchLarge.has_value());
     EXPECT_EQ(batchLarge.error(), ErrorCode::kInvalidArgument);
 
-    const auto canonical = XcRemainderLowerBound(
-        "pbe", rho, sigma, RemainderDirection{0.02, 0.05, norm}, options);
+    const auto canonical =
+        XcRemainderLowerBound("pbe", rho, sigma, RemainderDirection{0.02, 0.05, norm}, options);
     ASSERT_TRUE(canonical.has_value());
     const std::array<double, 2> nearNorm{
-        std::nextafter(norm, std::numeric_limits<double>::infinity()),
-        std::nextafter(norm, 0.0)};
+        std::nextafter(norm, std::numeric_limits<double>::infinity()), std::nextafter(norm, 0.0)};
     for (const double candidate : nearNorm)
     {
         const auto accepted = XcRemainderLowerBound(
@@ -737,10 +778,9 @@ TEST(XcRemainderApi, ReconcilesSigmaAndGradientNorm) {
 TEST(XcRemainderApi, BatchMatchesSingleAndChecksShapes) {
     const std::array<double, 3> rho{0.31, 1e-4, 2.5};
     const std::array<double, 3> sigma{0.7, 1e-8, 0.2};
-    const std::array<RemainderDirection, 3> dirs{
-        RemainderDirection{0.02, 0.05, std::sqrt(0.7)},
-        RemainderDirection{1e-5, 1e-5, 1e-4},
-        RemainderDirection{0.03, 0.02, std::sqrt(0.2)}};
+    const std::array<RemainderDirection, 3> dirs{RemainderDirection{0.02, 0.05, std::sqrt(0.7)},
+                                                 RemainderDirection{1e-5, 1e-5, 1e-4},
+                                                 RemainderDirection{0.03, 0.02, std::sqrt(0.2)}};
     std::array<RemainderBound, 3> out{};
     ASSERT_TRUE(XcRemainderLowerBoundBatch("pbe", rho, sigma, dirs, {}, out).has_value());
     for (std::size_t i = 0; i < rho.size(); ++i)
@@ -780,8 +820,11 @@ TEST(XcRemainderBounds, TopOrderNestingAndFiniteAtExtremePoints) {
              std::array<double, 4>{2.9e-6, 3.5e-11, 7.0e-7, 1.0e-6},
              std::array<double, 4>{290.0, 2100.0, 0.05, 0.05}})
     {
-        const auto bound = XcRemainderLowerBound(
-            "pbe", sample[0], sample[1], RemainderDirection{sample[2], sample[3], std::sqrt(sample[1])});
+        const auto bound =
+            XcRemainderLowerBound("pbe",
+                                  sample[0],
+                                  sample[1],
+                                  RemainderDirection{sample[2], sample[3], std::sqrt(sample[1])});
         ASSERT_TRUE(bound.has_value());
         EXPECT_TRUE(std::isfinite(bound->lower));
         EXPECT_LE(bound->lower, 0.0);
@@ -795,6 +838,7 @@ TEST(XcRemainderV1, SmallAnalyticPathChecks) {
         double a;
         double b;
     };
+
     const std::array<Sample, 7> samples{{
         {0.31, 0.7, 0.02, 0.05},
         {0.05, 0.01, 0.005, 0.008},
@@ -840,6 +884,7 @@ TEST(XcRemainderV1, LdaAnalyticPathChecks) {
         double a;
         double b;
     };
+
     const std::array<Sample, 7> samples{{
         {0.31, 0.7, 0.02, 0.05},
         {0.05, 0.01, 0.005, 0.008},
@@ -870,8 +915,8 @@ TEST(XcRemainderV1, LdaAnalyticPathChecks) {
             {
                 continue;
             }
-            const double r3 = ExactR3(rho, sigma, direction[0], direction[1], direction[2],
-                                      SvwnDoubleEnergy);
+            const double r3 =
+                ExactR3(rho, sigma, direction[0], direction[1], direction[2], SvwnDoubleEnergy);
             const double f0 = std::abs(SvwnDoubleEnergy(rho, sigma));
             EXPECT_GE(r3 + 1e-6 * f0, bound->lower)
                 << "rho=" << rho << " sigma=" << sigma << " a=" << a << " b=" << b;
@@ -936,13 +981,14 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
         x.c[1] = Interval(c1Lo, c1Hi);
         return x;
     };
-    const auto checkContains = [&](const char* name, int k, const Interval& got, long double exact) {
-        const long double tol = 1e-13L * std::fabs(exact) + 1e-17L;
-        EXPECT_LE(static_cast<long double>(got.lo), exact + tol)
-            << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
-        EXPECT_GE(static_cast<long double>(got.hi), exact - tol)
-            << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
-    };
+    const auto checkContains =
+        [&](const char* name, int k, const Interval& got, long double exact) {
+            const long double tol = 1e-13L * std::fabs(exact) + 1e-17L;
+            EXPECT_LE(static_cast<long double>(got.lo), exact + tol)
+                << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
+            EXPECT_GE(static_cast<long double>(got.hi), exact - tol)
+                << name << " k=" << k << " got=[" << got.lo << "," << got.hi << "] exact=" << exact;
+        };
     // log over a wide positive base.
     {
         const double lo = 0.25;
@@ -953,10 +999,10 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
             for (double xv : std::array<double, 5>{lo, 0.5 * (lo + hi), hi, 0.625, 3.5})
             {
                 const long double x = xv;
-                const long double exact =
-                    (k == 0) ? std::log(x)
-                             : (((k % 2 == 1) ? 1.0L : -1.0L) /
-                                (static_cast<long double>(k) * std::pow(x, k)));
+                const long double exact = (k == 0)
+                                              ? std::log(x)
+                                              : (((k % 2 == 1) ? 1.0L : -1.0L) /
+                                                 (static_cast<long double>(k) * std::pow(x, k)));
                 checkContains("log", k, got.c[static_cast<std::size_t>(k)], exact);
             }
         }
@@ -971,10 +1017,10 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
             for (double xv : std::array<double, 5>{lo, 0.0, 0.5 * (lo + hi), 1.0, hi})
             {
                 const long double u = static_cast<long double>(xv) + 1.0L;
-                const long double exact =
-                    (k == 0) ? std::log1p(static_cast<long double>(xv))
-                             : (((k % 2 == 1) ? 1.0L : -1.0L) /
-                                (static_cast<long double>(k) * std::pow(u, k)));
+                const long double exact = (k == 0)
+                                              ? std::log1p(static_cast<long double>(xv))
+                                              : (((k % 2 == 1) ? 1.0L : -1.0L) /
+                                                 (static_cast<long double>(k) * std::pow(u, k)));
                 checkContains("log1p", k, got.c[static_cast<std::size_t>(k)], exact);
             }
         }
@@ -988,8 +1034,7 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
         {
             for (double xv : std::array<double, 5>{lo, -1.5, 0.0, 0.75, hi})
             {
-                const long double exact =
-                    std::exp(static_cast<long double>(xv)) / factorial(k);
+                const long double exact = std::exp(static_cast<long double>(xv)) / factorial(k);
                 checkContains("exp", k, got.c[static_cast<std::size_t>(k)], exact);
             }
         }
@@ -1031,8 +1076,7 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
                     numerator = -240.0L * x * (x2 - 3.0L) * (3.0L * x2 - 1.0L);
                     break;
                 }
-                const long double exact =
-                    numerator / (std::pow(den, k) * factorial(k));
+                const long double exact = numerator / (std::pow(den, k) * factorial(k));
                 checkContains("atan", k, got.c[static_cast<std::size_t>(k)], exact);
             }
         }
@@ -1063,15 +1107,16 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
         const double lo = 0.1;
         const double hi = 9.0;
         const Jet x = makeVariable(lo, hi);
-        for (const auto& exponent : std::array<std::array<int, 2>, 4>{
-                 std::array<int, 2>{4, 3}, std::array<int, 2>{-2, 3},
-                 std::array<int, 2>{5, 2}, std::array<int, 2>{-2, 1}})
+        for (const auto& exponent : std::array<std::array<int, 2>, 4>{std::array<int, 2>{4, 3},
+                                                                      std::array<int, 2>{-2, 3},
+                                                                      std::array<int, 2>{5, 2},
+                                                                      std::array<int, 2>{-2, 1}})
         {
             const int numeratorInt = exponent[0];
             const int denominatorInt = exponent[1];
             const Jet got = excgrid::numeric::powr(x, numeratorInt, denominatorInt);
-            const long double p = static_cast<long double>(numeratorInt) /
-                                  static_cast<long double>(denominatorInt);
+            const long double p =
+                static_cast<long double>(numeratorInt) / static_cast<long double>(denominatorInt);
             for (int k = 0; k <= kMaxOrder; ++k)
             {
                 long double falling = 1.0L;
@@ -1102,9 +1147,8 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
                 for (double qv : std::array<double, 4>{0.5, 1.0, 1.5, 2.0})
                 {
                     const long double sign = (k % 2 == 0) ? 1.0L : -1.0L;
-                    const long double exact =
-                        sign * std::pow(static_cast<long double>(qv), k) /
-                        std::pow(static_cast<long double>(pv), k + 1);
+                    const long double exact = sign * std::pow(static_cast<long double>(qv), k) /
+                                              std::pow(static_cast<long double>(pv), k + 1);
                     checkContains("Recip", k, got.c[static_cast<std::size_t>(k)], exact);
                 }
             }
@@ -1135,8 +1179,8 @@ TEST(Taylor1Interval, WideCoefficientsEncloseIndependentDerivatives) {
                             const long double a1 = a1v;
                             const long double exact =
                                 (k == 0) ? (a0 / p)
-                                         : ((a1 * p - a0 * q) *
-                                            std::pow(-q, k - 1) / std::pow(p, k + 1));
+                                         : ((a1 * p - a0 * q) * std::pow(-q, k - 1) /
+                                            std::pow(p, k + 1));
                             checkContains("division", k, got.c[static_cast<std::size_t>(k)], exact);
                         }
                     }
@@ -1174,12 +1218,11 @@ TEST(Taylor1PathIdentity, PolynomialCoefficientMatchesDirectExpansion) {
                 sigmaPath.c[2] = y;
                 const Jet h = F(rhoPath, sigmaPath);
                 // Coefficient of u^k in (r0 + d u)^2 (s0 + q0 u + y u^2).
-                const double exact[5] = {
-                    r0 * r0 * s0,
-                    2.0 * r0 * d * s0 + r0 * r0 * q0,
-                    d * d * s0 + 2.0 * r0 * d * q0 + r0 * r0 * y,
-                    d * d * q0 + 2.0 * r0 * d * y,
-                    d * d * y};
+                const double exact[5] = {r0 * r0 * s0,
+                                         2.0 * r0 * d * s0 + r0 * r0 * q0,
+                                         d * d * s0 + 2.0 * r0 * d * q0 + r0 * r0 * y,
+                                         d * d * q0 + 2.0 * r0 * d * y,
+                                         d * d * y};
                 EXPECT_NEAR(h.c[0], exact[0], 1e-13);
                 EXPECT_NEAR(h.c[1], exact[1], 1e-13);
                 EXPECT_NEAR(h.c[2], exact[2], 1e-13);
@@ -1217,14 +1260,30 @@ TEST(TaylorLagrangeIdentity, SegmentedWeightsEncloseAndBoundTheRemainder) {
         const double q = 2.0 * x + 2.0 * t * y;
         return 2.0 * dr * dr * s + 4.0 * r * dr * q + 2.0 * r * r * y;
     };
-    static constexpr std::array<double, 12> kNodes = {
-        0.009219682876640378, 0.0479413718147626, 0.11504866290284765, 0.20634102285669126,
-        0.31608425050090994, 0.43738329574426554, 0.5626167042557344, 0.6839157494990901,
-        0.7936589771433087, 0.8849513370971523, 0.9520586281852375, 0.9907803171233596};
-    static constexpr std::array<double, 12> kWeights = {
-        0.023587668193255706, 0.05346966299765953, 0.08003916427167321, 0.10158371336153287,
-        0.1167462682691773, 0.12457352290670134, 0.12457352290670134, 0.1167462682691773,
-        0.10158371336153287, 0.08003916427167321, 0.05346966299765953, 0.023587668193255706};
+    static constexpr std::array<double, 12> kNodes = {0.009219682876640378,
+                                                      0.0479413718147626,
+                                                      0.11504866290284765,
+                                                      0.20634102285669126,
+                                                      0.31608425050090994,
+                                                      0.43738329574426554,
+                                                      0.5626167042557344,
+                                                      0.6839157494990901,
+                                                      0.7936589771433087,
+                                                      0.8849513370971523,
+                                                      0.9520586281852375,
+                                                      0.9907803171233596};
+    static constexpr std::array<double, 12> kWeights = {0.023587668193255706,
+                                                        0.05346966299765953,
+                                                        0.08003916427167321,
+                                                        0.10158371336153287,
+                                                        0.1167462682691773,
+                                                        0.12457352290670134,
+                                                        0.12457352290670134,
+                                                        0.1167462682691773,
+                                                        0.10158371336153287,
+                                                        0.08003916427167321,
+                                                        0.05346966299765953,
+                                                        0.023587668193255706};
     double exactR3 = 0.0;
     for (std::size_t i = 0; i < kNodes.size(); ++i)
     {
@@ -1261,8 +1320,9 @@ TEST(TaylorLagrangeIdentity, SegmentedWeightsEncloseAndBoundTheRemainder) {
                 for (int j = 0; j < pieces; ++j)
                 {
                     const double tLow = static_cast<double>(j) / static_cast<double>(pieces);
-                    const double tHigh =
-                        (j + 1 == pieces) ? 1.0 : static_cast<double>(j + 1) / static_cast<double>(pieces);
+                    const double tHigh = (j + 1 == pieces) ? 1.0
+                                                           : static_cast<double>(j + 1) /
+                                                                 static_cast<double>(pieces);
                     const Jet t = Jet::Variable(Interval(tLow, tHigh));
                     const Jet rhoPath = Jet(rho) + t * Jet(D);
                     const Jet sigmaPath = Jet(sigma) + 2.0 * (t * Jet(X)) + (t * t) * Jet(Y);
@@ -1309,10 +1369,11 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     const double subFloorA = 0.95 * subFloorRho;
     ASSERT_GT(subFloorRho - subFloorA, 0.0);
     ASSERT_LE(subFloorRho - subFloorA, 1e-14);
-    const auto belowFloor = XcRemainderLowerBound(
-        "pbe", subFloorRho, 0.09, RemainderDirection{subFloorA, 0.03, 0.3});
+    const auto belowFloor =
+        XcRemainderLowerBound("pbe", subFloorRho, 0.09, RemainderDirection{subFloorA, 0.03, 0.3});
     ASSERT_TRUE(belowFloor.has_value());
-    EXPECT_EQ(belowFloor->route, excgrid::kRemainderRoutePathJet);
+    // The path jet is finite here but wider than the energy itself, so the fallback may replace it.
+    EXPECT_NE(belowFloor->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(belowFloor->reason, excgrid::kRemainderReasonNone);
     EXPECT_EQ(belowFloor->segments, 4);
     EXPECT_TRUE(std::isfinite(belowFloor->lower));
@@ -1332,10 +1393,16 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     // The legacy centred method remains selectable as a comparison baseline.
     const RemainderDirection direction{0.02, 0.05, std::sqrt(0.7)};
     const auto pathJet = XcRemainderLowerBound(
-        "pbe", 0.31, 0.7, direction,
+        "pbe",
+        0.31,
+        0.7,
+        direction,
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
     const auto centred = XcRemainderLowerBound(
-        "pbe", 0.31, 0.7, direction,
+        "pbe",
+        0.31,
+        0.7,
+        direction,
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
     ASSERT_TRUE(pathJet.has_value());
     ASSERT_TRUE(centred.has_value());
@@ -1352,10 +1419,16 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     for (const int order : {3, 4, 5, 6})
     {
         const auto pj = XcRemainderLowerBound(
-            "pbe", 0.31, 0.7, direction,
+            "pbe",
+            0.31,
+            0.7,
+            direction,
             RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
         const auto legacy = XcRemainderLowerBound(
-            "pbe", 0.31, 0.7, direction,
+            "pbe",
+            0.31,
+            0.7,
+            direction,
             RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
         ASSERT_TRUE(pj.has_value());
         ASSERT_TRUE(legacy.has_value());
@@ -1369,9 +1442,12 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     for (const int segments : {2, 4, 8, 16})
     {
         const auto bound = XcRemainderLowerBound(
-            "pbe", 0.31, 0.7, direction,
-            RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, segments,
-                                  segments});
+            "pbe",
+            0.31,
+            0.7,
+            direction,
+            RemainderBoundOptions{
+                6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, segments, segments});
         ASSERT_TRUE(bound.has_value());
         EXPECT_EQ(bound->route, excgrid::kRemainderRoutePathJet);
         EXPECT_EQ(bound->segments, segments);
@@ -1385,15 +1461,21 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     // never lose to the centred bound.
     constexpr double kWaterRho = 0.00032693540457667244;
     constexpr double kWaterSigma = 6.613371100814796e-07;
-    const RemainderDirection waterDirection{2.060325805814365e-06, 3.136229155005971e-06,
-                                            0.0008132263584522329};
+    const RemainderDirection waterDirection{
+        2.060325805814365e-06, 3.136229155005971e-06, 0.0008132263584522329};
     for (const int order : {3, 4, 5, 6})
     {
         const auto pj = XcRemainderLowerBound(
-            "pbe", kWaterRho, kWaterSigma, waterDirection,
+            "pbe",
+            kWaterRho,
+            kWaterSigma,
+            waterDirection,
             RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
         const auto legacy = XcRemainderLowerBound(
-            "pbe", kWaterRho, kWaterSigma, waterDirection,
+            "pbe",
+            kWaterRho,
+            kWaterSigma,
+            waterDirection,
             RemainderBoundOptions{order, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
         ASSERT_TRUE(pj.has_value());
         ASSERT_TRUE(legacy.has_value());
@@ -1405,10 +1487,16 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
     }
 
     const auto fixed = XcRemainderLowerBound(
-        "pbe", 0.31, 0.7, direction,
+        "pbe",
+        0.31,
+        0.7,
+        direction,
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 2, 2});
     const auto adaptive = XcRemainderLowerBound(
-        "pbe", 0.31, 0.7, direction,
+        "pbe",
+        0.31,
+        0.7,
+        direction,
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 2, 8});
     ASSERT_TRUE(fixed.has_value());
     ASSERT_TRUE(adaptive.has_value());
@@ -1422,8 +1510,8 @@ TEST(XcRemainderPathJet, BoundaryAndFloorRouting) {
 TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
     // Overflowing density/path pressure makes the path jet non-finite while
     // the value-only fallback remains finite on a strictly positive box.
-    const auto fallback = XcRemainderLowerBound(
-        "pbe", 1e-14, 1e-30, RemainderDirection{0.9e-14, 0.001, 1e-15});
+    const auto fallback =
+        XcRemainderLowerBound("pbe", 1e-14, 1e-30, RemainderDirection{0.9e-14, 0.001, 1e-15});
     ASSERT_TRUE(fallback.has_value());
     EXPECT_EQ(fallback->route, excgrid::kRemainderRouteFallback);
     EXPECT_EQ(fallback->reason, excgrid::kRemainderReasonNone);
@@ -1437,8 +1525,8 @@ TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
     // coefficient overflows at this tiny-density box while the legacy box
     // coefficient stays finite.  The path route must fail to Case B rather
     // than report route 3 with the substituted box coefficient.
-    const auto recovered = XcRemainderLowerBound(
-        "pbe", 1e-14, 1e-20, RemainderDirection{1e-15, 1e-10, 1e-10});
+    const auto recovered =
+        XcRemainderLowerBound("pbe", 1e-14, 1e-20, RemainderDirection{1e-15, 1e-10, 1e-10});
     ASSERT_TRUE(recovered.has_value());
     EXPECT_EQ(recovered->route, excgrid::kRemainderRouteFallback);
     EXPECT_EQ(recovered->reason, excgrid::kRemainderReasonNone);
@@ -1450,8 +1538,8 @@ TEST(XcRemainderPathJet, NonFinitePathTakesCaseB) {
 
     // An underflowed-density point where both the path jet and the fallback
     // are non-finite must take the named non-finite refusal, not path jet.
-    const auto refused = XcRemainderLowerBound(
-        "pbe", 1e-300, 1e-300, RemainderDirection{0.9e-300, 1e-150, 1e-150});
+    const auto refused =
+        XcRemainderLowerBound("pbe", 1e-300, 1e-300, RemainderDirection{0.9e-300, 1e-150, 1e-150});
     ASSERT_TRUE(refused.has_value());
     EXPECT_EQ(refused->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(refused->reason, excgrid::kRemainderReasonNonFinite);
@@ -1469,8 +1557,7 @@ TEST(XcRemainderPathJet, LegacyDiffuseRefusedPointsAreClassified) {
     for (const auto& point : excgrid_test_data::kXcRemainderDiffuseRefused)
     {
         const auto bound = XcRemainderLowerBound(
-            "pbe", point.rho, point.sigma,
-            RemainderDirection{point.a, point.b, point.gradNorm});
+            "pbe", point.rho, point.sigma, RemainderDirection{point.a, point.b, point.gradNorm});
         ASSERT_TRUE(bound.has_value());
         if (point.a >= point.rho)
         {
@@ -1503,15 +1590,18 @@ TEST(XcRemainderPathJet, LdaBoundaryPointsRefuseDefaultAndLegacyCertifies) {
         EXPECT_GT(point.rho, 0.0);
         EXPECT_GT(point.a, point.rho);
         EXPECT_EQ(point.a_over_rho > 1.0, true);
-        const auto defaultBound = XcRemainderLowerBound(
-            "svwn", point.rho, 0.0, RemainderDirection{point.a, 0.0, 0.0});
+        const auto defaultBound =
+            XcRemainderLowerBound("svwn", point.rho, 0.0, RemainderDirection{point.a, 0.0, 0.0});
         ASSERT_TRUE(defaultBound.has_value());
         EXPECT_EQ(defaultBound->route, excgrid::kRemainderRouteRefused);
         EXPECT_EQ(defaultBound->reason, excgrid::kRemainderReasonDensityBoundary);
         EXPECT_DOUBLE_EQ(defaultBound->lower, 0.0);
 
         const auto legacyBound = XcRemainderLowerBound(
-            "svwn", point.rho, 0.0, RemainderDirection{point.a, 0.0, 0.0},
+            "svwn",
+            point.rho,
+            0.0,
+            RemainderDirection{point.a, 0.0, 0.0},
             RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
         ASSERT_TRUE(legacyBound.has_value());
         EXPECT_EQ(legacyBound->route, excgrid::kRemainderRouteFallback);
@@ -1519,7 +1609,6 @@ TEST(XcRemainderPathJet, LdaBoundaryPointsRefuseDefaultAndLegacyCertifies) {
         EXPECT_LE(legacyBound->lower, 0.0);
     }
 }
-
 
 TEST(XcRemainderTwoSided, RandomPathRemaindersLieInsideEnclosure) {
     std::mt19937_64 rng(0x5eed1234ULL);
@@ -1537,7 +1626,10 @@ TEST(XcRemainderTwoSided, RandomPathRemaindersLieInsideEnclosure) {
         const double a = std::min(rho * (0.02 + 0.18 * unit(rng)), rho * 0.5);
         const double b = g * (0.01 + 0.09 * unit(rng));
         const auto bound = XcRemainderLowerBound(
-            "pbe", rho, sigma, RemainderDirection{a, b, g},
+            "pbe",
+            rho,
+            sigma,
+            RemainderDirection{a, b, g},
             RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodPathJet, 4, 4});
         ASSERT_TRUE(bound.has_value());
         if (bound->route == excgrid::kRemainderRouteRefused)
@@ -1576,8 +1668,8 @@ TEST(XcRemainderTwoSided, OutwardRoundedRadiusRefusesTheDensityBoundary) {
     const double rho = 1.0;
     const double a = std::nextafter(rho, 0.0);
     ASSERT_LT(a, rho);
-    const auto bound = XcRemainderLowerBound(
-        "pbe", rho, 0.4, RemainderDirection{a, 1e-3, std::sqrt(0.4)});
+    const auto bound =
+        XcRemainderLowerBound("pbe", rho, 0.4, RemainderDirection{a, 1e-3, std::sqrt(0.4)});
     ASSERT_TRUE(bound.has_value());
     EXPECT_EQ(bound->route, excgrid::kRemainderRouteRefused);
     EXPECT_EQ(bound->reason, excgrid::kRemainderReasonDensityBoundary);
@@ -1597,7 +1689,10 @@ TEST(XcRemainderTwoSided, ZeroDensityRejectsC2AndKeepsLegacyShortcut) {
     EXPECT_DOUBLE_EQ(legacy->c2, 0.0);
 
     const auto centred = XcRemainderLowerBound(
-        "slater", 0.0, 0.0, {0.0, 0.0, 0.0},
+        "slater",
+        0.0,
+        0.0,
+        {0.0, 0.0, 0.0},
         RemainderBoundOptions{6, 1e-14, 8, 8, excgrid::kRemainderMethodCentred, 4, 4});
     ASSERT_TRUE(centred.has_value());
     EXPECT_EQ(centred->route, excgrid::kRemainderRouteCentred);
@@ -1640,11 +1735,10 @@ TEST(XcRemainderTwoSided, ZeroDensityRejectsC2AndKeepsLegacyShortcut) {
 
     const std::array<double, 2> rhos{0.0, 0.0};
     const std::array<double, 2> sigmas{0.0, 0.0};
-    const std::array<RemainderDirection, 2> directions{
-        RemainderDirection{0.0, 0.0, 0.0}, y2Density};
+    const std::array<RemainderDirection, 2> directions{RemainderDirection{0.0, 0.0, 0.0},
+                                                       y2Density};
     std::array<RemainderBound, 2> out{};
-    const auto batch =
-        XcRemainderLowerBoundBatch("slater", rhos, sigmas, directions, {}, out);
+    const auto batch = XcRemainderLowerBoundBatch("slater", rhos, sigmas, directions, {}, out);
     ASSERT_FALSE(batch.has_value());
     EXPECT_EQ(batch.error(), ErrorCode::kInvalidArgument);
 }
@@ -1699,8 +1793,7 @@ TEST(XcRemainderTwoSided, PbeC2MatchesIndependentBlockNormReference) {
     const long double n11 = std::abs(ref[3]) / 2.0L;
     const long double n12 = std::abs(ref[4]) * grad;
     const long double n22 = std::max(
-        std::abs(ref[2]),
-        std::abs(ref[2] + 2.0L * ref[5] * static_cast<long double>(sigma)));
+        std::abs(ref[2]), std::abs(ref[2] + 2.0L * ref[5] * static_cast<long double>(sigma)));
     const long double y1r = direction.y1Density;
     const long double y1h = direction.y1Gradient;
     const long double y2r = direction.y2Density;
@@ -1719,8 +1812,8 @@ TEST(XcRemainderTwoSided, PbeC2MatchesIndependentBlockNormReference) {
     EXPECT_GT(term12, 0.0L);
     EXPECT_GT(term22, 0.0L);
     EXPECT_GE(static_cast<long double>(bound->c2), expected * (1.0L - 1e-12L));
-    EXPECT_NEAR(bound->c2, static_cast<double>(expected),
-                1e-10 * static_cast<double>(expected) + 1e-300);
+    EXPECT_NEAR(
+        bound->c2, static_cast<double>(expected), 1e-10 * static_cast<double>(expected) + 1e-300);
 }
 
 TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
@@ -1731,14 +1824,16 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
     {
         const auto bounds = XcPointEvaluationBounds(name, rho, sigma);
         ASSERT_TRUE(bounds.has_value()) << name;
-        const std::array<Interval, 6> intervals{
-            bounds->energyDensity, bounds->vRho, bounds->vSigma,
-            bounds->fRhoRho, bounds->fRhoSigma, bounds->fSigmaSigma};
+        const std::array<Interval, 6> intervals{bounds->energyDensity,
+                                                bounds->vRho,
+                                                bounds->vSigma,
+                                                bounds->fRhoRho,
+                                                bounds->fRhoSigma,
+                                                bounds->fSigmaSigma};
         const std::array<double, 6> generated = GeneratedPointSlots(name, rho, sigma);
         std::array<long double, 6> reference{};
-        const bool independent =
-            IndependentPointSlots(name, static_cast<long double>(rho),
-                                  static_cast<long double>(sigma), reference);
+        const bool independent = IndependentPointSlots(
+            name, static_cast<long double>(rho), static_cast<long double>(sigma), reference);
         for (std::size_t slot = 0; slot < intervals.size(); ++slot)
         {
             const Interval& interval = intervals[slot];
@@ -1746,10 +1841,8 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
             EXPECT_LE(interval.lo, interval.hi) << name << " slot " << slot;
             const double generatedScale = std::max(1.0, std::abs(generated[slot]));
             const double generatedTol = 1e-12 * generatedScale;
-            EXPECT_LE(interval.lo, generated[slot] + generatedTol)
-                << name << " slot " << slot;
-            EXPECT_GE(interval.hi, generated[slot] - generatedTol)
-                << name << " slot " << slot;
+            EXPECT_LE(interval.lo, generated[slot] + generatedTol) << name << " slot " << slot;
+            EXPECT_GE(interval.hi, generated[slot] - generatedTol) << name << " slot " << slot;
             EXPECT_LE(interval.hi - interval.lo, 1e-10 * generatedScale)
                 << name << " slot " << slot;
             if (independent)
@@ -1761,35 +1854,23 @@ TEST(XcEvaluationBounds, PointIntervalsEncloseAllFunctionalsAndSlots) {
                     << name << " slot " << slot;
                 EXPECT_GE(static_cast<long double>(interval.hi), expected - tol)
                     << name << " slot " << slot;
-                const long double mid =
-                    0.5L * (static_cast<long double>(interval.lo) +
-                            static_cast<long double>(interval.hi));
-                EXPECT_LE(std::abs(mid - expected), 1e-10L * scale)
-                    << name << " slot " << slot;
+                const long double mid = 0.5L * (static_cast<long double>(interval.lo) +
+                                                static_cast<long double>(interval.hi));
+                EXPECT_LE(std::abs(mid - expected), 1e-10L * scale) << name << " slot " << slot;
             }
         }
     }
 
-    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, 0.0).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, 0.0).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("slater", 1e-300, 0.0).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("pbe", 1e200, 0.0).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("b3lyp", rho, sigma).error(),
-              ErrorCode::kUnsupported);
-    EXPECT_EQ(XcPointEvaluationBounds("nope", rho, sigma).error(),
-              ErrorCode::kUnknownFunctional);
-    EXPECT_EQ(XcPointEvaluationBounds("pbe", -1.0, sigma).error(),
-              ErrorCode::kInvalidArgument);
-    EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(),
-              ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, sigma).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 0.0, 0.0).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, sigma).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 0.0, 0.0).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("slater", 1e-300, 0.0).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", 1e200, 0.0).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("b3lyp", rho, sigma).error(), ErrorCode::kUnsupported);
+    EXPECT_EQ(XcPointEvaluationBounds("nope", rho, sigma).error(), ErrorCode::kUnknownFunctional);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", -1.0, sigma).error(), ErrorCode::kInvalidArgument);
+    EXPECT_EQ(XcPointEvaluationBounds("pbe", rho, -1.0).error(), ErrorCode::kInvalidArgument);
 }
 
 } // namespace

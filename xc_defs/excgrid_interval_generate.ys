@@ -71,6 +71,9 @@ Function("ExIntervalFormBracketIf", {pred, string})
     (NrArgs(expr) = 1 And Type(expr) = "Log1p") <--
     ConcatStrings("numeric::log1p(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
 120 # ExIntervalForm(expr_IsFunction, _p) _
+    (NrArgs(expr) = 1 And Type(expr) = "ExpM1") <--
+    ConcatStrings("numeric::expm1(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
+120 # ExIntervalForm(expr_IsFunction, _p) _
     (NrArgs(expr) = 1 And Type(expr) = "Exp") <--
     ConcatStrings("numeric::exp(", ExIntervalForm(Listify(expr)[2], ExIntervalFormMaxPrec()), ")");
 120 # ExIntervalForm(expr_IsFunction, _p) _

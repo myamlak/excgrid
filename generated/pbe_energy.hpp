@@ -15,11 +15,10 @@ template <class Num>
 [[nodiscard]] inline Num PbeExchangeEnergy(const Num& rho, const Num& sigma) noexcept {
     return rho * -0.7385587663820224 * numeric::powr(rho, 1, 3) *
            (1.804 -
-            0.804 /
-                (0.0548787431911292 * sigma /
-                     (0.804 * numeric::powr(
-                                  (3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16), 2, 1)) +
-                 1.));
+            0.804 / (0.0548787431911292 * sigma /
+                         (0.804 *
+                          numeric::powr((3.0936677262801361 * numeric::powr(rho, 4, 3)), 2, 1)) +
+                     1.));
 }
 
 /// PbeCorrelationEnergy energy density over any interval-tier number type.
@@ -35,72 +34,66 @@ template <class Num>
     const Num C62 = numeric::powr(C56, 2, 1);
     const Num C63 = 0.1897004325747558 * C62;
     const Num C64 = C58 + 1.;
-    const Num C65 = C60 + 1e-16;
-    const Num C66 = numeric::sqrt(C59);
-    const Num C67 = 7.5957 * C66;
-    const Num C68 = C56 * C66;
-    const Num C69 = numeric::powr(C65, 2, 1);
-    const Num C70 = 0.3109069086965489e-1 * C69;
-    const Num C71 = 1.0162581741913971 * C68;
-    const Num C72 = C67 + C61;
-    const Num C73 = C72 + C71;
-    const Num C74 = C73 + C63;
-    const Num C75 = 0.0621814 * C74;
-    const Num C76 = 1. / C75;
-    const Num C77 = C76 + 1.;
-    const Num C78 = numeric::log(C77);
-    const Num C79 = C64 * C78;
-    const Num C80 = 0.0621814 * C79;
-    const Num C81 = C80 / 0.3109069086965489e-1;
-    const Num C82 = numeric::exp(C81);
-    const Num C83 = C82 - 1.;
+    const Num C65 = numeric::sqrt(C59);
+    const Num C66 = numeric::powr(C60, 2, 1);
+    const Num C67 = 7.5957 * C65;
+    const Num C68 = C56 * C65;
+    const Num C69 = 1.0162581741913971 * C68;
+    const Num C70 = C67 + C61;
+    const Num C71 = C70 + C69;
+    const Num C72 = C71 + C63;
+    const Num C73 = 0.0621814 * C72;
+    const Num C74 = 1. / C73;
+    const Num C75 = numeric::log1p(C74);
+    const Num C76 = C64 * C75;
+    const Num C77 = 0.0621814 * C76;
+    const Num C78 = C77 / 0.3109069086965489e-1;
+    const Num C79 = numeric::expm1(C78);
+    const Num C80 = C66 * C79;
+    const Num C81 = 0.3109069086965489e-1 * C80;
+    const Num C82 = C55 / C81;
     return 0.3109069086965489e-1 * rho *
-           numeric::log1p((-numeric::powr(C83, 3, 1) /
-                           (((C55 / C70 + C83) * C55 / C70 + numeric::powr(C83, 2, 1)) * C82)));
+           numeric::log1p(numeric::expm1((-C78)) / ((C82 + numeric::powr(C82, 2, 1)) + 1.));
 }
 
 /// PbeEnergy energy density over any interval-tier number type.
 template <class Num> [[nodiscard]] inline Num PbeEnergy(const Num& rho, const Num& sigma) noexcept {
-    const Num C85 = 0.0166811376507873 * sigma;
-    const Num C86 = numeric::powr(rho, -1, 3);
-    const Num C87 = numeric::powr(rho, 7, 6);
-    const Num C88 = 0.1325688999052017 * C86;
-    const Num C89 = 0.6203504908994 * C86;
-    const Num C90 = 1.9846863952198559 * C87;
-    const Num C91 = 2.2255694211506875 * C86;
-    const Num C92 = numeric::powr(C86, 2, 1);
-    const Num C93 = 0.1897004325747558 * C92;
-    const Num C94 = C88 + 1.;
-    const Num C95 = C90 + 1e-16;
-    const Num C96 = numeric::sqrt(C89);
-    const Num C97 = 7.5957 * C96;
-    const Num C98 = C86 * C96;
-    const Num C99 = numeric::powr(C95, 2, 1);
-    const Num C100 = 0.3109069086965489e-1 * C99;
-    const Num C101 = 1.0162581741913971 * C98;
-    const Num C102 = C97 + C91;
-    const Num C103 = C102 + C101;
-    const Num C104 = C103 + C93;
-    const Num C105 = 0.0621814 * C104;
-    const Num C106 = 1. / C105;
-    const Num C107 = C106 + 1.;
-    const Num C108 = numeric::log(C107);
-    const Num C109 = C94 * C108;
-    const Num C110 = 0.0621814 * C109;
-    const Num C111 = C110 / 0.3109069086965489e-1;
-    const Num C112 = numeric::exp(C111);
-    const Num C113 = C112 - 1.;
+    const Num C84 = 0.0166811376507873 * sigma;
+    const Num C85 = numeric::powr(rho, -1, 3);
+    const Num C86 = numeric::powr(rho, 7, 6);
+    const Num C87 = 0.1325688999052017 * C85;
+    const Num C88 = 0.6203504908994 * C85;
+    const Num C89 = 1.9846863952198559 * C86;
+    const Num C90 = 2.2255694211506875 * C85;
+    const Num C91 = numeric::powr(C85, 2, 1);
+    const Num C92 = 0.1897004325747558 * C91;
+    const Num C93 = C87 + 1.;
+    const Num C94 = numeric::sqrt(C88);
+    const Num C95 = numeric::powr(C89, 2, 1);
+    const Num C96 = 7.5957 * C94;
+    const Num C97 = C85 * C94;
+    const Num C98 = 1.0162581741913971 * C97;
+    const Num C99 = C96 + C90;
+    const Num C100 = C99 + C98;
+    const Num C101 = C100 + C92;
+    const Num C102 = 0.0621814 * C101;
+    const Num C103 = 1. / C102;
+    const Num C104 = numeric::log1p(C103);
+    const Num C105 = C93 * C104;
+    const Num C106 = 0.0621814 * C105;
+    const Num C107 = C106 / 0.3109069086965489e-1;
+    const Num C108 = numeric::expm1(C107);
+    const Num C109 = C95 * C108;
+    const Num C110 = 0.3109069086965489e-1 * C109;
+    const Num C111 = C84 / C110;
     return rho * -0.7385587663820224 * numeric::powr(rho, 1, 3) *
                (1.804 -
                 0.804 / (0.0548787431911292 * sigma /
-                             (0.804 *
-                              numeric::powr(
-                                  (3.0936677262801361 * numeric::powr(rho, 4, 3) + 1e-16), 2, 1)) +
+                             (0.804 * numeric::powr(
+                                          (3.0936677262801361 * numeric::powr(rho, 4, 3)), 2, 1)) +
                          1.)) +
            0.3109069086965489e-1 * rho *
-               numeric::log1p(
-                   (-numeric::powr(C113, 3, 1) /
-                    (((C85 / C100 + C113) * C85 / C100 + numeric::powr(C113, 2, 1)) * C112)));
+               numeric::log1p(numeric::expm1((-C107)) / ((C111 + numeric::powr(C111, 2, 1)) + 1.));
 }
 
 } // namespace excgrid::generated

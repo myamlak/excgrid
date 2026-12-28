@@ -400,41 +400,6 @@ Function("ExAtomOccurs", {tag, e}) [
     ExCppForm(Subst(tag, ExUnusedProbe) e, ExCppFormMaxPrec()) != ExCppForm(e, ExCppFormMaxPrec());
 ];
 
-Function("ExAnyAtomOccurs", {tags, e})
-[
-    Local(found);
-    found := False;
-    ForEach(t, tags) [ If (ExAtomOccurs(t, e), found := True); ];
-    found;
-];
-
-// Does the kernel read this argument?  Checked against the printed expressions AND the
-// emitted declarations, because the argument appears inside the CSE assignments.
-Function("ExParamIsUsed", {sym, exprs, lists})
-[
-    Local(used);
-    used := False;
-    ForEach(x, exprs) [ If (ExAtomOccurs(sym, x), used := True); ];
-    ForEach(sl, lists) [
-        ForEach(d, sl) [ If (ExAtomOccurs(sym, Listify(d)[3]), used := True); ];
-    ];
-    used;
-];
-
-// The silence statements for the arguments a kernel never reads: a spin-unpolarised
-// exchange form never touches sigmaAb, which MSVC reports as C4100.  A void cast in the
-// body, not an annotation, which would reflow the shared signature.
-Function("ExUnusedParamSilence", {params, exprs, lists})
-[
-    Local(out);
-    out := "";
-    ForEach(p, params) [
-        If (Not ExParamIsUsed(p[1], exprs, lists),
-            out := ConcatStrings(out, "    (void)", p[2], ";", Nl()));
-    ];
-    out;
-];
-
 RuleBaseListed("ExKernelGenerate", {fname, e, args});
 
 100 # ExKernelGenerate(fname_IsString, e_IsFunction, {ra_IsAtom, rb_IsAtom}) <--
@@ -452,263 +417,6 @@ RuleBaseListed("ExKernelGenerate", {fname, e, args});
                      {ra_IsAtom, rb_IsAtom, gaa_IsAtom, gab_IsAtom, gbb_IsAtom,
                       tier_IsAtom}) <--
     ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier);
-
-// TIER MODE, the last list element, default True: False (order 1 only), True (top-level
-// cancellation only), TierGuard (radicals shifted first), TierRational (tag powers
-// reduced), TierCancelSum (numerator sum quotients cancelled).
-// One-element when there is an entry to emit, empty when not.
-Function("ExTierEmissionGuard", {count})
-[
-    If (count > 0, {True}, {});
-];
-
-// One branch of a piecewise GGA kernel: the energy, the five first derivatives, the
-// density derivatives through the energy's subexpressions, and six assignment lists.
-ExPiecewiseBranch(e, ra, rb, gaa, gab, gbb) := [
-    Local(deDra, deDrb, deGaa, deGab, deGbb);
-    deDra := Deriv(ra) e;
-    deDrb := Deriv(rb) e;
-    deGaa := Deriv(gaa) e;
-    deGab := Deriv(gab) e;
-    deGbb := Deriv(gbb) e;
-
-    // The same cancellations and sigma-edge guard as the straight-line path.
-    deDra := ExCancelDensityPower(deDra, ra, {rb});
-    deDrb := ExCancelDensityPower(deDrb, rb, {ra});
-    deGaa := ExCancelRadical(deGaa);
-    deGab := ExCancelRadical(deGab);
-    deGbb := ExCancelRadical(deGbb);
-    deGaa := ExGuardSigmaRadical(deGaa, gaa, {gab, gbb});
-    deGab := ExGuardSigmaRadical(deGab, gab, {gaa, gbb});
-    deGbb := ExGuardSigmaRadical(deGbb, gbb, {gaa, gab});
-
-    {e, ecsl} := CSE(e);
-    deDra := ExSubstituteTagged(ecsl, deDra);
-    deDrb := ExSubstituteTagged(ecsl, deDrb);
-
-    {deDra, deDracsl} := CSE(deDra);
-    {deDrb, deDrbcsl} := CSE(deDrb);
-    {deGaa, deGaacsl} := CSE(deGaa);
-    {deGab, deGabcsl} := CSE(deGab);
-    {deGbb, deGbbcsl} := CSE(deGbb);
-
-    {e, ExAssignments(ecsl),
-     deDra, ExAssignments(deDracsl),
-     deDrb, ExAssignments(deDrbcsl),
-     deGaa, ExAssignments(deGaacsl),
-     deGab, ExAssignments(deGabcsl),
-     deGbb, ExAssignments(deGbbcsl)};
-];
-
-// The piecewise GGA entry point.  `cond` selects the FIRST branch when true, and must
-// test the boundary of the same functional on both sides; branch 1 is the true side.
-ExPiecewiseGgaGenerate(fname, cond, eLow, eHigh, ra, rb, gaa, gab, gbb, tier) := [
-    Local(b1, b2);
-
-    // One tier entry list per branch, taken while both expressions are still untagged.
-    // Each list is emitted inside its own braces, so the tag namespaces stay separate.
-    asecondDerivativeEntries1 := {};
-    asecondDerivativeEntries2 := {};
-    athirdDerivativeEntries1 := {};
-    athirdDerivativeEntries2 := {};
-    atierNeedsGuard := (tier = TierGuard);
-    If (Not (tier = False), asecondDerivativeEntries1 := ExSecondDerivativeEntries(eLow, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
-    If (Not (tier = False), asecondDerivativeEntries2 := ExSecondDerivativeEntries(eHigh, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
-
-    b1 := ExPiecewiseBranch(eLow, ra, rb, gaa, gab, gbb);
-    e1 := b1[1];
-    aecsl1 := b1[2];
-    deDra1 := b1[3];
-    adeDracsl1 := b1[4];
-    deDrb1 := b1[5];
-    adeDrbcsl1 := b1[6];
-    deGaa1 := b1[7];
-    adeGaacsl1 := b1[8];
-    deGab1 := b1[9];
-    adeGabcsl1 := b1[10];
-    deGbb1 := b1[11];
-    adeGbbcsl1 := b1[12];
-
-    b2 := ExPiecewiseBranch(eHigh, ra, rb, gaa, gab, gbb);
-    e2 := b2[1];
-    aecsl2 := b2[2];
-    deDra2 := b2[3];
-    adeDracsl2 := b2[4];
-    deDrb2 := b2[5];
-    adeDrbcsl2 := b2[6];
-    deGaa2 := b2[7];
-    adeGaacsl2 := b2[8];
-    deGab2 := b2[9];
-    adeGabcsl2 := b2[10];
-    deGbb2 := b2[11];
-    adeGbbcsl2 := b2[12];
-
-    // The third entries are built after the order-1 tags so a regeneration
-    // renames nothing that was already emitted.
-    If (athirdTierEnabled And Not (tier = False),
-        [
-            athirdDerivativeEntries1 :=
-                ExThirdDerivativeEntries(eLow, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier);
-            athirdDerivativeEntries2 :=
-                ExThirdDerivativeEntries(eHigh, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier);
-        ]);
-
-    pwCond := cond;
-
-    PatchLoad("excgrid_gga_piecewise_skeleton.ey");
-];
-
-// The piecewise entry point the `.ey` calls.  `args` is unpacked here because yacas 1.8
-// refuses a `:=` function whose parameter is a list pattern.
-ExPiecewiseKernelGenerate(fname, cond, eLow, eHigh, args) := [
-    ExPiecewiseGgaGenerate(fname, cond, eLow, eHigh,
-                           args[1], args[2], args[3], args[4], args[5], args[6]);
-];
-
-// --- The spin-piecewise GGA tier -------------------------------------------
-// A short-range exchange that branches on the range-separation ratio of each
-// spin channel separately: a_alpha and a_beta differ, so the two channels take
-// independent branches.  The energy is e_alpha(rhoA, sigmaAa) + e_beta(rhoB,
-// sigmaBb); the cross-spin dependence is identically zero, so a channel fills
-// only its own entries of the GGA 15-entry matrix and 35-entry tensor.
-
-// A source may supply a first derivative verbatim, keyed by its variable atom
-// (the sigma channel of a range-separated exchange, whose generic derivative
-// writes F + (a/2) F' as a cancelling difference).  See ExSpinBranch.
-ahandDerivedFirstEntries := {};
-
-Function("ExHandDerivedFirstEntry", {v})
-[
-    Local(found);
-    found := {};
-    ForEach(h, ahandDerivedFirstEntries)
-        [ If (h[1] = v, found := h[2]); ];
-    found;
-];
-
-// One spin channel's branch: the energy and its two first derivatives through
-// the straight-line path's cancellations and sigma-edge guard.  A hand-supplied
-// first derivative replaces the symbolic one untouched.
-ExSpinBranch(e, r, g) := [
-    Local(deDr, deG);
-    deDr := Deriv(r) e;
-    deG := ExHandDerivedFirstEntry(g);
-    If (deG = {},
-    [
-        deG := Deriv(g) e;
-        deG := ExCancelRadical(deG);
-        deG := ExGuardSigmaRadical(deG, g, {});
-    ]);
-    deDr := ExCancelDensityPower(deDr, r, {});
-
-    {e, ecsl} := CSE(e);
-    deDr := ExSubstituteTagged(ecsl, deDr);
-
-    {deDr, deDrcsl} := CSE(deDr);
-    {deG, deGcsl} := CSE(deG);
-
-    {e, ExAssignments(ecsl), deDr, ExAssignments(deDrcsl), deG, ExAssignments(deGcsl)};
-];
-
-// A spin channel's second-tier entries, re-indexed from the two-variable local
-// packing (r, g) into the five-component GGA upper triangle.
-ExSpinSecondEntries(entries, rComp, gComp) := [
-    Local(out, comps, e);
-    out := {};
-    comps := {rComp, gComp};
-    ForEach(e, entries)
-    [
-        out := Concat(out, {{e[1], e[2],
-            ExUpperTriangleIndex(comps[e[1] + 1], comps[e[2] + 1], 5), e[4], e[5]}});
-    ];
-    out;
-];
-
-// The spin channel's third-tier entries, re-indexed into the five-component
-// upper simplex.
-ExSpinThirdEntries(entries, rComp, gComp) := [
-    Local(out, comps, e);
-    out := {};
-    comps := {rComp, gComp};
-    ForEach(e, entries)
-    [
-        out := Concat(out, {{e[1], e[2], e[3],
-            ExThirdTensorIndex(comps[e[1] + 1], comps[e[2] + 1], comps[e[3] + 1]),
-            e[5], e[6]}});
-    ];
-    out;
-];
-
-// The spin-piecewise entry point.  condA and condB select the first branch of
-// each spin; aspinHandLow and aspinHandHigh are the hand-derived sigma-sigma
-// second entries of each branch (alpha and beta together), set by the source.
-// The GGA components are rhoA 0, rhoB 1, sigmaAa 2, sigmaAb 3, sigmaBb 4.
-ExSpinPiecewiseGgaGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB,
-                           rA, gA, rB, gB, tier) := [
-    Local(b1, b2, b3, b4);
-
-    aspinCondA := condA;
-    aspinCondB := condB;
-
-    asecondAlpha1 := {}; asecondAlpha2 := {};
-    asecondBeta1 := {}; asecondBeta2 := {};
-    athirdAlpha1 := {}; athirdAlpha2 := {};
-    athirdBeta1 := {}; athirdBeta2 := {};
-    atierNeedsGuard := (tier = TierGuard);
-
-    If (Not (tier = False),
-        [
-            ahandDerivedEntries := aspinHandLow;
-            asecondAlpha1 := ExSpinSecondEntries(
-                ExSecondDerivativeEntries(eLowA, {rA, gA}, {gA}, tier), 0, 2);
-            asecondBeta1 := ExSpinSecondEntries(
-                ExSecondDerivativeEntries(eLowB, {rB, gB}, {gB}, tier), 1, 4);
-            ahandDerivedEntries := aspinHandHigh;
-            asecondAlpha2 := ExSpinSecondEntries(
-                ExSecondDerivativeEntries(eHighA, {rA, gA}, {gA}, tier), 0, 2);
-            asecondBeta2 := ExSpinSecondEntries(
-                ExSecondDerivativeEntries(eHighB, {rB, gB}, {gB}, tier), 1, 4);
-        ]);
-
-    b1 := ExSpinBranch(eLowA, rA, gA);
-    e1A := b1[1]; aecsl1A := b1[2]; adeDr1A := b1[3]; adeDrcsl1A := b1[4];
-    adeG1A := b1[5]; adeGcsl1A := b1[6];
-
-    b2 := ExSpinBranch(eHighA, rA, gA);
-    e2A := b2[1]; aecsl2A := b2[2]; adeDr2A := b2[3]; adeDrcsl2A := b2[4];
-    adeG2A := b2[5]; adeGcsl2A := b2[6];
-
-    b3 := ExSpinBranch(eLowB, rB, gB);
-    e1B := b3[1]; aecsl1B := b3[2]; adeDr1B := b3[3]; adeDrcsl1B := b3[4];
-    adeG1B := b3[5]; adeGcsl1B := b3[6];
-
-    b4 := ExSpinBranch(eHighB, rB, gB);
-    e2B := b4[1]; aecsl2B := b4[2]; adeDr2B := b4[3]; adeDrcsl2B := b4[4];
-    adeG2B := b4[5]; adeGcsl2B := b4[6];
-
-    If (athirdTierEnabled And Not (tier = False),
-        [
-            ahandDerivedEntries := aspinHandLow;
-            athirdAlpha1 := ExSpinThirdEntries(
-                ExThirdDerivativeEntries(eLowA, {rA, gA}, {gA}, tier), 0, 2);
-            athirdBeta1 := ExSpinThirdEntries(
-                ExThirdDerivativeEntries(eLowB, {rB, gB}, {gB}, tier), 1, 4);
-            ahandDerivedEntries := aspinHandHigh;
-            athirdAlpha2 := ExSpinThirdEntries(
-                ExThirdDerivativeEntries(eHighA, {rA, gA}, {gA}, tier), 0, 2);
-            athirdBeta2 := ExSpinThirdEntries(
-                ExThirdDerivativeEntries(eHighB, {rB, gB}, {gB}, tier), 1, 4);
-        ]);
-
-    PatchLoad("excgrid_gga_spin_piecewise_skeleton.ey");
-];
-
-// The spin-piecewise entry point the `.ey` calls; args is unpacked here as in
-// the piecewise entry: {rhoA, sigmaAa, rhoB, sigmaBb, tier}.
-ExSpinPiecewiseKernelGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB, args) := [
-    ExSpinPiecewiseGgaGenerate(fname, condA, eLowA, eHighA, condB, eLowB, eHighB,
-                               args[1], args[2], args[3], args[4], args[5]);
-];
 
 // --- The meta-GGA (tau-dependent) tier -------------------------------------
 // The seven variables a meta-GGA reads: the five the GGA tier differentiates in, plus
@@ -855,29 +563,6 @@ Function("ExProgramDeriv", {prog, v})
     {dreduced, out, Concat(csl, out), dmap};
 ];
 
-// Node count of an expression, for the scaling record.
-Function("ExNodeCount", {e})
-[
-    Local(n);
-    If (IsAtom(e), 1,
-        [
-            n := 1;
-            ForEach(x, Listify(e)) [ n := n + ExNodeCount(x); ];
-            n;
-        ]
-    );
-];
-
-// Node count of a whole program: every assignment's right-hand side plus the reduced
-// expression.
-Function("ExProgramNodes", {csl, reduced})
-[
-    Local(n);
-    n := ExNodeCount(reduced);
-    ForEach(as, csl) [ n := n + ExNodeCount(as[2]); ];
-    n;
-];
-
 // The assignments a reduced expression actually needs, in dependency order.  Evaluating
 // the rest could hit an interior singularity that cancels out of the result.
 Function("ExProgramNeeded", {csl, reduced})
@@ -901,31 +586,6 @@ Function("ExProgramNeeded", {csl, reduced})
     ];
     // Push prepends, so `out` is already in the dependency order the callers read.
     out;
-];
-
-// Numeric value of a program at a point: each needed assignment is evaluated to a number
-// in dependency order and replaces its tag, without expanding the program.
-Function("ExProgramValue", {csl, reduced, vs, xs})
-[
-    Local(tags, nums, r, v, a, dep, i);
-    csl := ExProgramNeeded(csl, reduced);
-    tags := {};
-    nums := {};
-    ForEach(a, csl)
-    [
-        r := a[2];
-        For (i := 1, i <= Length(tags), i := i + 1)
-            [ r := WithValue(tags[i], nums[i], r); ];
-        r := WithValue(vs, xs, r);
-        v := N(Eval(r));
-        tags := Concat(tags, {a[1]});
-        nums := Concat(nums, {v});
-    ];
-    r := reduced;
-    For (i := 1, i <= Length(tags), i := i + 1)
-        [ r := WithValue(tags[i], nums[i], r); ];
-    r := WithValue(vs, xs, r);
-    N(Eval(r));
 ];
 
 // Substitute every tag of a program out, in reverse dependency order, so the result is an
@@ -1168,7 +828,6 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
 
     asecondDerivativeEntries := {};
     athirdDerivativeEntries := {};
-    atierNeedsGuard := (tier = TierGuard);
     If (Not (tier = False),
         [
             etier := e;
@@ -1184,15 +843,10 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
     Pd := ExProgramInlineRadicals(P);
 
     r := ExFirstDerivOutput(Pd, ra, DensityPower, ra, {rb}, {});
-    deDra := r[1]; adeDracsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, rb, DensityPower, rb, {ra}, {});
-    deDrb := r[1]; adeDrbcsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gaa, GuardSigma, gaa, {gab, gbb}, {});
-    deGaa := r[1]; adeGaacsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gab, GuardSigma, gab, {gaa, gbb}, {});
-    deGab := r[1]; adeGabcsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gbb, GuardSigma, gbb, {gaa, gab}, {});
-    deGbb := r[1]; adeGbbcsl := ExAssignments(r[2]);
 
     // The third entries are built after the order-1 and second-tier tags so a
     // regeneration renames nothing that was already emitted.
@@ -1201,7 +855,6 @@ ExGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, tier) := [
             ExThirdDerivativeEntries(etier, {ra, rb, gaa, gab, gbb}, {gaa, gab, gbb}, tier));
 
     e := eexpr;
-    aecsl := ExAssignments(ecsl);
     PatchLoad("excgrid_gga_skeleton.ey");
 ];
 
@@ -1968,7 +1621,6 @@ ExLdaGenerate(fname, e, ra, rb, tier) := [
 
     asecondDerivativeEntries := {};
     athirdDerivativeEntries := {};
-    atierNeedsGuard := False;
     If (Not (tier = False),
         asecondDerivativeEntries := ExSecondDerivativeEntries(e, {ra, rb}, {}, tier));
 
@@ -1988,16 +1640,12 @@ ExLdaGenerate(fname, e, ra, rb, tier) := [
     sub := ExProgramSubstituteTagged(rep[1], rep[2], leBcsl);
     all := ExProgramNeeded(Concat(Pd[2], leBcsl, sub[1]), sub[2]);
     kept := ExWithoutTags(all, leBcsl);
-    deDra := sub[2];
-    adeDracsl := ExAssignments(kept);
 
     r := ExProgramDeriv(Pd, rb);
     rep := ExProgramRepair(r[2], r[1], DensityPower, rb, {ra});
     sub := ExProgramSubstituteTagged(rep[1], rep[2], leAcsl);
     all := ExProgramNeeded(Concat(Pd[2], leAcsl, sub[1]), sub[2]);
     kept := ExWithoutTags(all, leAcsl);
-    deDrb := sub[2];
-    adeDrbcsl := ExAssignments(kept);
 
     // The third entries are built after the order-1 tags so a regeneration
     // renames nothing that was already emitted.
@@ -2005,9 +1653,6 @@ ExLdaGenerate(fname, e, ra, rb, tier) := [
         athirdDerivativeEntries := ExThirdDerivativeEntries(e, {ra, rb}, {}, tier));
 
     e := eexpr;
-    aecsl := ExAssignments(ecsl);
-    aleAcsl := ExAssignments(leAcsl);
-    aleBcsl := ExAssignments(leBcsl);
     PatchLoad("excgrid_lda_skeleton.ey");
 ];
 
@@ -2020,7 +1665,6 @@ ExMetaGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, ta, tb, tier) := [
 
     asecondDerivativeEntries := {};
     athirdDerivativeEntries := {};
-    atierNeedsGuard := (tier = TierGuard);
     If (Not (tier = False),
         [
             etier := e;
@@ -2037,19 +1681,12 @@ ExMetaGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, ta, tb, tier) := [
     Pd := ExProgramInlineRadicals(P);
 
     r := ExFirstDerivOutput(Pd, ra, DensityPower, ra, {rb}, {});
-    deDra := r[1]; adeDracsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, rb, DensityPower, rb, {ra}, {});
-    deDrb := r[1]; adeDrbcsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gaa, GuardSigma, gaa, {gab, gbb}, {});
-    deGaa := r[1]; adeGaacsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gab, GuardSigma, gab, {gaa, gbb}, {});
-    deGab := r[1]; adeGabcsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, gbb, GuardSigma, gbb, {gaa, gab}, {});
-    deGbb := r[1]; adeGbbcsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, ta, None, ta, {}, {});
-    deDta := r[1]; adeDtacsl := ExAssignments(r[2]);
     r := ExFirstDerivOutput(Pd, tb, None, tb, {}, {});
-    deDtb := r[1]; adeDtbcsl := ExAssignments(r[2]);
 
     // The third entries are built after the order-1 tags so a regeneration
     // renames nothing that was already emitted.
@@ -2059,6 +1696,5 @@ ExMetaGgaGenerate(fname, e, ra, rb, gaa, gab, gbb, ta, tb, tier) := [
                                      {gaa, gab, gbb}, tier));
 
     e := eexpr;
-    aecsl := ExAssignments(ecsl);
     PatchLoad("excgrid_meta_gga_skeleton.ey");
 ];

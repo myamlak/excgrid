@@ -3,17 +3,16 @@
 // coverage, composition, and the zero-gradient corners.
 
 #include "excgrid/kernel.hpp"
-#include "excgrid/kernels.hpp"
+#include "kernel_functions.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <gtest/gtest.h>
 #include <span>
 #include <string_view>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 namespace {
 
@@ -129,13 +128,19 @@ PointInputs MakePoint(const XcFunctional& functional,
 }
 
 PointInputs GenericPoint(const XcFunctional& functional) {
-    return MakePoint(functional, kRhoA, kRhoB, kSigmaAa, kSigmaAb, kSigmaBb,
-                     TauUniform(kRhoA), TauUniform(kRhoB));
+    return MakePoint(functional,
+                     kRhoA,
+                     kRhoB,
+                     kSigmaAa,
+                     kSigmaAb,
+                     kSigmaBb,
+                     TauUniform(kRhoA),
+                     TauUniform(kRhoB));
 }
 
 PointInputs ZeroGradientPoint(const XcFunctional& functional, double sigma) {
-    return MakePoint(functional, kRhoA, kRhoB, sigma, sigma, sigma, TauUniform(kRhoA),
-                     TauUniform(kRhoB));
+    return MakePoint(
+        functional, kRhoA, kRhoB, sigma, sigma, sigma, TauUniform(kRhoA), TauUniform(kRhoB));
 }
 
 const XcFunctional* Find(std::string_view name) {
@@ -181,10 +186,10 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
         {
             const double value = inputs.Get(active.ids[j]);
             const double scale = std::max(1.0, std::abs(value));
-            u[pair][j] = (0.2 + 0.1 * static_cast<double>(pair) + 0.07 * static_cast<double>(j)) *
-                         scale;
-            v[pair][j] = (-0.3 + 0.05 * static_cast<double>(pair) - 0.04 * static_cast<double>(j)) *
-                         scale;
+            u[pair][j] =
+                (0.2 + 0.1 * static_cast<double>(pair) + 0.07 * static_cast<double>(j)) * scale;
+            v[pair][j] =
+                (-0.3 + 0.05 * static_cast<double>(pair) - 0.04 * static_cast<double>(j)) * scale;
         }
     }
 
@@ -201,9 +206,9 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
 
     std::vector<double> contracted(kPairs * m);
     PointResult result;
-    ASSERT_EQ(functional.EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result,
-                                                           contracted),
-              KernelStatus::kOk)
+    ASSERT_EQ(
+        functional.EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result, contracted),
+        KernelStatus::kOk)
         << name;
 
     // The first tier is filled exactly as EvaluatePoint fills it.
@@ -237,13 +242,13 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
         PointResult minusResult;
         const std::span<const double> uSpan(u[pair].data(), m);
 
-        ASSERT_EQ(functional.EvaluatePointWithSecondDerivatives(plus, uSpan, plusResult,
-                                                                plusSecond),
-                  KernelStatus::kOk)
+        ASSERT_EQ(
+            functional.EvaluatePointWithSecondDerivatives(plus, uSpan, plusResult, plusSecond),
+            KernelStatus::kOk)
             << name;
-        ASSERT_EQ(functional.EvaluatePointWithSecondDerivatives(minus, uSpan, minusResult,
-                                                                minusSecond),
-                  KernelStatus::kOk)
+        ASSERT_EQ(
+            functional.EvaluatePointWithSecondDerivatives(minus, uSpan, minusResult, minusSecond),
+            KernelStatus::kOk)
             << name;
 
         for (std::size_t i = 0; i < m; ++i)
@@ -259,24 +264,23 @@ void CheckAgainstSecondDerivativeDifference(const XcFunctional& functional,
 }
 
 const std::array<std::string_view, 42> kEveryShippedName = {
-    "slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
-    "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
-    "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-    "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan",
+    "slater",   "vwn5",      "vwn3",      "pw92",
+    "svwn",     "spw92",     "becke88",   "sr_becke88_w033",
+    "pw91_x",   "pbe_x",     "revpbe_x",  "rpbe_x",
+    "mpw91_x",  "pbesol_x",  "lyp",       "pbe_c",
+    "pw91_c",   "p86",       "pbe",       "pw91",
+    "revpbe",   "rpbe",      "mpw91",     "pbesol",
+    "b3lyp",    "cam_b3lyp", "lc_blyp",   "pbe0",
+    "b3pw91",   "mpw1pw91",  "bhandhlyp", "b3p86",
+    "tau_x",    "tpss_x",    "tpss_c",    "tpss",
+    "r2scan_x", "r2scan_c",  "r2scan",    "scan_x",
+    "scan_c",   "scan",
 };
 
 // The assembled tranche: the sixteen kernels with a third tier and every
 // composite whose every term is covered (svwn and bhandhlyp included).  The
 // tau/meta-GGA family still publishes an empty ThirdDerivativeMask and refuses
 // by name.
-const std::array<std::string_view, 32> kEveryThirdTieredName = {
-    "slater", "vwn5", "vwn3", "pw92", "svwn", "spw92", "becke88", "sr_becke88_w033",
-    "pw91_x", "pbe_x", "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp", "pbe_c",
-    "pw91_c", "p86", "pbe", "pw91", "revpbe", "rpbe", "mpw91", "pbesol", "b3lyp",
-    "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86",
-};
-
 } // namespace
 
 TEST(ThirdDerivativeTest, SlaterDensityThirdDerivativeIsTheClosedForm) {
@@ -292,7 +296,7 @@ TEST(ThirdDerivativeTest, SlaterDensityThirdDerivativeIsTheClosedForm) {
     EXPECT_DOUBLE_EQ(tensor.upper[ThirdIndex(0, 1, 1)], 0.0);
     EXPECT_NEAR(tensor.upper[ThirdIndex(1, 1, 1)], other, 1e-12 * other);
 
-    // The generated entry point and the registry's packing agree.
+    // The function of the test header and the registry's packing agree.
     excgrid::PointThirdDerivativeTensor direct;
     excgrid::SlaterExchangeThirdDerivatives(kRhoA, kRhoB, direct);
     EXPECT_DOUBLE_EQ(direct.upper[0], tensor.upper[0]);
@@ -302,7 +306,7 @@ TEST(ThirdDerivativeTest, SlaterDensityThirdDerivativeIsTheClosedForm) {
 // Every shipped functional's third contraction is the derivative of its own
 // analytic second tier, along three direction pairs.
 TEST(ThirdDerivativeTest, TheContractionIsTheDerivativeOfTheSecondTier) {
-    for (const std::string_view name : kEveryThirdTieredName)
+    for (const std::string_view name : kEveryShippedName)
     {
         const XcFunctional* functional = Find(name);
         ASSERT_NE(functional, nullptr);
@@ -314,7 +318,7 @@ TEST(ThirdDerivativeTest, TheContractionIsTheDerivativeOfTheSecondTier) {
 // The materialised tensor and the contraction cannot disagree: the contraction
 // is the tensor's sum against the caller's pairs.
 TEST(ThirdDerivativeTest, TheContractionIsTheMaterialisedTensorSum) {
-    for (const std::string_view name : kEveryThirdTieredName)
+    for (const std::string_view name : kEveryShippedName)
     {
         const XcFunctional* functional = Find(name);
         const PointInputs inputs = GenericPoint(*functional);
@@ -333,8 +337,8 @@ TEST(ThirdDerivativeTest, TheContractionIsTheMaterialisedTensorSum) {
         }
 
         PointResult result;
-        ASSERT_EQ(functional->EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result,
-                                                                contracted),
+        ASSERT_EQ(functional->EvaluatePointWithThirdDerivatives(
+                      inputs, rightHandSide, result, contracted),
                   KernelStatus::kOk)
             << name;
 
@@ -346,8 +350,8 @@ TEST(ThirdDerivativeTest, TheContractionIsTheMaterialisedTensorSum) {
             {
                 for (std::size_t l = 0; l < m; ++l)
                 {
-                    expected += tensor.upper[ThirdIndex(i, j, l)] * rightHandSide[j] *
-                                rightHandSide[m + l];
+                    expected +=
+                        tensor.upper[ThirdIndex(i, j, l)] * rightHandSide[j] * rightHandSide[m + l];
                 }
             }
 
@@ -407,8 +411,7 @@ TEST(ThirdDerivativeTest, ThePairLayoutIsBackToBack) {
 
         for (std::size_t i = 0; i < m; ++i)
         {
-            EXPECT_DOUBLE_EQ(both[pair * m + i], alone[i]) << "pair " << pair << " component "
-                                                           << i;
+            EXPECT_DOUBLE_EQ(both[pair * m + i], alone[i]) << "pair " << pair << " component " << i;
         }
     }
 }
@@ -423,9 +426,9 @@ TEST(ThirdDerivativeTest, AMalformedRequestIsRefusedByItsOwnName) {
 
     // Not a whole number of pairs.
     std::vector<double> wrongLength(2 * m + 1, 0.0);
-    EXPECT_EQ(functional->EvaluatePointWithThirdDerivatives(inputs, wrongLength, result,
-                                                            contracted),
-              KernelStatus::kRefusedUnsupportedCombination);
+    EXPECT_EQ(
+        functional->EvaluatePointWithThirdDerivatives(inputs, wrongLength, result, contracted),
+        KernelStatus::kRefusedUnsupportedCombination);
 
     // A contracted span shorter than one pair's output.
     std::vector<double> onePair(2 * m, 0.0);
@@ -453,9 +456,9 @@ TEST(ThirdDerivativeTest, TheContractedSpanBeyondThePairsIsUntouched) {
     std::vector<double> contracted(m + 2, 7.0);
 
     PointResult result;
-    ASSERT_EQ(functional->EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result,
-                                                            contracted),
-              KernelStatus::kOk);
+    ASSERT_EQ(
+        functional->EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result, contracted),
+        KernelStatus::kOk);
 
     EXPECT_DOUBLE_EQ(contracted[m], 7.0);
     EXPECT_DOUBLE_EQ(contracted[m + 1], 7.0);
@@ -472,88 +475,25 @@ TEST(ThirdDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
     }
     EXPECT_EQ(shipped, kEveryShippedName.size());
 
-    const auto served = [](std::string_view name) {
-        return std::find(kEveryThirdTieredName.begin(), kEveryThirdTieredName.end(), name) !=
-               kEveryThirdTieredName.end();
-    };
-
     for (const std::string_view name : kEveryShippedName)
     {
         const XcFunctional* functional = Find(name);
         ASSERT_NE(functional, nullptr);
 
-        const ComponentMask spanned = functional->ThirdDerivativeMask();
         const ComponentMask required = functional->RequiredMask();
-
-        if (served(name))
-        {
-            EXPECT_EQ(spanned.bits, required.bits) << name;
-            EXPECT_NE(spanned.ActiveCount(), 0u) << name;
-            EXPECT_EQ(excgrid::ThirdDerivativeStatus(required, required, spanned),
-                      KernelStatus::kOk)
-                << name;
-        } else
-        {
-            EXPECT_EQ(spanned.ActiveCount(), 0u) << name;
-            EXPECT_EQ(excgrid::ThirdDerivativeStatus(required, required, spanned),
-                      KernelStatus::kRefusedUnsupportedCapability)
-                << name;
-            EXPECT_EQ(excgrid::UnspannedRequestComponents(required, required, spanned).bits,
-                      required.bits)
-                << name;
-        }
+        EXPECT_EQ(functional->ThirdDerivativeMask().bits, required.bits) << name;
+        EXPECT_EQ(
+            excgrid::ThirdDerivativeStatus(required, required, functional->ThirdDerivativeMask()),
+            KernelStatus::kOk)
+            << name;
     }
 
-    // The covered composites and the uncovered controls.
     EXPECT_EQ(Find("slater")->ThirdDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(Find("slater")->ThirdDerivativeMask().bits,
-              Find("slater")->RequiredMask().bits);
-    EXPECT_EQ(Find("pbe_x")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("pbe")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("b3lyp")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("vwn3")->ThirdDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(Find("pw92")->ThirdDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(Find("spw92")->ThirdDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(Find("pw91")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("p86")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("b3pw91")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("bhandhlyp")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("b3p86")->ThirdDerivativeMask().ActiveCount(), 5u);
-    EXPECT_EQ(Find("tau_x")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("tpss")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("r2scan_x")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("r2scan_c")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("r2scan")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("scan_x")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("scan_c")->ThirdDerivativeMask().ActiveCount(), 0u);
-    EXPECT_EQ(Find("scan")->ThirdDerivativeMask().ActiveCount(), 0u);
     EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().ActiveCount(), 2u);
-    EXPECT_EQ(Find("svwn")->ThirdDerivativeMask().bits, Find("svwn")->RequiredMask().bits);
-
-    // A functional outside the tranche refuses through both entry points, and
-    // leaves the caller's result and contracted span untouched.
-    const XcFunctional* refused = Find("tpss_c");
-    const PointInputs inputs = GenericPoint(*refused);
-    PointResult result;
-    result.exc = 11.0;
-    std::vector<double> contracted(7, 13.0);
-    const std::vector<double> rightHandSide(14, 0.5);
-
-    EXPECT_EQ(refused->EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result,
-                                                         contracted),
-              KernelStatus::kRefusedUnsupportedCapability);
-    EXPECT_DOUBLE_EQ(result.exc, 11.0);
-    for (const double value : contracted)
-    {
-        EXPECT_DOUBLE_EQ(value, 13.0);
-    }
-
-    excgrid::PointThirdDerivativeTensor tensor;
-    tensor.upper[0] = 17.0;
-    EXPECT_EQ(refused->EvaluatePointMaterialisingThirdDerivatives(inputs, result, tensor),
-              KernelStatus::kRefusedUnsupportedCapability);
-    EXPECT_DOUBLE_EQ(result.exc, 11.0);
-    EXPECT_DOUBLE_EQ(tensor.upper[0], 17.0);
+    EXPECT_EQ(Find("pbe")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("cam_b3lyp")->ThirdDerivativeMask().ActiveCount(), 5u);
+    EXPECT_EQ(Find("tau_x")->ThirdDerivativeMask().ActiveCount(), 7u);
+    EXPECT_EQ(Find("r2scan")->ThirdDerivativeMask().ActiveCount(), 7u);
 }
 
 // An absent tier, a tier that does not span the request, and a component the
@@ -562,9 +502,13 @@ namespace {
 
 class StubWithoutThirdTier final : public XcFunctional {
 public:
-    [[nodiscard]] bool UsesGradient() const override { return false; }
+    [[nodiscard]] bool UsesGradient() const override {
+        return false;
+    }
 
-    [[nodiscard]] double ExchangeFraction() const override { return 0.0; }
+    [[nodiscard]] double ExchangeFraction() const override {
+        return 0.0;
+    }
 
     [[nodiscard]] ComponentMask RequiredMask() const override {
         ComponentMask mask;
@@ -584,9 +528,13 @@ public:
 
 class PartialThirdTierFunctional final : public XcFunctional {
 public:
-    [[nodiscard]] bool UsesGradient() const override { return false; }
+    [[nodiscard]] bool UsesGradient() const override {
+        return false;
+    }
 
-    [[nodiscard]] double ExchangeFraction() const override { return 0.0; }
+    [[nodiscard]] double ExchangeFraction() const override {
+        return 0.0;
+    }
 
     [[nodiscard]] ComponentMask RequiredMask() const override {
         ComponentMask mask;
@@ -630,8 +578,8 @@ public:
             return KernelStatus::kRefusedUnsupportedCombination;
         }
 
-        std::fill(contracted.begin(), contracted.begin() + static_cast<std::ptrdiff_t>(active),
-                  0.0);
+        std::fill(
+            contracted.begin(), contracted.begin() + static_cast<std::ptrdiff_t>(active), 0.0);
         excgrid::FoldIntoResult({}, inputs.mask, result);
         return KernelStatus::kOk;
     }
@@ -653,8 +601,12 @@ TEST(ThirdDerivativeTest, TheThreeRefusalsAreDistinct) {
               KernelStatus::kRefusedUnsupportedCapability);
 
     PointThirdDerivativeTensor tensor;
+    result.exc = 11.0;
+    tensor.upper[0] = 17.0;
     EXPECT_EQ(absent.EvaluatePointMaterialisingThirdDerivatives(inputs, result, tensor),
               KernelStatus::kRefusedUnsupportedCapability);
+    EXPECT_DOUBLE_EQ(result.exc, 11.0);
+    EXPECT_DOUBLE_EQ(tensor.upper[0], 17.0);
 
     const PartialThirdTierFunctional partial;
     EXPECT_EQ(partial.EvaluatePointWithThirdDerivatives(inputs, {}, result, contracted),
@@ -669,54 +621,36 @@ TEST(ThirdDerivativeTest, TheThreeRefusalsAreDistinct) {
     PointInputs outside;
     outside.Set(Component::RhoA, 0.4);
     outside.Set(Component::TauA, 0.2);
-    EXPECT_EQ(excgrid::UnspannedRequestComponents(outside.mask, partial.RequiredMask(),
-                                                  partial.ThirdDerivativeMask())
+    EXPECT_EQ(excgrid::UnspannedRequestComponents(
+                  outside.mask, partial.RequiredMask(), partial.ThirdDerivativeMask())
                   .bits,
               0u);
-    EXPECT_EQ(excgrid::ThirdDerivativeStatus(outside.mask, partial.RequiredMask(),
-                                             partial.ThirdDerivativeMask()),
+    EXPECT_EQ(excgrid::ThirdDerivativeStatus(
+                  outside.mask, partial.RequiredMask(), partial.ThirdDerivativeMask()),
               KernelStatus::kOk);
 
     ComponentMask wideSpanned;
     wideSpanned.Set(Component::RhoA);
     wideSpanned.Set(Component::RhoB);
     wideSpanned.Set(Component::SigmaAa);
-    const ComponentMask uncovered = excgrid::UnspannedRequestComponents(
-        inputs.mask, partial.RequiredMask(), wideSpanned);
+    const ComponentMask uncovered =
+        excgrid::UnspannedRequestComponents(inputs.mask, partial.RequiredMask(), wideSpanned);
     EXPECT_EQ(uncovered.bits, 0u);
 }
 
-// At an exactly zero gradient every served tier must be finite wherever the
-// kernel is, and equal the limit.  Pinned holes: mpw91_x's x^3.72 third
-// curvature diverges there, the mpw91 family inherits it, p86's
-// gamma exp(-a sqrt(gamma)) triple-sigma entries are non-finite, and its
-// mixed rho-sigma-sigma entries (indices 7, 8, 13, 14, 16, 17, 23, 24, 26, 27,
-// 30 and 31) are guard-scale finite values at zero while their continuum limit
-// is non-finite; mpw1pw91 and b3p86 inherit their components' holes.  Every
-// other entry of every pinned name, and every entry of every other served
-// functional, must be finite and match the adjacent gradient.
-const std::array<std::size_t, 6> kMpw91NonfiniteEntries = {4, 7, 9, 22, 31, 34};
-const std::array<std::size_t, 10> kP86NonfiniteEntries = {
-    9, 15, 18, 19, 25, 28, 29, 32, 33, 34};
-const std::array<std::size_t, 12> kP86GuardScaleEntries = {
-    7, 8, 13, 14, 16, 17, 23, 24, 26, 27, 30, 31};
-
+// At a zero gradient every entry must be finite, and equal to the limit where there is one.
+// The curvature by sigma of mpw91_x (x^3.72) and p86 (sqrt(gamma)) has no finite limit.
 TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
     constexpr double kNearlyZeroGradient = 1e-30;
+    constexpr std::array<std::string_view, 5> kNoLimit = {
+        "mpw91_x", "mpw91", "mpw1pw91", "p86", "b3p86"};
 
-    const auto contains = [](const auto& indices, std::size_t k) {
-        return std::find(indices.begin(), indices.end(), k) != indices.end();
-    };
-
-    for (const std::string_view name : kEveryThirdTieredName)
+    for (const std::string_view name : kEveryShippedName)
     {
         const XcFunctional* functional = Find(name);
         const std::size_t entries =
             ThirdEntryCount(functional->ThirdDerivativeMask().ActiveCount());
-        const bool mpw91Family =
-            name == "mpw91_x" || name == "mpw91" || name == "mpw1pw91";
-        const bool p86Family = name == "p86" || name == "b3p86";
-
+        const bool hasLimit = std::find(kNoLimit.begin(), kNoLimit.end(), name) == kNoLimit.end();
         const PointThirdDerivativeTensor atZero =
             Materialise(*functional, ZeroGradientPoint(*functional, 0.0), name);
         const PointThirdDerivativeTensor adjacent =
@@ -724,26 +658,12 @@ TEST(ThirdDerivativeTest, TheZeroGradientCornerIsAnOrdinaryPointOfTheTier) {
 
         for (std::size_t k = 0; k < entries; ++k)
         {
-            const bool expectedNonfinite =
-                (mpw91Family && contains(kMpw91NonfiniteEntries, k)) ||
-                (p86Family && contains(kP86NonfiniteEntries, k));
-            if (expectedNonfinite)
+            EXPECT_TRUE(std::isfinite(atZero.upper[k])) << name << " entry " << k;
+
+            if (hasLimit)
             {
-                EXPECT_FALSE(std::isfinite(atZero.upper[k]))
-                    << name << " expected non-finite entry " << k;
-                continue;
-            }
-            if (p86Family && contains(kP86GuardScaleEntries, k))
-            {
-                EXPECT_TRUE(std::isfinite(atZero.upper[k]))
-                    << name << " expected guard-scale finite entry " << k;
-                continue;
-            }
-            ASSERT_TRUE(std::isfinite(atZero.upper[k]))
-                << name << " unexpected non-finite entry " << k;
-            if (std::isfinite(adjacent.upper[k]))
-            {
-                EXPECT_NEAR(atZero.upper[k], adjacent.upper[k],
+                EXPECT_NEAR(atZero.upper[k],
+                            adjacent.upper[k],
                             1e-9 * std::max(1.0, std::abs(adjacent.upper[k])))
                     << name << " entry " << k;
             }
@@ -772,8 +692,8 @@ TEST(ThirdDerivativeTest, ARecipeWithEveryTermTieredIsTheWeightedSumOfThem) {
     {
         // The LDA tensors occupy the first four entries, the same prefix of
         // the GGA packing.
-        const double lda = k < ThirdEntryCount(2) ? 0.08 * slater.upper[k] + 0.19 * vwn5.upper[k]
-                                                  : 0.0;
+        const double lda =
+            k < ThirdEntryCount(2) ? 0.08 * slater.upper[k] + 0.19 * vwn5.upper[k] : 0.0;
         expected.upper[k] = lda + 0.72 * becke88.upper[k] + 0.81 * lyp.upper[k];
     }
 
@@ -783,8 +703,8 @@ TEST(ThirdDerivativeTest, ARecipeWithEveryTermTieredIsTheWeightedSumOfThem) {
     {
         // The recipe adds its terms in table order; the expected sum above
         // groups the LSDA terms first, so the two differ by rounding only.
-        EXPECT_NEAR(tensor.upper[k], expected.upper[k],
-                    1e-15 * std::max(1.0, std::abs(expected.upper[k])))
+        EXPECT_NEAR(
+            tensor.upper[k], expected.upper[k], 1e-15 * std::max(1.0, std::abs(expected.upper[k])))
             << "entry " << k;
     }
 }
@@ -794,7 +714,7 @@ TEST(ThirdDerivativeTest, ARecipeWithEveryTermTieredIsTheWeightedSumOfThem) {
 // tier takes no part in this check, so it ties the third tier to the order-1
 // kernel alone.
 TEST(ThirdDerivativeTest, TheContractionIsTheSecondDifferenceOfTheFirstTier) {
-    for (const std::string_view name : kEveryThirdTieredName)
+    for (const std::string_view name : kEveryShippedName)
     {
         const XcFunctional* functional = Find(name);
         const PointInputs inputs = GenericPoint(*functional);
@@ -824,8 +744,8 @@ TEST(ThirdDerivativeTest, TheContractionIsTheSecondDifferenceOfTheFirstTier) {
 
         std::vector<double> contracted(m);
         PointResult result;
-        ASSERT_EQ(functional->EvaluatePointWithThirdDerivatives(inputs, rightHandSide, result,
-                                                                contracted),
+        ASSERT_EQ(functional->EvaluatePointWithThirdDerivatives(
+                      inputs, rightHandSide, result, contracted),
                   KernelStatus::kOk)
             << name;
 
@@ -854,9 +774,8 @@ TEST(ThirdDerivativeTest, TheContractionIsTheSecondDifferenceOfTheFirstTier) {
         }
 
         const double centre = firstContraction(inputs);
-        const double secondDifference = (firstContraction(plus) - 2.0 * centre +
-                                         firstContraction(minus)) /
-                                        (kStep * kStep);
+        const double secondDifference =
+            (firstContraction(plus) - 2.0 * centre + firstContraction(minus)) / (kStep * kStep);
 
         double expected = 0.0;
 

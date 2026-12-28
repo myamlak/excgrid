@@ -1,6 +1,6 @@
 
 #include "excgrid/kernel.hpp"
-#include "excgrid/kernels.hpp"
+#include "kernel_functions.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,8 @@
 #include <string_view>
 #include <vector>
 
-// Outside the anonymous namespace: an internal-linkage declaration would not bind to the library's definition.
+// Outside the anonymous namespace: an internal-linkage declaration would not bind to the library's
+// definition.
 namespace excgrid {
 const XcFunctional& MetaGgaReferenceFunctional() noexcept;
 } // namespace excgrid
@@ -22,8 +23,9 @@ namespace {
 TEST(RegistryTest, EveryNameResolves) {
     for (std::string_view name : excgrid::FunctionalNames())
     {
-        EXPECT_NE(excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr),
-                  nullptr)
+        EXPECT_NE(
+            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr),
+            nullptr)
             << name;
     }
 
@@ -39,8 +41,7 @@ TEST(RegistryTest, RangeSeparatedNamesNeedTheConsumerSupport) {
     EXPECT_EQ(excgrid::ResolveFunctional("cam_b3lyp", {}).error(),
               excgrid::ErrorCode::kUnsupported);
 
-    const auto resolved =
-        excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchange = true});
+    const auto resolved = excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchange = true});
     ASSERT_TRUE(resolved.has_value());
     const excgrid::ExactExchange exact = (*resolved)->ExactExchangeParts();
     EXPECT_DOUBLE_EQ(exact.fullRange, 0.19);
@@ -74,8 +75,7 @@ TEST(RegistryTest, LcBlypIsTheWeightedSumOfSrB88AndFullLyp) {
     const double sigmaAa = 0.4;
     const double sigmaAb = 0.15;
     const double sigmaBb = 0.25;
-    const excgrid::XcKernelValue value =
-        (*lc)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+    const excgrid::XcKernelValue value = (*lc)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
     const excgrid::XcKernelValue expect =
         excgrid::SrBecke88ExchangeW033(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
         excgrid::LypCorrelation(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
@@ -97,8 +97,7 @@ TEST(RegistryTest, CamB3LypIsTheWeightedSumOfItsFourKernels) {
     const double sigmaAb = 0.15;
     const double sigmaBb = 0.25;
 
-    const excgrid::XcKernelValue value =
-        (*cam)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
+    const excgrid::XcKernelValue value = (*cam)->Evaluate(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb);
     const excgrid::XcKernelValue expect =
         0.35 * excgrid::Becke88Exchange(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
         0.46 * excgrid::SrBecke88ExchangeW033(rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb) +
@@ -119,19 +118,25 @@ TEST(RegistryTest, ShippedSurface) {
 
     EXPECT_EQ(names.size(), 42);
 
-    for (const char* expected :
-         {"slater", "vwn5",    "vwn3",  "pw92",   "svwn",     "spw92",     "becke88", "sr_becke88_w033", "pw91_x",
-          "pbe_x",  "revpbe_x", "rpbe_x", "mpw91_x", "pbesol_x", "lyp",     "pbe_c",   "pw91_c",
-          "p86",    "pbe",     "pw91",  "revpbe", "rpbe",     "mpw91",     "pbesol",  "b3lyp",
-          "cam_b3lyp", "lc_blyp", "pbe0", "b3pw91", "mpw1pw91", "bhandhlyp", "b3p86", "tau_x",  "tpss_x",
-          "tpss_c", "tpss", "r2scan_x", "r2scan_c", "r2scan", "scan_x", "scan_c", "scan"})
+    for (const char* expected : {"slater",   "vwn5",      "vwn3",      "pw92",
+                                 "svwn",     "spw92",     "becke88",   "sr_becke88_w033",
+                                 "pw91_x",   "pbe_x",     "revpbe_x",  "rpbe_x",
+                                 "mpw91_x",  "pbesol_x",  "lyp",       "pbe_c",
+                                 "pw91_c",   "p86",       "pbe",       "pw91",
+                                 "revpbe",   "rpbe",      "mpw91",     "pbesol",
+                                 "b3lyp",    "cam_b3lyp", "lc_blyp",   "pbe0",
+                                 "b3pw91",   "mpw1pw91",  "bhandhlyp", "b3p86",
+                                 "tau_x",    "tpss_x",    "tpss_c",    "tpss",
+                                 "r2scan_x", "r2scan_c",  "r2scan",    "scan_x",
+                                 "scan_c",   "scan"})
     {
         EXPECT_NE(std::find(names.begin(), names.end(), expected), names.end()) << expected;
     }
 }
 
 TEST(RegistryTest, HybridRecipes) {
-    // B3LYP: Slater 0.80 - 0.72 = 0.08, because Becke88Exchange is the full B88; 0.19 VWN5 + 0.81 LYP, HF 0.20.
+    // B3LYP: Slater 0.80 - 0.72 = 0.08, because Becke88Exchange is the full B88; 0.19 VWN5 + 0.81
+    // LYP, HF 0.20.
     const excgrid::XcFunctional* b3lyp = excgrid::FindFunctional("b3lyp");
 
     ASSERT_NE(b3lyp, nullptr);
@@ -187,7 +192,8 @@ TEST(RegistryTest, LdaComposites) {
     EXPECT_NEAR(value.exc, expect.exc, 1e-14);
 }
 
-// A recipe's DFT exchange is split once: w_LSDA + sum w_GGA = 1 - ExchangeFraction(), with w_LSDA = published LSDA coefficient - w_GGA.
+// A recipe's DFT exchange is split once: w_LSDA + sum w_GGA = 1 - ExchangeFraction(), with w_LSDA =
+// published LSDA coefficient - w_GGA.
 
 /// The role a shipped kernel plays in a recipe.  A property of the kernel,
 /// never of a functional.
@@ -205,7 +211,8 @@ constexpr std::size_t kProbeDensityCount = 6;
 constexpr std::size_t kProbeGradientCount = 6;
 constexpr std::size_t kProbePointCount = kProbeDensityCount * kProbeGradientCount;
 
-/// Fit residuals measured 5e-15 to 1.7e-12; the thresholds sit far above the noise and below the defect.
+/// Fit residuals measured 5e-15 to 1.7e-12; the thresholds sit far above the noise and below the
+/// defect.
 constexpr double kWeightTolerance = 1e-6;
 constexpr double kFitTolerance = 1e-9;
 
@@ -232,8 +239,7 @@ const std::array<UniverseKernel, kKernelCount> kKernelUniverse = {{
     {"vwn3", KernelRole::LdaCorrelation, &excgrid::Vwn3Correlation, nullptr},
     {"pw92", KernelRole::LdaCorrelation, &excgrid::Pw92Correlation, nullptr},
     {"becke88", KernelRole::GgaExchange, nullptr, &excgrid::Becke88Exchange},
-    {"sr_b88_w033", KernelRole::ShortRangeGgaExchange, nullptr,
-     &excgrid::SrBecke88ExchangeW033},
+    {"sr_b88_w033", KernelRole::ShortRangeGgaExchange, nullptr, &excgrid::SrBecke88ExchangeW033},
     {"pw91_x", KernelRole::GgaExchange, nullptr, &excgrid::Pw91Exchange},
     {"pbe_x", KernelRole::GgaExchange, nullptr, &excgrid::PbeExchange},
     {"revpbe_x", KernelRole::GgaExchange, nullptr, &excgrid::RevPbeExchange},
@@ -246,7 +252,8 @@ const std::array<UniverseKernel, kKernelCount> kKernelUniverse = {{
     {"p86", KernelRole::GgaCorrelation, nullptr, &excgrid::P86Correlation},
 }};
 
-/// Chosen so no two kernels are collinear; the near-LDA gradient is 1e-12 because an exact zero gives NaN vsigma.
+/// Chosen so no two kernels are collinear; the near-LDA gradient is 1e-12 because an exact zero
+/// gives NaN vsigma.
 const std::array<std::array<double, 2>, kProbeDensityCount> kProbeDensities = {{
     {0.4, 0.4},
     {0.65, 0.15},
@@ -343,7 +350,8 @@ struct WeightRecovery {
     bool solved = false;
 };
 
-/// Least-squares fit of the kernel universe to the functional's components at every probe point; `fitResidual` is the relative miss.
+/// Least-squares fit of the kernel universe to the functional's components at every probe point;
+/// `fitResidual` is the relative miss.
 WeightRecovery RecoverKernelWeights(const excgrid::XcFunctional& functional) {
     constexpr std::size_t rowCount = kProbePointCount * kProbeComponentCount;
 
@@ -521,9 +529,9 @@ ExchangePartition MeasureExchangePartition(const excgrid::XcFunctional& function
 }
 
 [[nodiscard]] bool PartitionCloses(const ExchangePartition& partition) {
-    return std::abs(partition.DftExchange() - partition.ClosingExchange()) < kWeightTolerance
-           && std::abs(partition.shortRangeGgaExchange - partition.exactExchange.longRange)
-                  < kWeightTolerance;
+    return std::abs(partition.DftExchange() - partition.ClosingExchange()) < kWeightTolerance &&
+           std::abs(partition.shortRangeGgaExchange - partition.exactExchange.longRange) <
+               kWeightTolerance;
 }
 
 /// A test-local recipe: the guard must reject the pre-fix recipe through the same path.
@@ -577,7 +585,8 @@ private:
     std::vector<ReplicaTerm> _terms;
 };
 
-// Tau-tier entries are outside the kernel universe's span; the exemption is keyed on RequiredMask and paid for by a response check.
+// Tau-tier entries are outside the kernel universe's span; the exemption is keyed on RequiredMask
+// and paid for by a response check.
 
 /// Whether an entry belongs to the tau tier, with the pairing invariant checked
 /// as the mask is read.
@@ -686,8 +695,8 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
                "multiplied onto a FULL GGA kernel double counts the LSDA exchange: see the "
                "HybridFunctional note in excgrid/src/kernels_registry.cpp.";
 
-        EXPECT_NEAR(partition.shortRangeGgaExchange, partition.exactExchange.longRange,
-                    kWeightTolerance)
+        EXPECT_NEAR(
+            partition.shortRangeGgaExchange, partition.exactExchange.longRange, kWeightTolerance)
             << name << ": the recipe carries " << partition.shortRangeGgaExchange
             << " of short-range GGA exchange kernels, but its exact exchange declares a "
             << "long-range fraction of " << partition.exactExchange.longRange;
@@ -702,12 +711,12 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
     EXPECT_GT(exemptedTauTier, 0)
         << "the guard exempted no entry from the tau tier: none is registered, or the exemption "
            "is no longer keyed on RequiredMask";
-    EXPECT_GT(standaloneShortRange, 0)
-        << "no stand-alone short-range exchange kernel was seen";
+    EXPECT_GT(standaloneShortRange, 0) << "no stand-alone short-range exchange kernel was seen";
 }
 
 TEST(RegistryFoldingGuard, TheGuardRejectsTheUnfoldedRecipeShape) {
-    // Pre-fix b3lyp (0.80 on the full Slater kernel) and a never-shipped PBE replica of the same mistake.
+    // Pre-fix b3lyp (0.80 on the full Slater kernel) and a never-shipped PBE replica of the same
+    // mistake.
     const ReplicaHybrid unfoldedB3Lyp(0.20,
                                       {{&excgrid::SlaterExchange, nullptr, 0.80},
                                        {nullptr, &excgrid::Becke88Exchange, 0.72},
@@ -755,7 +764,8 @@ TEST(RegistryFoldingGuard, TheGuardRejectsTheUnfoldedRecipeShape) {
     }
 }
 
-// The generated tau_x against finite differences of its own first derivatives, never another object's numbers.
+// The generated tau_x against finite differences of its own first derivatives, never another
+// object's numbers.
 
 /// The seven components the tau tier is emitted over, in kernel argument order.
 const std::array<excgrid::Component, 7> kTauComponents = {excgrid::Component::RhoA,
@@ -919,11 +929,13 @@ TEST(RegistryTauTier, TheMatrixPacksOverTheCallersMask) {
         EXPECT_DOUBLE_EQ(restricted.upper[slot], 0.0) << "slot " << slot;
     }
 
-    // Linear in tau here, so the density-tau entries are nonzero in the full packing: their absence is a drop.
+    // Linear in tau here, so the density-tau entries are nonzero in the full packing: their absence
+    // is a drop.
     EXPECT_NE(full.upper[Packed(0, 5, 7)], 0.0);
 }
 
-// The contracted tier must be the materialised matrix acting on the right-hand sides in contract order.
+// The contracted tier must be the materialised matrix acting on the right-hand sides in contract
+// order.
 TEST(RegistryTauTier, TheContractionIsTheMaterialisedMatrixOnTheRightHandSides) {
     const std::array<double, 7> firstSide = {0.5, -1.25, 2.0, 0.75, -0.5, 1.5, -2.0};
     const std::array<double, 7> secondSide = {1.0, 1.0, -1.0, 0.0, 3.0, -1.0, 0.25};
@@ -1006,7 +1018,8 @@ TEST(RegistryTauTier, TheContractedTierRefusesByShape) {
     EXPECT_DOUBLE_EQ(densitiesOnly.exc, 0.0);
 }
 
-// Same published expansion; the hand-written constants carry a 1e-13 floor, so that is the tolerance.
+// Same published expansion; the hand-written constants carry a 1e-13 floor, so that is the
+// tolerance.
 TEST(RegistryTauTier, TheGeneratedKernelAgreesWithTheHandWrittenReference) {
     constexpr double kSharedTolerance = 1e-12;
     constexpr double kStep = 1e-5;
@@ -1078,7 +1091,8 @@ TEST(RegistryTauTier, TheNameReachesTheGeneratedKernelAndNotTheReference) {
     ASSERT_EQ(reference.EvaluatePoint(TauInputs(point), throughReference),
               excgrid::KernelStatus::kOk);
 
-    EXPECT_NEAR(throughName.exc, throughReference.exc,
+    EXPECT_NEAR(throughName.exc,
+                throughReference.exc,
                 1e-12 * std::max(std::abs(throughReference.exc), 1.0));
 }
 
