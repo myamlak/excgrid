@@ -71,8 +71,10 @@ proportional to the number of angular points.
 
 ### Another partition
 
-`partitionFunction` receives all points with the atoms that own them and multiplies the weights. excgrid itself has one such
-function, which does the work [on a GPU](gpu.md#grid-weights). Your own function can use any other partition:
+`partitionFunction` receives the kept points with the atoms that own them and multiplies the weights. With the default
+distance partition, points beyond `farthestPoint` are left out before the callback; set `farthestPoint` to infinity if
+the callback needs every point. excgrid itself has one such function, which does the work [on a GPU](gpu.md#grid-weights).
+Your own function can use any other partition:
 
 ```cpp
 params.partitionFunction = [](const excgrid::Geometry& geometry, excgrid::PartitionKind,

@@ -212,7 +212,8 @@ struct GridParams {
     /// weights always belong to \ref partition.
     PartitionFunction partitionFunction = {};
     /// A point farther than this from every nucleus is dropped, in Bohr; infinity keeps
-    /// all.  kRadiusSumSsf does not use it.
+    /// all.  kRadiusSumSsf does not use it, and a custom partitionFunction receives the
+    /// points kept by this limit when the distance partition is selected.
     double farthestPoint = 64.0;
 };
 

@@ -399,7 +399,7 @@ void FindNearest(const Candidates& candidates,
             }
         }
 
-        for (std::size_t at = begin; found; ++at)
+        for (std::size_t at = begin; found && at < end; ++at)
         {
             const double dx = candidates.x[at] - center[0];
             const double dy = candidates.y[at] - center[1];
