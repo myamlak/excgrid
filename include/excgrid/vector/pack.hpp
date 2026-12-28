@@ -59,6 +59,15 @@ struct ScalarPack {
     EXCGRID_VECTOR_INLINE void Store(double* to) const noexcept {
         *to = value;
     }
+
+    /// Writes the first count values; no alignment is needed.
+    /// \param to The place of the first value.
+    /// \param count The number of values, from 1 to kWidth.
+    EXCGRID_VECTOR_INLINE void StorePartial(double* to, std::size_t count) const noexcept {
+        if (count != 0) {
+            *to = value;
+        }
+    }
 };
 
 #define EXCGRID_VECTOR_SCALAR_OPERATOR(OP)                                                         \
@@ -169,6 +178,17 @@ struct Sse2Pack {
     EXCGRID_VECTOR_INLINE void Store(double* to) const noexcept {
         _mm_storeu_pd(to, value);
     }
+
+    /// Writes the first count values; no alignment is needed.
+    /// \param to The place of the first value.
+    /// \param count The number of values, from 1 to kWidth.
+    EXCGRID_VECTOR_INLINE void StorePartial(double* to, std::size_t count) const noexcept {
+        if (count >= 2) {
+            _mm_storeu_pd(to, value);
+        } else if (count != 0) {
+            _mm_store_sd(to, value);
+        }
+    }
 };
 
 EXCGRID_VECTOR_INLINE Sse2Pack operator+(Sse2Pack a, Sse2Pack b) noexcept {
@@ -274,6 +294,19 @@ struct Avx2Pack {
     EXCGRID_VECTOR_INLINE void Store(double* to) const noexcept {
         _mm256_storeu_pd(to, value);
     }
+
+    /// Writes the first count values; no alignment is needed.
+    /// \param to The place of the first value.
+    /// \param count The number of values, from 1 to kWidth.
+    EXCGRID_VECTOR_INLINE void StorePartial(double* to, std::size_t count) const noexcept {
+        if (count >= 4) {
+            _mm256_storeu_pd(to, value);
+        } else if (count != 0) {
+            const __m256i mask = _mm256_setr_epi64x(count > 0 ? -1 : 0, count > 1 ? -1 : 0,
+                                                    count > 2 ? -1 : 0, count > 3 ? -1 : 0);
+            _mm256_maskstore_pd(to, mask, value);
+        }
+    }
 };
 
 EXCGRID_VECTOR_INLINE Avx2Pack operator+(Avx2Pack a, Avx2Pack b) noexcept {
@@ -378,6 +411,18 @@ struct Avx512Pack {
     /// \param to The place of the first value.
     EXCGRID_VECTOR_INLINE void Store(double* to) const noexcept {
         _mm512_storeu_pd(to, value);
+    }
+
+    /// Writes the first count values; no alignment is needed.
+    /// \param to The place of the first value.
+    /// \param count The number of values, from 1 to kWidth.
+    EXCGRID_VECTOR_INLINE void StorePartial(double* to, std::size_t count) const noexcept {
+        if (count >= 8) {
+            _mm512_storeu_pd(to, value);
+        } else if (count != 0) {
+            const __mmask8 mask = static_cast<__mmask8>((1U << count) - 1U);
+            _mm512_mask_storeu_pd(to, mask, value);
+        }
     }
 };
 
@@ -486,6 +531,17 @@ struct NeonPack {
     /// \param to The place of the first value.
     EXCGRID_VECTOR_INLINE void Store(double* to) const noexcept {
         vst1q_f64(to, value);
+    }
+
+    /// Writes the first count values; no alignment is needed.
+    /// \param to The place of the first value.
+    /// \param count The number of values, from 1 to kWidth.
+    EXCGRID_VECTOR_INLINE void StorePartial(double* to, std::size_t count) const noexcept {
+        if (count >= 2) {
+            vst1q_f64(to, value);
+        } else if (count != 0) {
+            to[0] = vgetq_lane_f64(value, 0);
+        }
     }
 };
 

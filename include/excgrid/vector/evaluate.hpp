@@ -380,12 +380,18 @@ EXCGRID_VECTOR_INLINE void StoreEntry(const Jet<T, kOrder, kMask>& jet,
         return;
     }
 
-    double rest[T::kWidth];
-    jet.entries[kEntry].Store(rest);
-
-    for (std::size_t i = 0; i < count; ++i)
+    if constexpr (requires { jet.entries[kEntry].StorePartial(column + index, count); })
     {
-        column[index + i] = rest[i];
+        jet.entries[kEntry].StorePartial(column + index, count);
+    } else
+    {
+        double rest[T::kWidth];
+        jet.entries[kEntry].Store(rest);
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            column[index + i] = rest[i];
+        }
     }
 }
 
