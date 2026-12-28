@@ -1,4 +1,7 @@
 // Values of Libxc 7.1.2 for the functionals of excgrid/vector/catalogue_more.inc at the
+// Libxc citation: S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,
+// SoftwareX 7, 1-5 (2018), doi:10.1016/j.softx.2017.11.002; L. Lehtola and M. A. L. Marques,
+// J. Chem. Phys. 159, 114116 (2023), doi:10.1063/5.0167763. Values obtained through PySCF.
 // points of tests/libxc_values_test.cpp: the energy density and its derivatives by rhoA,
 // rhoB, sigmaAa, sigmaAb, sigmaBb, tauA and tauB. Missing numbers are zero.
 // Written by tools/gen_libxc_values.py.

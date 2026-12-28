@@ -19,6 +19,8 @@ import sys
 import numpy as np
 from pyscf.dft import libxc as pyscf_libxc
 
+from oracle_citations import print_oracle_citations
+
 BAR_EXC = 1e-11
 CONTROL_FACTOR = 100.0
 
@@ -51,6 +53,7 @@ def energy_density(libxc_name, point, omega=None):
 
 
 def main():
+    print_oracle_citations()
     worst_composition = 0.0
     worst_control = 0.0
 

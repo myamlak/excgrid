@@ -27,6 +27,8 @@ import numpy as np
 import pyscf
 from pyscf.dft import libxc as pyscf_libxc
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 
 COMPONENTS = [
@@ -174,6 +176,7 @@ def main():
         print(f"probe binary not found: {probe} (build the excgrid-kernel-probe target first)")
         return 1
 
+    print_oracle_citations()
     points = sample_points()
     print(f"checking {len(points)} points against Libxc {pyscf_libxc.__version__} "
           f"(pyscf {pyscf.__version__})")

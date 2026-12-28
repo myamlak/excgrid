@@ -4,12 +4,12 @@ excgrid is compared with independent sources whenever it changes, and its roundi
 
 | Quantity | Compared with | Largest difference |
 | --- | --- | --- |
-| Energy and first derivatives of the functionals | Libxc, through pyscf 2.14 | 2·10⁻¹³ relative; `pw92` 2·10⁻⁹ (Libxc has 7 digits of one constant) |
-| `scan` and `r2scan` | Libxc | 2·10⁻¹¹ |
-| Range-separated functionals | Libxc | 2·10⁻¹⁶ |
+| Energy and first derivatives of the functionals | Libxc 7.1.2, through pyscf 2.15.1 | 2·10⁻¹³ relative; `pw92` 2·10⁻⁹ (Libxc has 7 digits of one constant) |
+| `scan` and `r2scan` | Libxc 7.1.2 | 2·10⁻¹¹ |
+| Range-separated functionals | Libxc 7.1.2 | 2·10⁻¹⁶ |
 | The [other functionals](functional-list.md), energy and first derivatives | Libxc 7.1.2 | 10⁻¹⁰ for exchange, 10⁻⁸ for correlation, 2·10⁻⁴ for the six that contain `pw91_c` |
 | Second derivatives | The same formulas derived by SymPy and evaluated with mpmath | see `tools/verify_second_derivatives_sympy.py` |
-| Third derivatives | Libxc, where it has them | see `tools/verify_third_derivatives.py` |
+| Third derivatives | Libxc 7.1.2, where it has them | see `tools/verify_third_derivatives.py` |
 | Guaranteed bounds | mpmath at random points | none; the exact value must lie inside |
 | D3 energies | dftd3 1.7.0 | 10⁻¹⁰ hartree, for benzene 2·10⁻⁹ |
 | D3 gradients and Hessians | dftd3 1.7.0 | 10⁻⁸ in each component |
@@ -18,7 +18,19 @@ excgrid is compared with independent sources whenever it changes, and its roundi
 | Grids and derivatives of their weights | Known integrals, and numerical derivatives | in the tests |
 
 `pw91_c` differs from Libxc on purpose, because Libxc uses another published variant.
-[Functionals](functionals.md#composition) explains this.
+[Functionals](functionals.md#composition) explains this. Where a result differs from Libxc, the
+formula is checked against the publication or a higher-precision evaluation; the comparison
+reports the difference and does not follow Libxc when Libxc uses another definition or rounds
+differently.
+
+## Citations for the oracles
+
+Libxc and PySCF are independent comparison oracles, never linked into excgrid. When using these results, cite both projects as their pages request:
+
+- S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques, *Recent developments in Libxc — A comprehensive library of functionals for density functional theory*, SoftwareX 7, 1–5 (2018), <https://doi.org/10.1016/j.softx.2017.11.002>. For the reporting of functionals and benchmarks: L. Lehtola and M. A. L. Marques, *Reproducibility of density functional approximations: how new functionals should be reported*, J. Chem. Phys. 159, 114116 (2023), <https://doi.org/10.1063/5.0167763>. Libxc release 7.1.2 (2026) was used in the comparisons: <https://gitlab.com/libxc/libxc>.
+- Q. Sun et al., *The Python simulations of chemistry framework: 10 years of an open-source quantum chemistry project*, J. Chem. Phys. 165, 102502 (2026), <https://doi.org/10.1063/5.0337441>; Q. Sun et al., *Recent developments in the PySCF program package*, J. Chem. Phys. 153, 024109 (2020), <https://doi.org/10.1063/5.0006074>; Q. Sun et al., *PySCF: the Python-based simulations of chemistry framework*, WIREs Comput. Mol. Sci. 8, e1340 (2018), <https://doi.org/10.1002/wcms.1340>. The projects' citation pages are <https://libxc.gitlab.io/> and <https://pyscf.org/about.html#how-to-cite>.
+
+The verification programs print the same citations into their logs.
 
 ## Rounding errors
 

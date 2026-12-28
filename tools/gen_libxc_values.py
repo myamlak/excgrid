@@ -17,6 +17,8 @@ import sys
 
 import pyscf
 
+from oracle_citations import print_oracle_citations
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOGUE = ROOT / "include/excgrid/vector/catalogue_more.inc"
 PAGE = ROOT / "docs/functional-list.md"
@@ -93,6 +95,9 @@ def names_of_page():
 def write(rows, version):
     lines = [
         f"// Values of Libxc {version} for the functionals of excgrid/vector/catalogue_more.inc at the",
+        "// Libxc citation: S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,",
+        "// SoftwareX 7, 1-5 (2018), doi:10.1016/j.softx.2017.11.002; L. Lehtola and M. A. L. Marques,",
+        "// J. Chem. Phys. 159, 114116 (2023), doi:10.1063/5.0167763. Values obtained through PySCF.",
         "// points of tests/libxc_values_test.cpp: the energy density and its derivatives by rhoA,",
         "// rhoB, sigmaAa, sigmaAb, sigmaBb, tauA and tauB. Missing numbers are zero.",
         "// Written by tools/gen_libxc_values.py.",
@@ -116,6 +121,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="compare instead of writing")
     check = parser.parse_args().check
+    print_oracle_citations()
     library = load_libxc()
     names = re.findall(r'EXCGRID_VECTOR_ENTRY\(\s*"(\w+)"', CATALOGUE.read_text(encoding="utf-8"))
     page = names_of_page()

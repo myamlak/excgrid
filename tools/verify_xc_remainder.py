@@ -54,6 +54,8 @@ from pathlib import Path
 import numpy as np
 import sympy as sp
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 MU = 0.58
 S_WATER = 5.8e-5
@@ -982,6 +984,7 @@ def check_libm_ulp():
 
 
 def main():
+    print_oracle_citations()
     parser = argparse.ArgumentParser(description="interval-tier XC remainder verification")
     parser.add_argument("--probe", default=str(ROOT / "build" / "excgrid-xc-remainder-probe"))
     parser.add_argument("--rows", default="v1,water",

@@ -30,7 +30,8 @@ functionals are weighted sums of 147 formulas, and another functional with a kno
 3. **Accuracy.** Run `excgrid-accuracy <name>`. Rewrite the formula if an error is much larger than those of similar functionals,
    then add the errors to `measure/published_errors.inc`, and to the table in [Accuracy](accuracy.md#rounding-errors).
 4. **Comparison.** Run `tools/gen_libxc_values.py`, which writes `tests/data/libxc_values.inc`, if Libxc has the functional. Write
-   in the pull request what confirms it if Libxc does not have it.
+   in the pull request what confirms it if Libxc does not have it. The comparison programs print the Libxc and PySCF
+   citations listed in [Accuracy](accuracy.md#citations-for-the-oracles), so every log carries them.
 5. **Pages.** Add the functional with its publication to the [list of functionals](functional-list.md).
 
 A common functional needs more: a line in the lists of `tests/registry_test.cpp`, `tests/second_derivative_test.cpp`,

@@ -715,7 +715,9 @@ double ContractionScale() {
     return 1.0 / std::sqrt(norm);
 }
 
-// Libxc 5.2.3 on the same nodes: the reference the kernels must reproduce.
+// Libxc 5.2.3 on the same nodes: the reference the kernels must reproduce. Libxc:
+// S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques, SoftwareX 7,
+// 1-5 (2018), doi:10.1016/j.softx.2017.11.002.
 // The quadrature is deliberately coarse and fixed; it is the same rule on both
 // sides, so the comparison tests the kernels, not the quadrature.
 constexpr std::size_t kRadialNodes = 24;

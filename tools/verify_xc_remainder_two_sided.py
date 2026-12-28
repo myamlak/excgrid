@@ -36,6 +36,8 @@ from pathlib import Path
 
 import mpmath as mp
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 S_BOX = 5.8e-5
 
@@ -518,6 +520,8 @@ def main():
     parser.add_argument("--skip-fallback", action="store_true")
     parser.add_argument("--out", default="")
     args = parser.parse_args()
+    if not args.skip_water and args.water_grid == "pyscf":
+        print_oracle_citations()
     report = {}
     if not args.skip_random:
         report["random_pbe"] = random_gate(args.probe, "pbe", args.samples, args.jobs, args.seed)

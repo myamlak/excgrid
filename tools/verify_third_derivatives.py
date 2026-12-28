@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from pyscf.dft import libxc as pyscf_libxc
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 
 #: The agreement the tier's evidence requires, absolute against a reference of
@@ -529,6 +531,8 @@ def main():
         print(f"probe binary not found: {args.probe} "
               f"(build the excgrid-kernel-probe target first)")
         return 2
+
+    print_oracle_citations()
 
     # The assembly must prove itself before it is used as an oracle.
     for libxc_name, xctype in (("gga_x_pbe", "GGA"), ("mgga_x_tpss", "MGGA"),

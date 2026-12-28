@@ -1,6 +1,7 @@
-# Python 3.12 packages for the comparisons in tools/verify_*.py. pyscf contains Libxc and
-# has no Windows version.
-pyscf==2.14.0
+# Python 3.12 packages for the comparisons in tools/verify_*.py. pyscf 2.15.1 contains
+# Libxc 7.1.2, the version used for the comparisons. Citations for Libxc and PySCF
+# are in docs/accuracy.md and are printed in the logs of the comparison programs.
+pyscf==2.15.1
 numpy==2.5.3
 sympy==1.14.0
 mpmath==1.3.0
