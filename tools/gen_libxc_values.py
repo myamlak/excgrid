@@ -153,9 +153,24 @@ def main():
     stored = OUTPUT.read_text(encoding="utf-8")
     old, new = numbers(stored), numbers(text)
 
-    if len(old) != len(new) or any(abs(a - b) > 1e-12 * abs(b) for a, b in zip(old, new)):
-        sys.exit(f"{OUTPUT.name} differs from Libxc; run tools/gen_libxc_values.py")
-    print(f"{len(names)} functionals agree")
+    if len(old) != len(new):
+        sys.exit(f"{OUTPUT.name} has {len(old)} numbers, Libxc generated {len(new)}")
+
+    # Values below one, including cancellation residuals, are compared absolutely
+    # against the order-one energy scale; a relative comparison there only
+    # amplifies last-place rounding differences between Libxc builds.
+    worst = 0.0
+    worst_pair = (0.0, 0.0)
+    for a, b in zip(old, new):
+        difference = abs(a - b)
+        if difference > worst:
+            worst = difference
+            worst_pair = (a, b)
+        if difference > 1e-12 * max(abs(b), 1.0):
+            sys.exit(f"{OUTPUT.name} differs from Libxc at {a:.16g} vs {b:.16g}; "
+                     "run tools/gen_libxc_values.py")
+    print(f"{len(names)} functionals agree (largest difference {worst:.2e} "
+          f"at stored {worst_pair[0]:.16g} vs generated {worst_pair[1]:.16g})")
 
 
 if __name__ == "__main__":
