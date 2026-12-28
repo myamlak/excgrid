@@ -620,6 +620,9 @@ def check_pyscf_oracle(probe):
     except Exception as error:  # pragma: no cover - environment dependent
         print(f"pyscf oracle: skipped ({error})")
         return True
+    from oracle_citations import print_oracle_citations
+
+    print_oracle_citations()
     failures = 0
     tolerance = 1e-9
     # LDA rows: probe interval energy against rho * exc.
