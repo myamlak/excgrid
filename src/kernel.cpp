@@ -199,6 +199,10 @@ ExactExchange XcFunctional::ExactExchangeParts() const noexcept {
     return {ExchangeFraction(), 0.0, 0.0};
 }
 
+NonlocalCorrelation XcFunctional::NonlocalCorrelationPart() const noexcept {
+    return {};
+}
+
 KernelStatus XcFunctional::EvaluatePointWithSecondDerivatives(const PointInputs&,
                                                               std::span<const double>,
                                                               PointResult&,

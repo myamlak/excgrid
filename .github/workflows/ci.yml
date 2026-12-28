@@ -16,16 +16,21 @@ concurrency:
 permissions:
   contents: read
 
+# A pull request compiles all functionals in one job and only the common ones in the others.
+# On main every job that runs the tests without sanitizers compiles all of them.
+env:
+  ALL_FUNCTIONALS: ${{ github.event_name == 'pull_request' && 'OFF' || 'ON' }}
+
 jobs:
   linux:
     name: linux ${{ matrix.name }}
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: x86-64 gcc Release, build_type: Release, cxx: g++, oracle: true}
+          - {name: x86-64 gcc Release, build_type: Release, cxx: g++, oracle: true, functionals: 'ON'}
           - {name: x86-64 gcc Debug, build_type: Debug, cxx: g++}
           - {name: x86-64 clang Release, build_type: Release, cxx: clang++-21}
           - {name: x86-64 clang Debug, build_type: Debug, cxx: clang++-21}
@@ -43,9 +48,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DEXCGRID_ALL_FUNCTIONALS=${{ matrix.functionals || env.ALL_FUNCTIONALS }}
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 4
       - name: Compare with Libxc
@@ -53,6 +60,7 @@ jobs:
         run: |
           python3 -m pip install --quiet -r requirements-verif.txt
           python3 tools/verify_pyscf.py
+          python3 tools/gen_libxc_values.py --check
           python3 tools/verify_scan.py
           python3 tools/verify_rsh_controls.py
           python3 tools/verify_third_derivatives.py
@@ -71,18 +79,18 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEXCGRID_BUILD_MEASURE=OFF
-          -DEXCGRID_FORCE_INLINE=OFF
+          -DEXCGRID_FORCE_INLINE=OFF -DEXCGRID_ALL_FUNCTIONALS=OFF
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 4
 
   windows:
     name: windows ${{ matrix.arch }} ${{ matrix.build_type }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -96,9 +104,11 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DEXCGRID_ALL_FUNCTIONALS=${{ env.ALL_FUNCTIONALS }}
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 4
 
@@ -107,7 +117,7 @@ jobs:
     # macOS runners are scarce; run this lane on main pushes and manual runs, not on PRs.
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -115,9 +125,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DEXCGRID_ALL_FUNCTIONALS=${{ env.ALL_FUNCTIONALS }}
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 4
 
@@ -145,7 +157,7 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          -DEXCGRID_BUILD_TESTS=OFF
+          -DEXCGRID_BUILD_TESTS=OFF -DEXCGRID_ALL_FUNCTIONALS=OFF
       - name: Build each convention variant
         shell: bash
         run: |
@@ -181,7 +193,7 @@ jobs:
   cuda:
     name: cuda compilation
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     container:
       image: nvidia/cuda:13.3.1-devel-ubuntu24.04
     steps:
@@ -193,7 +205,8 @@ jobs:
       - name: Build the library, its tests and the measuring programs
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75
+                -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75 \
+                -DEXCGRID_ALL_FUNCTIONALS=${{ env.ALL_FUNCTIONALS }}
           cmake --build build --target excgrid-xc-device excgrid-cuda-tests excgrid-device-speed
       - name: Build a program that uses the installed library
         shell: bash
@@ -201,7 +214,8 @@ jobs:
           set -euo pipefail
           cmake -S . -B build-shared -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_SHARED_LIBS=ON -DEXCGRID_BUILD_CUDA=ON \
-                -DEXCGRID_CUDA_ARCHITECTURES=75 -DEXCGRID_BUILD_TESTS=OFF
+                -DEXCGRID_CUDA_ARCHITECTURES=75 -DEXCGRID_BUILD_TESTS=OFF \
+                -DEXCGRID_ALL_FUNCTIONALS=OFF
           cmake --build build-shared
           cmake --install build-shared --prefix "$PWD/prefix"
           cmake -S tests/package-consumer -B consumer -G Ninja \
@@ -242,7 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B build-static -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-                -DEXCGRID_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER=g++-14
+                -DEXCGRID_BUILD_TESTS=OFF -DEXCGRID_ALL_FUNCTIONALS=OFF -DCMAKE_CXX_COMPILER=g++-14
           cmake --build build-static -j 4
           cmake --install build-static --prefix "$PWD/prefix-static"
       - name: "Static: programs that use the installed library"
@@ -266,7 +280,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-                -DEXCGRID_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER=g++-14 \
+                -DEXCGRID_BUILD_TESTS=OFF -DEXCGRID_ALL_FUNCTIONALS=OFF -DCMAKE_CXX_COMPILER=g++-14 \
                 -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-undefined"
           cmake --build build-shared -j 4
           cmake --install build-shared --prefix "$PWD/prefix-shared"
@@ -297,7 +311,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B build-shared -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-                -DEXCGRID_BUILD_TESTS=OFF
+                -DEXCGRID_BUILD_TESTS=OFF -DEXCGRID_ALL_FUNCTIONALS=OFF
           cmake --build build-shared
           cmake --install build-shared --prefix "$PWD/prefix-shared"
       - name: "Shared: programs that use the installed library"

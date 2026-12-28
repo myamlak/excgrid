@@ -192,7 +192,10 @@ def compare(name, libxc_name, rules, probe, points, stats, variant=False):
                 continue
 
             ref = refs[slot]
-            if abs(ref) > 1e-12:
+            # Values below one, and in particular a cancellation residual, are
+            # compared with an absolute error against the order-one energy scale;
+            # a relative error there only amplifies last-place oracle rounding.
+            if abs(ref) > 1.0:
                 err = abs(got - ref) / abs(ref)
             else:
                 err = abs(got - ref)

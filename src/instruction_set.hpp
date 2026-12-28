@@ -5,7 +5,7 @@
 
 namespace excgrid::internal {
 
-/// The evaluators of the instruction set in use.
-[[nodiscard]] const EvaluatorTable& UsedEvaluators() noexcept;
+/// The evaluators of a formula for the instruction set in use.
+[[nodiscard]] const PartEvaluators& UsedEvaluators(Part part) noexcept;
 
 } // namespace excgrid::internal

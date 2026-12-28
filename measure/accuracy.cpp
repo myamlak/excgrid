@@ -1,14 +1,16 @@
 // Measures the rounding errors of the functionals. See docs/measuring.md.
 
-#include "accuracy.hpp"
+#include "accuracy_parts.hpp"
+#include "functional_recipes.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <string_view>
-#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -59,10 +61,29 @@ bool Report(std::string_view name,
     return isWithin;
 }
 
+using ShardFunction = const excgrid::measure::MeasureShard& (*)() noexcept;
+
+template <std::size_t... kShards>
+constexpr std::array<ShardFunction, sizeof...(kShards)> MakeShards(
+    std::index_sequence<kShards...> /*shards*/) noexcept {
+    return {&excgrid::measure::PartsOfShard<kShards>...};
+}
+
+excgrid::measure::PartErrors MeasurePart(const excgrid::internal::Term& term,
+                                         std::size_t points,
+                                         unsigned seed) {
+    constexpr std::size_t kCount = excgrid::internal::kShardCount;
+    static constexpr auto kShards = MakeShards(std::make_index_sequence<kCount>{});
+    const auto part = static_cast<std::size_t>(term.part);
+    return kShards[part % kCount]()[part / kCount](term.functional, points, seed);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    std::size_t points = 10000;
+    // The common functionals get more points than the many others.
+    std::size_t commonPoints = 10000;
+    std::size_t otherPoints = 1000;
     unsigned seed = 1;
     bool isCheck = false;
     std::vector<std::string_view> names;
@@ -73,7 +94,8 @@ int main(int argc, char** argv) {
 
         if (argument == "--points" && i + 1 < argc)
         {
-            points = std::strtoull(argv[++i], nullptr, 10);
+            commonPoints = std::strtoull(argv[++i], nullptr, 10);
+            otherPoints = commonPoints;
         } else if (argument == "--seed" && i + 1 < argc)
         {
             seed = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 10));
@@ -90,7 +112,11 @@ int main(int argc, char** argv) {
         }
     }
 
-    std::printf("Largest errors at %zu random points, seed %u\n\n", points, seed);
+    std::printf("Largest errors at %zu random points for the common functionals and %zu for the\n"
+                "others, seed %u\n\n",
+                commonPoints,
+                otherPoints,
+                seed);
     std::puts("|                 | closed shell                          | open shell      "
               "                      |");
     std::puts("| functional      | energy  | first   | second  | third   | energy  | first   | "
@@ -100,24 +126,22 @@ int main(int argc, char** argv) {
 
     std::size_t known = 0;
     bool isWithin = true;
-    excgrid::vector::VisitAllFunctionals(
-        [&](std::string_view name, const auto&, const auto& functional) {
-            using Functional = std::remove_cvref_t<decltype(functional)>;
 
-            // The error of a sum is at most the sum of the errors of its parts.
-            if constexpr (!excgrid::vector::detail::kIsSum<Functional>)
-            {
-                if (names.empty() || std::find(names.begin(), names.end(), name) != names.end())
-                {
-                    using excgrid::measure::MeasureErrors;
-                    ++known;
-                    isWithin = Report(name,
-                                      MeasureErrors<false>(functional, points, seed),
-                                      MeasureErrors<true>(functional, points, seed)) &&
-                               isWithin;
-                }
-            }
-        });
+    for (std::size_t i = 0; i < std::size(excgrid::internal::kRecipes); ++i)
+    {
+        const excgrid::internal::NamedRecipe& entry = excgrid::internal::kRecipes[i];
+
+        // The error of a sum is at most the sum of the errors of its parts.
+        if (entry.recipe.count == 1 &&
+            (names.empty() || std::ranges::find(names, entry.name) != names.end()))
+        {
+            const std::size_t points =
+                i < excgrid::internal::kCommonCount ? commonPoints : otherPoints;
+            const auto errors = MeasurePart(entry.recipe.terms[0], points, seed);
+            ++known;
+            isWithin = Report(entry.name, errors.closed, errors.open) && isWithin;
+        }
+    }
 
     if (known < names.size())
     {

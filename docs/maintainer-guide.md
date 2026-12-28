@@ -13,23 +13,30 @@
 | `tools` | Generators of tables, comparisons with Libxc and SymPy, programs that ran dftd3 and dftd4 |
 
 `src/evaluators_*.cpp` compile the same templates for each instruction set, and `src/instruction_set.cpp` chooses one at run time.
-Only these files get the compiler options of an instruction set.
+Only these files get the compiler options of an instruction set. CMake divides each into 16 files that compile in parallel.
+
+The library compiles formulas and not functionals. `src/functional_parts.inc` lists the types; the parameters are data. The 494
+functionals are weighted sums of 147 formulas, and another functional with a known formula costs no compile time.
 
 ## Add a functional
 
 1. **Formula.** Take it from the publication, not from the source of another program. Write it in
-   `include/excgrid/vector/functionals.hpp` with the reference in the comment;
-   [Functionals as templates](own-functionals.md#write-a-functional) describes the forms. A functional with other
-   parameters or a new combination needs no code.
-2. **Name.** Add one line to `include/excgrid/vector/catalogue.inc`. The registry, the vector code, the CUDA code and the measuring programs
-   read this file.
+   a header of `include/excgrid/vector` with the reference in the comment;
+   [Functionals as templates](own-functionals.md#write-a-functional) describes the forms. Add its type to `src/functional_parts.inc`. A
+   functional with other parameters or a new combination needs no code.
+2. **Name.** Add one line to `include/excgrid/vector/catalogue_more.inc`. The registry, the vector code, the CUDA code and the measuring
+   programs read this file. `catalogue.inc` has the common functionals; on a GPU each of them has a kernel of its own, while the
+   others are evaluated term by term.
 3. **Accuracy.** Run `excgrid-accuracy <name>`. Rewrite the formula if an error is much larger than those of similar functionals,
    then add the errors to `measure/published_errors.inc`, and to the table in [Accuracy](accuracy.md#rounding-errors).
-4. **Comparison.** Add the name to the lists in `tools/verify_pyscf.py` and `tools/verify_third_derivatives.py` if Libxc has the
-   functional. Write in the pull request what confirms it if Libxc does not have it. The comparison programs print the
-   Libxc and PySCF citations listed in [Accuracy](accuracy.md#citations-for-the-oracles), so every log carries them.
-5. **Tests and pages.** Add the name to the list in `tests/registry_test.cpp`, and the functional to the tables in the
-   [README](../README.md) and [Functionals](functionals.md).
+4. **Comparison.** Run `tools/gen_libxc_values.py`, which writes `tests/data/libxc_values.inc`, if Libxc has the functional. Write
+   in the pull request what confirms it if Libxc does not have it. The comparison programs print the Libxc and PySCF
+   citations listed in [Accuracy](accuracy.md#citations-for-the-oracles), so every log carries them.
+5. **Pages.** Add the functional with its publication to the [list of functionals](functional-list.md).
+
+A common functional needs more: a line in the lists of `tests/registry_test.cpp`, `tests/second_derivative_test.cpp`,
+`tests/third_derivative_test.cpp`, `tools/verify_pyscf.py` and `tools/verify_third_derivatives.py`, and in the tables of the [README](../README.md) and
+[Functionals](functionals.md).
 
 ## Guaranteed bounds
 
@@ -102,6 +109,9 @@ the reference version changes.
 4. Tag `vX.Y.Z` on `main` after CI has passed. The tag publishes the API reference.
 
 ## Continuous integration
+
+In a pull request, one Linux job compiles all functionals and the others only the common ones (`EXCGRID_ALL_FUNCTIONALS`). On `main`
+the test jobs compile all of them.
 
 | Job | Checks |
 | --- | --- |

@@ -1,22 +1,28 @@
 #include "excgrid/arrays.hpp"
 #include "excgrid/kernel.hpp"
-#include "functional_parts.hpp"
+#include "functional_recipes.hpp"
 #include "instruction_set.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <string_view>
+#include <utility>
 
 namespace excgrid {
 
 namespace {
 
+using internal::CountQuantities;
 using internal::Evaluator;
+using internal::kRecipes;
+using internal::NamedRecipe;
 using internal::Recipe;
 using internal::Term;
+using internal::WiderColumn;
 
 inline constexpr std::size_t kMostQuantities = 7;
 inline constexpr std::size_t kMostColumns = ArrayColumnCount(kMostQuantities, 3);
@@ -29,38 +35,8 @@ static_assert(ComponentMask::Collinear().ActiveCount() == kMostQuantities &&
                   IndexOf(Component::TauB) == 6,
               "the array evaluators read rhoA, rhoB, sigmaAa, sigmaAb, sigmaBb, tauA, tauB");
 
-[[nodiscard]] constexpr std::size_t CountQuantities(vector::Level level,
-                                                    bool isPolarized) noexcept {
-    return static_cast<std::size_t>(vector::QuantityCount(level, isPolarized));
-}
-
-/// The column of a functional's derivative that a summand with fewer quantities
-/// contributes to.
-[[nodiscard]] constexpr std::size_t WiderColumn(std::size_t column,
-                                                std::size_t quantities,
-                                                std::size_t widerQuantities) noexcept {
-    if (column <= quantities)
-    {
-        return column;
-    }
-
-    for (std::size_t i = 0; i < quantities; ++i)
-    {
-        for (std::size_t j = i; j < quantities; ++j)
-        {
-            if (ArrayColumn(quantities, i, j) == column)
-            {
-                return ArrayColumn(widerQuantities, i, j);
-            }
-        }
-    }
-
-    // The order of the third derivatives does not depend on the number of quantities.
-    return ArrayColumnCount(widerQuantities, 2) + (column - ArrayColumnCount(quantities, 2));
-}
-
 [[nodiscard]] Evaluator EvaluatorOf(const Term& term, bool isPolarized, int order) noexcept {
-    const auto& part = internal::UsedEvaluators()[static_cast<std::size_t>(term.part)];
+    const auto& part = internal::UsedEvaluators(term.part);
     return (isPolarized ? part.openShell : part.closedShell)[static_cast<std::size_t>(order - 1)];
 }
 
@@ -73,7 +49,8 @@ void EvaluateRecipe(const Recipe& recipe,
                     int order) noexcept {
     if (recipe.count == 1 && recipe.terms[0].weight == 1.0)
     {
-        EvaluatorOf(recipe.terms[0], isPolarized, order)(inputs, columns, count);
+        EvaluatorOf(recipe.terms[0], isPolarized, order)(
+            recipe.terms[0].functional, inputs, columns, count);
         return;
     }
 
@@ -114,7 +91,8 @@ void EvaluateRecipe(const Recipe& recipe,
                 partColumns[c] = isWanted ? storage.data() + c * kBlockPoints : nullptr;
             }
 
-            EvaluatorOf(term, isPolarized, order)(blockInputs.data(), partColumns.data(), points);
+            EvaluatorOf(term, isPolarized, order)(
+                term.functional, blockInputs.data(), partColumns.data(), points);
 
             for (std::size_t c = 0; c < partCount; ++c)
             {
@@ -186,6 +164,11 @@ public:
     [[nodiscard]] ExactExchange ExactExchangeParts() const noexcept override {
         const auto& exact = _recipe.exactExchange;
         return {exact.fullRange, exact.longRange, exact.omega};
+    }
+
+    [[nodiscard]] NonlocalCorrelation NonlocalCorrelationPart() const noexcept override {
+        const auto& exact = _recipe.exactExchange;
+        return {exact.nonlocalB, exact.nonlocalC};
     }
 
     [[nodiscard]] ComponentMask RequiredMask() const override {
@@ -511,33 +494,7 @@ private:
     Recipe _recipe{};
 };
 
-[[nodiscard]] consteval std::size_t CountFunctionals() {
-    std::size_t count = 0;
-    vector::VisitAllFunctionals([&](std::string_view, const auto&, const auto&) { ++count; });
-    return count;
-}
-
-inline constexpr std::size_t kFunctionalCount = CountFunctionals();
-
-struct NamedRecipe {
-    std::string_view name;
-    Recipe recipe;
-};
-
-[[nodiscard]] consteval std::array<NamedRecipe, kFunctionalCount> CollectRecipes() {
-    std::array<NamedRecipe, kFunctionalCount> recipes{};
-    std::size_t next = 0;
-    vector::VisitAllFunctionals(
-        [&](std::string_view name, const vector::HybridExchange& exact, const auto& functional) {
-            NamedRecipe& entry = recipes[next++];
-            entry.name = name;
-            entry.recipe.exactExchange = exact;
-            internal::AppendTerms(functional, 1.0, entry.recipe);
-        });
-    return recipes;
-}
-
-inline constexpr auto kRecipes = CollectRecipes();
+inline constexpr std::size_t kFunctionalCount = std::size(kRecipes);
 
 /// Whether every summand is compiled into the library.
 [[nodiscard]] consteval bool AllPartsAreCompiled() {
@@ -552,34 +509,50 @@ inline constexpr auto kRecipes = CollectRecipes();
 static_assert(AllPartsAreCompiled(),
               "a functional of the catalogue uses a part that src/functional_parts.inc lacks");
 
-/// The exchange of a hybrid adds up to one electron's worth: the full-range density
-/// functional exchange has the weight 1 - fullRange - longRange, and the short-range
-/// exchange has the weight longRange at the same range parameter.
+/// The short-range exchange of every functional has the range parameter of its exact
+/// exchange.
+[[nodiscard]] consteval bool RangesAgree() {
+    return std::ranges::all_of(kRecipes, [](const NamedRecipe& entry) {
+        const vector::HybridExchange& exact = entry.recipe.exactExchange;
+        const bool isRangeSeparated = exact.longRange != 0.0;
+        return std::ranges::all_of(entry.recipe.terms, [&](const Term& term) {
+            return !isRangeSeparated || term.omega == 0.0 || term.omega == exact.omega;
+        });
+    });
+}
+
+static_assert(RangesAgree(), "the range parameters of a functional differ");
+
+/// For the functionals of catalogue.inc: the full-range density functional exchange has
+/// the weight 1 - fullRange - longRange, and the short-range exchange has the weight
+/// longRange. Fitted functionals of catalogue_more.inc do not have this property.
 [[nodiscard]] consteval bool ExchangeAddsUp() {
     const auto isClose = [](double a, double b) { return a - b < 1e-14 && b - a < 1e-14; };
 
-    return std::ranges::all_of(kRecipes, [&](const NamedRecipe& entry) {
-        const vector::HybridExchange& exact = entry.recipe.exactExchange;
+    for (std::size_t i = 0; i < internal::kCommonCount; ++i)
+    {
+        const vector::HybridExchange& exact = kRecipes[i].recipe.exactExchange;
         double fullRange = 0.0;
         double shortRange = 0.0;
-        bool hasSameOmega = true;
 
-        for (std::size_t t = 0; t < entry.recipe.count; ++t)
+        for (const Term& term : kRecipes[i].recipe.terms)
         {
-            const Term& term = entry.recipe.terms[t];
-
-            if (term.omega != 0.0)
+            if (term.isExchange)
             {
-                shortRange += term.weight;
-                hasSameOmega = hasSameOmega && term.omega == exact.omega;
-            } else if (term.isExchange)
-            { fullRange += term.weight; }
+                (term.omega != 0.0 ? shortRange : fullRange) += term.weight;
+            }
         }
 
         const bool isHybrid = exact.fullRange != 0.0 || exact.longRange != 0.0;
-        return !isHybrid || (isClose(fullRange, 1.0 - exact.fullRange - exact.longRange) &&
-                             isClose(shortRange, exact.longRange) && hasSameOmega);
-    });
+
+        if (isHybrid && !(isClose(fullRange, 1.0 - exact.fullRange - exact.longRange) &&
+                          isClose(shortRange, exact.longRange)))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 static_assert(ExchangeAddsUp(), "the exchange weights of a hybrid functional do not add up to one");
@@ -679,7 +652,8 @@ Result<const XcFunctional*> ResolveFunctional(std::string_view name,
         return std::unexpected(ErrorCode::kUnknownFunctional);
     }
 
-    if (functional->IsRangeSeparated() && !support.rangeSeparatedExchange)
+    if ((functional->IsRangeSeparated() && !support.rangeSeparatedExchange) ||
+        (functional->HasNonlocalCorrelation() && !support.nonlocalCorrelation))
     {
         return std::unexpected(ErrorCode::kUnsupported);
     }
@@ -690,12 +664,9 @@ Result<const XcFunctional*> ResolveFunctional(std::string_view name,
 const XcFunctional* FindFunctional(std::string_view name) noexcept {
     const XcFunctional* functional = LookupFunctional(name);
 
-    if (functional != nullptr && functional->IsRangeSeparated())
-    {
-        return nullptr;
-    }
-
-    return functional;
+    const bool needsMore = functional != nullptr &&
+                           (functional->IsRangeSeparated() || functional->HasNonlocalCorrelation());
+    return needsMore ? nullptr : functional;
 }
 
 std::span<const std::string_view> FunctionalNames() noexcept {

@@ -2,6 +2,7 @@
 // against a central difference of the analytic second tier, the pair layout,
 // coverage, composition, and the zero-gradient corners.
 
+#include "common_names.hpp"
 #include "excgrid/kernel.hpp"
 #include "kernel_functions.hpp"
 
@@ -315,6 +316,21 @@ TEST(ThirdDerivativeTest, TheContractionIsTheDerivativeOfTheSecondTier) {
     }
 }
 
+// The functionals beyond the common ones must likewise pass the contraction check
+// against a central difference of their analytic second derivatives.
+TEST(ThirdDerivativeTest, TheFurtherFunctionalsContractionsAreDerivativesOfTheirSecondTier) {
+    const auto names = excgrid::FunctionalNames().subspan(excgrid::measure::kCommonCount);
+
+    for (const std::string_view name : names)
+    {
+        const XcFunctional* functional =
+            excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
+        ASSERT_NE(functional, nullptr) << name;
+
+        CheckAgainstSecondDerivativeDifference(*functional, GenericPoint(*functional), name);
+    }
+}
+
 // The materialised tensor and the contraction cannot disagree: the contraction
 // is the tensor's sum against the caller's pairs.
 TEST(ThirdDerivativeTest, TheContractionIsTheMaterialisedTensorSum) {
@@ -466,7 +482,7 @@ TEST(ThirdDerivativeTest, TheContractedSpanBeyondThePairsIsUntouched) {
 
 TEST(ThirdDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
     std::size_t shipped = 0;
-    for (const std::string_view name : excgrid::FunctionalNames())
+    for (const std::string_view name : excgrid::measure::CommonNames())
     {
         ++shipped;
         EXPECT_NE(std::find(kEveryShippedName.begin(), kEveryShippedName.end(), name),

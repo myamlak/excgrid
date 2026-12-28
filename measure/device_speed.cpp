@@ -1,5 +1,6 @@
 // Measures the functionals and the grid weights on a GPU. See docs/measuring.md.
 
+#include "common_names.hpp"
 #include "device_array.hpp"
 #include "excgrid/cuda/arrays.hpp"
 #include "excgrid/cuda/grid.hpp"
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -44,7 +46,7 @@ template <class Call> double ShortestTime(Call&& call) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     Require(excgrid::device::HasDevice(), "no CUDA device");
     const auto points = excgrid::measure::MakeRandomPoints(kPoints, true);
     std::vector<DeviceArray<double>> inputs(points.columns.size());
@@ -59,10 +61,19 @@ int main() {
     std::puts("Nanoseconds per point, open shell, arrays on the device\n");
     std::puts("| functional      | first   | second  |\n| ---             | ---     | ---     |");
 
-    for (const std::string_view name : excgrid::FunctionalNames())
+    // Without arguments the common functionals.
+    const auto common = excgrid::measure::CommonNames();
+    std::vector<std::string_view> names(argv + 1, argv + argc);
+
+    if (names.empty())
+    {
+        names.assign(common.begin(), common.end());
+    }
+
+    for (const std::string_view name : names)
     {
         const auto& functional =
-            *excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value();
+            *excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value();
         const std::size_t quantities = functional.RequiredMask().ActiveCount();
         std::printf("| %-15s |", std::string(name).c_str());
 

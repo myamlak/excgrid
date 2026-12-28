@@ -694,7 +694,9 @@ EXCGRID_VECTOR_INLINE Jet<T, kOrder, kMask> Cbrt(const Jet<T, kOrder, kMask>& u)
 template <class T, int kOrder, unsigned kMask>
 EXCGRID_VECTOR_INLINE Jet<T, kOrder, kMask> Power(const Jet<T, kOrder, kMask>& u,
                                                   double exponent) noexcept {
-    return PowerWithValue(u, Exp(T(exponent) * Log(u.Value())), exponent);
+    // The logarithm of something that is not a number is a number; the zero passes it on.
+    const T zero = u.Value() - u.Value();
+    return PowerWithValue(u, Exp(T(exponent) * Log(u.Value()) + zero), exponent);
 }
 
 /// The exponential function.

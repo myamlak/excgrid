@@ -89,7 +89,9 @@ void CompareArrays(bool polarized) {
     for (const std::string_view name : excgrid::FunctionalNames())
     {
         const auto& functional =
-            *excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value();
+            *excgrid::ResolveFunctional(
+                 name, {.rangeSeparatedExchange = true, .nonlocalCorrelation = true})
+                 .value();
         const std::size_t m = functional.RequiredMask().ActiveCount();
         const std::size_t k = polarized ? m : (m == 2 ? 1 : (m == 5 ? 2 : 3));
 

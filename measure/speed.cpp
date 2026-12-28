@@ -1,5 +1,6 @@
 // Measures the time of the functionals and of the grid build. See docs/measuring.md.
 
+#include "common_names.hpp"
 #include "excgrid/arrays.hpp"
 #include "excgrid/grid.hpp"
 #include "random_points.hpp"
@@ -22,10 +23,12 @@ using excgrid::InstructionSet;
 constexpr std::size_t kPoints = 1024; // One block of a grid; it stays in the cache.
 
 void PrintUsage() {
-    std::puts("usage: excgrid-speed [--set baseline|avx2|avx512] [--grid] [functional ...]\n"
-              "Prints nanoseconds per point on one core, for the energy density with its first,\n"
-              "first and second, and first to third derivatives. Without names all functionals\n"
-              "are measured; --grid measures grid builds instead.");
+    std::puts(
+        "usage: excgrid-speed [--set baseline|avx2|avx512] [--grid] [--all] [functional ...]\n"
+        "Prints nanoseconds per point on one core, for the energy density with its first,\n"
+        "first and second, and first to third derivatives. Without names the common\n"
+        "functionals are measured, with --all every functional; --grid measures grid builds "
+        "instead.");
 }
 
 /// The shortest time of a call, in seconds, from repeated calls for about 50 ms.
@@ -127,6 +130,7 @@ void MeasureGrids() {
 int main(int argc, char** argv) {
     std::vector<std::string_view> names;
     bool isGrid = false;
+    bool isAll = false;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -135,6 +139,9 @@ int main(int argc, char** argv) {
         if (argument == "--grid")
         {
             isGrid = true;
+        } else if (argument == "--all")
+        {
+            isAll = true;
         } else if (argument == "--set" && i + 1 < argc)
         {
             const std::string_view wanted = argv[++i];
@@ -170,8 +177,8 @@ int main(int argc, char** argv) {
 
     if (names.empty())
     {
-        const auto all = excgrid::FunctionalNames();
-        names.assign(all.begin(), all.end());
+        const auto chosen = isAll ? excgrid::FunctionalNames() : excgrid::measure::CommonNames();
+        names.assign(chosen.begin(), chosen.end());
     }
 
     std::printf("Nanoseconds per point on one core, instruction set %s, %zu points per call\n\n",
@@ -183,7 +190,7 @@ int main(int argc, char** argv) {
 
     for (const std::string_view name : names)
     {
-        const auto functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true});
+        const auto functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport);
 
         if (!functional)
         {
