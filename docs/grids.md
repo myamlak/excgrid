@@ -28,10 +28,14 @@ threads.
 | `angularPoints` | 302 | Angular points: 6, 14, 26, 38, 50, 74, 86, 110, 146, 170, 194, 230, 266, 302, 350 or 434 |
 | `alpha`, `radialExponent` | 0.5, 2 | Radial map r = alpha (x / (1 − x))^radialExponent, in bohr |
 | `trimWeight` | 10⁻¹⁵ | Points whose weight is smaller in magnitude are left out |
+| `farthestPoint` | 64 | Points farther than this from every nucleus are left out, in bohr |
 | `blockTarget` | 1024 | Points in a block |
 | `partition` | `kDistanceSsf` | How atoms share the space, see below |
 | `symmetry` | none | Symmetry operations of the molecule, see [Symmetry](#symmetry) |
 | `partitionFunction` | none | A function that computes the weights instead of the library, see below |
+
+`farthestPoint` matters only for basis functions that reach much farther than usual: a Gaussian function with the exponent 0.01
+has fallen to 10⁻¹⁸ of its largest value at 64 bohr. Infinity keeps all points. The partition `kRadiusSumSsf` always keeps them.
 
 The sets with 74, 230 and 266 angular points contain negative weights. Avoid them unless you need to reproduce a published
 result.
@@ -46,6 +50,24 @@ between two atoms is measured.
 - `kRadiusSumSsf` uses the sum of the Bragg-Slater radii. It was the default before 1.0 and remains for reproducing earlier
   results. The step between the atoms is steeper, and the same number of points gives a larger error: for a model density of
   methane with the default grid, 4·10⁻⁴ electrons instead of 4·10⁻⁶.
+
+### Time
+
+The weight of a point depends only on the atoms around it, and excgrid finds them with neighbour lists and a tree. The time per
+atom therefore stops growing once a molecule is larger than the distance up to which atoms matter. In a chain this happens at once.
+In a compact cluster it is 50 to 100 bohr, because the weight of a point between the atoms then depends on up to about 2000 pairs.
+
+| Molecule | Atoms | Milliseconds per atom |
+| --- | --- | --- |
+| Hydrocarbon chain | 96 | 4.1 |
+| | 384 | 5.2 |
+| | 3072 | 5.8 |
+| Cluster of water molecules | 81 | 4.8 |
+| | 375 | 9.7 |
+| | 1536 | 16.5 |
+
+One core of an Intel Xeon at 2.6 GHz, GCC 13, 75 radial and 26 angular points, for the weights and the blocks together. The time is
+proportional to the number of angular points.
 
 ### Another partition
 
@@ -110,10 +132,10 @@ of a molecule; that is the task of the calling program.
 
 | Molecule | Group | Operations | Points without symmetry | Points with symmetry |
 | --- | --- | --- | --- | --- |
-| Water | C₂ᵥ | 4 | 62,637 | 17,067 |
-| Ammonia | C₃ᵥ | 6 | 82,188 | 15,482 |
-| Methane | T_d | 24 | 101,203 | 5,822 |
-| Benzene | D₆ₕ | 24 | 236,102 | 11,111 |
+| Water | C₂ᵥ | 4 | 58,822 | 16,011 |
+| Ammonia | C₃ᵥ | 6 | 77,422 | 14,598 |
+| Methane | T_d | 24 | 96,202 | 5,516 |
+| Benzene | D₆ₕ | 24 | 226,168 | 10,671 |
 
 **What to do with the results.** The energy is right as it stands, because all points of a set contribute the same. A matrix or a
 vector is only complete after an average over the operations:
@@ -158,7 +180,8 @@ const auto status = (*provider)->EvaluateSparseWeights(block, 3 * geometry.atoms
 
 Pass the same parameters, and the same levels, as for the grid. Row i of the result, from `pointOffsets[i]` to
 `pointOffsets[i + 1]`, lists the atoms on which the weight of point i depends, with three derivatives each. `Evaluate` returns
-dense arrays, and with `DerivativeOrder::kSecond` also the second derivatives.
+dense arrays, and with `DerivativeOrder::kSecond` also the second derivatives. For large molecules use `EvaluateSparseWeights`: the
+size of the dense arrays grows with the number of atoms for every point.
 
 A provider has working memory. Give every thread its own.
 

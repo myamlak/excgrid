@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <span>
 #include <string>
 #include <utility>
@@ -210,6 +211,9 @@ struct GridParams {
     /// GPU, and an own function can use another partition.  The derivatives of the
     /// weights always belong to \ref partition.
     PartitionFunction partitionFunction = {};
+    /// A point farther than this from every nucleus is dropped, in Bohr; infinity keeps
+    /// all.  kRadiusSumSsf does not use it.
+    double farthestPoint = 64.0;
 };
 
 /// One spatial block: the parallel and cache unit every consumer walks.  Points
@@ -275,6 +279,8 @@ struct GridBuildRecord {
         false; ///< True for CreateFromBlocks, which does not know how the points were made.
     bool usedCustomAngularRule = false; ///< True for the AngularRuleView overloads.
     std::string angularRuleName; ///< Empty: no stable rule name is supplied.
+    double farthestPoint = std::numeric_limits<double>::infinity(); ///< GridParams::farthestPoint
+                                                                    ///< as the build used it.
 };
 
 /// The molecular integration grid: per-atom product grids combined, each point
@@ -284,10 +290,10 @@ struct GridBuildRecord {
 ///
 /// Every Create overload validates the common inputs before allocating a
 /// quadrature: a non-empty geometry with finite coordinates and atomic numbers
-/// in 1..118, a finite non-negative GridParams::trimWeight, a positive
-/// GridParams::blockTarget and a supported GridParams::partition.  Invalid
-/// inputs return kInvalidArgument; a valid element outside the Bragg-Slater
-/// table returns kMissingBraggSlaterRadius.
+/// in 1..118, a finite non-negative GridParams::trimWeight, positive
+/// GridParams::farthestPoint and GridParams::blockTarget, and a supported
+/// GridParams::partition.  Invalid inputs return kInvalidArgument; a valid
+/// element outside the Bragg-Slater table returns kMissingBraggSlaterRadius.
 /// \ingroup excgrid-grid
 class EXCGRID_GRID_EXPORT BlockGrid {
 public:

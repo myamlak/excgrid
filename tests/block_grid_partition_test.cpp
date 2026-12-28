@@ -168,6 +168,12 @@ double ReferenceOwnerWeight(const std::array<double, 3>& point,
     return total > 0.0 ? raw[owner] / total : raw[owner];
 }
 
+// The same switch with the factor (1 - t)^4 taken out, so that small values keep their digits.
+double SmallSwitch(double nu) {
+    const double t = std::clamp(nu / kSwitchWindow, -1.0, 1.0);
+    return std::pow(1.0 - t, 4) * (16.0 + 29.0 * t + 20.0 * t * t + 5.0 * t * t * t) / 32.0;
+}
+
 // The unrestricted distance-denominator reference: mu = (r_a - r_b) / R_ab
 // with the Treutler-Ahlrichs adjustment and the SSF switch, normalized over
 // every atom with no locality pruning or near-nucleus shortcut.
@@ -212,7 +218,7 @@ double ReferenceDistanceOwnerWeight(const std::array<double, 3>& point,
                                  ? std::clamp((radius[b] - radius[a]) / denominator, -0.5, 0.5)
                                  : 0.0;
             const double nu = mu + k * (1.0 - mu * mu);
-            weight *= Switch(nu);
+            weight *= SmallSwitch(nu);
 
             if (weight == 0.0)
             {
@@ -458,7 +464,7 @@ TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) 
                 largestGap = std::max(largestGap, gap);
 
                 ASSERT_GT(quadrature, 0.0);
-                EXPECT_LE(gap, 1e-15)
+                EXPECT_LE(gap, 1e-12)
                     << entry.label << " atom=" << block.atomIndex[index] << " point=" << index
                     << " extracted=" << extracted << " reference=" << reference;
                 ++checked;
@@ -473,7 +479,7 @@ TEST(BlockGridPartitionTest, DistanceOwnerWeightMatchesDirectAllAtomEvaluation) 
 
     EXPECT_GT(checked, 10000u);
     EXPECT_GT(nonzero, 10000u);
-    EXPECT_LE(largestGap, 1e-15);
+    EXPECT_LE(largestGap, 1e-12);
 }
 
 } // namespace

@@ -11,11 +11,8 @@ __global__ void PartitionKernel(const PartitionRequest request) {
 
     if (index < request.count)
     {
-        request.weights[index] *= PartitionWeight(request.molecule,
-                                                  request.owners[index],
-                                                  request.points[3 * index],
-                                                  request.points[3 * index + 1],
-                                                  request.points[3 * index + 2]);
+        request.weights[index] *= internal::OwnerWeight<vector::ScalarPack>(
+            request.molecule, request.points + 3 * index, request.owners[index], 0.0);
     }
 }
 

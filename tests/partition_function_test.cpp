@@ -31,14 +31,14 @@ excgrid::Result<void> KernelPartition(const Geometry& geometry,
 
     for (std::size_t i = 0; i < points.size(); ++i)
     {
-        weights[i] *= excgrid::device::PartitionWeight(
-            molecule, owners[i], points[i][0], points[i][1], points[i][2]);
+        weights[i] *= excgrid::internal::OwnerWeight<excgrid::vector::ScalarPack>(
+            molecule, points[i].data(), owners[i], 0.0);
     }
 
     return {};
 }
 
-/// Molecules of one to forty atoms with light and heavy elements.
+/// Molecules of one to 216 atoms with light and heavy elements.
 std::vector<Geometry> Molecules() {
     Geometry chain;
 
@@ -48,7 +48,19 @@ std::vector<Geometry> Molecules() {
             {i % 3 == 0 ? 6 : 1, {2.1 * i, i % 2 == 0 ? 0.0 : 1.3, 0.4 * (i % 5)}});
     }
 
-    return {{{{8, {0.1, -0.2, 0.3}}}},
+    Geometry cluster;
+
+    for (int i = 0; i < 216; ++i)
+    {
+        const double x = i % 6;
+        const double y = i / 6 % 6;
+        const double z = i / 36;
+        cluster.atoms.push_back({i % 5 == 0 ? 17 : (i % 2 == 0 ? 1 : 6),
+                                 {3.1 * x + 0.3 * y, 3.2 * y - 0.2 * z, 3.0 * z + 0.1 * x}});
+    }
+
+    return {cluster,
+            {{{8, {0.1, -0.2, 0.3}}}},
             {{{8, {0.0, 0.0, 0.2217}}, {1, {0.0, 1.4309, -0.8867}}, {1, {0.0, -1.4309, -0.8867}}}},
             {{{55, {0.0, 0.0, 0.0}}, {1, {0.0, 0.0, 4.7}}, {9, {2.0, 3.0, -1.0}}}},
             chain};
@@ -60,8 +72,8 @@ TEST(PartitionFunctionTest, TheKernelOfTheGpuGivesTheBitsOfTheGridBuild) {
     for (const Geometry& geometry : Molecules())
     {
         excgrid::GridParams params;
-        params.radialPoints = 30;
-        params.angularPoints = 50;
+        params.radialPoints = geometry.atoms.size() > 100 ? 12 : 30;
+        params.angularPoints = geometry.atoms.size() > 100 ? 14 : 50;
         const auto expected = excgrid::BlockGrid::Create(geometry, params);
         params.partitionFunction = KernelPartition;
         const auto grid = excgrid::BlockGrid::Create(geometry, params);
@@ -86,7 +98,7 @@ TEST(PartitionFunctionTest, TheKernelOfTheGpuGivesTheBitsOfTheGridBuild) {
 }
 
 TEST(PartitionFunctionTest, ASymmetricGridUsesTheFunctionToo) {
-    const Geometry water = Molecules()[1];
+    const Geometry water = Molecules()[2];
     excgrid::GridParams params;
     params.symmetry.operations = {{1, 0, 0, 0, 1, 0, 0, 0, 1},
                                   {-1, 0, 0, 0, -1, 0, 0, 0, 1},
@@ -108,7 +120,7 @@ TEST(PartitionFunctionTest, ASymmetricGridUsesTheFunctionToo) {
 
 // Every point to its nearest nucleus: Voronoi cells, as an example of an own partition.
 TEST(PartitionFunctionTest, AnOwnPartitionCanBeUsed) {
-    const Geometry water = Molecules()[1];
+    const Geometry water = Molecules()[2];
     excgrid::GridParams params;
     params.partitionFunction = [](const Geometry& geometry,
                                   PartitionKind,
@@ -159,13 +171,13 @@ TEST(PartitionFunctionTest, AnErrorOfTheFunctionEndsTheBuild) {
     params.partitionFunction = [](auto&&...) -> excgrid::Result<void> {
         return std::unexpected(ErrorCode::kDeviceFailure);
     };
-    const auto grid = excgrid::BlockGrid::Create(Molecules()[1], params);
+    const auto grid = excgrid::BlockGrid::Create(Molecules()[2], params);
     ASSERT_FALSE(grid.has_value());
     EXPECT_EQ(grid.error(), ErrorCode::kDeviceFailure);
 }
 
 TEST(PartitionFunctionTest, WrongArgumentsAreRefused) {
-    const Geometry water = Molecules()[1];
+    const Geometry water = Molecules()[2];
     const std::vector<std::array<double, 3>> points(2);
     std::vector<std::size_t> owners{0, 1};
     std::vector<double> weights(2, 1.0);
@@ -193,7 +205,7 @@ TEST(PartitionFunctionTest, WrongArgumentsAreRefused) {
 TEST(PartitionFunctionTest, ABuildWithoutCudaSaysSo) {
     std::vector<double> weights;
     EXPECT_EQ(
-        excgrid::cuda::ApplyPartition(Molecules()[0], PartitionKind::kDistanceSsf, {}, {}, weights)
+        excgrid::cuda::ApplyPartition(Molecules()[1], PartitionKind::kDistanceSsf, {}, {}, weights)
             .error(),
         ErrorCode::kDeviceFailure);
     const auto& functional = *excgrid::FindFunctional("pbe");

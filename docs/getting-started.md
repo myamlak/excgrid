@@ -11,7 +11,7 @@ or later. The library itself depends only on the C++ standard library. The tests
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.1.0)
+FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.2.0)
 FetchContent_MakeAvailable(excgrid)
 target_link_libraries(my_program PRIVATE excgrid::grid excgrid::xc excgrid::dispersion)
 ```

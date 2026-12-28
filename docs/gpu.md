@@ -39,8 +39,7 @@ To use a functional inside a kernel of your own program, include the [templates]
 
 ## Grid weights
 
-The cost of a grid grows with the square of the number of atoms, because every point is weighted against every nucleus nearby. One
-line moves this part to the GPU:
+Every point is weighted against the nuclei [around it](grids.md#time). One line moves this part of a grid to the GPU:
 
 ```cpp
 #include <excgrid/cuda/grid.hpp>

@@ -1,10 +1,13 @@
 #include "bragg_slater.hpp"
 #include "excgrid/grid.hpp"
+#include "excgrid/vector/pack.hpp"
 #include "grid_level_internal.hpp"
 #include "grid_symmetry.hpp"
 #include "grid_validation.hpp"
+#include "partition_tables.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -19,7 +22,6 @@ namespace {
 
 constexpr double kSwitchWindow = 0.64; // SSF: |mu| <= a window.
 constexpr std::size_t kCandidateCap = 512; // Nearest-neighbour search cap per step.
-constexpr std::size_t kPairTableAtoms = 1024; // Largest molecule with stored pairs (16 MiB).
 
 // The SSF switching function (Stratmann, Scuseria, Frisch, Chem. Phys. Lett. 257
 // (1996) 213): 0 for mu >= a, 1 for mu <= -a, else 0.5 (1 - z(t)), t = mu / a,
@@ -42,44 +44,18 @@ double Switch(double mu) {
     return 0.5 * (1.0 - z);
 }
 
-// What the distance partition needs of one ordered atom pair.
-struct PartitionPair {
-    double distance = 0.0; // R_ab.
-    double shift = 0.0; // k_ab, the size adjustment of the cell boundary.
-};
-
 // The per-build work arrays of the partition pass.
 struct PartitionScratch {
     PartitionKind kind = PartitionKind::kRadiusSumSsf; // The active partition.
     std::vector<double> radius; // Bragg-Slater radius, one per atom.
-    std::vector<double> sqrtRadius; // sqrt(radius), distance partition only.
-    std::vector<double> nearestNeighbourDistance; // R_nn, distance partition only.
-    std::vector<PartitionPair> pairs; // N x N, distance partition; empty above kPairTableAtoms.
+    internal::PartitionTables tables; // Distance partition only.
     std::vector<double> distance; // |point - atom|, per point.
     std::vector<double> lo; // distance - 0.64 radius, per point.
     std::vector<double> hi; // distance + 0.64 radius, per point.
     std::vector<double> raw; // the un-normalized cell weights.
     std::vector<std::size_t> window; // the atoms that can matter, per shell.
     double windowMargin = 0.0; // radius-sum path: 4 max over atoms of 0.64 x radius.
-    double localityM = 0.0; // distance path: largest switch plateau threshold in the molecule.
-    double localityF = 0.0; // distance path: (1 + m) / (1 - m).
-    double shellBoundFactor = 0.0; // distance path: 1 + f^2.
 };
-
-PartitionPair MakePartitionPair(const Geometry& geometry,
-                                const PartitionScratch& scratch,
-                                std::size_t a,
-                                std::size_t b) {
-    const std::array<double, 3>& ca = geometry.atoms[a].position;
-    const std::array<double, 3>& cb = geometry.atoms[b].position;
-    const double dx = ca[0] - cb[0];
-    const double dy = ca[1] - cb[1];
-    const double dz = ca[2] - cb[2];
-    const double denominator = 4.0 * scratch.sqrtRadius[a] * scratch.sqrtRadius[b];
-
-    return {std::sqrt(dx * dx + dy * dy + dz * dz),
-            std::clamp((scratch.radius[b] - scratch.radius[a]) / denominator, -0.5, 0.5)};
-}
 
 Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, PartitionKind kind) {
     if (kind != PartitionKind::kRadiusSumSsf && kind != PartitionKind::kDistanceSsf)
@@ -89,6 +65,20 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
 
     PartitionScratch scratch;
     scratch.kind = kind;
+
+    if (kind == PartitionKind::kDistanceSsf)
+    {
+        auto tables = internal::MakePartitionTables(geometry);
+
+        if (!tables)
+        {
+            return std::unexpected(tables.error());
+        }
+
+        scratch.tables = std::move(*tables);
+        return scratch;
+    }
+
     const std::size_t atomCount = geometry.atoms.size();
     scratch.radius.reserve(atomCount);
 
@@ -104,63 +94,12 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
         scratch.radius.push_back(*radius);
     }
 
-    if (kind == PartitionKind::kRadiusSumSsf)
+    for (const double radius : scratch.radius)
     {
-        for (const double radius : scratch.radius)
-        {
-            scratch.windowMargin = std::max(scratch.windowMargin, kSwitchWindow * radius);
-        }
-
-        scratch.windowMargin *= 4.0;
-    } else
-    {
-        scratch.sqrtRadius.resize(atomCount);
-
-        for (std::size_t a = 0; a < atomCount; ++a)
-        {
-            scratch.sqrtRadius[a] = std::sqrt(scratch.radius[a]);
-        }
-
-        // The largest adjustment magnitude over the pairs actually present
-        // fixes the molecule's plateau threshold m = o(+|k|max), where o(k)
-        // solves nu(-o; k) = -0.64:
-        //     o = 2 (0.64 + q) / (1 + sqrt(1 + 4 q (0.64 + q))),  q = |k|max.
-        // o(k) increases with k, so this covers both directed thresholds of
-        // every pair: o_cd <= m and z_cd = o_dc <= m.
-        double maxAbsK = 0.0;
-        scratch.nearestNeighbourDistance.assign(atomCount, std::numeric_limits<double>::infinity());
-
-        if (atomCount <= kPairTableAtoms)
-        {
-            scratch.pairs.resize(atomCount * atomCount);
-        }
-
-        for (std::size_t a = 0; a < atomCount; ++a)
-        {
-            for (std::size_t b = a + 1; b < atomCount; ++b)
-            {
-                const PartitionPair pair = MakePartitionPair(geometry, scratch, a, b);
-                maxAbsK = std::max(maxAbsK, std::abs(pair.shift));
-                scratch.nearestNeighbourDistance[a] =
-                    std::min(scratch.nearestNeighbourDistance[a], pair.distance);
-                scratch.nearestNeighbourDistance[b] =
-                    std::min(scratch.nearestNeighbourDistance[b], pair.distance);
-
-                if (!scratch.pairs.empty())
-                {
-                    scratch.pairs[a * atomCount + b] = pair;
-                    scratch.pairs[b * atomCount + a] = {pair.distance, -pair.shift};
-                }
-            }
-        }
-
-        const double sum = kSwitchWindow + maxAbsK;
-        const double discriminant = 1.0 + 4.0 * maxAbsK * sum;
-        scratch.localityM = 2.0 * sum / (1.0 + std::sqrt(discriminant));
-        scratch.localityF = (1.0 + scratch.localityM) / (1.0 - scratch.localityM);
-        scratch.shellBoundFactor = 1.0 + scratch.localityF * scratch.localityF;
+        scratch.windowMargin = std::max(scratch.windowMargin, kSwitchWindow * radius);
     }
 
+    scratch.windowMargin *= 4.0;
     scratch.distance.resize(atomCount);
     scratch.lo.resize(atomCount);
     scratch.hi.resize(atomCount);
@@ -170,22 +109,14 @@ Result<PartitionScratch> MakePartitionScratch(const Geometry& geometry, Partitio
     return scratch;
 }
 
-// The neighbour list of one shell.  Radius-sum path: the atoms with
-// d_ab <= 2 radius + 4 kMax, kMax = 0.64 max_a radius_a.  Distance path: the
-// atoms with R_ad <= (1 + f^2) radius; an atom farther has r_d > f^2 radius,
-// inert to every cell that can be nonzero at the shell.
+// The neighbour list of one shell of the radius-sum partition: the atoms with
+// d_ab <= 2 radius + 4 kMax, kMax = 0.64 max_a radius_a.
 void BuildShellWindow(const Geometry& geometry,
                       std::size_t owner,
                       double radius,
                       const PartitionScratch& scratch,
                       std::vector<std::size_t>& window) {
-    double bound = 2.0 * radius + scratch.windowMargin;
-
-    if (scratch.kind == PartitionKind::kDistanceSsf)
-    {
-        bound = scratch.shellBoundFactor * radius * (1.0 + 1e-12);
-    }
-
+    const double bound = 2.0 * radius + scratch.windowMargin;
     const double bound2 = bound * bound;
     const std::size_t atomCount = geometry.atoms.size();
     window.clear();
@@ -203,115 +134,6 @@ void BuildShellWindow(const Geometry& geometry,
     }
 }
 
-// The distance-denominator partition (Becke 1988; Treutler-Ahlrichs 1995;
-// Stratmann-Scuseria-Frisch 1996), with the exact locality pruning:
-//     mu = (r_a - r_b) / R_ab,  k_ab = clamp((R_b - R_a) / (4 sqrt(R_a R_b)), -1/2, 1/2),
-//     nu = mu + k_ab (1 - mu^2),  s_ab = SSF switch of nu,
-//     w_a = prod_{b != a} s_ab,  W_a = w_a / sum_c w_c.
-double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
-                                    const Geometry& geometry,
-                                    PartitionScratch& scratch,
-                                    std::size_t owner) {
-    const std::size_t atomCount = geometry.atoms.size();
-
-    if (atomCount == 1)
-    {
-        return 1.0;
-    }
-
-    const std::span<const std::size_t> window = scratch.window;
-    std::vector<double>& distance = scratch.distance;
-
-    double nearest = std::numeric_limits<double>::infinity();
-    std::size_t nearestAtom = 0;
-
-    for (const std::size_t a : window)
-    {
-        const std::array<double, 3>& center = geometry.atoms[a].position;
-        const double dx = point[0] - center[0];
-        const double dy = point[1] - center[1];
-        const double dz = point[2] - center[2];
-        const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
-        distance[a] = r;
-
-        if (r < nearest)
-        {
-            nearest = r;
-            nearestAtom = a;
-        }
-    }
-
-    // Near-nucleus shortcut: r_nearest <= (1 - m) R_nn / 2 puts every switch
-    // of the nearest cell on its one plateau and every other cell on zero.
-    const double neighbourDistance = scratch.nearestNeighbourDistance[nearestAtom];
-
-    if (std::isfinite(neighbourDistance) &&
-        nearest <= 0.5 * (1.0 - scratch.localityM) * neighbourDistance)
-    {
-        return owner == nearestAtom ? 1.0 : 0.0;
-    }
-
-    const double f = scratch.localityF;
-
-    // The switch of cell a against atom b.
-    const auto directedSwitch = [&](std::size_t a, std::size_t b) {
-        const PartitionPair pair = scratch.pairs.empty()
-                                       ? MakePartitionPair(geometry, scratch, a, b)
-                                       : scratch.pairs[a * atomCount + b];
-        const double mu = (distance[a] - distance[b]) / pair.distance;
-        return Switch(mu + pair.shift * (1.0 - mu * mu));
-    };
-
-    // The un-normalized weight of cell a.
-    const auto cellWeight = [&](std::size_t a) {
-        const double ra = distance[a];
-
-        // A cell with r_a >= f r_nearest has a zero factor against the nearest
-        // atom. The nearest atom also ends most of the other cells, so it is
-        // tried before the product over the whole window.
-        if (ra >= f * nearest || (a != nearestAtom && directedSwitch(a, nearestAtom) == 0.0))
-        {
-            return 0.0;
-        }
-
-        double weight = 1.0;
-
-        for (const std::size_t b : window)
-        {
-            // r_b >= f r_a: the directed switch is exactly one, a constant factor.
-            if (b == a || distance[b] >= f * ra)
-            {
-                continue;
-            }
-
-            weight *= directedSwitch(a, b);
-
-            if (weight == 0.0)
-            {
-                break;
-            }
-        }
-
-        return weight;
-    };
-
-    const double ownerWeight = cellWeight(owner);
-
-    if (ownerWeight == 0.0)
-    {
-        return 0.0;
-    }
-
-    double total = 0.0;
-
-    for (const std::size_t a : window)
-    {
-        total += a == owner ? ownerWeight : cellWeight(a);
-    }
-
-    return ownerWeight / total;
-}
-
 // Becke fuzzy-cell partition weight (Becke, J. Chem. Phys. 88 (1988) 2547),
 // normalized to unity at the point; returns the OWNING atom's cell.  With
 // lo[b] = r_b - kB[b] and hi[b] = r_b + kB[b], a cell is exactly zero unless
@@ -319,10 +141,12 @@ double OwnerPartitionWeightDistance(const std::array<double, 3>& point,
 double OwnerPartitionWeight(const std::array<double, 3>& point,
                             const Geometry& geometry,
                             PartitionScratch& scratch,
-                            std::size_t owner) {
+                            std::size_t owner,
+                            double negligible) {
     if (scratch.kind == PartitionKind::kDistanceSsf)
     {
-        return OwnerPartitionWeightDistance(point, geometry, scratch, owner);
+        return internal::OwnerWeight<vector::NativePack>(
+            scratch.tables.View(), point.data(), owner, negligible);
     }
 
     const std::size_t atomCount = geometry.atoms.size();
@@ -482,8 +306,118 @@ struct GridPoint {
     double weight;
     std::size_t atom;
     std::size_t multiplicity = 1;
-    bool assigned = false;
 };
+
+// The positions of the points that are not in a block yet.
+struct Candidates {
+    explicit Candidates(const std::vector<GridPoint>& points) {
+        x.reserve(points.size());
+        y.reserve(points.size());
+        z.reserve(points.size());
+
+        for (const GridPoint& point : points)
+        {
+            x.push_back(point.position[0]);
+            y.push_back(point.position[1]);
+            z.push_back(point.position[2]);
+        }
+    }
+
+    // A point in a block is infinitely far away.
+    void Take(std::size_t index) {
+        x[index] = std::numeric_limits<double>::infinity();
+    }
+
+    std::vector<double> x;
+    std::vector<double> y;
+    std::vector<double> z;
+};
+
+// Finds the first of the nearest candidates in [begin, end), if one is nearer than
+// bestDistance, a square.
+void FindNearest(const Candidates& candidates,
+                 const std::array<double, 3>& center,
+                 std::size_t begin,
+                 std::size_t end,
+                 std::size_t& best,
+                 double& bestDistance) {
+    using Pack = vector::NativePack;
+    constexpr std::size_t kPacks = 4;
+    constexpr std::size_t kStep = kPacks * Pack::kWidth;
+    std::size_t i = begin;
+
+    const auto test = [&](std::size_t index) {
+        const double dx = candidates.x[index] - center[0];
+        const double dy = candidates.y[index] - center[1];
+        const double dz = candidates.z[index] - center[2];
+        const double distance = dx * dx + dy * dy + dz * dz;
+
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = index;
+        }
+    };
+
+    // First the smallest distance, then its place.
+    if (end - begin >= kStep)
+    {
+        const Pack x(center[0]);
+        const Pack y(center[1]);
+        const Pack z(center[2]);
+        std::array<Pack, kPacks> least;
+        least.fill(Pack(bestDistance));
+
+        for (; i + kStep <= end; i += kStep)
+        {
+            for (std::size_t k = 0; k < kPacks; ++k)
+            {
+                const std::size_t at = i + k * Pack::kWidth;
+                const Pack dx = Pack::Load(&candidates.x[at]) - x;
+                const Pack dy = Pack::Load(&candidates.y[at]) - y;
+                const Pack dz = Pack::Load(&candidates.z[at]) - z;
+                least[k] = Min(least[k], dx * dx + dy * dy + dz * dz);
+            }
+        }
+
+        std::array<double, kStep> values;
+
+        for (std::size_t k = 0; k < kPacks; ++k)
+        {
+            least[k].Store(&values[k * Pack::kWidth]);
+        }
+
+        // Each value is the smallest of every kStep-th candidate.
+        bool found = false;
+
+        for (std::size_t k = 0; k < kStep; ++k)
+        {
+            if (values[k] < bestDistance)
+            {
+                bestDistance = values[k];
+                found = true;
+            }
+        }
+
+        for (std::size_t at = begin; found; ++at)
+        {
+            const double dx = candidates.x[at] - center[0];
+            const double dy = candidates.y[at] - center[1];
+            const double dz = candidates.z[at] - center[2];
+
+            if (dx * dx + dy * dy + dz * dz == bestDistance)
+            {
+                best = at;
+                break;
+            }
+        }
+    }
+
+    for (; i < end; ++i)
+    {
+        test(i);
+    }
+}
 
 // Gives the points to the partition function of the caller and drops those that the trim
 // drops.
@@ -1104,7 +1038,10 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                 histogram.push_back({shellNodes.size(), 1});
             }
 
-            BuildShellWindow(geometry, a, radius, scratch, scratch.window);
+            if (params.partition == PartitionKind::kRadiusSumSsf)
+            {
+                BuildShellWindow(geometry, a, radius, scratch, scratch.window);
+            }
 
             for (std::size_t k = 0; k < shellCount; ++k)
             {
@@ -1117,6 +1054,16 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                                                         center[2] + radius * node[2]};
                 const double nodeWeight = radialWeight * shellWeights[t];
 
+                if (params.partition == PartitionKind::kDistanceSsf &&
+                    radius > params.farthestPoint &&
+                    !internal::HasAtomWithin(scratch.tables, position, params.farthestPoint))
+                {
+                    continue;
+                }
+
+                // The trim drops a point with a smaller share.
+                const double negligible = 0.5 * params.trimWeight / std::abs(nodeWeight);
+
                 if (ownPartition)
                 {
                     kept.push_back({position, nodeWeight, a, multiplicity});
@@ -1124,7 +1071,7 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                 }
 
                 const double weight =
-                    nodeWeight * OwnerPartitionWeight(position, geometry, scratch, a);
+                    nodeWeight * OwnerPartitionWeight(position, geometry, scratch, a, negligible);
 
                 if (std::abs(weight) >= params.trimWeight)
                 {
@@ -1172,6 +1119,8 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         freeWords.back() &= (1ull << (count % 64)) - 1ull;
     }
 
+    Candidates candidates(kept);
+
     while (remaining > 0)
     {
         std::size_t seed = NextFree(freeWords, cursor, count);
@@ -1184,7 +1133,7 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
         Block block;
         std::array<double, 3> centroid = kept[seed].position;
         std::size_t centroidCount = 1;
-        kept[seed].assigned = true;
+        candidates.Take(seed);
         freeWords[seed >> 6] &= ~(1ull << (seed & 63));
         remaining -= 1;
 
@@ -1202,31 +1151,13 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
             std::size_t best = count;
             double bestDistance = std::numeric_limits<double>::infinity();
 
-            for (std::size_t probe = 0; probe < kCandidateCap && probe < count; ++probe)
-            {
-                if (++cursor == count)
-                {
-                    cursor = 0;
-                }
-
-                const GridPoint& candidate = kept[cursor];
-
-                if (candidate.assigned)
-                {
-                    continue;
-                }
-
-                const double dx = candidate.position[0] - centroid[0];
-                const double dy = candidate.position[1] - centroid[1];
-                const double dz = candidate.position[2] - centroid[2];
-                const double distanceSquared = dx * dx + dy * dy + dz * dz;
-
-                if (distanceSquared < bestDistance)
-                {
-                    bestDistance = distanceSquared;
-                    best = cursor;
-                }
-            }
+            // The next points of the list, over its end if need be.
+            const std::size_t probes = std::min(kCandidateCap, count);
+            const std::size_t first = cursor + 1;
+            const std::size_t ahead = std::min(probes, count - first);
+            FindNearest(candidates, centroid, first, first + ahead, best, bestDistance);
+            FindNearest(candidates, centroid, 0, probes - ahead, best, bestDistance);
+            cursor = (cursor + probes) % count;
 
             if (best == count)
             {
@@ -1238,7 +1169,7 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
                         (centroid[1] * centroidCount + chosen.position[1]) / (centroidCount + 1.0),
                         (centroid[2] * centroidCount + chosen.position[2]) / (centroidCount + 1.0)};
             centroidCount += 1;
-            kept[best].assigned = true;
+            candidates.Take(best);
             freeWords[best >> 6] &= ~(1ull << (best & 63));
             remaining -= 1;
 
@@ -1272,6 +1203,12 @@ Result<BlockGrid> BlockGrid::Build(const Geometry& geometry,
     record.totalRetainedPoints = count;
     record.blockTarget = params.blockTarget;
     record.trimWeight = params.trimWeight;
+
+    if (params.partition == PartitionKind::kDistanceSsf)
+    {
+        record.farthestPoint = params.farthestPoint;
+    }
+
     record.partition = params.partition;
 
     return BlockGrid(std::move(blocks), count, std::move(record));

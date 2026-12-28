@@ -10,7 +10,7 @@ namespace excgrid::device {
 
 /// Weights to multiply by the share of the owning atom. All addresses are device addresses.
 struct PartitionRequest {
-    PartitionMolecule molecule; ///< The molecule.
+    internal::PartitionView molecule; ///< The molecule.
     const double* points = nullptr; ///< x, y, z of every point, in Bohr.
     const std::size_t* owners = nullptr; ///< The atom each point belongs to.
     double* weights = nullptr; ///< The weights.
