@@ -714,7 +714,7 @@ EXCGRID_VECTOR_INLINE Jet<T, kOrder, kMask> Exp(const Jet<T, kOrder, kMask>& u) 
 template <class T, int kOrder, unsigned kMask>
 EXCGRID_VECTOR_INLINE Jet<T, kOrder, kMask> Expm1(const Jet<T, kOrder, kMask>& u) noexcept {
     const T value = Expm1(u.Value());
-    const T slope = T(1.0) + value;
+    const T slope = Exp(u.Value());
     return Compose(u, {value, slope, slope, slope});
 }
 
