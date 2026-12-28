@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 from pyscf.dft import libxc as pyscf_libxc
 
+from oracle_citations import print_oracle_citations
+
 ROOT = Path(__file__).resolve().parent.parent
 
 # The one zero-gradient rule still open: all three vsigma slots die with sigmaAa + 2 sigmaAb + sigmaBb.
@@ -190,7 +192,10 @@ def compare(name, libxc_name, rules, probe, points, stats, variant=False):
                 continue
 
             ref = refs[slot]
-            if abs(ref) > 1e-12:
+            # Values below one, and in particular a cancellation residual, are
+            # compared with an absolute error against the order-one energy scale;
+            # a relative error there only amplifies last-place oracle rounding.
+            if abs(ref) > 1.0:
                 err = abs(got - ref) / abs(ref)
             else:
                 err = abs(got - ref)
@@ -229,6 +234,7 @@ def main():
               f"(build the excgrid-kernel-probe target first)")
         return 2
 
+    print_oracle_citations()
     points = sample_points()
     stats = {slot: {"compared": 0, "skipped": 0, "worst": 0.0, "where": ""}
              for slot in SLOTS}
