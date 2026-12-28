@@ -131,30 +131,33 @@ public:
         {
             return TestFour(group, 0) | TestFour(group, 4) << 4;
         }
+        else
 #endif
-        std::uint32_t chosen = 0;
-
-        for (std::size_t i = 0; i < group.count; ++i)
         {
-            const float px = _point[0] - group.x[i];
-            const float py = _point[1] - group.y[i];
-            const float pz = _point[2] - group.z[i];
-            const float ox = _own[0] - group.x[i];
-            const float oy = _own[1] - group.y[i];
-            const float oz = _own[2] - group.z[i];
-            const float r = ::sqrtf(px * px + py * py + pz * pz);
-            const float pair = ::sqrtf(ox * ox + oy * oy + oz * oz);
-            const float q = group.radius[i];
-            const float cosine = (px * ox + py * oy + pz * oz) / (r * pair);
-            const float turn = 1.0F + _slope * _slope + 4.0F * kRounding - 2.0F * _slope * cosine;
-            const float sharp = q * (::sqrtf(turn) + 0.5F * _slope * q / pair);
-            const float wide = q + _slope * q;
-            const float change = sharp < wide ? sharp : wide; // Also where sharp is no number.
-            const float bound = (1.0F + kRounding) * (_distance + _slope * pair + change);
-            chosen |= r < bound ? 1U << i : 0U;
-        }
+            std::uint32_t chosen = 0;
 
-        return chosen;
+            for (std::size_t i = 0; i < group.count; ++i)
+            {
+                const float px = _point[0] - group.x[i];
+                const float py = _point[1] - group.y[i];
+                const float pz = _point[2] - group.z[i];
+                const float ox = _own[0] - group.x[i];
+                const float oy = _own[1] - group.y[i];
+                const float oz = _own[2] - group.z[i];
+                const float r = ::sqrtf(px * px + py * py + pz * pz);
+                const float pair = ::sqrtf(ox * ox + oy * oy + oz * oz);
+                const float q = group.radius[i];
+                const float cosine = (px * ox + py * oy + pz * oz) / (r * pair);
+                const float turn = 1.0F + _slope * _slope + 4.0F * kRounding - 2.0F * _slope * cosine;
+                const float sharp = q * (::sqrtf(turn) + 0.5F * _slope * q / pair);
+                const float wide = q + _slope * q;
+                const float change = sharp < wide ? sharp : wide; // Also where sharp is no number.
+                const float bound = (1.0F + kRounding) * (_distance + _slope * pair + change);
+                chosen |= r < bound ? 1U << i : 0U;
+            }
+
+            return chosen;
+        }
     }
 
 private:
