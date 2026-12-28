@@ -1,7 +1,7 @@
-// Every functional: EXCGRID_VECTOR_ENTRY(name, (exact exchange), semilocal part).
+// The common functionals: EXCGRID_VECTOR_ENTRY(name, (exact exchange), semilocal part).
 //
 // The exact exchange is empty, or its full-range fraction, its extra long-range
-// fraction and the range parameter in 1/Bohr. A new functional needs one line here.
+// fraction and the range parameter in 1/Bohr. catalogue_more.inc has the others.
 EXCGRID_VECTOR_ENTRY("slater", (), SlaterExchange{})
 EXCGRID_VECTOR_ENTRY("vwn5", (), Vwn5Correlation{})
 EXCGRID_VECTOR_ENTRY("vwn3", (), Vwn3Correlation{})

@@ -5,10 +5,12 @@
 #include "excgrid/cuda/arrays.hpp"
 #include "excgrid/cuda/xc_batch.hpp"
 #include "functional_kernels.hpp"
+#include "functional_recipes.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace excgrid {
@@ -35,7 +37,16 @@ std::size_t QuantityCount(const XcFunctional& functional) noexcept {
     return functional.RequiredMask().ActiveCount();
 }
 
-bool Launch(
+using PartLauncher = bool (*)(int, const void*, bool, const FunctionalRequest&, void*);
+
+template <int kOrder, int... kShards>
+constexpr std::array<PartLauncher, device::kPartShardCount> PartLaunchers(
+    std::integer_sequence<int, kShards...> /*shards*/) noexcept {
+    return {&device::LaunchPartShard<kOrder, kShards>...};
+}
+
+/// Starts the kernel of a common functional.
+bool LaunchCommon(
     int functional, bool isPolarized, int order, const FunctionalRequest& request, void* stream) {
     switch (order)
     {
@@ -46,6 +57,61 @@ bool Launch(
     default:
         return device::LaunchThirdOrder(functional, isPolarized, request, stream);
     }
+}
+
+/// Starts the kernel of one term.
+bool LaunchTerm(const internal::Term& term,
+                bool isPolarized,
+                int order,
+                const FunctionalRequest& request,
+                void* stream) {
+    using Shards = std::make_integer_sequence<int, device::kPartShardCount>;
+    static constexpr std::array kLaunchers{
+        PartLaunchers<1>(Shards{}), PartLaunchers<2>(Shards{}), PartLaunchers<3>(Shards{})};
+    const int part = static_cast<int>(term.part);
+    return kLaunchers[static_cast<std::size_t>(order - 1)][static_cast<std::size_t>(
+        part % device::kPartShardCount)](part, term.functional, isPolarized, request, stream);
+}
+
+/// Starts the kernels of a functional.
+bool Launch(
+    int functional, bool isPolarized, int order, const FunctionalRequest& request, void* stream) {
+    const auto index = static_cast<std::size_t>(functional);
+
+    if (index < internal::kCommonCount)
+    {
+        return LaunchCommon(functional, isPolarized, order, request, stream);
+    }
+
+    const internal::Recipe& recipe = internal::kRecipes[index].recipe;
+
+    if (recipe.count == 1 && recipe.terms[0].weight == 1.0)
+    {
+        return LaunchTerm(recipe.terms[0], isPolarized, order, request, stream);
+    }
+
+    // The kernels of one stream run one after the other.
+    bool isStarted = device::LaunchClear(request, stream);
+    const std::size_t quantities = internal::CountQuantities(recipe.level, isPolarized);
+
+    for (std::size_t t = 0; isStarted && t < recipe.count; ++t)
+    {
+        const internal::Term& term = recipe.terms[t];
+        const std::size_t termQuantities = internal::CountQuantities(term.level, isPolarized);
+        FunctionalRequest part = request;
+        part.weight = term.weight;
+        part.isAdding = true;
+        std::ranges::fill(part.columns, nullptr);
+
+        for (std::size_t c = 0; c < ArrayColumnCount(termQuantities, order); ++c)
+        {
+            part.columns[c] = request.columns[internal::WiderColumn(c, termQuantities, quantities)];
+        }
+
+        isStarted = LaunchTerm(term, isPolarized, order, part, stream);
+    }
+
+    return isStarted;
 }
 
 XcStatus EvaluateArrays(const XcFunctional& functional,

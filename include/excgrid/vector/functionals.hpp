@@ -744,6 +744,52 @@ private:
     }
 };
 
+namespace detail {
+
+/// LYP correlation with the parameters a, b, c, d.
+template <class Point>
+EXCGRID_VECTOR_INLINE auto LypEnergy(
+    const Point& point, double a, double b, double c, double d) noexcept {
+    // 2^(11/3) (3/10) (3 pi^2)^(2/3).
+    constexpr double kKinetic = 36.46239897876477709831;
+    const auto n = point.rhoA + point.rhoB;
+    using T = typename std::remove_cvref_t<decltype(n)>::Pack;
+    const auto radius = PowerWithValue(n, T(1.0) / Cbrt(n.Value()), -1.0 / 3.0);
+    const auto screening = Reciprocal(1.0 + d * radius);
+    const auto delta = radius * (c + d * screening);
+    const auto inverse = Reciprocal(n);
+    const auto omega = (a * b) * (Exp(-c * radius) * screening * (Square(radius) * Cube(inverse)));
+    const auto product = point.rhoA * point.rhoB;
+    const auto uniform = (-4.0 * a) * (screening * (product * inverse));
+
+    if constexpr (Point::kPolarized)
+    {
+        const auto square = [](const auto& rho) noexcept {
+            const T root = Cbrt(rho.Value());
+            return PowerWithValue(rho, rho.Value() * rho.Value() * (root * root), 8.0 / 3.0);
+        };
+        const auto common = 1.0 - 3.0 * delta;
+        const auto slope = (delta - 11.0) * inverse;
+        const auto ninth = (1.0 / 9.0) * product;
+        const auto aa = ninth * (common - slope * point.rhoA) - Square(point.rhoB);
+        const auto bb = ninth * (common - slope * point.rhoB) - Square(point.rhoA);
+        const auto ab = ninth * (47.0 - 7.0 * delta) - (4.0 / 3.0) * Square(n);
+        return uniform - omega * (kKinetic * (product * (square(point.rhoA) + square(point.rhoB))) +
+                                  (aa * point.sigmaAa + ab * point.sigmaAb + bb * point.sigmaBb));
+    } else
+    {
+        // With equal spins the three gradient terms join to -(7 delta + 3) / 72 n^2 / 4.
+        const T root = Cbrt(n.Value());
+        const auto kinetic = PowerWithValue(n, n.Value() * n.Value() * (root * root), 8.0 / 3.0);
+        constexpr double kClosed = 2.0 * kKinetic / 6.34960420787279789901; // 2 / 2^(8/3)
+        const auto gamma = 4.0 * point.sigmaAb;
+        return uniform - omega * (Square(n) * ((0.25 * kClosed) * kinetic -
+                                               (1.0 / 72.0) * ((3.0 + 7.0 * delta) * gamma)));
+    }
+}
+
+} // namespace detail
+
 /// Correlation of Lee, Yang and Parr, Phys. Rev. B 37, 785 (1988), without second
 /// derivatives of the density (Miehlich and others, Chem. Phys. Lett. 157, 200, 1989).
 /// \ingroup excgrid-vector
@@ -757,49 +803,7 @@ struct LypCorrelation {
     /// \param point The point.
     /// \returns The energy density.
     template <class Point> EXCGRID_VECTOR_INLINE auto Spin(const Point& point) const noexcept {
-        constexpr double kA = 0.04918;
-        constexpr double kB = 0.132;
-        constexpr double kC = 0.2533;
-        constexpr double kD = 0.349;
-        // 2^(11/3) (3/10) (3 pi^2)^(2/3).
-        constexpr double kKinetic = 36.46239897876477709831;
-        const auto n = point.rhoA + point.rhoB;
-        using T = typename std::remove_cvref_t<decltype(n)>::Pack;
-        const auto radius = PowerWithValue(n, T(1.0) / Cbrt(n.Value()), -1.0 / 3.0);
-        const auto screening = Reciprocal(1.0 + kD * radius);
-        const auto delta = radius * (kC + kD * screening);
-        const auto inverse = Reciprocal(n);
-        const auto omega =
-            (kA * kB) * (Exp(-kC * radius) * screening * (Square(radius) * Cube(inverse)));
-        const auto product = point.rhoA * point.rhoB;
-        const auto uniform = (-4.0 * kA) * (screening * (product * inverse));
-
-        if constexpr (Point::kPolarized)
-        {
-            const auto square = [](const auto& rho) noexcept {
-                const T root = Cbrt(rho.Value());
-                return PowerWithValue(rho, rho.Value() * rho.Value() * (root * root), 8.0 / 3.0);
-            };
-            const auto common = 1.0 - 3.0 * delta;
-            const auto slope = (delta - 11.0) * inverse;
-            const auto ninth = (1.0 / 9.0) * product;
-            const auto aa = ninth * (common - slope * point.rhoA) - Square(point.rhoB);
-            const auto bb = ninth * (common - slope * point.rhoB) - Square(point.rhoA);
-            const auto ab = ninth * (47.0 - 7.0 * delta) - (4.0 / 3.0) * Square(n);
-            return uniform -
-                   omega * (kKinetic * (product * (square(point.rhoA) + square(point.rhoB))) +
-                            (aa * point.sigmaAa + ab * point.sigmaAb + bb * point.sigmaBb));
-        } else
-        {
-            // With equal spins the three gradient terms join to -(7 delta + 3) / 72 n^2 / 4.
-            const T root = Cbrt(n.Value());
-            const auto kinetic =
-                PowerWithValue(n, n.Value() * n.Value() * (root * root), 8.0 / 3.0);
-            constexpr double kClosed = 2.0 * kKinetic / 6.34960420787279789901; // 2 / 2^(8/3)
-            const auto gamma = 4.0 * point.sigmaAb;
-            return uniform - omega * (Square(n) * ((0.25 * kClosed) * kinetic -
-                                                   (1.0 / 72.0) * ((3.0 + 7.0 * delta) * gamma)));
-        }
+        return detail::LypEnergy(point, 0.04918, 0.132, 0.2533, 0.349);
     }
 };
 
@@ -1295,12 +1299,23 @@ struct R2ScanExchange {
     }
 };
 
-/// Correlation of SCAN, or of r2SCAN.
-/// \tparam kRegularized False for SCAN, true for r2SCAN.
+/// How a functional of the SCAN family treats alpha.
 /// \ingroup excgrid-vector
-template <bool kRegularized> struct ScanFamilyCorrelation {
+enum class ScanForm {
+    kOriginal, ///< SCAN: (tau - tau_W) / tau_uniform.
+    kRegularized, ///< rSCAN: smooth, without the limit of the uniform gas.
+    kRestoredUniform, ///< r++SCAN: smooth, with the limit of the uniform gas.
+    kRestoredExpansion, ///< r2SCAN: also with the second-order gradient expansion.
+};
+
+/// Correlation of the SCAN family: SCAN, rSCAN, Bartok and Yates, J. Chem. Phys. 150, 161101
+/// (2019); r++SCAN, Furness and others, J. Chem. Phys. 156, 034109 (2022), and r2SCAN.
+/// \tparam kVariant The treatment of alpha.
+/// \ingroup excgrid-vector
+template <ScanForm kVariant> struct ScanFamilyCorrelation {
     static constexpr Form kForm = Form::kTotal; ///< The form.
     static constexpr Level kLevel = Level::kKineticEnergy; ///< What it reads.
+    double eta = detail::kScanEta; ///< The regularization of alpha.
 
     /// \returns Whether two objects have the same parameters.
     friend constexpr bool operator==(const ScanFamilyCorrelation&,
@@ -1342,7 +1357,7 @@ template <bool kRegularized> struct ScanFamilyCorrelation {
             (0.3 * detail::kFermi * detail::kFermi) * (detail::FiveThirds(point.n) * spinKinetic);
         const auto weizsaecker = 0.125 * (point.gamma / point.n);
 
-        if constexpr (kRegularized)
+        if constexpr (kVariant != ScanForm::kOriginal)
         {
             constexpr detail::Coefficients<8> kMiddle{{1.0,
                                                        -0.64,
@@ -1352,23 +1367,44 @@ template <bool kRegularized> struct ScanFamilyCorrelation {
                                                        -1.915710236206,
                                                        0.516884468372,
                                                        -0.051848879792}};
-            constexpr double kSlope = -0.64 + 2.0 * -0.4352 + 3.0 * -1.535685604549 +
-                                      4.0 * 3.061560252175 + 5.0 * -1.915710236206 +
-                                      6.0 * 0.516884468372 + 7.0 * -0.051848879792;
-            const auto lowSlope =
-                kB * ((0.125541 + 0.04445 * Reciprocal(rootRs)) * Square(denominator));
-            const auto difference =
-                20.0 * (rs * (lowSlope * SpinFactor(point) - EnergySlope(point, rs, rootRs))) -
-                (45.0 * detail::kScanEta) * (lowEnergy * SpinFactor(point) - energy);
-            const auto correction = (kSlope / 27.0) * (difference / (spinKinetic * (scale * w1))) *
-                                    (s2 * Exp((-1.0 / detail::kScanSmoothing) * Square(s2)));
-            const auto alpha =
-                (point.tau - weizsaecker) / (uniform + detail::kScanEta * weizsaecker);
-            return Join(point,
-                        energy + scale * Log1p(w1 * (1.0 - InverseFourthRoot(
-                                                               1.0 + 4.0 * (y - correction)))),
-                        low,
-                        detail::SmoothSwitch(alpha, kMiddle, 0.64, 1.5, 0.7));
+            const auto alpha = [&]() noexcept {
+                if constexpr (kVariant == ScanForm::kRegularized)
+                {
+                    const auto a = (point.tau - weizsaecker) / (1e-4 * spinKinetic + uniform);
+                    const auto square = Square(a);
+                    return square * a / (1e-3 + square);
+                } else
+                {
+                    return (point.tau - weizsaecker) / (uniform + eta * weizsaecker);
+                }
+            }();
+            const auto f = detail::SmoothSwitch(alpha, kMiddle, 0.64, 1.5, 0.7);
+
+            if constexpr (kVariant == ScanForm::kRestoredExpansion)
+            {
+                constexpr double kSlope = -0.64 + 2.0 * -0.4352 + 3.0 * -1.535685604549 +
+                                          4.0 * 3.061560252175 + 5.0 * -1.915710236206 +
+                                          6.0 * 0.516884468372 + 7.0 * -0.051848879792;
+                const auto lowSlope =
+                    kB * ((0.125541 + 0.04445 * Reciprocal(rootRs)) * Square(denominator));
+                const auto difference =
+                    20.0 * (rs * (lowSlope * SpinFactor(point) - EnergySlope(point, rs, rootRs))) -
+                    (45.0 * eta) * (lowEnergy * SpinFactor(point) - energy);
+                const auto correction = (kSlope / 27.0) *
+                                        (difference / (spinKinetic * (scale * w1))) *
+                                        (s2 * Exp((-1.0 / detail::kScanSmoothing) * Square(s2)));
+                return Join(point,
+                            energy + scale * Log1p(w1 * (1.0 - InverseFourthRoot(
+                                                                   1.0 + 4.0 * (y - correction)))),
+                            low,
+                            f);
+            } else
+            {
+                return Join(point,
+                            energy + scale * Log1p(w1 * (1.0 - InverseFourthRoot(1.0 + 4.0 * y))),
+                            low,
+                            f);
+            }
         } else
         {
             const auto alpha = (point.tau - weizsaecker) / uniform;
@@ -1453,11 +1489,11 @@ private:
 
 /// Correlation of SCAN, Phys. Rev. Lett. 115, 036402 (2015).
 /// \ingroup excgrid-vector
-using ScanCorrelation = ScanFamilyCorrelation<false>;
+using ScanCorrelation = ScanFamilyCorrelation<ScanForm::kOriginal>;
 
 /// Correlation of r2SCAN, J. Phys. Chem. Lett. 11, 8208 (2020).
 /// \ingroup excgrid-vector
-using R2ScanCorrelation = ScanFamilyCorrelation<true>;
+using R2ScanCorrelation = ScanFamilyCorrelation<ScanForm::kRestoredExpansion>;
 
 } // namespace EXCGRID_VECTOR_ABI
 } // namespace excgrid::vector

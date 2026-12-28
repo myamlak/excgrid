@@ -383,11 +383,22 @@ struct ExactExchange {
     double omega = 0.0; ///< Range-separation parameter, bohr^-1; 0 iff longRange == 0.
 };
 
+/// The nonlocal correlation of Vydrov and Van Voorhis, J. Chem. Phys. 133, 244103 (2010),
+/// that belongs to a functional.  The consumer computes it: its energy is a double integral
+/// over the density and not a function of one point.
+/// \ingroup excgrid-kernel
+struct NonlocalCorrelation {
+    double b = 0.0; ///< The parameter b; zero without nonlocal correlation.
+    double c = 0.0; ///< The parameter C.
+};
+
 /// What the consumer can build.  A consumer that does not declare
-/// rangeSeparatedExchange never receives a range-separated functional.
+/// rangeSeparatedExchange never receives a range-separated functional, and one that
+/// does not declare nonlocalCorrelation never receives a functional with VV10.
 /// \ingroup excgrid-kernel
 struct ConsumerSupport {
     bool rangeSeparatedExchange = false; ///< Can build K[erf(omega r)/r].
+    bool nonlocalCorrelation = false; ///< Can compute the VV10 energy.
 };
 
 /// A named, composed XC functional.
@@ -417,6 +428,17 @@ public:
     /// \returns True when longRange != 0.
     [[nodiscard]] bool IsRangeSeparated() const noexcept {
         return ExactExchangeParts().longRange != 0.0;
+    }
+
+    /// The nonlocal correlation the consumer adds.  The default implementation returns
+    /// zeros.
+    /// \returns The parameters of VV10.
+    [[nodiscard]] virtual NonlocalCorrelation NonlocalCorrelationPart() const noexcept;
+
+    /// Whether the functional needs the nonlocal correlation VV10.
+    /// \returns True when b != 0.
+    [[nodiscard]] bool HasNonlocalCorrelation() const noexcept {
+        return NonlocalCorrelationPart().b != 0.0;
     }
 
     /// The components this functional reads.
@@ -588,10 +610,11 @@ RoundPointIntoDomain(PointInputs& inputs, double densityTolerance = 1e-12) noexc
 #endif
 
 /// Resolves a functional by its shipped name for a consumer that builds
-/// full-range exchange only: a range-separated name is refused (nullptr), so
-/// a consumer that predates the range-separated contract cannot receive one.
+/// full-range exchange only: a name that needs range-separated exchange or nonlocal
+/// correlation is refused (nullptr), so a consumer that does not know of these parts
+/// cannot receive one.
 /// \param name The functional name.
-/// \returns The functional, or nullptr when unknown or range-separated.
+/// \returns The functional, or nullptr when unknown or refused.
 /// \ingroup excgrid-kernel
 EXCGRID_XC_EXPORT const XcFunctional* FindFunctional(std::string_view name) noexcept;
 

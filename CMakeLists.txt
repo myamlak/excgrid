@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 1.0.0 LANGUAGES CXX)
+project(excgrid VERSION 1.1.0 LANGUAGES CXX)
 
 if (MSVC)
     add_compile_options(/bigobj)
@@ -93,11 +93,21 @@ excgrid_component(grid
 excgrid_component(xc
     src/components.cpp
     src/kernel.cpp
-    src/evaluators_baseline.cpp
     src/instruction_set.cpp
     src/kernels_registry.cpp
     src/xc_remainder.cpp
     src/xc_spin_remainder.cpp)
+
+# The common functionals are those of include/excgrid/vector/catalogue.inc. Without the
+# others the library compiles in a fraction of the time.
+option(EXCGRID_ALL_FUNCTIONALS "Compile all functionals, not only the common ones" ON)
+set(EXCGRID_FUNCTIONAL_CHOICE "$<$<NOT:$<BOOL:${EXCGRID_ALL_FUNCTIONALS}>>:EXCGRID_COMMON_FUNCTIONALS>")
+# Debug builds and Visual C++ never inline completely, because the compiler needs too much
+# memory for it.
+set(EXCGRID_PLAIN_INLINE
+    "$<$<OR:$<CONFIG:Debug>,$<CXX_COMPILER_ID:MSVC>,$<NOT:$<BOOL:${EXCGRID_FORCE_INLINE}>>>:EXCGRID_VECTOR_PLAIN_INLINE>")
+target_compile_definitions(excgrid-xc PRIVATE
+    "${EXCGRID_PLAIN_INLINE}" "${EXCGRID_FUNCTIONAL_CHOICE}")
 
 # The functionals are compiled once per instruction set, and the library chooses at run
 # time. Only these files get the options of an instruction set. Contraction of a
@@ -109,31 +119,38 @@ check_cxx_source_compiles("
 #endif
 int main() {}
 " EXCGRID_IS_X86_64)
+set(EXCGRID_SHARD_COUNT 16) # As kShardCount in src/evaluators.hpp.
+
+# Adds src/evaluators_<set>.cpp, divided into shards, with the options of the set.
+function(excgrid_evaluators set options)
+    math(EXPR last "${EXCGRID_SHARD_COUNT} - 1")
+    foreach (shard RANGE ${last})
+        set(file "${PROJECT_BINARY_DIR}/evaluators/evaluators_${set}_${shard}.cpp")
+        file(CONFIGURE OUTPUT "${file}" CONTENT
+            "#define EXCGRID_SHARD @shard@\n#include \"evaluators_@set@.cpp\"\n" @ONLY)
+        target_sources(excgrid-xc PRIVATE "${file}")
+        set_source_files_properties("${file}" PROPERTIES
+            COMPILE_OPTIONS "${options}"
+            INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/src")
+    endforeach()
+endfunction()
+
+if (MSVC)
+    excgrid_evaluators(baseline "/fp:precise")
+else()
+    excgrid_evaluators(baseline "-ffp-contract=off")
+endif()
+
 if (EXCGRID_IS_X86_64)
-    target_sources(excgrid-xc PRIVATE src/evaluators_avx2.cpp src/evaluators_avx512.cpp)
     target_compile_definitions(excgrid-xc PRIVATE EXCGRID_HAS_AVX_EVALUATORS)
     if (MSVC)
-        set_source_files_properties(src/evaluators_avx2.cpp PROPERTIES
-            COMPILE_OPTIONS "/arch:AVX2;/fp:precise")
-        set_source_files_properties(src/evaluators_avx512.cpp PROPERTIES
-            COMPILE_OPTIONS "/arch:AVX512;/fp:precise")
+        excgrid_evaluators(avx2 "/arch:AVX2;/fp:precise")
+        excgrid_evaluators(avx512 "/arch:AVX512;/fp:precise")
     else()
-        set_source_files_properties(src/evaluators_avx2.cpp PROPERTIES
-            COMPILE_OPTIONS "-mavx2;-ffp-contract=off")
-        set_source_files_properties(src/evaluators_avx512.cpp PROPERTIES
-            COMPILE_OPTIONS "-mavx512f;-ffp-contract=off")
+        excgrid_evaluators(avx2 "-mavx2;-ffp-contract=off")
+        excgrid_evaluators(avx512 "-mavx512f;-ffp-contract=off")
     endif()
 endif()
-# A debug build never inlines completely, because the compiler needs too much memory for it.
-set(EXCGRID_PLAIN_INLINE
-    "$<$<OR:$<CONFIG:Debug>,$<NOT:$<BOOL:${EXCGRID_FORCE_INLINE}>>>:EXCGRID_VECTOR_PLAIN_INLINE>")
-if (MSVC)
-    target_compile_definitions(excgrid-xc PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
-else()
-    target_compile_definitions(excgrid-xc PRIVATE "${EXCGRID_PLAIN_INLINE}")
-endif()
-set_source_files_properties(src/evaluators_baseline.cpp PROPERTIES
-    COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 
 excgrid_component(dispersion
     src/d3.cpp
@@ -214,8 +231,19 @@ if (EXCGRID_BUILD_CUDA)
         cuda/functionals_order1.cu
         cuda/functionals_order2.cu
         cuda/functionals_order3.cu
+        cuda/clear_kernel.cu
         cuda/partition_kernel.cu
         cuda/partition_launch.cpp)
+    # The formulas of the other functionals, divided as kPartShardCount in
+    # cuda/functional_kernels.hpp says.
+    foreach (order RANGE 1 3)
+        foreach (shard RANGE 7)
+            set(file "${PROJECT_BINARY_DIR}/part_kernels/part_kernels_${order}_${shard}.cu")
+            configure_file(cuda/part_kernels.cu.in "${file}" @ONLY)
+            target_sources(excgrid-xc-device PRIVATE "${file}")
+        endforeach()
+    endforeach()
+    target_compile_definitions(excgrid-xc-device PRIVATE "${EXCGRID_FUNCTIONAL_CHOICE}")
     # NVCC 13.3 does not accept -std=c++23 with the VS 2026 host compiler
     # (the flag is silently dropped and inline variables then fail), so the
     # CUDA translation units are pinned to C++20 - the minimum the pinned
@@ -228,7 +256,8 @@ if (EXCGRID_BUILD_CUDA)
     target_compile_options(excgrid-xc-device PRIVATE
         "$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr;--fmad=false>")
     target_include_directories(excgrid-xc-device PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
     target_link_libraries(excgrid-xc-device PRIVATE CUDA::cudart)
 endif()
 if (NOT EXCGRID_BUILD_CUDA)
@@ -439,7 +468,16 @@ endif()
 if (EXCGRID_BUILD_MEASURE)
     add_executable(excgrid-accuracy measure/accuracy.cpp)
     target_link_libraries(excgrid-accuracy PRIVATE excgrid)
-    target_compile_definitions(excgrid-accuracy PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
+    math(EXPR last "${EXCGRID_SHARD_COUNT} - 1")
+    foreach (shard RANGE ${last})
+        set(file "${PROJECT_BINARY_DIR}/accuracy/accuracy_shard_${shard}.cpp")
+        file(CONFIGURE OUTPUT "${file}" CONTENT
+            "#define EXCGRID_SHARD @shard@\n#include \"accuracy_shard.inc\"\n" @ONLY)
+        target_sources(excgrid-accuracy PRIVATE "${file}")
+    endforeach()
+    target_include_directories(excgrid-accuracy PRIVATE src measure)
+    target_compile_definitions(excgrid-accuracy PRIVATE
+        EXCGRID_VECTOR_PLAIN_INLINE "${EXCGRID_FUNCTIONAL_CHOICE}")
     excgrid_set_fp_contract_off(excgrid-accuracy)
 
     add_executable(excgrid-speed measure/speed.cpp)
@@ -522,6 +560,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/meta_gga_reference_test.cpp
         tests/partition_function_test.cpp
         tests/radial_grid_test.cpp
+        tests/libxc_values_test.cpp
         tests/registry_test.cpp
         tests/sr_b88_test.cpp
         tests/second_derivative_test.cpp
@@ -531,14 +570,13 @@ if (EXCGRID_BUILD_TESTS)
         tests/xc_remainder_test.cpp
         tests/xc_spin_interval_test.cpp
         tests/xc_spin_remainder_test.cpp)
-    target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_include_directories(excgrid-tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/measure)
     target_link_libraries(excgrid-tests PRIVATE excgrid excgrid-xc-device gtest gtest_main)
     target_include_directories(excgrid-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     excgrid_set_fp_contract_off(excgrid-tests)
-    target_compile_definitions(excgrid-tests PRIVATE "${EXCGRID_PLAIN_INLINE}")
-    if (MSVC)
-        target_compile_definitions(excgrid-tests PRIVATE EXCGRID_VECTOR_PLAIN_INLINE)
-    endif()
+    target_compile_definitions(excgrid-tests PRIVATE
+        "${EXCGRID_PLAIN_INLINE}" "${EXCGRID_FUNCTIONAL_CHOICE}")
     if (EXCGRID_BUILD_CUDA)
         # The kCudaNotBuilt checks are CPU-build assertions; a CUDA build's
         # suite must instead see the backend answer (kSuccess or kNoDevice).

@@ -1,0 +1,4 @@
+// Shard @shard@ of the formulas with derivatives up to order @order@.
+#define EXCGRID_ORDER @order@
+#define EXCGRID_SHARD @shard@
+#include "part_kernels.inc"

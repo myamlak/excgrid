@@ -2,6 +2,7 @@
 // against a central difference of the analytic second tier, the pair layout,
 // coverage, composition, and the zero-gradient corners.
 
+#include "common_names.hpp"
 #include "excgrid/kernel.hpp"
 #include "kernel_functions.hpp"
 
@@ -466,7 +467,7 @@ TEST(ThirdDerivativeTest, TheContractedSpanBeyondThePairsIsUntouched) {
 
 TEST(ThirdDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
     std::size_t shipped = 0;
-    for (const std::string_view name : excgrid::FunctionalNames())
+    for (const std::string_view name : excgrid::measure::CommonNames())
     {
         ++shipped;
         EXPECT_NE(std::find(kEveryShippedName.begin(), kEveryShippedName.end(), name),

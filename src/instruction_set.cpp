@@ -1,6 +1,9 @@
 #include "instruction_set.hpp"
 
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <utility>
 
 #if defined(EXCGRID_HAS_AVX_EVALUATORS)
 #if defined(_MSC_VER)
@@ -136,19 +139,55 @@ bool UseInstructionSet(InstructionSet set) noexcept {
 
 namespace internal {
 
-const EvaluatorTable& UsedEvaluators() noexcept {
+namespace {
+
+using ShardFunction = const EvaluatorShard& (*)() noexcept;
+using ShardTable = std::array<ShardFunction, kShardCount>;
+
+template <std::size_t... kShards>
+constexpr ShardTable BaselineShards(std::index_sequence<kShards...> /*shards*/) noexcept {
+    return {&BaselineShard<kShards>...};
+}
+
+constexpr ShardTable kBaselineShards = BaselineShards(std::make_index_sequence<kShardCount>{});
+
+#if defined(EXCGRID_HAS_AVX_EVALUATORS)
+
+template <std::size_t... kShards>
+constexpr ShardTable Avx2Shards(std::index_sequence<kShards...> /*shards*/) noexcept {
+    return {&Avx2Shard<kShards>...};
+}
+
+template <std::size_t... kShards>
+constexpr ShardTable Avx512Shards(std::index_sequence<kShards...> /*shards*/) noexcept {
+    return {&Avx512Shard<kShards>...};
+}
+
+constexpr ShardTable kAvx2Shards = Avx2Shards(std::make_index_sequence<kShardCount>{});
+constexpr ShardTable kAvx512Shards = Avx512Shards(std::make_index_sequence<kShardCount>{});
+
+#endif
+
+const ShardTable& UsedShards() noexcept {
 #if defined(EXCGRID_HAS_AVX_EVALUATORS)
     switch (UsedInstructionSet())
     {
     case InstructionSet::kAvx512:
-        return kAvx512Evaluators;
+        return kAvx512Shards;
     case InstructionSet::kAvx2:
-        return kAvx2Evaluators;
+        return kAvx2Shards;
     case InstructionSet::kBaseline:
         break;
     }
 #endif
-    return kBaselineEvaluators;
+    return kBaselineShards;
+}
+
+} // namespace
+
+const PartEvaluators& UsedEvaluators(Part part) noexcept {
+    const auto index = static_cast<std::size_t>(part);
+    return UsedShards()[index % kShardCount]()[index / kShardCount];
 }
 
 } // namespace internal

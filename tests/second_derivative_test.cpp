@@ -1,4 +1,5 @@
 
+#include "common_names.hpp"
 #include "excgrid/kernel.hpp"
 #include "kernel_functions.hpp"
 
@@ -502,7 +503,7 @@ TEST(SecondDerivativeTest, TheCoverageReportNamesWhatEachTierSpans) {
     // outside every loop.
     {
         std::size_t shipped = 0;
-        for (const std::string_view name : excgrid::FunctionalNames())
+        for (const std::string_view name : excgrid::measure::CommonNames())
         {
             ++shipped;
             EXPECT_NE(std::find(kEveryShippedName.begin(), kEveryShippedName.end(), name),

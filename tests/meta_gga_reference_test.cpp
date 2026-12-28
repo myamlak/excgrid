@@ -1,5 +1,6 @@
 // e_sigma = e_x^LSDA(rho_sigma)(1 + (1 - tau_P/tau_unif)/12), tau_P = tau_sigma - |grad rho_sigma|^2/(8 rho_sigma), tau_unif = (3/10)(6 pi^2)^(2/3) rho_sigma^(5/3).
 
+#include "common_names.hpp"
 #include "excgrid/components.hpp"
 #include "excgrid/kernel.hpp"
 
@@ -362,9 +363,9 @@ TEST_F(MetaGgaReferenceTest, TheRegistryResolvesTheReferenceAndRequiresTau) {
     std::vector<std::string_view> tauTier;
     int checked = 0;
 
-    for (const std::string_view name : excgrid::FunctionalNames())
+    for (const std::string_view name : excgrid::measure::CommonNames())
     {
-        const XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const XcFunctional* functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
 
         if (functional->RequiredMask().Test(Component::TauA) ||

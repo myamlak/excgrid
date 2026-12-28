@@ -1,4 +1,5 @@
 
+#include "common_names.hpp"
 #include "excgrid/kernel.hpp"
 #include "kernel_functions.hpp"
 
@@ -24,7 +25,7 @@ TEST(RegistryTest, EveryNameResolves) {
     for (std::string_view name : excgrid::FunctionalNames())
     {
         EXPECT_NE(
-            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr),
+            excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr),
             nullptr)
             << name;
     }
@@ -55,6 +56,47 @@ TEST(RegistryTest, RangeSeparatedNamesNeedTheConsumerSupport) {
     EXPECT_FALSE(b3lyp->IsRangeSeparated());
     EXPECT_DOUBLE_EQ(b3lyp->ExactExchangeParts().longRange, 0.0);
     EXPECT_DOUBLE_EQ(b3lyp->ExactExchangeParts().omega, 0.0);
+}
+
+TEST(RegistryTest, NamesDiffer) {
+    std::vector<std::string_view> names(excgrid::FunctionalNames().begin(),
+                                        excgrid::FunctionalNames().end());
+    std::sort(names.begin(), names.end());
+    EXPECT_EQ(std::adjacent_find(names.begin(), names.end()), names.end());
+}
+
+#if !defined(EXCGRID_COMMON_FUNCTIONALS)
+
+TEST(RegistryTest, NonlocalCorrelationNeedsTheConsumerSupport) {
+    for (const std::string_view name : {"vv10", "lc_vv10", "b97m_v", "wb97x_v", "wb97m_v"})
+    {
+        EXPECT_EQ(excgrid::FindFunctional(name), nullptr) << name;
+        EXPECT_EQ(excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).error(),
+                  excgrid::ErrorCode::kUnsupported)
+            << name;
+        const auto resolved = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport);
+        ASSERT_TRUE(resolved.has_value()) << name;
+        EXPECT_TRUE((*resolved)->HasNonlocalCorrelation()) << name;
+    }
+
+    // Mardirossian and Head-Gordon, J. Chem. Phys. 144, 214110 (2016).
+    const auto resolved = excgrid::ResolveFunctional("wb97m_v", excgrid::measure::kFullSupport);
+    EXPECT_DOUBLE_EQ((*resolved)->NonlocalCorrelationPart().b, 6.0);
+    EXPECT_DOUBLE_EQ((*resolved)->NonlocalCorrelationPart().c, 0.01);
+    EXPECT_DOUBLE_EQ((*resolved)->ExactExchangeParts().fullRange, 0.15);
+    EXPECT_DOUBLE_EQ((*resolved)->ExactExchangeParts().longRange, 0.85);
+    EXPECT_DOUBLE_EQ((*resolved)->ExactExchangeParts().omega, 0.3);
+}
+
+#endif
+
+TEST(RegistryTest, NoCommonFunctionalNeedsNonlocalCorrelation) {
+    for (const std::string_view name : excgrid::measure::CommonNames())
+    {
+        const auto resolved = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport);
+        ASSERT_TRUE(resolved.has_value()) << name;
+        EXPECT_FALSE((*resolved)->HasNonlocalCorrelation()) << name;
+    }
 }
 
 TEST(RegistryTest, LcBlypIsTheWeightedSumOfSrB88AndFullLyp) {
@@ -116,7 +158,8 @@ TEST(RegistryTest, ShippedSurface) {
     const std::vector<std::string_view> names(excgrid::FunctionalNames().begin(),
                                               excgrid::FunctionalNames().end());
 
-    EXPECT_EQ(names.size(), 42);
+    EXPECT_EQ(excgrid::measure::kCommonCount, 42);
+    EXPECT_GE(names.size(), 42);
 
     for (const char* expected : {"slater",   "vwn5",      "vwn3",      "pw92",
                                  "svwn",     "spw92",     "becke88",   "sr_becke88_w033",
@@ -629,10 +672,10 @@ TEST(RegistryFoldingGuard, EveryExchangePartitionCloses) {
     int exemptedTauTier = 0;
     int standaloneShortRange = 0;
 
-    for (std::string_view name : excgrid::FunctionalNames())
+    for (std::string_view name : excgrid::measure::CommonNames())
     {
         const excgrid::XcFunctional* functional =
-            excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+            excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
 
         ASSERT_NE(functional, nullptr) << name;
 

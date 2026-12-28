@@ -1,3 +1,4 @@
+#include "common_names.hpp"
 #include "excgrid/arrays.hpp"
 #include "excgrid/vector.hpp"
 
@@ -79,7 +80,7 @@ Table RandomPoints(std::size_t count, bool polarized) {
 }
 
 const excgrid::XcFunctional& Find(std::string_view name) {
-    return *excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value();
+    return *excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value();
 }
 
 /// Restores the instruction set at the end of a test.
@@ -190,7 +191,7 @@ TEST(ArraysTest, TheHeadersGiveTheBitsOfTheLibrary) {
         ASSERT_EQ(excgrid::EvaluateOpenShellArrays(
                       functional, points.Inputs(m), library.Outputs(), kCount, 2),
                   KernelStatus::kOk);
-        ASSERT_TRUE(excgrid::vector::VisitFunctional(name, [&](const auto& object) {
+        ASSERT_TRUE(excgrid::vector::VisitCommonFunctional(name, [&](const auto& object) {
             excgrid::vector::EvaluateOpenShell<2>(object,
                                                   points.Inputs(m).data(),
                                                   excgrid::vector::Block{header.Data(), kCount},
@@ -487,9 +488,12 @@ TEST(ArraysTest, ANumberThatIsNotANumberIsPassedOn) {
             EXPECT_TRUE(std::isfinite(result.At(0, 0))) << name;
             EXPECT_TRUE(std::isfinite(result.At(0, 2))) << name;
 
-            // Exchange does not read sigmaAb, and TPSS-like exchange may ignore a part of tau.
+            // Exchange does not read sigmaAb, TPSS-like exchange may ignore a part of tau, and
+            // three functionals read tau and no gradient.
             const bool isRead = std::isnan(result.At(0, 1));
-            EXPECT_TRUE(isRead || q == 3 || q >= 5) << name << " " << q;
+            const bool isGradientUnused =
+                q >= 2 && (name == "lta_x" || name == "hlta_x" || name == "tlda_x");
+            EXPECT_TRUE(isRead || q == 3 || q >= 5 || isGradientUnused) << name << " " << q;
         }
     }
 }

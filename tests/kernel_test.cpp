@@ -1,4 +1,5 @@
 
+#include "common_names.hpp"
 #include "excgrid/kernel.hpp"
 #include "kernel_functions.hpp"
 
@@ -650,7 +651,7 @@ TEST(KernelTest, CancellingSpinGradientsGiveFiniteValues) {
 
     for (const std::string_view name : excgrid::FunctionalNames())
     {
-        const auto functional = excgrid::ResolveFunctional(name, {true});
+        const auto functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport);
         ASSERT_TRUE(functional.has_value()) << name;
 
         for (const double rho : {1e-6, 1e-2, 0.3})
@@ -751,7 +752,7 @@ TEST(KernelTest, RoundingErrorsAreMovedIntoTheDomain) {
 TEST(KernelTest, TheSecondTierIsFiniteAtAZeroGradientAndASmallDensity) {
     for (const std::string_view name : {"becke88", "pw91_x", "b3lyp", "cam_b3lyp", "pw91"})
     {
-        const auto functional = excgrid::ResolveFunctional(name, {true});
+        const auto functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport);
         ASSERT_TRUE(functional.has_value()) << name;
 
         for (const double rho : {1e-6, 1e-9, 1e-11})

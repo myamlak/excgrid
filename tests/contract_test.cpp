@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "common_names.hpp"
 #include "excgrid/components.hpp"
 #include "excgrid/kernel.hpp"
 
@@ -314,7 +315,7 @@ TEST(ContractTest, TheShippedFunctionalsAgreeWithThePositionalAdapter) {
 
     std::size_t compared = 0;
     for (const std::string_view name : names) {
-        const XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const XcFunctional* functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
 
         // The positional adapter cannot supply tau, so skip functionals that read it.
@@ -352,7 +353,7 @@ TEST(ContractTest, TheShippedFunctionalsAgreeWithThePositionalAdapter) {
 
 TEST(ContractTest, TheRequiredMaskMatchesWhatTheFunctionalReads) {
     for (const std::string_view name : excgrid::FunctionalNames()) {
-        const XcFunctional* functional = excgrid::ResolveFunctional(name, {.rangeSeparatedExchange = true}).value_or(nullptr);
+        const XcFunctional* functional = excgrid::ResolveFunctional(name, excgrid::measure::kFullSupport).value_or(nullptr);
         ASSERT_NE(functional, nullptr) << name;
 
         const ComponentMask mask = functional->RequiredMask();
