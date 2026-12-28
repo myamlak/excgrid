@@ -28,13 +28,13 @@ fraction that the exchange was fitted with.
 | `karasiev_mod_c` | `lda_c_karasiev_mod` | [T. Chachiyo and H. Chachiyo, Comput. Theor. Chem. 1172, 112669 (2020)](https://doi.org/10.1016/j.comptc.2019.112669); [V. V. Karasiev, J. Chem. Phys. 145, 157101 (2016)](https://doi.org/10.1063/1.4964758) |
 | `lee_parr_a` | `lda_xc_lp_a` | [C. Lee and R. G. Parr, Phys. Rev. A 42, 193-200 (1990)](https://doi.org/10.1103/PhysRevA.42.193) |
 | `lee_parr_b` | `lda_xc_lp_b` | [C. Lee and R. G. Parr, Phys. Rev. A 42, 193-200 (1990)](https://doi.org/10.1103/PhysRevA.42.193) |
-| `lp96_c` | `lda_c_lp96` | [S. Liu and R. G. Parr, Phys. Rev. A 53, 2211-2219 (1996)](https://doi.org/10.1103/PhysRevA.53.2211); [S. Liu and R.G Parr, J. Mol. Struct.: THEOCHEM 501-502, 29-34 (2000)](https://doi.org/10.1016/S0166-1280(99)00410-8) |
-| `mcweeny_c` | `lda_c_mcweeny` | [R. McWeeny. Present status of the correlation problem. In B. Pullman and R. Parr, editors, The New World of Quantum Chemistry, 3-31. Boston, 1976. Reidel. doi:10.1007/978-94-010-1523-3_1.](https://doi.org/10.1007/978-94-010-1523-3_1); [G. Brual Jr. and S. M. Rothstein, J. Chem. Phys. 69, 1177-1183 (1978)](https://doi.org/10.1063/1.436705) |
-| `ob_pw_c` | `lda_c_ob_pw` | [G. Ortiz and P. Ballone, Phys. Rev. B 50, 1391 (1994)](https://doi.org/10.1103/PhysRevB.50.1391); [G. Ortiz and P. Ballone, Phys. Rev. B 56, 9970 (1997)](https://doi.org/10.1103/PhysRevB.56.9970); [J. P. Perdew and Y. Wang, Phys. Rev. B 45, 13244 (1992)](https://doi.org/10.1103/PhysRevB.45.13244); Added extra digits to some constants as in the PBE routine (http://dft.rutgers.edu/pubs/PBE.asc). |
+| `lp96_c` | `lda_c_lp96` | [S. Liu and R. G. Parr, Phys. Rev. A 53, 2211-2219 (1996)](https://doi.org/10.1103/PhysRevA.53.2211); [S. Liu and R. G. Parr, J. Mol. Struct.: THEOCHEM 501-502, 29-34 (2000)](https://doi.org/10.1016/S0166-1280(99)00410-8) |
+| `mcweeny_c` | `lda_c_mcweeny` | [R. McWeeny, in The New World of Quantum Chemistry, edited by B. Pullman and R. Parr (Reidel, Boston, 1976), pp. 3-31](https://doi.org/10.1007/978-94-010-1523-3_1); [G. Brual Jr. and S. M. Rothstein, J. Chem. Phys. 69, 1177-1183 (1978)](https://doi.org/10.1063/1.436705) |
+| `ob_pw_c` | `lda_c_ob_pw` | [G. Ortiz and P. Ballone, Phys. Rev. B 50, 1391 (1994)](https://doi.org/10.1103/PhysRevB.50.1391); [G. Ortiz and P. Ballone, Phys. Rev. B 56, 9970 (1997)](https://doi.org/10.1103/PhysRevB.56.9970); [J. P. Perdew and Y. Wang, Phys. Rev. B 45, 13244 (1992)](https://doi.org/10.1103/PhysRevB.45.13244); Added extra digits to some constants as in the PBE routine. |
 | `ob_pz_c` | `lda_c_ob_pz` | [G. Ortiz and P. Ballone, Phys. Rev. B 50, 1391 (1994)](https://doi.org/10.1103/PhysRevB.50.1391); [G. Ortiz and P. Ballone, Phys. Rev. B 56, 9970 (1997)](https://doi.org/10.1103/PhysRevB.56.9970) |
-| `ow_c` | `lda_c_ow` | [P. A. Stewart and P. M. W. Gill, J. Chem. Soc, Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
-| `ow_lyp_c` | `lda_c_ow_lyp` | [P. A. Stewart and P. M. W. Gill, J. Chem. Soc, Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
-| `pw92_mod_c` | `lda_c_pw_mod` | [J. P. Perdew and Y. Wang, Phys. Rev. B 45, 13244 (1992)](https://doi.org/10.1103/PhysRevB.45.13244); Added extra digits to some constants as in the PBE routine (http://dft.rutgers.edu/pubs/PBE.asc). |
+| `ow_c` | `lda_c_ow` | [P. A. Stewart and P. M. W. Gill, J. Chem. Soc., Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
+| `ow_lyp_c` | `lda_c_ow_lyp` | [P. A. Stewart and P. M. W. Gill, J. Chem. Soc., Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
+| `pw92_mod_c` | `lda_c_pw_mod` | [J. P. Perdew and Y. Wang, Phys. Rev. B 45, 13244 (1992)](https://doi.org/10.1103/PhysRevB.45.13244); Added extra digits to some constants as in the PBE routine. |
 | `pz_c` | `lda_c_pz` | [J. P. Perdew and A. Zunger, Phys. Rev. B 23, 5048 (1981)](https://doi.org/10.1103/PhysRevB.23.5048) |
 | `pz_mod_c` | `lda_c_pz_mod` | [J. P. Perdew and A. Zunger, Phys. Rev. B 23, 5048 (1981)](https://doi.org/10.1103/PhysRevB.23.5048) |
 | `rc04_c` | `lda_c_rc04` | [S. Ragot and P. Cortona, J. Chem. Phys. 121, 7671 (2004)](https://doi.org/10.1063/1.1792153) |
@@ -49,7 +49,7 @@ fraction that the exchange was fitted with.
 | `vwn_1_c` | `lda_c_vwn_1` | [S. H. Vosko, L. Wilk, and M. Nusair, Can. J. Phys. 58, 1200 (1980)](https://doi.org/10.1139/p80-159) |
 | `vwn_2_c` | `lda_c_vwn_2` | [S. H. Vosko, L. Wilk, and M. Nusair, Can. J. Phys. 58, 1200 (1980)](https://doi.org/10.1139/p80-159) |
 | `vwn_4_c` | `lda_c_vwn_4` | [S. H. Vosko, L. Wilk, and M. Nusair, Can. J. Phys. 58, 1200 (1980)](https://doi.org/10.1139/p80-159) |
-| `wigner_c` | `lda_c_wigner` | [E. Wigner, Trans. Faraday Soc. 34, 678 (1938)](https://doi.org/10.1039/TF9383400678); [P. A. Stewart and P. M. W. Gill, J. Chem. Soc, Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
+| `wigner_c` | `lda_c_wigner` | [E. Wigner, Trans. Faraday Soc. 34, 678 (1938)](https://doi.org/10.1039/TF9383400678); [P. A. Stewart and P. M. W. Gill, J. Chem. Soc., Faraday Trans. 91, 4337-4341 (1995)](https://doi.org/10.1039/FT9959104337) |
 | `zlp` | `lda_xc_zlp` | [Q. Zhao, M. Levy, and R. G. Parr, Phys. Rev. A 47, 918-922 (1993)](https://doi.org/10.1103/PhysRevA.47.918) |
 
 ## Generalised gradient
@@ -74,7 +74,7 @@ fraction that the exchange was fitted with.
 | `b97_d` | `gga_xc_b97_d` |  | [S. Grimme, J. Comput. Chem. 27, 1787 (2006)](https://doi.org/10.1002/jcc.20495) |
 | `b97_gga1` | `gga_xc_b97_gga1` |  | [A. J. Cohen and N. C. Handy, Chem. Phys. Lett. 316, 160 (2000)](https://doi.org/10.1016/S0009-2614(99)01273-7) |
 | `bayesian_x` | `gga_x_bayesian` |  | [J. J. Mortensen, K. Kaasbjerg, S. L. Frederiksen, J. K. Nørskov, J. P. Sethna, and K. W. Jacobsen, Phys. Rev. Lett. 95, 216401 (2005)](https://doi.org/10.1103/PhysRevLett.95.216401) |
-| `bcgp_x` | `gga_x_bcgp` |  | [K. Burke, A. Cancio, T. Gould, and S. Pittalis, ArXiv e-prints (2014)](https://doi.org/10.48550/arXiv.1409.4834) |
+| `bcgp_x` | `gga_x_bcgp` |  | [K. Burke, A. Cancio, T. Gould, and S. Pittalis, arXiv:1409.4834 (2014)](https://doi.org/10.48550/arXiv.1409.4834) |
 | `beefvdw_x` | `gga_x_beefvdw` |  | [J. Wellendorff, K. T. Lundgaard, A. Møgelhøj, V. Petzold, D. D. Landis, J. K. Nørskov, T. Bligaard, and K. W. Jacobsen, Phys. Rev. B 85, 235149 (2012)](https://doi.org/10.1103/PhysRevB.85.235149) |
 | `bkl1_c` | `gga_c_bkl1` |  | [S. Bhattacharjee, N. A. Koshi, and S.-C. Lee, Phys. Chem. Chem. Phys. 26, 26443-26452 (2024)](https://doi.org/10.1039/D4CP03260H) |
 | `bkl2_c` | `gga_c_bkl2` |  | [S. Bhattacharjee, N. A. Koshi, and S.-C. Lee, Phys. Chem. Chem. Phys. 26, 26443-26452 (2024)](https://doi.org/10.1039/D4CP03260H) |
@@ -470,7 +470,7 @@ fraction that the exchange was fitted with.
 | `tau_hcth` | `mgga_x_tau_hcth` + `gga_c_tau_hcth` | 0.15 | `tau_hcth_x` + `tau_hcth_c` |
 | `tpss0` | `hyb_mgga_xc_tpss0` | 0.25 | [S. Grimme, J. Phys. Chem. A 109, 3067-3077 (2005)](https://doi.org/10.1021/jp050036j) |
 | `tpssh` | `hyb_mgga_xc_tpssh` | 0.1 | [V. N. Staroverov, G. E. Scuseria, J. Tao, and J. P. Perdew, J. Chem. Phys. 119, 12129 (2003)](https://doi.org/10.1063/1.1626543) |
-| `tuned_cam_b3lyp` | `hyb_gga_xc_tuned_cam_b3lyp` | 0.0799, long range 0.9201 more, ω = 0.15 | [K. Okuno, Y. Shigeta, R. Kishi, H. Miyasaka, and M. Nakano, J. Photochem. Photobiol, A 235, 29 (2012)](https://doi.org/10.1016/j.jphotochem.2012.03.003) |
+| `tuned_cam_b3lyp` | `hyb_gga_xc_tuned_cam_b3lyp` | 0.0799, long range 0.9201 more, ω = 0.15 | [K. Okuno, Y. Shigeta, R. Kishi, H. Miyasaka, and M. Nakano, J. Photochem. Photobiol. A 235, 29 (2012)](https://doi.org/10.1016/j.jphotochem.2012.03.003) |
 | `wb97` | `hyb_gga_xc_wb97` | long range 1, ω = 0.4 | [J.-D. Chai and M. Head-Gordon, J. Chem. Phys. 128, 084106 (2008)](https://doi.org/10.1063/1.2834918) |
 | `wb97m_v` | `hyb_mgga_xc_wb97m_v` | 0.15, long range 0.85 more, ω = 0.3, VV10 b = 6, C = 0.01 | [N. Mardirossian and M. Head-Gordon, J. Chem. Phys. 144, 214110 (2016)](https://doi.org/10.1063/1.4952647) |
 | `wb97x` | `hyb_gga_xc_wb97x` | 0.157706, long range 0.842294 more, ω = 0.3 | [J.-D. Chai and M. Head-Gordon, J. Chem. Phys. 128, 084106 (2008)](https://doi.org/10.1063/1.2834918) |
