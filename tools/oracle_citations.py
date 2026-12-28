@@ -1,9 +1,26 @@
 """Citations for the external comparison oracles used by tools/verify_*.py.
 
-Libxc and PySCF are oracles only, never linked into excgrid.  Their projects ask
-that their papers be cited when their values are used; the lines below are printed
-by the verification programs so that every log carries the citations.
+Libxc and PySCF are oracles only, never linked into excgrid. Their projects ask
+that their papers and the Libxc software release be cited when their values are
+used; the lines below are printed by the verification programs so that every log
+carries the citations.
 """
+
+#: Release years from the Libxc GitLab releases.
+_LIBXC_RELEASE_YEARS = {
+    "7.0.0": "2024",
+    "7.1.0": "2026",
+    "7.1.1": "2026",
+    "7.1.2": "2026",
+    "7.2.0": "2026",
+    "7.2.1": "2026",
+    "7.2.2": "2026",
+}
+
+
+def libxc_release_year(version):
+    """Returns the release year of a Libxc version, or None if not known."""
+    return _LIBXC_RELEASE_YEARS.get(version)
 
 
 def print_oracle_citations():
@@ -17,16 +34,16 @@ def print_oracle_citations():
         pyscf_version = "unknown"
         libxc_version = "unknown"
 
-    years = {"7.1.2": "2026", "7.0.0": "2025"}
-    year = years.get(libxc_version)
-    release = f" ({year} release, https://gitlab.com/libxc/libxc): "
-    if not year:
-        release = " (https://gitlab.com/libxc/libxc): "
-    print(f"Libxc {libxc_version}{release}"
+    year = libxc_release_year(libxc_version)
+    release = f"{libxc_version} ({year})" if year else libxc_version
+    print(f"Libxc {release}: "
           "S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques, "
           "SoftwareX 7, 1-5 (2018), doi:10.1016/j.softx.2017.11.002; "
           "L. Lehtola and M. A. L. Marques, J. Chem. Phys. 159, 114116 (2023), "
-          "doi:10.1063/5.0167763.")
+          "doi:10.1063/5.0167763; "
+          "S. Lehtola, M. A. L. Marques, M. J. T. Oliveira, X. Andrade, D. Strubbe, et al., "
+          "Libxc: a library of exchange, correlation, and kinetic-energy functionals for "
+          f"density-functional theory, version {release}, https://gitlab.com/libxc/libxc.")
     print(f"PySCF {pyscf_version} (https://pyscf.org/about.html#how-to-cite): "
           "Q. Sun et al., J. Chem. Phys. 165, 102502 (2026), doi:10.1063/5.0337441; "
           "Q. Sun et al., J. Chem. Phys. 153, 024109 (2020), doi:10.1063/5.0006074; "
