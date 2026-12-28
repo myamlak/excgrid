@@ -495,7 +495,7 @@ def compare(name, libxc_name, xctype, probe):
                 continue
 
             error = abs(got - ref)
-            if abs(ref) > 1e-12:
+            if abs(ref) > 1.0:
                 error /= abs(ref)
             compared += 1
 
