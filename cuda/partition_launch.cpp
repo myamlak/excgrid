@@ -24,19 +24,19 @@ Result<void> ApplyPartition(const Geometry& geometry,
         return {};
     }
 
-    const std::size_t atoms = geometry.atoms.size();
-    device::DeviceArray<double> positions;
-    device::DeviceArray<double> radius;
-    device::DeviceArray<double> sqrtRadius;
-    device::DeviceArray<double> neighbourDistance;
+    device::DeviceArray<internal::PartitionAtom> atoms;
+    device::DeviceArray<internal::NeighbourGroup> lists;
+    device::DeviceArray<internal::BoxGroup> boxes;
+    device::DeviceArray<double> shift;
     device::DeviceArray<double> devicePoints;
     device::DeviceArray<std::size_t> deviceOwners;
     device::DeviceArray<double> deviceWeights;
 
-    if (!device::HasDevice() || !positions.Upload(data->positions.data(), 3 * atoms) ||
-        !radius.Upload(data->radius.data(), atoms) ||
-        !sqrtRadius.Upload(data->sqrtRadius.data(), atoms) ||
-        !neighbourDistance.Upload(data->neighbourDistance.data(), atoms) ||
+    // A single atom has no neighbours.
+    if (!device::HasDevice() || !atoms.Upload(data->atoms.data(), data->atoms.size()) ||
+        (!data->lists.empty() && !lists.Upload(data->lists.data(), data->lists.size())) ||
+        !boxes.Upload(data->boxes.data(), data->boxes.size()) ||
+        !shift.Upload(data->shift.data(), data->shift.size()) ||
         !devicePoints.Upload(points.front().data(), 3 * points.size()) ||
         !deviceOwners.Upload(owners.data(), owners.size()) ||
         !deviceWeights.Upload(weights.data(), weights.size()))
@@ -46,10 +46,10 @@ Result<void> ApplyPartition(const Geometry& geometry,
 
     device::PartitionRequest request;
     request.molecule = data->View();
-    request.molecule.positions = positions.Data();
-    request.molecule.radius = radius.Data();
-    request.molecule.sqrtRadius = sqrtRadius.Data();
-    request.molecule.neighbourDistance = neighbourDistance.Data();
+    request.molecule.atoms = atoms.Data();
+    request.molecule.lists = lists.Data();
+    request.molecule.boxes = boxes.Data();
+    request.molecule.shift = shift.Data();
     request.points = devicePoints.Data();
     request.owners = deviceOwners.Data();
     request.weights = deviceWeights.Data();

@@ -102,6 +102,18 @@ SwitchValue SsfSwitch(double mu) noexcept {
     return out;
 }
 
+namespace {
+
+// The switch of the distance partition with its derivatives; the value is computed as in
+// internal::PairSwitch, so that it agrees with the grid where it is small.
+SwitchValue PairSwitchDerivatives(double nu) noexcept {
+    SwitchValue out = SsfSwitch(nu);
+    out.value = internal::PairSwitch(vector::ScalarPack(nu), vector::ScalarPack(0.0)).value;
+    return out;
+}
+
+} // namespace
+
 std::optional<double> BraggSlaterRadius(int atomicNumber) noexcept {
     return internal::BraggSlaterRadius(atomicNumber);
 }
@@ -192,6 +204,14 @@ Result<DerivativeScratch> MakeDerivativeScratch(const Geometry& geometry,
             scratch.sqrtRadius[a] = std::sqrt(scratch.radius[a]);
         }
 
+        Result<internal::PartitionTables> tables = internal::MakePartitionTables(geometry);
+
+        if (!tables)
+        {
+            return std::unexpected(tables.error());
+        }
+
+        scratch.tables = std::move(*tables);
         scratch.nucSumFirst.assign(3 * atomCount, 0.0);
         scratch.nucOwnFirst.assign(3 * atomCount, 0.0);
         scratch.factorGradient.assign(9 * atomCount, 0.0);
@@ -352,6 +372,23 @@ void EvaluatePointWeightSparse(const Geometry& geometry,
 
 namespace {
 
+// Sets the blocks of all pairs of the atoms to zero in a width x width matrix.
+void ClearBlocks(std::vector<double>& matrix,
+                 const std::vector<std::size_t>& atoms,
+                 std::size_t width) {
+    for (const std::size_t b : atoms)
+    {
+        for (std::size_t row = 3 * b; row < 3 * b + 3; ++row)
+        {
+            for (const std::size_t c : atoms)
+            {
+                std::fill_n(
+                    matrix.begin() + static_cast<std::ptrdiff_t>(row * width + 3 * c), 3, 0.0);
+            }
+        }
+    }
+}
+
 // The distance-partition weight and its first two derivatives with respect to
 // the nuclear coordinates, with the point attached to `owner`.  Each ordered
 // switch depends on r_c, r_d and the internuclear distance R_cd; its local
@@ -371,40 +408,18 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
     std::vector<double>& distance = scratch.distance;
     std::vector<double>& u = scratch.u;
 
-    for (std::size_t a = 0; a < atomCount; ++a)
-    {
-        const std::array<double, 3>& center = geometry.atoms[a].position;
-        const double dx = point[0] - center[0];
-        const double dy = point[1] - center[1];
-        const double dz = point[2] - center[2];
-        const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
-        const double inverse = r > 0.0 ? 1.0 / r : 0.0;
-        distance[a] = r;
-        u[3 * a] = dx * inverse;
-        u[3 * a + 1] = dy * inverse;
-        u[3 * a + 2] = dz * inverse;
-    }
-
     if (secondOrder)
     {
+        // Only the blocks that the point before left set.
         if (out.second.size() != width * width)
         {
             out.second.assign(width * width, 0.0);
         } else
         {
-            std::fill(out.second.begin(), out.second.end(), 0.0);
+            ClearBlocks(out.second, out.dirty, width);
         }
 
         out.dirty.clear();
-        std::vector<double>& ownSecond = scratch.ownSecond;
-
-        if (ownSecond.size() != width * width)
-        {
-            ownSecond.assign(width * width, 0.0);
-        } else
-        {
-            std::fill(ownSecond.begin(), ownSecond.end(), 0.0);
-        }
     } else
     {
         out.second.clear();
@@ -412,8 +427,6 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
     std::vector<double>& sumGrad = scratch.nucSumFirst;
     std::vector<double>& ownGrad = scratch.nucOwnFirst;
-    std::fill(sumGrad.begin(), sumGrad.end(), 0.0);
-    std::fill(ownGrad.begin(), ownGrad.end(), 0.0);
 
     if (++scratch.generation == 0u)
     {
@@ -436,42 +449,66 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
     active.clear();
 
+    const auto clearRow = [&](std::size_t a) {
+        std::fill_n(sumGrad.begin() + static_cast<std::ptrdiff_t>(3 * a), 3, 0.0);
+        std::fill_n(ownGrad.begin() + static_cast<std::ptrdiff_t>(3 * a), 3, 0.0);
+    };
+    const auto direction = [&](std::size_t a) {
+        const std::array<double, 3>& center = geometry.atoms[a].position;
+        const double dx = point[0] - center[0];
+        const double dy = point[1] - center[1];
+        const double dz = point[2] - center[2];
+        const double r = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const double inverse = r > 0.0 ? 1.0 / r : 0.0;
+        distance[a] = r;
+        u[3 * a] = dx * inverse;
+        u[3 * a + 1] = dy * inverse;
+        u[3 * a + 2] = dz * inverse;
+    };
     const auto addActive = [&](std::size_t a) {
         if (mark[a] != scratch.generation)
         {
             mark[a] = scratch.generation;
             active.push_back(a);
+
+            if (a != owner)
+            {
+                clearRow(a);
+            }
         }
     };
+    // The rows of the owner receive a part of every factor.
+    clearRow(owner);
 
     double sumValue = 0.0;
     double ownValue = 0.0;
 
-    for (std::size_t c = 0; c < atomCount; ++c)
+    internal::LiveCells(scratch.tables, point, scratch.cells);
+
+    for (const std::size_t c : scratch.cells)
     {
         std::size_t memberCount = 0;
         bool dead = false;
+        direction(c);
+        internal::CellAtoms(scratch.tables, point, c, scratch.others);
 
-        for (std::size_t d = 0; d < atomCount; ++d)
+        for (const std::size_t d : scratch.others)
         {
-            if (d == c)
-            {
-                continue;
-            }
-
+            direction(d);
             const std::array<double, 3>& cc = geometry.atoms[c].position;
             const std::array<double, 3>& cd = geometry.atoms[d].position;
             const double dx = cc[0] - cd[0];
             const double dy = cc[1] - cd[1];
             const double dz = cc[2] - cd[2];
             const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
-            const double mu = pairDistance > 0.0 ? (distance[c] - distance[d]) / pairDistance : 0.0;
+            const double mu =
+                pairDistance > 0.0 ? (distance[c] - distance[d]) * (1.0 / pairDistance) : 0.0;
             const double denominator = 4.0 * sqrtRadius[c] * sqrtRadius[d];
             const double k = denominator > 0.0
                                   ? std::clamp((radius[d] - radius[c]) / denominator, -0.5, 0.5)
                                   : 0.0;
             const double nu = mu + k * (1.0 - mu * mu);
-            const SwitchValue step = SsfSwitch(nu);
+            const SwitchValue step = PairSwitchDerivatives(nu);
 
             if (step.value == 0.0 && step.first == 0.0 && step.second == 0.0)
             {
@@ -547,7 +584,8 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
             const double dy = cc[1] - cd[1];
             const double dz = cc[2] - cd[2];
             const double pairDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
-            const double mu = pairDistance > 0.0 ? (distance[c] - distance[d]) / pairDistance : 0.0;
+            const double mu =
+                pairDistance > 0.0 ? (distance[c] - distance[d]) * (1.0 / pairDistance) : 0.0;
             const double denominator = 4.0 * sqrtRadius[c] * sqrtRadius[d];
             const double k = denominator > 0.0
                                   ? std::clamp((radius[d] - radius[c]) / denominator, -0.5, 0.5)
@@ -577,9 +615,16 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
             std::array<double, 9> gC = {};
             std::array<double, 9> gM = {};
             std::array<double, 9> gR = {};
-            std::array<std::array<double, 9>, 9> HC = {};
-            std::array<std::array<double, 9>, 9> HM = {};
-            std::array<std::array<double, 9>, 9> HR = {};
+            std::array<std::array<double, 9>, 9> HC;
+            std::array<std::array<double, 9>, 9> HM;
+            std::array<std::array<double, 9>, 9> HR;
+
+            if (secondOrder)
+            {
+                HC = {};
+                HM = {};
+                HR = {};
+            }
 
             // Slot 0 is the owner atom, slot 1 is cell atom c, slot 2 is member d.
             if (c != owner)
@@ -594,7 +639,7 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
                 const double rc = distance[c];
 
-                if (rc > 0.0)
+                if (secondOrder && rc > 0.0)
                 {
                     const double inverse = 1.0 / rc;
 
@@ -625,7 +670,7 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
                 const double rm = distance[d];
 
-                if (rm > 0.0)
+                if (secondOrder && rm > 0.0)
                 {
                     const double inverse = 1.0 / rm;
 
@@ -656,7 +701,7 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
                 const double inverse = 1.0 / pairDistance;
 
-                for (std::size_t p = 0; p < 3; ++p)
+                for (std::size_t p = 0; secondOrder && p < 3; ++p)
                 {
                     for (std::size_t q = 0; q < 3; ++q)
                     {
@@ -813,7 +858,7 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
     if (denseFirst)
     {
-        out.first.assign(3 * atomCount, 0.0);
+        out.first.assign(width, 0.0);
     } else
     {
         out.first.clear();
@@ -825,9 +870,12 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
 
         if (denseFirst)
         {
-            for (std::size_t e = 0; e < 3 * atomCount; ++e)
+            for (const std::size_t atom : active)
             {
-                out.first[e] = (ownGrad[e] - weight * sumGrad[e]) * inverseSum;
+                for (std::size_t e = 3 * atom; e < 3 * atom + 3; ++e)
+                {
+                    out.first[e] = (ownGrad[e] - weight * sumGrad[e]) * inverseSum;
+                }
             }
         }
 
@@ -881,7 +929,13 @@ void EvaluatePartitionWeightDistance(const Geometry& geometry,
         }
     }
 
+    addActive(owner);
     out.dirty.assign(active.begin(), active.end());
+
+    if (secondOrder)
+    {
+        ClearBlocks(ownSecond, active, width);
+    }
 }
 
 } // namespace

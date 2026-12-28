@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 1.1.0 LANGUAGES CXX)
+project(excgrid VERSION 1.2.0 LANGUAGES CXX)
 
 if (MSVC)
     add_compile_options(/bigobj)
@@ -559,6 +559,7 @@ if (EXCGRID_BUILD_TESTS)
         tests/meta_gga_reference.cpp
         tests/meta_gga_reference_test.cpp
         tests/partition_function_test.cpp
+        tests/partition_weight_test.cpp
         tests/radial_grid_test.cpp
         tests/libxc_values_test.cpp
         tests/registry_test.cpp

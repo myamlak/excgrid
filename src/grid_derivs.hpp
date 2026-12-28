@@ -13,6 +13,7 @@
 
 #include "excgrid/geometry.hpp"
 #include "excgrid/grid.hpp"
+#include "partition_tables.hpp"
 
 #include <array>
 #include <cstddef>
@@ -80,9 +81,14 @@ struct DerivativeScratch {
     std::vector<double> nucSumFirst; ///< 3N: raw sum gradient wrt nuclear coordinates.
     std::vector<double> nucOwnFirst; ///< 3N: raw owner gradient wrt nuclear coordinates.
     std::vector<double> factorGradient; ///< 9N: one switch factor's local 3-atom gradient.
-    std::vector<double> ownSecond; ///< (3N)^2: raw owner Hessian, second order only.
+    std::vector<double>
+        ownSecond; ///< (3N)^2: raw owner Hessian, second order only, zero between points.
 
-    /// The scratch's whole footprint, in doubles.
+    internal::PartitionTables tables; ///< The molecule as the partition reads it.
+    std::vector<std::uint32_t> cells; ///< The cells of a point.
+    std::vector<std::uint32_t> others; ///< The atoms with a factor in one cell.
+
+    /// The work arrays' whole footprint, in doubles; the tables are not a work array.
     [[nodiscard]] std::size_t DoubleCount() const noexcept;
 
     /// The scratch's footprint per point, in doubles, excluding the O(N^2)
@@ -94,7 +100,8 @@ struct DerivativeScratch {
         DerivativeOrder order = DerivativeOrder::kFirst) noexcept;
 };
 
-/// Builds the scratch for a geometry, with the radii resolved once.
+/// Builds the scratch for a geometry, with the radii resolved once.  For the distance
+/// partition it holds the positions too, so another geometry needs another scratch.
 /// \param geometry The molecule.
 /// \param order Which derivative orders the pass will build.
 /// \param partition The partition to differentiate.

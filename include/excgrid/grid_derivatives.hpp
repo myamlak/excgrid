@@ -61,8 +61,9 @@ struct BlockDerivatives {
 /// include the radial and angular quadrature factor, exactly as
 /// BlockDerivatives::weightFirst does.  Rows contain every atom with a
 /// nonzero derivative component after the normalized-cell quotient rule and
-/// the point-owner motion are applied; atom indices are sorted ascending in
-/// each row.  Public aggregate: the fields are the API.
+/// the point-owner motion are applied; cells whose contribution is at or below
+/// 1e-60 and factors equal to one are omitted.  Atom indices are sorted
+/// ascending in each row.  Public aggregate: the fields are the API.
 /// \ingroup excgrid-gridderivs
 struct BlockSparseWeightDerivatives {
     std::vector<std::size_t> pointOffsets; ///< pointCount + 1 row starts.

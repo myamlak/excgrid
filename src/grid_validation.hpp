@@ -44,6 +44,7 @@ namespace excgrid::internal {
                                                      const GridParams& params,
                                                      bool usesMhl) {
     if (params.blockTarget == 0 || !std::isfinite(params.trimWeight) || params.trimWeight < 0.0 ||
+        !(params.farthestPoint > 0.0) ||
         (params.partition != PartitionKind::kRadiusSumSsf &&
          params.partition != PartitionKind::kDistanceSsf))
     {
