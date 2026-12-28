@@ -133,6 +133,9 @@ struct UniformGasFit {
     double beta2; ///< beta_2.
     double beta3; ///< beta_3.
     double beta4; ///< beta_4.
+
+    /// \returns Whether two fits have the same parameters.
+    friend constexpr bool operator==(const UniformGasFit&, const UniformGasFit&) = default;
 };
 
 /// The published digits.
