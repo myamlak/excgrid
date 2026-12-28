@@ -12,7 +12,7 @@ Inside another project, add `-DEXCGRID_BUILD_MEASURE=ON`.
 ## Accuracy
 
 ```sh
-build/excgrid-accuracy                    # all functionals, about 2 minutes
+build/excgrid-accuracy                    # all functionals, about 3 minutes
 build/excgrid-accuracy pbe_x pbe_c        # some of them
 build/excgrid-accuracy --points 100000 --seed 7
 build/excgrid-accuracy --check            # fails when an error is larger than its limit
@@ -25,6 +25,8 @@ Densities lie between 10⁻¹⁰ and 10³ electrons per cubic bohr, reduced grad
 The table has the largest error found, for the energy and the derivatives of each order. An error of a derivative
 is multiplied by the variables it is taken by and divided by the energy. The number 10⁻¹² thus means: this error changes the energy
 in the twelfth digit at most, when a variable changes by its own size.
+
+The [common functionals](functionals.md#composition) are evaluated at 10,000 points and the others at 1,000, unless `--points` says otherwise.
 
 Sums such as `pbe` are not in the table. Their error is at most the sum of the errors of their parts.
 
@@ -48,8 +50,9 @@ Compile this file with `-DEXCGRID_VECTOR_PLAIN_INLINE`; it then compiles in a fe
 ## Speed on the processor
 
 ```sh
-build/excgrid-speed                       # all functionals, about 2 minutes
-build/excgrid-speed pbe b3lyp r2scan
+build/excgrid-speed                       # the common functionals, about 2 minutes
+build/excgrid-speed pbe b3lyp m06_2x
+build/excgrid-speed --all                 # every functional
 build/excgrid-speed --set avx2 pbe        # baseline, avx2 or avx512
 build/excgrid-speed --grid                # construction of grids
 ```
@@ -66,7 +69,8 @@ the numbers.
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEXCGRID_BUILD_CUDA=ON -DEXCGRID_CUDA_ARCHITECTURES=75
 cmake --build build --parallel --target excgrid-device-speed
-build/excgrid-device-speed
+build/excgrid-device-speed                # the common functionals
+build/excgrid-device-speed pbe m06_2x
 ```
 
 The first table has nanoseconds per point for each functional, with the data on the GPU. The second one has the time to build

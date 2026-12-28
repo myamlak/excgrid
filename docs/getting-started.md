@@ -11,7 +11,7 @@ or later. The library itself depends only on the C++ standard library. The tests
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.0.0)
+FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.1.0)
 FetchContent_MakeAvailable(excgrid)
 target_link_libraries(my_program PRIVATE excgrid::grid excgrid::xc excgrid::dispersion)
 ```
@@ -68,6 +68,7 @@ A first build takes about a minute on four cores.
 | `EXCGRID_BUILD_MEASURE` | `ON` in the project itself, `OFF` inside another | Build the programs for [measuring](measuring.md) |
 | `EXCGRID_FORCE_INLINE` | `ON` | `OFF` makes the library compile faster and the functionals slower; debug builds behave as with `OFF` |
 | `EXCGRID_WERROR` | `ON` in the project itself, `OFF` inside another | Treat compiler warnings as errors |
+| `EXCGRID_ALL_FUNCTIONALS` | `ON` | `OFF` compiles only the [common functionals](functionals.md#composition), in about a tenth of the time |
 | `EXCGRID_BUILD_CUDA` | `OFF` | Build the CUDA part, see [CUDA](gpu.md) |
 | `EXCGRID_CUDA_ARCHITECTURES` | none | The architectures of the GPUs, for example `75` |
 

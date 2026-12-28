@@ -108,7 +108,8 @@ that needs these derivatives leaves out points with a very small density.
 
 ## Composition
 
-A name such as `pbe` is the complete functional. The suffixes `_x` and `_c` are its exchange and correlation.
+A name such as `pbe` is the complete functional. The suffixes `_x` and `_c` are its exchange and correlation. These are the common
+functionals; the [list of functionals](functional-list.md) has the others, their publications, and what Libxc has and excgrid has not.
 
 | Name | Composition | Exact exchange |
 | --- | --- | --- |
@@ -164,6 +165,17 @@ const auto cam = excgrid::ResolveFunctional("cam_b3lyp", {.rangeSeparatedExchang
 ```
 
 Without this, `ResolveFunctional` returns `kUnsupported`, so the long-range part cannot be forgotten.
+
+## Nonlocal correlation
+
+`vv10`, `lc_vv10`, `b97m_v`, `wb97x_v` and `wb97m_v` belong together with the nonlocal correlation VV10 of Vydrov and Van Voorhis, a double integral over
+the density. The calling program computes it with the parameters in `NonlocalCorrelationPart()`, and says that it can:
+
+```cpp
+const auto functional =
+    excgrid::ResolveFunctional("wb97m_v", {.rangeSeparatedExchange = true, .nonlocalCorrelation = true});
+const auto [b, c] = (*functional)->NonlocalCorrelationPart();     // 6.0 and 0.01
+```
 
 ## Names
 

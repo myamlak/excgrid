@@ -7,6 +7,7 @@ excgrid is compared with independent sources whenever it changes, and its roundi
 | Energy and first derivatives of the functionals | Libxc, through pyscf 2.14 | 2·10⁻¹³ relative; `pw92` 2·10⁻⁹ (Libxc has 7 digits of one constant) |
 | `scan` and `r2scan` | Libxc | 2·10⁻¹¹ |
 | Range-separated functionals | Libxc | 2·10⁻¹⁶ |
+| The [other functionals](functional-list.md), energy and first derivatives | Libxc 7.1.2 | 10⁻¹⁰ for exchange, 10⁻⁸ for correlation, 2·10⁻⁴ for the six that contain `pw91_c` |
 | Second derivatives | The same formulas derived by SymPy and evaluated with mpmath | see `tools/verify_second_derivatives_sympy.py` |
 | Third derivatives | Libxc, where it has them | see `tools/verify_third_derivatives.py` |
 | Guaranteed bounds | mpmath at random points | none; the exact value must lie inside |
@@ -53,6 +54,18 @@ the energy, so all columns are relative errors of the energy.
 
 The largest errors occur where terms of a functional nearly cancel; at most points they are far smaller. For a sum such as `pbe` the
 errors add up.
+
+The [other functionals](functional-list.md), 228 of which consist of a single formula, at 60,000 points:
+
+| Largest error of | half of them below | nine of ten below | all below |
+| --- | --- | --- | --- |
+| energy | 2·10⁻¹⁵ | 4·10⁻¹¹ | 2·10⁻⁸ |
+| first derivatives | 1·10⁻¹⁴ | 9·10⁻¹¹ | 2·10⁻⁷ |
+| second derivatives | 3·10⁻¹⁴ | 7·10⁻¹⁰ | 3·10⁻⁶ |
+| third derivatives | 2·10⁻¹³ | 2·10⁻⁸ | 4·10⁻⁵ |
+
+The largest errors are those of `tpssloc_c`, `tm_pbe_c` and `rscan_c`, and of the correlation of the Minnesota functionals, at points where the correlation
+energy itself is almost zero.
 
 The baseline, AVX2, AVX-512 and NEON code and the CUDA code contain the same operations in the same order, without fused
 multiply-add. They return the same bits, and the table holds for all of them.

@@ -12,7 +12,7 @@ electron density. The library needs nothing but the C++ standard library.
   first and second derivatives of points and weights in the nuclear coordinates.
 - **Symmetry.** With the symmetry operations of a molecule, for any point group and orientation, a grid has up to
   20 times fewer points.
-- **Functionals.** 42 functionals from LDA to meta-GGA and range-separated hybrids, with first, second and third
+- **Functionals.** 494 functionals from LDA to meta-GGA and range-separated hybrids, with first, second and third
   derivatives, [compared with Libxc](docs/accuracy.md) in CI.
 - **Speed.** Vector code for SSE2, AVX2, AVX-512 and NEON, chosen at run time: PBE takes 48 ns per point on one core with AVX2. The
   same source runs on [NVIDIA GPUs](docs/gpu.md). The results have the same bits everywhere.
@@ -33,7 +33,7 @@ Add the library to a CMake project:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.0.0)
+FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.1.0)
 FetchContent_MakeAvailable(excgrid)
 target_link_libraries(my_program PRIVATE excgrid::grid excgrid::xc)
 ```
@@ -91,6 +91,8 @@ In a real calculation only the density changes: it comes from the orbitals of th
 
 ## Functionals
 
+The common functionals:
+
 | | Names |
 | --- | --- |
 | **LDA** | `slater`, `vwn3`, `vwn5`, `pw92`, `svwn`, `spw92` |
@@ -101,7 +103,10 @@ In a real calculation only the density changes: it comes from the orbitals of th
 | **Exchange or correlation alone** | `becke88`, `sr_becke88_w033`, `pbe_x`, `revpbe_x`, `rpbe_x`, `pbesol_x`, `pw91_x`, `mpw91_x`, `lyp`, `pbe_c`, `pw91_c`, `p86`, `tpss_x`, `tpss_c`, `r2scan_x`, `r2scan_c`, `scan_x`, `scan_c`, `tau_x` |
 
 `b3lyp` contains VWN5, as in ORCA and GAMESS; Gaussian and Libxc use VWN3.
-[Functionals](docs/functionals.md) gives the composition, the reference and the available derivatives of each one.
+[Functionals](docs/functionals.md) gives the composition of each one.
+
+The [list of functionals](docs/functional-list.md) has 452 more with their publications, among them `blyp`, `m06_2x`, `m06_l`,
+`wb97x_v`, `wb97m_v`, `b97m_v`, `mn15`, `r2scan0`, `tpssh`, `pw6b95` and `hjs_pbe`.
 
 ## How to
 
@@ -159,6 +164,7 @@ Link `excgrid::dispersion`. [dispersion.cpp](examples/dispersion.cpp) is a compl
 | Choose the size of a grid, prune it, import your own points | [Grids](docs/grids.md) |
 | Compute forces and Hessians with moving grid points | [Grids](docs/grids.md#derivatives-in-the-nuclear-coordinates) |
 | Get second and third derivatives for response theory | [Functionals](docs/functionals.md#derivatives) |
+| Find a functional and its publication | [List of functionals](docs/functional-list.md) |
 | Build the exact exchange of a hybrid | [Functionals](docs/functionals.md#hybrids) |
 | Bound the error of an evaluation or of a quadratic model | [Guaranteed bounds](docs/bounds.md) |
 | Evaluate functionals and grid weights on an NVIDIA GPU | [CUDA](docs/gpu.md) |
@@ -208,7 +214,7 @@ The **[API reference](https://myamlak.github.io/excgrid/)** describes every clas
 
 | | |
 | --- | --- |
-| **Use** | [Getting started](docs/getting-started.md) · [Grids](docs/grids.md) · [Functionals](docs/functionals.md) · [Own functionals](docs/own-functionals.md) · [Dispersion](docs/dispersion.md) · [Guaranteed bounds](docs/bounds.md) · [CUDA](docs/gpu.md) · [Examples](examples) |
+| **Use** | [Getting started](docs/getting-started.md) · [Grids](docs/grids.md) · [Functionals](docs/functionals.md) · [List of functionals](docs/functional-list.md) · [Own functionals](docs/own-functionals.md) · [Dispersion](docs/dispersion.md) · [Guaranteed bounds](docs/bounds.md) · [CUDA](docs/gpu.md) · [Examples](examples) |
 | **Accuracy and speed** | [Accuracy](docs/accuracy.md) · [Measuring](docs/measuring.md) · [References](docs/mainpage.md) |
 | **Development** | [Contributing](CONTRIBUTING.md) · [Maintainer guide](docs/maintainer-guide.md) |
 

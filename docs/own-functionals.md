@@ -35,7 +35,11 @@ chooses another width, for example `xc::EvaluateClosedShell<1, xc::ScalarPack>`.
 With `-ffp-contract=off` (`/fp:precise`) the results have the same bits for every width and on the GPU, and are those of the
 library. Never compile with `-ffast-math`.
 
-`xc::VisitFunctional("b3lyp", visitor)` calls `visitor` with the object of a name.
+`xc::VisitFunctional("b3lyp", visitor)` calls `visitor` with the object of a name. The compiler then compiles the visitor for every
+functional, which takes minutes; `xc::VisitCommonFunctional` knows only the [common ones](functionals.md#composition).
+
+The types and their parameters are in [`vector/catalogue.inc`](../include/excgrid/vector/catalogue.inc) and
+[`vector/catalogue_more.inc`](../include/excgrid/vector/catalogue_more.inc). Copy a line, and change the parameters if needed.
 
 ## Write a functional
 

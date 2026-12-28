@@ -32,6 +32,9 @@ derivatives up to the third order. It copies nothing and does not wait; later wo
 | `xc::EvaluateBatchCuda`, `xc::EvaluateBatchCudaSecondDerivatives` | in the main memory; copied to the GPU and back |
 | `xc::EvaluateBatchCudaResident`, `xc::EvaluateBatchCudaResidentSecondDerivatives` | on the GPU, with a status for each point |
 
+Each [common functional](functionals.md#composition) has a kernel of its own. The [others](functional-list.md) are evaluated term by term: a call starts one
+kernel for each term, one after the other in its stream. `-DEXCGRID_ALL_FUNCTIONALS=OFF` leaves them out.
+
 To use a functional inside a kernel of your own program, include the [templates](own-functionals.md#cuda).
 
 ## Grid weights
