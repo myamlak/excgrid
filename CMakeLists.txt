@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Standalone boundary: no PCH, and no foreign targets, paths or types.
 
-project(excgrid VERSION 1.2.0 LANGUAGES CXX)
+project(excgrid VERSION 1.3.0 LANGUAGES CXX)
 
 if (MSVC)
     add_compile_options(/bigobj)
@@ -484,6 +484,11 @@ if (EXCGRID_BUILD_MEASURE)
     target_link_libraries(excgrid-speed PRIVATE excgrid)
     excgrid_set_fp_contract_off(excgrid-speed)
 
+    add_executable(excgrid-conditioning measure/conditioning.cpp)
+    target_link_libraries(excgrid-conditioning PRIVATE excgrid)
+    target_include_directories(excgrid-conditioning PRIVATE src measure)
+    excgrid_set_fp_contract_off(excgrid-conditioning)
+
     if (EXCGRID_BUILD_CUDA)
         add_executable(excgrid-device-speed measure/device_speed.cpp)
         target_include_directories(excgrid-device-speed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cuda)
@@ -603,5 +608,9 @@ if (EXCGRID_BUILD_TESTS)
         # Compares the rounding errors of every functional with the published ones.
         add_test(NAME excgrid-accuracy COMMAND excgrid-accuracy --check)
         set_tests_properties(excgrid-accuracy PROPERTIES TIMEOUT 900)
+        # A small smoke run of the conditioning harness.
+        add_test(NAME excgrid-conditioning
+            COMMAND excgrid-conditioning --points 8 --seed 1 --format json pbe tpss_c)
+        set_tests_properties(excgrid-conditioning PROPERTIES TIMEOUT 120)
     endif()
 endif()

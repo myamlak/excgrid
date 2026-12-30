@@ -33,7 +33,7 @@ Add the library to a CMake project:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.2.0)
+FetchContent_Declare(excgrid GIT_REPOSITORY https://github.com/myamlak/excgrid.git GIT_SHALLOW ON GIT_TAG v1.3.0)
 FetchContent_MakeAvailable(excgrid)
 target_link_libraries(my_program PRIVATE excgrid::grid excgrid::xc)
 ```
