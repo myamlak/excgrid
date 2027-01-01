@@ -105,7 +105,7 @@ The common functionals:
 `b3lyp` contains VWN5, as in ORCA and GAMESS; Gaussian and Libxc use VWN3.
 [Functionals](docs/functionals.md) gives the composition of each one.
 
-The [list of functionals](docs/functional-list.md) has 452 more with their publications, among them `blyp`, `m06_2x`, `m06_l`,
+The [list of functionals](docs/functional-list.md) has 452 more with their publications or compositions, among them `blyp`, `m06_2x`, `m06_l`,
 `wb97x_v`, `wb97m_v`, `b97m_v`, `mn15`, `r2scan0`, `tpssh`, `pw6b95` and `hjs_pbe`.
 
 ## How to
@@ -164,7 +164,7 @@ Link `excgrid::dispersion`. [dispersion.cpp](examples/dispersion.cpp) is a compl
 | Choose the size of a grid, prune it, import your own points | [Grids](docs/grids.md) |
 | Compute forces and Hessians with moving grid points | [Grids](docs/grids.md#derivatives-in-the-nuclear-coordinates) |
 | Get second and third derivatives for response theory | [Functionals](docs/functionals.md#derivatives) |
-| Find a functional and its publication | [List of functionals](docs/functional-list.md) |
+| Find a functional and its publication or composition | [List of functionals](docs/functional-list.md) |
 | Build the exact exchange of a hybrid | [Functionals](docs/functionals.md#hybrids) |
 | Bound the error of an evaluation or of a quadratic model | [Guaranteed bounds](docs/bounds.md) |
 | Evaluate functionals and grid weights on an NVIDIA GPU | [CUDA](docs/gpu.md) |

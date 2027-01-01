@@ -109,7 +109,8 @@ that needs these derivatives leaves out points with a very small density.
 ## Composition
 
 A name such as `pbe` is the complete functional. The suffixes `_x` and `_c` are its exchange and correlation. These are the common
-functionals; the [list of functionals](functional-list.md) has the others, their publications, and what Libxc has and excgrid has not.
+functionals; the [list of functionals](functional-list.md) has the others, their publications or compositions, and what Libxc has and
+excgrid has not.
 
 | Name | Composition | Exact exchange |
 | --- | --- | --- |
@@ -121,7 +122,9 @@ functionals; the [list of functionals](functional-list.md) has the others, their
 | `pbesol` | `pbesol_x` + `pbe_c` | |
 | `pw91` | `pw91_x` + `pw91_c` | |
 | `mpw91` | `mpw91_x` + `pw91_c` | |
-| `tpss`, `r2scan`, `scan` | exchange + correlation of the same name | |
+| `tpss` | `tpss_x` + `tpss_c` | |
+| `r2scan` | `r2scan_x` + `r2scan_c` | |
+| `scan` | `scan_x` + `scan_c` | |
 | `b3lyp` | 0.08 `slater` + 0.72 `becke88` + 0.19 `vwn5` + 0.81 `lyp` | 0.20 |
 | `b3pw91` | 0.08 `slater` + 0.72 `becke88` + 0.19 `vwn5` + 0.81 `pw91_c` | 0.20 |
 | `b3p86` | 0.08 `slater` + 0.72 `becke88` + 0.19 `vwn5` + 0.81 `p86` | 0.20 |
