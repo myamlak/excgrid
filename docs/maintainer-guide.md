@@ -32,7 +32,7 @@ functionals are weighted sums of 147 formulas, and another functional with a kno
 4. **Comparison.** Run `tools/gen_libxc_values.py`, which writes `tests/data/libxc_values.inc`, if Libxc has the functional. Write
    in the pull request what confirms it if Libxc does not have it. The comparison programs print the Libxc and PySCF
    citations listed in [Accuracy](accuracy.md#citations-for-the-oracles), so every log carries them.
-5. **Pages.** Add the functional with its publication to the [list of functionals](functional-list.md).
+5. **Pages.** Add the functional with its publication or composition to the [list of functionals](functional-list.md).
 
 A common functional needs more: a line in the lists of `tests/registry_test.cpp`, `tests/second_derivative_test.cpp`,
 `tests/third_derivative_test.cpp`, `tools/verify_pyscf.py` and `tools/verify_third_derivatives.py`, and in the tables of the [README](../README.md) and
